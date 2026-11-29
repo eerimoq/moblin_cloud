@@ -6,6 +6,11 @@ export type Version = {
 
 export const versions: Version[] = [
   {
+    version: "0.179.0",
+    date: "2026-11-29",
+    changes: [{ text: "Version history.", idea: "Crozbo" }],
+  },
+  {
     version: "0.178.0",
     date: "2026-11-29",
     changes: [{ text: "Chat settings in the phone replica's settings." }],
