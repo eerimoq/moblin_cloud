@@ -55,6 +55,16 @@ impl<T> Feature<T> {
     }
 }
 
+fn feature<T>(
+    feature: Option<Feature<T>>,
+    normalize: fn(T) -> Option<T>,
+    error: SettingsError,
+) -> Result<Option<Feature<T>>, SettingsError> {
+    feature
+        .map(|feature| feature.normalize(normalize).ok_or(error))
+        .transpose()
+}
+
 fn active<T>(feature: &Option<Feature<T>>) -> Option<&T> {
     feature
         .as_ref()
@@ -189,46 +199,29 @@ impl Settings {
             }
             currency => currency.filter(|currency| currency != DEFAULT_CURRENCY),
         };
-        let tips = match self.tips {
-            Some(tips) => Some(
-                tips.normalize(Tips::normalize)
-                    .ok_or(SettingsError::InvalidTips)?,
-            ),
-            None => None,
-        };
-        let spin = match self.spin {
-            Some(spin) => Some(
-                spin.normalize(Spin::normalize)
-                    .ok_or(SettingsError::InvalidSpin)?,
-            ),
-            None => None,
-        };
-        let effects = match self.effects {
-            Some(effects) => Some(
-                effects
-                    .normalize(Effects::normalize)
-                    .ok_or(SettingsError::InvalidEffects)?,
-            ),
-            None => None,
-        };
-        let tiers = |tiers: Option<Feature<Tiers>>| match tiers {
-            Some(tiers) => tiers
-                .normalize(Tiers::normalize)
-                .map(Some)
-                .ok_or(SettingsError::InvalidTiers),
-            None => Ok(None),
-        };
-        let sub_spins = tiers(self.sub_spins)?;
-        let sub_effects = tiers(self.sub_effects)?;
-        let sub_media = tiers(self.sub_media)?;
-        let media = match self.media {
-            Some(media) => Some(
-                media
-                    .normalize(Media::normalize)
-                    .ok_or(SettingsError::InvalidMedia)?,
-            ),
-            None => None,
-        };
+        let tips = feature(self.tips, Tips::normalize, SettingsError::InvalidTips)?;
+        let spin = feature(self.spin, Spin::normalize, SettingsError::InvalidSpin)?;
+        let effects = feature(
+            self.effects,
+            Effects::normalize,
+            SettingsError::InvalidEffects,
+        )?;
+        let sub_spins = feature(
+            self.sub_spins,
+            Tiers::normalize,
+            SettingsError::InvalidTiers,
+        )?;
+        let sub_effects = feature(
+            self.sub_effects,
+            Tiers::normalize,
+            SettingsError::InvalidTiers,
+        )?;
+        let sub_media = feature(
+            self.sub_media,
+            Tiers::normalize,
+            SettingsError::InvalidTiers,
+        )?;
+        let media = feature(self.media, Media::normalize, SettingsError::InvalidMedia)?;
         let accent = match self.accent.map(|accent| accent.to_lowercase()) {
             Some(accent) if !ACCENTS.contains(&accent.as_str()) && !is_color(&accent) => {
                 return Err(SettingsError::InvalidPage);

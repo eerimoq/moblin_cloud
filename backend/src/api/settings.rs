@@ -8,8 +8,7 @@ use log::info;
 use serde::{Deserialize, Serialize};
 
 use crate::pages::{
-    CURRENCIES, Effects, FONTS, Feature, Look, Media, Settings, SettingsError, Spin, Tiers, Tips,
-    is_color,
+    Effects, FONTS, Feature, Look, Media, Settings, SettingsError, Spin, Tiers, Tips, is_color,
 };
 use crate::stripe::Stripe;
 
@@ -192,54 +191,32 @@ async fn update_settings(
         .currency
         .map(|currency| currency.trim().to_uppercase())
         .unwrap_or_else(|| current.currency().to_string());
-    if !CURRENCIES.contains(&currency.as_str()) {
-        return Err(invalid_currency());
+    let new = Settings {
+        currency: Some(currency),
+        tips: request.tips,
+        spin: request.spin,
+        effects: request.effects,
+        sub_spins: request.sub_spins,
+        sub_effects: request.sub_effects,
+        media: request.media,
+        sub_media: request.sub_media,
+        message: request.message,
+        accent,
+        font,
     }
-    let tips = match request.tips {
-        Some(tips) => {
-            let tips = tips.normalize(Tips::normalize).ok_or_else(invalid_tips)?;
-            if tips.enabled && current.tips.as_ref() != Some(&tips) {
-                check_payable(api, account)?;
-            }
-            Some(tips)
-        }
-        None => None,
-    };
-    let spin = match request.spin {
-        Some(spin) => {
-            let spin = spin.normalize(Spin::normalize).ok_or_else(invalid_spin)?;
-            if spin.enabled && current.spin.as_ref() != Some(&spin) {
-                check_payable(api, account)?;
-            }
-            Some(spin)
-        }
-        None => None,
-    };
-    let effects = match request.effects {
-        Some(effects) => {
-            let effects = effects
-                .normalize(Effects::normalize)
-                .ok_or_else(invalid_effects)?;
-            if effects.enabled && current.effects.as_ref() != Some(&effects) {
-                check_payable(api, account)?;
-            }
-            Some(effects)
-        }
-        None => None,
-    };
-    let media = match request.media {
-        Some(media) => {
-            let media = media
-                .normalize(Media::normalize)
-                .ok_or_else(invalid_media)?;
-            if media.enabled && current.media.as_ref() != Some(&media) {
-                check_payable(api, account)?;
-            }
-            Some(media)
-        }
-        None => None,
-    };
-    if currency != current.currency()
+    .normalize()
+    .map_err(settings_error)?;
+    if [
+        enabled_change(&new.tips, &current.tips),
+        enabled_change(&new.spin, &current.spin),
+        enabled_change(&new.effects, &current.effects),
+        enabled_change(&new.media, &current.media),
+    ]
+    .contains(&true)
+    {
+        check_payable(api, account)?;
+    }
+    if new.currency() != current.currency()
         && (current.tips().is_some()
             || current.spin().is_some()
             || current.effects().is_some()
@@ -250,48 +227,7 @@ async fn update_settings(
             "turn off all tips before changing the currency".to_string(),
         ));
     }
-    let settings = api
-        .pages
-        .set(
-            page_id,
-            Settings {
-                currency: Some(currency),
-                tips,
-                spin,
-                effects,
-                sub_spins: request.sub_spins,
-                sub_effects: request.sub_effects,
-                media,
-                sub_media: request.sub_media,
-                message: request.message,
-                accent,
-                font,
-            },
-        )
-        .map_err(|error| match error {
-            SettingsError::InvalidCurrency => invalid_currency(),
-            SettingsError::InvalidTips => invalid_tips(),
-            SettingsError::InvalidSpin => invalid_spin(),
-            SettingsError::InvalidEffects => invalid_effects(),
-            SettingsError::InvalidMedia => invalid_media(),
-            SettingsError::InvalidTiers => (
-                StatusCode::BAD_REQUEST,
-                "subscribers' spins, effects and videos per month must be 0 to 100 per tier, with at least one above 0"
-                    .to_string(),
-            ),
-            SettingsError::InvalidPage => (
-                StatusCode::BAD_REQUEST,
-                "the message can be at most 300 characters and the accent and font among the supported ones".to_string(),
-            ),
-            SettingsError::Full => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "too many streamers".to_string(),
-            ),
-            SettingsError::NotSaved => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "the settings could not be saved".to_string(),
-            ),
-        })?;
+    let settings = api.pages.set(page_id, new).map_err(settings_error)?;
     info!(
         "remote control streamer {page_id} set currency {}, tips {:?}, spin {:?}, effects {:?}, sub spins {:?}, sub effects {:?}, media {:?}, sub media {:?}, message {:?}, accent {:?} and font {:?}",
         settings.currency(),
@@ -330,39 +266,46 @@ pub(super) async fn handle_settings(
     Ok(settings_for(&user, response))
 }
 
-fn invalid_spin() -> (StatusCode, String) {
-    (
-        StatusCode::BAD_REQUEST,
-        "the spin wheel needs one to five options of 1 to 10 spins for 0.50 to 100000".to_string(),
-    )
+fn enabled_change<T: PartialEq>(new: &Option<Feature<T>>, current: &Option<Feature<T>>) -> bool {
+    new.as_ref().is_some_and(|feature| feature.enabled) && new != current
 }
 
-fn invalid_effects() -> (StatusCode, String) {
-    (
-        StatusCode::BAD_REQUEST,
-        "effects need a price of 0.50 to 100000".to_string(),
-    )
-}
-
-fn invalid_media() -> (StatusCode, String) {
-    (
-        StatusCode::BAD_REQUEST,
-        "videos need a price of 0.50 to 100000 and 5 to 600 seconds".to_string(),
-    )
-}
-
-fn invalid_currency() -> (StatusCode, String) {
-    (
-        StatusCode::BAD_REQUEST,
-        "the currency is not supported".to_string(),
-    )
-}
-
-fn invalid_tips() -> (StatusCode, String) {
-    (
-        StatusCode::BAD_REQUEST,
-        "tips need one to five amounts of 0.50 to 100000".to_string(),
-    )
+fn settings_error(error: SettingsError) -> (StatusCode, String) {
+    let (status, message) = match error {
+        SettingsError::InvalidCurrency => {
+            (StatusCode::BAD_REQUEST, "the currency is not supported")
+        }
+        SettingsError::InvalidTips => (
+            StatusCode::BAD_REQUEST,
+            "tips need one to five amounts of 0.50 to 100000",
+        ),
+        SettingsError::InvalidSpin => (
+            StatusCode::BAD_REQUEST,
+            "the spin wheel needs one to five options of 1 to 10 spins for 0.50 to 100000",
+        ),
+        SettingsError::InvalidEffects => (
+            StatusCode::BAD_REQUEST,
+            "effects need a price of 0.50 to 100000",
+        ),
+        SettingsError::InvalidMedia => (
+            StatusCode::BAD_REQUEST,
+            "videos need a price of 0.50 to 100000 and 5 to 600 seconds",
+        ),
+        SettingsError::InvalidTiers => (
+            StatusCode::BAD_REQUEST,
+            "subscribers' spins, effects and videos per month must be 0 to 100 per tier, with at least one above 0",
+        ),
+        SettingsError::InvalidPage => (
+            StatusCode::BAD_REQUEST,
+            "the message can be at most 300 characters and the accent and font among the supported ones",
+        ),
+        SettingsError::Full => (StatusCode::SERVICE_UNAVAILABLE, "too many streamers"),
+        SettingsError::NotSaved => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "the settings could not be saved",
+        ),
+    };
+    (status, message.to_string())
 }
 
 #[cfg(test)]
