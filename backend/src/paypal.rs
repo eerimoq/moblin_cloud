@@ -8,6 +8,7 @@ use log::{info, warn};
 use reqwest::header::{CONTENT_TYPE, HeaderMap};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
@@ -48,6 +49,22 @@ fn check_order_id(order_id: &str) -> Result<()> {
 
 trait Checked: Sized {
     async fn checked(self, what: &str) -> Result<Self>;
+
+    async fn answer<T: DeserializeOwned>(self, what: &str) -> Result<T>;
+}
+
+trait Fetch {
+    async fn fetch<T: DeserializeOwned>(self, what: &str) -> Result<T>;
+}
+
+impl Fetch for RequestBuilder {
+    async fn fetch<T: DeserializeOwned>(self, what: &str) -> Result<T> {
+        self.send()
+            .await
+            .with_context(|| format!("failed to ask PayPal to {what}"))?
+            .answer(what)
+            .await
+    }
 }
 
 impl Checked for reqwest::Response {
@@ -64,6 +81,14 @@ impl Checked for reqwest::Response {
             .to_string();
         let body = self.text().await.unwrap_or_default();
         bail!("PayPal refused to {what} ({status}, debug ID {debug_id:?}): {body}")
+    }
+
+    async fn answer<T: DeserializeOwned>(self, what: &str) -> Result<T> {
+        self.checked(what)
+            .await?
+            .json()
+            .await
+            .with_context(|| format!("unexpected answer when PayPal was asked to {what}"))
     }
 }
 
@@ -167,14 +192,8 @@ impl PayPal {
                     "return_url_description": "Return to Moblin",
                 },
             }))
-            .send()
-            .await
-            .context("failed to create a PayPal referral")?
-            .checked("create a referral")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a PayPal referral")?;
+            .fetch("create a referral")
+            .await?;
         body.links
             .into_iter()
             .find(|link| link.rel == "action_url")
@@ -211,12 +230,7 @@ impl PayPal {
         if response.status() == StatusCode::NOT_FOUND {
             return Ok(None);
         }
-        let integrations: Integrations = response
-            .checked("look a seller up")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a PayPal seller lookup")?;
+        let integrations: Integrations = response.answer("look a seller up").await?;
         let merchant_id = match integrations {
             Integrations::One(integration) => integration.merchant_id,
             Integrations::Many(integrations) => integrations
@@ -261,14 +275,8 @@ impl PayPal {
                     .get(format!("{}/{merchant_id}", self.integrations_url())),
             )
             .bearer_auth(&token)
-            .send()
-            .await
-            .context("failed to get the status of a PayPal seller")?
-            .checked("give the status of a seller")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a PayPal seller status")?;
+            .fetch("give the status of a seller")
+            .await?;
         let permissions_granted = status
             .oauth_integrations
             .iter()
@@ -324,14 +332,8 @@ impl PayPal {
             .bearer_auth(&token)
             .header(CONTENT_TYPE, "application/json")
             .body(body)
-            .send()
-            .await
-            .context("failed to verify a PayPal webhook")?
-            .checked("verify a webhook")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a PayPal webhook verification")?;
+            .fetch("verify a webhook")
+            .await?;
         Ok(body.verification_status == "SUCCESS")
     }
 
@@ -342,37 +344,19 @@ impl PayPal {
         format!("{header}.{payload}.")
     }
 
-    async fn post_order(&self, order: &Order, merchant_id: &str) -> Result<reqwest::Response> {
-        let token = self.token().await?;
-        Ok(self
-            .partner(self.client.post(format!("{}/v2/checkout/orders", self.url)))
-            .bearer_auth(&token)
-            .header("PayPal-Auth-Assertion", self.auth_assertion(merchant_id))
-            .json(&order_body(order, merchant_id))
-            .send()
-            .await?)
-    }
-
     pub async fn create_order(&self, order: &Order, merchant_id: &str) -> Result<String> {
         #[derive(Deserialize)]
         struct Body {
             id: String,
         }
-        let response = self
-            .post_order(order, merchant_id)
-            .await
-            .context("failed to create a PayPal order")?;
-        let status = response.status();
-        if !status.is_success() {
-            bail!(
-                "PayPal refused to create an order ({status}): {}",
-                response.text().await.unwrap_or_default()
-            );
-        }
-        let body: Body = response
-            .json()
-            .await
-            .context("unexpected answer to a PayPal order")?;
+        let token = self.token().await?;
+        let body: Body = self
+            .partner(self.client.post(format!("{}/v2/checkout/orders", self.url)))
+            .bearer_auth(&token)
+            .header("PayPal-Auth-Assertion", self.auth_assertion(merchant_id))
+            .json(&order_body(order, merchant_id))
+            .fetch("create an order")
+            .await?;
         Ok(body.id)
     }
 
@@ -456,12 +440,7 @@ impl PayPal {
         if response.status() == StatusCode::NOT_FOUND {
             return Ok(PaymentStatus::Gone);
         }
-        let body: Value = response
-            .checked("look an order up")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a PayPal order lookup")?;
+        let body: Value = response.answer("look an order up").await?;
         let capture = &body["purchase_units"][0]["payments"]["captures"][0];
         Ok(match capture["status"].as_str() {
             Some("COMPLETED" | "REFUNDED" | "PARTIALLY_REFUNDED") => {
@@ -494,11 +473,8 @@ impl PayPal {
         let order: Value = async {
             self.get_order(&token, order_id, merchant_id)
                 .await?
-                .checked("look an order up")
-                .await?
-                .json()
+                .answer("look an order up")
                 .await
-                .context("unexpected answer to a PayPal order lookup")
         }
         .await
         .map_err(unknown)?;
@@ -568,14 +544,8 @@ impl PayPal {
             .post(format!("{}/v1/oauth2/token", self.url))
             .basic_auth(&self.client_id, Some(&self.client_secret))
             .form(&[("grant_type", "client_credentials")])
-            .send()
-            .await
-            .context("failed to get a PayPal access token")?
-            .checked("issue an access token")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to the PayPal access token request")?;
+            .fetch("issue an access token")
+            .await?;
         let access_token: Arc<str> = body.access_token.into();
         *token = Some(Token {
             access_token: access_token.clone(),

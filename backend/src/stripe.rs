@@ -2,6 +2,7 @@ use anyhow::{Context, Result, bail};
 use log::{info, warn};
 use reqwest::{Client, RequestBuilder};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::payments::{CaptureError, Order, PaymentStatus, RefundError};
@@ -23,6 +24,22 @@ pub struct Stripe {
 
 trait Checked: Sized {
     async fn checked(self, what: &str) -> Result<Self>;
+
+    async fn answer<T: DeserializeOwned>(self, what: &str) -> Result<T>;
+}
+
+trait Fetch {
+    async fn fetch<T: DeserializeOwned>(self, what: &str) -> Result<T>;
+}
+
+impl Fetch for RequestBuilder {
+    async fn fetch<T: DeserializeOwned>(self, what: &str) -> Result<T> {
+        self.send()
+            .await
+            .with_context(|| format!("failed to ask Stripe to {what}"))?
+            .answer(what)
+            .await
+    }
 }
 
 impl Checked for reqwest::Response {
@@ -33,6 +50,14 @@ impl Checked for reqwest::Response {
         }
         let body = self.text().await.unwrap_or_default();
         bail!("Stripe refused to {what} ({status}): {body}")
+    }
+
+    async fn answer<T: DeserializeOwned>(self, what: &str) -> Result<T> {
+        self.checked(what)
+            .await?
+            .json()
+            .await
+            .with_context(|| format!("unexpected answer when Stripe was asked to {what}"))
     }
 }
 
@@ -98,14 +123,8 @@ impl Stripe {
                 }}},
                 "metadata": {user.0: user.1},
             }))
-            .send()
-            .await
-            .context("failed to create a Stripe account")?
-            .checked("create an account")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a Stripe account")?;
+            .fetch("create an account")
+            .await?;
         check_id(&body.id, "acct_")?;
         Ok(body.id)
     }
@@ -129,14 +148,8 @@ impl Stripe {
                     },
                 },
             }))
-            .send()
-            .await
-            .context("failed to create a Stripe account link")?
-            .checked("create an account link")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a Stripe account link")?;
+            .fetch("create an account link")
+            .await?;
         Ok(body.url)
     }
 
@@ -147,14 +160,8 @@ impl Stripe {
                 .client
                 .get(format!("{}/v2/core/accounts/{account}", self.url)))
             .query(&[("include", "configuration.merchant")])
-            .send()
-            .await
-            .context("failed to look a Stripe account up")?
-            .checked("look an account up")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a Stripe account lookup")?;
+            .fetch("look an account up")
+            .await?;
         Ok(
             body["configuration"]["merchant"]["capabilities"]["card_payments"]["status"]
                 == "active",
@@ -186,14 +193,8 @@ impl Stripe {
                 ("metadata[streamer]", order.streamer.clone()),
                 ("metadata[kind]", order.item.kind().to_string()),
             ])
-            .send()
-            .await
-            .context("failed to create a Stripe payment")?
-            .checked("create a payment")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a Stripe payment")?;
+            .fetch("create a payment")
+            .await?;
         check_id(&body.id, "pi_")?;
         Ok((body.id, body.client_secret))
     }
@@ -269,12 +270,7 @@ impl Stripe {
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(PaymentStatus::Gone);
         }
-        let body: Value = response
-            .checked("look a payment up")
-            .await?
-            .json()
-            .await
-            .context("unexpected answer to a Stripe payment lookup")?;
+        let body: Value = response.answer("look a payment up").await?;
         Ok(match body["status"].as_str() {
             Some("succeeded") => {
                 if body["amount_received"] != order.price

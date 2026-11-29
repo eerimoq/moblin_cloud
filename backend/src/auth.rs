@@ -5,10 +5,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use reqwest::{Client, Url};
+use reqwest::{Client, RequestBuilder, Response, Url};
 use ring::digest::{SHA256, digest};
 use ring::hmac;
 use ring::rand::{SecureRandom, SystemRandom};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::accounts::{Assistant, Identity, Platform};
@@ -535,14 +536,8 @@ impl Auth {
             .client
             .post(url)
             .form(form)
-            .send()
-            .await
-            .context("failed to exchange the code")?
-            .error_for_status()
-            .context("the code was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the code exchange")?;
+            .fetch("the access token")
+            .await?;
         Ok(token.access_token)
     }
 
@@ -576,14 +571,8 @@ impl Auth {
             .get(&app.users_url)
             .bearer_auth(&token)
             .header("Client-Id", &app.client_id)
-            .send()
-            .await
-            .context("failed to get the user")?
-            .error_for_status()
-            .context("the user was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the user request")?;
+            .fetch("the user")
+            .await?;
         let user = users.data.into_iter().next().context("no user")?;
         if user.id.is_empty() || user.login.is_empty() {
             bail!("no user id or login");
@@ -645,14 +634,8 @@ impl Auth {
             .client
             .get(&app.users_url)
             .bearer_auth(&token)
-            .send()
-            .await
-            .context("failed to get the user")?
-            .error_for_status()
-            .context("the user was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the user request")?;
+            .fetch("the user")
+            .await?;
         let user = users.data.into_iter().next().context("no user")?;
         if user.user_id.is_empty() {
             bail!("no user id");
@@ -661,14 +644,8 @@ impl Auth {
             .client
             .get(&app.channels_url)
             .bearer_auth(&token)
-            .send()
-            .await
-            .context("failed to get the channel")?
-            .error_for_status()
-            .context("the channel was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the channel request")?;
+            .fetch("the channel")
+            .await?;
         let channel = channels
             .data
             .into_iter()
@@ -724,12 +701,7 @@ impl Auth {
         struct Subscription {
             tier: String,
         }
-        let subscriptions: Subscriptions = response
-            .error_for_status()
-            .context("the subscription was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the subscription request")?;
+        let subscriptions: Subscriptions = response.answer("the subscription").await?;
         Ok(subscriptions
             .data
             .first()
@@ -764,14 +736,8 @@ impl Auth {
                 "{}/{streamer}/users/{viewer}",
                 app.channel_users_url
             ))
-            .send()
-            .await
-            .context("failed to get the channel user")?
-            .error_for_status()
-            .context("the channel user was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the channel user request")?;
+            .fetch("the channel user")
+            .await?;
         Ok(user
             .badges
             .iter()
@@ -799,14 +765,8 @@ impl Auth {
             .query(&[("id", slug)])
             .bearer_auth(&token)
             .header("Client-Id", &app.client_id)
-            .send()
-            .await
-            .context("failed to get the clip")?
-            .error_for_status()
-            .context("the clip was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the clip request")?;
+            .fetch("the clip")
+            .await?;
         Ok(clips.data.into_iter().next().map(|clip| Clip {
             title: clips::title(clip.title),
             seconds: clip.duration.ceil() as u32,
@@ -852,14 +812,8 @@ impl Auth {
             .get(&app.channels_url)
             .query(&[("slug", username)])
             .bearer_auth(&token)
-            .send()
-            .await
-            .context("failed to get the channel")?
-            .error_for_status()
-            .context("the channel was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the channel request")?;
+            .fetch("the channel")
+            .await?;
         Ok(channels
             .data
             .into_iter()
@@ -894,14 +848,8 @@ impl Auth {
             .query(&[("login", username)])
             .bearer_auth(&token)
             .header("Client-Id", &app.client_id)
-            .send()
-            .await
-            .context("failed to get the user")?
-            .error_for_status()
-            .context("the user was refused")?
-            .json()
-            .await
-            .context("unexpected answer to the user request")?;
+            .fetch("the user")
+            .await?;
         Ok(users
             .data
             .into_iter()
@@ -1024,6 +972,34 @@ fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs())
         .unwrap_or_default()
+}
+
+trait Fetch {
+    async fn fetch<T: DeserializeOwned>(self, what: &str) -> Result<T>;
+}
+
+impl Fetch for RequestBuilder {
+    async fn fetch<T: DeserializeOwned>(self, what: &str) -> Result<T> {
+        self.send()
+            .await
+            .with_context(|| format!("failed to get {what}"))?
+            .answer(what)
+            .await
+    }
+}
+
+trait Answer {
+    async fn answer<T: DeserializeOwned>(self, what: &str) -> Result<T>;
+}
+
+impl Answer for Response {
+    async fn answer<T: DeserializeOwned>(self, what: &str) -> Result<T> {
+        self.error_for_status()
+            .with_context(|| format!("{what} was refused"))?
+            .json()
+            .await
+            .with_context(|| format!("unexpected answer to the request for {what}"))
+    }
 }
 
 #[cfg(test)]
