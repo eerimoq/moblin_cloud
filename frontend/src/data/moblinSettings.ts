@@ -698,6 +698,7 @@ export type EditorOptions = {
   webRemote: { enabled: boolean; port: number; deviceName: string; addresses: string[] };
   workoutDevices: { id: string; name: string }[];
   streamDeckLayouts: { id: string; name: string }[];
+  djiDevices?: { id: string; name: string }[];
   appleVoices: {
     language: string;
     voices: { name: string; identifier: string; language: string }[];

@@ -167,6 +167,7 @@ export type DeviceState = {
   gimbalTracking?: boolean;
   filters?: unknown[];
   macros?: { id: string; name: string; running: boolean }[];
+  gimbalPresets?: Named[];
 };
 
 export type Sample = {
@@ -248,7 +249,9 @@ export type EditorControl =
   | { updateStream: { stream: object } }
   | { deleteStream: { id: string } }
   | { getChat: object }
-  | { updateChat: { chat: object } };
+  | { updateChat: { chat: object } }
+  | { getMacros: object }
+  | { updateMacros: { macros: object[] } };
 
 export type MoblinFilter =
   | "pixellate"

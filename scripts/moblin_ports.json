@@ -79,7 +79,9 @@
       "moblin": [
         "Moblin/RemoteControl/RemoteControl.swift",
         "Moblin/Various/Model/ModelRemoteControlScenes.swift",
-        "Moblin/Various/Model/ModelMoblinCloud.swift"
+        "Moblin/Various/Model/ModelMoblinCloud.swift",
+        "Moblin/Various/Model/ModelRemoteControlMacros.swift",
+        "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
       "commit": "c960f2964"
     },
@@ -768,6 +770,43 @@
       ],
       "commit": "67bfaf80c",
       "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinMacros.ts",
+        "frontend/src/data/moblinMacros.test.ts"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsMacros.swift",
+        "Moblin/View/Settings/Macros/MacrosSettingsView.swift",
+        "MoblinTests/Moblin/View/Settings/Macros/MacrosSettingsViewSuite.swift"
+      ],
+      "commit": "3295bd196",
+      "branch": "remote-control-macros"
+    },
+    {
+      "files": [
+        "frontend/src/components/macrosSettings/store.ts",
+        "frontend/src/components/macrosSettings/store.test.ts",
+        "frontend/src/components/macrosSettings/MacrosSettings.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Macros/MacrosSettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlMacros.swift",
+        "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
+      ],
+      "commit": "3295bd196",
+      "branch": "remote-control-macros"
+    },
+    {
+      "files": [
+        "frontend/src/components/macrosSettings/Action.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Macros/MacrosSettingsView.swift"
+      ],
+      "commit": "3295bd196",
+      "branch": "remote-control-macros"
     }
   ]
 }

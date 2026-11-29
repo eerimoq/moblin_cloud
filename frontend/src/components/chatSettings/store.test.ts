@@ -67,7 +67,7 @@ describe("chat store", () => {
   test("the chat is fetched with Moblin's defaults filled in and never sent back unchanged", async () => {
     const { moblin, chat } = setUp();
     await chat.load();
-    expect([chat.state.chat?.fontSize, chat.state.chat?.height]).toEqual([19, 0.7]);
+    expect([chat.state.value?.fontSize, chat.state.value?.height]).toEqual([19, 0.7]);
     expect(chat.state.options?.showAllSettings).toBe(true);
     await chat.flush();
     expect(kinds(moblin)).toEqual(["getChat", "getEditorOptions"]);
@@ -114,7 +114,7 @@ describe("chat store", () => {
       draft.fontSize = 31;
     });
     await chat.flush();
-    expect(chat.state.chat?.fontSize).toBe(19);
+    expect(chat.state.value?.fontSize).toBe(19);
     expect(chat.state.error).toBe(
       "Moblin refused the change. Reload the chat settings and try again.",
     );
@@ -142,7 +142,7 @@ describe("chat store", () => {
     const { moblin, chat } = setUp();
     moblin.unreachable = true;
     await chat.load();
-    expect([chat.state.chat, chat.state.error, chat.state.loading]).toEqual([
+    expect([chat.state.value, chat.state.error, chat.state.loading]).toEqual([
       null,
       "Moblin did not answer. Try again.",
       false,
@@ -157,7 +157,7 @@ describe("chat store", () => {
       );
     });
     await chat.load();
-    expect([chat.state.chat, chat.state.error]).toEqual([
+    expect([chat.state.value, chat.state.error]).toEqual([
       null,
       "This Moblin can't be configured remotely.",
     ]);
@@ -171,7 +171,7 @@ describe("chat store", () => {
     });
     await chat.flush();
     await vi.runAllTimersAsync();
-    expect(chat.state.chat?.fontSize).toBe(19);
+    expect(chat.state.value?.fontSize).toBe(19);
     expect(kinds(moblin)).toEqual(["getChat", "getEditorOptions"]);
   });
 
@@ -185,7 +185,7 @@ describe("chat store", () => {
     });
     await loading;
     await chat.flush();
-    expect(chat.state.chat?.fontSize).toBe(24);
+    expect(chat.state.value?.fontSize).toBe(24);
     expect(moblin.chat.fontSize).toBe(24);
   });
 });

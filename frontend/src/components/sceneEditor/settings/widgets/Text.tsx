@@ -505,6 +505,7 @@ export function TextFormatPage(props: {
   options: EditorOptions | null;
   stack: Stack;
   widget: boolean;
+  suggestions?: boolean;
   value: string;
   onCommit: (text: string) => void;
 }) {
@@ -527,13 +528,15 @@ export function TextFormatPage(props: {
         />
       </Section>
       <TextFormatWarnings options={props.options} value={value()} />
-      <SuggestionsRow
-        stack={props.stack}
-        value={value()}
-        isPhone={props.options?.isPhone ?? true}
-        widget={props.widget}
-        onPick={commit}
-      />
+      <Show when={props.suggestions ?? true}>
+        <SuggestionsRow
+          stack={props.stack}
+          value={value()}
+          isPhone={props.options?.isPhone ?? true}
+          widget={props.widget}
+          onPick={commit}
+        />
+      </Show>
       <Section header={t("Variables")}>
         <For each={variablePages(props.options, props.widget)}>
           {(page) => (

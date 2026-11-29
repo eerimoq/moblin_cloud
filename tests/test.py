@@ -9,6 +9,7 @@ from .suites import events
 from .suites import images
 from .suites import kick
 from .suites import lifecycle
+from .suites import macros_settings
 from .suites import media
 from .suites import monitor
 from .suites import options
@@ -36,6 +37,7 @@ def create_suites(context):
         scene_editor.tests(context),
         stream_settings.tests(context),
         chat_settings.tests(context),
+        macros_settings.tests(context),
         paypal.tests(context),
         stripe.tests(context),
         payments.tests(context),

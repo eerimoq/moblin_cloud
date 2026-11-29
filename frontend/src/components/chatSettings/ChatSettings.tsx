@@ -228,7 +228,7 @@ function ChatRoot(props: ChatFormProps) {
 function ChatPage(props: { store: Chat; remote: Remote; stack: Stack }) {
   onSettled(() => void props.store.load());
   const form = (): ChatFormProps | undefined => {
-    const chat = props.store.state.chat;
+    const chat = props.store.state.value;
     if (!chat) {
       return undefined;
     }
@@ -237,7 +237,7 @@ function ChatPage(props: { store: Chat; remote: Remote; stack: Stack }) {
       remote: props.remote,
       stack: props.stack,
       get chat() {
-        return props.store.state.chat ?? chat;
+        return props.store.state.value ?? chat;
       },
       get options() {
         return props.store.state.options;

@@ -27,7 +27,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - `remote_control::Control` is Moblin's own requests; ids are parsed as UUIDs like Moblin decodes them.
 - A control that changes the settings is followed by a `getSettings` while someone watches.
 - The scene editor's scenes, widgets, media items and players are passed through as `serde_json::Value`, only checked for a UUID `id` in `Control::valid`, so the backend does not follow Moblin's settings types. A new `get*` request needs its key in `Control::answers`.
-- A Moblin `error` to a scene editor, stream or chat settings request means an unknown or taken id or a change Moblin's own views would not allow, so it is answered 409 `refused`.
+- A Moblin `error` to a scene editor, stream, chat or macros settings request means an unknown or taken id or a change Moblin's own views would not allow, so it is answered 409 `refused`.
 - The log line names the request, never its body.
 - No large files go through the backend or the remote control.
 

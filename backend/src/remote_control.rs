@@ -341,6 +341,10 @@ pub enum Control {
         #[serde(default)]
         secrets: bool,
     },
+    GetMacros {},
+    UpdateMacros {
+        macros: Value,
+    },
     CreateWidget {
         widget: Value,
         #[serde(rename = "sceneIds")]
@@ -479,6 +483,8 @@ impl Control {
             Self::DeleteStream { .. } => "deleteStream",
             Self::GetChat { .. } => "getChat",
             Self::UpdateChat { .. } => "updateChat",
+            Self::GetMacros {} => "getMacros",
+            Self::UpdateMacros { .. } => "updateMacros",
             Self::CreateWidget { .. } => "createWidget",
             Self::UpdateWidget { .. } => "updateWidget",
             Self::DeleteWidget { .. } => "deleteWidget",
@@ -507,9 +513,10 @@ impl Control {
             | Self::UpdateStream { stream: object, .. }
             | Self::CreateWidget { widget: object, .. }
             | Self::UpdateWidget { widget: object, .. } => has_uuid_id(object),
-            Self::SetScoreboardPlayers { players } => players
+            Self::SetScoreboardPlayers { players: items }
+            | Self::UpdateMacros { macros: items } => items
                 .as_array()
-                .is_some_and(|players| players.iter().all(has_uuid_id)),
+                .is_some_and(|items| items.iter().all(has_uuid_id)),
             _ => true,
         }
     }
@@ -520,6 +527,7 @@ impl Control {
             Self::GetWidgets { .. } => Some("widgets"),
             Self::GetStream { .. } => Some("stream"),
             Self::GetChat { .. } => Some("chat"),
+            Self::GetMacros {} => Some("macros"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
             Self::GetEditorOptions {} => Some("options"),
@@ -545,6 +553,8 @@ impl Control {
                 | Self::DeleteStream { .. }
                 | Self::GetChat { .. }
                 | Self::UpdateChat { .. }
+                | Self::GetMacros {}
+                | Self::UpdateMacros { .. }
                 | Self::CreateWidget { .. }
                 | Self::UpdateWidget { .. }
                 | Self::DeleteWidget { .. }
@@ -574,6 +584,7 @@ impl Control {
                 | Self::GetWidgets { .. }
                 | Self::GetStream { .. }
                 | Self::GetChat { .. }
+                | Self::GetMacros {}
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
                 | Self::GetEditorOptions {}
@@ -587,6 +598,7 @@ impl Control {
             | Self::UpdateStream { .. }
             | Self::DeleteStream { .. } => "streams",
             Self::GetChat { .. } | Self::UpdateChat { .. } => "chat settings",
+            Self::GetMacros {} | Self::UpdateMacros { .. } => "macros",
             _ => "scenes",
         }
     }

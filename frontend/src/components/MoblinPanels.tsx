@@ -23,6 +23,7 @@ import {
 import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
 import StreamsSettings from "./streamSettings/StreamsSettings";
 import ChatSettings from "./chatSettings/ChatSettings";
+import MacrosSettings from "./macrosSettings/MacrosSettings";
 import type { Editor } from "./sceneEditor/store";
 import type { Control, Named } from "../data/account";
 import { formatBits } from "../data/moblin";
@@ -369,56 +370,54 @@ function Settings(props: { remote: Remote }) {
     { lazy: true },
   );
   return (
-    <Show
-      when={page() !== "streams" && page() !== "chat"}
-      fallback={
-        <Show
-          when={page() === "chat"}
-          fallback={<StreamsSettings remote={props.remote} onBack={() => setPage("root")} />}
+    <Switch>
+      <Match when={page() === "streams"}>
+        <StreamsSettings remote={props.remote} onBack={() => setPage("root")} />
+      </Match>
+      <Match when={page() === "chat"}>
+        <ChatSettings remote={props.remote} onBack={() => setPage("root")} />
+      </Match>
+      <Match when={page() === "macros"}>
+        <MacrosSettings remote={props.remote} onBack={() => setPage("root")} />
+      </Match>
+      <Match when={true}>
+        <PanelView
+          title={titles()[page()]}
+          back={
+            page() === "root"
+              ? undefined
+              : { label: titles()[parent()], onBack: () => setPage(parent()) }
+          }
         >
-          <ChatSettings remote={props.remote} onBack={() => setPage("root")} />
-        </Show>
-      }
-    >
-      <PanelView
-        title={titles()[page()]}
-        back={
-          page() === "root"
-            ? undefined
-            : { label: titles()[parent()], onBack: () => setPage(parent()) }
-        }
-      >
-        <Switch>
-          <Match when={page() === "root"}>
-            <Group footer={t("Only the settings Moblin shares over remote control are here.")}>
-              <NavRow icon="broadcast" label={t("Streams")} onClick={() => setPage("streams")} />
-              <NavRow icon="chat" label={t("Chat")} onClick={() => setPage("chat")} />
-              <NavRow icon="list" label={t("Macros")} onClick={() => setPage("macros")} />
-              <NavRow
-                icon="cloud"
-                label={t("Moblin Cloud")}
-                onClick={() => setPage("moblinCloud")}
-              />
-            </Group>
-          </Match>
-          <Match when={page() === "macros"}>
-            <Macros remote={props.remote} />
-          </Match>
-          <Match when={page() === "moblinCloud"}>
-            <MoblinCloud remote={props.remote} widgets={widgets()} onOpen={setPage} />
-          </Match>
-          <Match when={page() === "alerts"}>
-            <CloudWidgetChoices remote={props.remote} kind="alerts" widgets={widgets()} />
-          </Match>
-          <Match when={page() === "wheelOfLuck"}>
-            <CloudWidgetChoices remote={props.remote} kind="wheelOfLuck" widgets={widgets()} />
-          </Match>
-          <Match when={page() === "media"}>
-            <CloudWidgetChoices remote={props.remote} kind="media" widgets={widgets()} />
-          </Match>
-        </Switch>
-      </PanelView>
-    </Show>
+          <Switch>
+            <Match when={page() === "root"}>
+              <Group footer={t("Only the settings Moblin shares over remote control are here.")}>
+                <NavRow icon="broadcast" label={t("Streams")} onClick={() => setPage("streams")} />
+                <NavRow icon="chat" label={t("Chat")} onClick={() => setPage("chat")} />
+                <NavRow icon="list" label={t("Macros")} onClick={() => setPage("macros")} />
+                <NavRow
+                  icon="cloud"
+                  label={t("Moblin Cloud")}
+                  onClick={() => setPage("moblinCloud")}
+                />
+              </Group>
+            </Match>
+            <Match when={page() === "moblinCloud"}>
+              <MoblinCloud remote={props.remote} widgets={widgets()} onOpen={setPage} />
+            </Match>
+            <Match when={page() === "alerts"}>
+              <CloudWidgetChoices remote={props.remote} kind="alerts" widgets={widgets()} />
+            </Match>
+            <Match when={page() === "wheelOfLuck"}>
+              <CloudWidgetChoices remote={props.remote} kind="wheelOfLuck" widgets={widgets()} />
+            </Match>
+            <Match when={page() === "media"}>
+              <CloudWidgetChoices remote={props.remote} kind="media" widgets={widgets()} />
+            </Match>
+          </Switch>
+        </PanelView>
+      </Match>
+    </Switch>
   );
 }
 

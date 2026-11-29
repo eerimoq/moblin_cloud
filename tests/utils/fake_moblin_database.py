@@ -139,10 +139,18 @@ def database(ids: dict[str, str], icon: str) -> dict:
         "iconImage": icon,
         "macros": {
             "macros": [
-                {"id": ids["M1"], "name": "Intro"},
-                {"id": ids["M2"], "name": "Scene loop"},
+                {
+                    "id": ids["M1"],
+                    "name": "Intro",
+                    "actions": [{"id": ids["MA1"], "function": "Scene", "sceneId": ids["C1"]}],
+                    "repeatMode": "off",
+                    "repeatCount": 5,
+                },
+                {"id": ids["M2"], "name": "Scene loop", "actions": [], "repeatMode": "forever"},
             ]
         },
+        "gimbal": {"presets": [{"id": ids["GP1"], "name": "Wide"}]},
+        "djiDevices": {"devices": [{"id": ids["D1"], "name": "Osmo Action"}]},
         "autoSceneSwitchers": {"switcherId": None, "switchers": [{"id": ids["A1"], "name": "Evening"}]},
     }
 
@@ -172,6 +180,9 @@ def editor_options(ids: dict[str, str], settings: dict) -> dict:
         },
         "workoutDevices": [{"id": ids["H1"], "name": "Heart rate strap"}],
         "streamDeckLayouts": [],
+        "djiDevices": [
+            {"id": device["id"], "name": device["name"]} for device in settings["djiDevices"]["devices"]
+        ],
         "appleVoices": [
             {
                 "language": "en",

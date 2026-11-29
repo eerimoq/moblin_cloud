@@ -66,6 +66,24 @@ CHAT_PHONE_ONLY = [
     "showFirstTimeChatterMessage",
     "showNewFollowerMessage",
 ]
+MACRO_FILTERS = {
+    "Movie",
+    "4:3",
+    "CRT",
+    "Gray scale",
+    "Sepia",
+    "Triple",
+    "Twin",
+    "Pixellate",
+    "Whirlpool",
+    "Pinch",
+    "Blur faces",
+    "Privacy",
+    "Moblin in mouth",
+    "Beauty filter",
+    "Camera man",
+    "Poll",
+}
 WIDGET_SECRETS = [
     ["alerts", "ai", "baseUrl"],
     ["alerts", "ai", "apiKey"],
@@ -177,6 +195,9 @@ class FakeMoblin:
                 "CP1",
                 "M1",
                 "M2",
+                "MA1",
+                "GP1",
+                "D1",
                 "W1",
                 "W2",
                 "W3",
@@ -222,6 +243,9 @@ class FakeMoblin:
             "macros": [
                 {"id": macro["id"], "name": macro["name"], "running": False}
                 for macro in self.database["macros"]["macros"]
+            ],
+            "gimbalPresets": [
+                {"id": preset["id"], "name": preset["name"]} for preset in self.database["gimbal"]["presets"]
             ],
         }
         self.priorities_enabled = False
@@ -484,6 +508,8 @@ class FakeMoblin:
             "updateChat": lambda: self.update_chat(
                 self.kept(CHAT_SECRETS, body["chat"], self.database["chat"], body)
             ),
+            "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
+            "updateMacros": lambda: self.update_macros(body["macros"]),
         }
         handler = handlers.get(kind)
         return handler() if handler is not None else None
@@ -638,6 +664,82 @@ class FakeMoblin:
             **{key: value for key, value in chat.items() if key not in CHAT_PHONE_ONLY},
             **{key: old[key] for key in CHAT_PHONE_ONLY if key in old},
         }
+        return OK, None
+
+    def valid_macro_action(self, old: dict, new: dict, macro_ids: set[str]) -> bool:
+        def changed(key: str, default: Any) -> bool:
+            return new.get(key, default) != old.get(key, default)
+
+        def known(key: str, ids: list[str]) -> bool:
+            value = new.get(key)
+            return not changed(key, None) or value is None or value.upper() in ids
+
+        def known_all(key: str, ids: list[str]) -> bool:
+            return all(value.upper() in ids for value in set(new.get(key, [])) - set(old.get(key, [])))
+
+        settings = self.database
+        scene_ids = [scene["id"].upper() for scene in settings["scenes"]]
+        sounds = (
+            settings["alertsMediaGallery"]["bundledSounds"] + settings["alertsMediaGallery"]["customSounds"]
+        )
+        zoom = new.get("zoomX", 1)
+        return (
+            (not changed("zoomX", 1) or zoom >= 0.5)
+            and (not changed("delay", 3) or 1 <= new.get("delay", 3) <= 60)
+            and (not changed("ifRunCount", 1) or 1 <= new.get("ifRunCount", 1) <= 10)
+            and known("sceneId", scene_ids)
+            and known("eventSceneId", scene_ids)
+            and known_all("sceneIds", scene_ids)
+            and known(
+                "autoSceneSwitcherId", [item["id"] for item in settings["autoSceneSwitchers"]["switchers"]]
+            )
+            and known("gimbalPresetId", [item["id"] for item in settings["gimbal"]["presets"]])
+            and known("soundId", [item["id"] for item in sounds])
+            and known("macroId", list(macro_ids))
+            and known_all("djiDevices", [item["id"] for item in settings["djiDevices"]["devices"]])
+            and set(new.get("filters", [])) - set(old.get("filters", [])) <= MACRO_FILTERS
+        )
+
+    def valid_macros(self, macros: list[dict]) -> bool:
+        old_macros = self.database["macros"]["macros"]
+        macro_ids = {macro["id"].upper() for macro in macros}
+        if len(macro_ids) != len(macros):
+            return False
+        for macro in macros:
+            old = find(old_macros, macro["id"]) or {"name": None, "actions": []}
+            name = macro.get("name", "")
+            if name != old["name"] and (
+                not name or any(other["id"] != macro["id"] and other.get("name") == name for other in macros)
+            ):
+                return False
+            count = macro.get("repeatCount", 5)
+            if count != old.get("repeatCount", 5) and not 1 <= count <= 1_000_000:
+                return False
+            actions = macro.get("actions", [])
+            if len({action["id"].upper() for action in actions}) != len(actions):
+                return False
+            if not all(
+                self.valid_macro_action(find(old.get("actions", []), action["id"]) or {}, action, macro_ids)
+                for action in actions
+            ):
+                return False
+        return True
+
+    def update_macros(self, macros: list[dict]) -> tuple[dict, dict | None]:
+        if not self.valid_macros(macros):
+            return ERROR, None
+        self.database["macros"]["macros"] = macros
+        running = {macro["id"]: macro["running"] for macro in self.state["macros"]}
+        self.change_state(
+            macros=[
+                {
+                    "id": macro["id"].upper(),
+                    "name": macro["name"],
+                    "running": running.get(macro["id"].upper(), False),
+                }
+                for macro in macros
+            ]
+        )
         return OK, None
 
     def delete_stream(self, stream_id: str) -> tuple[dict, dict | None]:

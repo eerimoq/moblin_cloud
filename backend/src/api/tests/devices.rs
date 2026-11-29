@@ -475,6 +475,40 @@ async fn scene_editor_requests_answer_moblins_data() {
         response.json::<Value>().await.unwrap(),
         json!({"chat": chat})
     );
+    let macros = json!([{"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Intro"}]);
+    let call = tokio::spawn(control(json!({"updateMacros": {"macros": macros}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(
+        request["request"]["data"],
+        json!({"updateMacros": {"macros": macros}})
+    );
+    socket
+        .send(Message::text(
+            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
+                .to_string(),
+        ))
+        .await
+        .unwrap();
+    let response = call.await.unwrap().unwrap();
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        response.text().await.unwrap(),
+        "Moblin refused the change. Reload the macros and try again."
+    );
+    let call = tokio::spawn(control(json!({"getMacros": {}})));
+    let request = receive(&mut socket).await;
+    answer(
+        &mut socket,
+        &request,
+        json!({"getMacros": {"macros": macros}}),
+    )
+    .await;
+    let response = call.await.unwrap().unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"macros": macros})
+    );
     let call = tokio::spawn(control(
         json!({"getStream": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}),
     ));
@@ -553,6 +587,14 @@ async fn scene_editor_requests_answer_moblins_data() {
     let call = tokio::spawn(as_viewer(json!({"getChat": {}})));
     let request = receive(&mut socket).await;
     answer(&mut socket, &request, json!({"getChat": {"chat": {}}})).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
+    let response = as_viewer(json!({"updateMacros": {"macros": []}}))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let call = tokio::spawn(as_viewer(json!({"getMacros": {}})));
+    let request = receive(&mut socket).await;
+    answer(&mut socket, &request, json!({"getMacros": {"macros": []}})).await;
     assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
 }
 

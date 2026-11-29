@@ -156,6 +156,16 @@ fn messages_to_streamer_match_moblin() {
         r#"{"request":{"id":20,"data":{"updateChat":{"chat":{"enabled":false},"secrets":true}}}}"#
     );
     assert_eq!(
+        editor(Control::GetMacros {}),
+        r#"{"request":{"id":20,"data":{"getMacros":{}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateMacros {
+            macros: serde_json::json!([{"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Intro"}]),
+        }),
+        r#"{"request":{"id":20,"data":{"updateMacros":{"macros":[{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}]}}}}"#
+    );
+    assert_eq!(
         editor(Control::CreateStream {
             stream: serde_json::json!({"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Kick"}),
             secrets: true
@@ -660,6 +670,11 @@ fn editor_controls_are_checked() {
     assert!(!valid(
         r#"{"setScoreboardPlayers":{"players":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}"#
     ));
+    assert!(valid(
+        r#"{"updateMacros":{"macros":[{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}]}}"#
+    ));
+    assert!(!valid(r#"{"updateMacros":{"macros":[{"name":"No id"}]}}"#));
+    assert!(!valid(r#"{"updateMacros":{"macros":{}}}"#));
 }
 
 #[test]
