@@ -5,19 +5,18 @@ use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::sse::{Event, Sse};
 use futures_util::stream::{iter, unfold};
 use futures_util::{Stream, StreamExt};
 use log::info;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
-use tokio::sync::watch;
-use tokio::time::{Instant, sleep_until};
 
 use crate::accounts::{Access, Permission};
-use crate::remote_control::{Control, PreviewWatch, RequestError, Snapshot, Watch};
+use crate::remote_control::{Control, RequestError, Snapshot};
 
+use super::events::while_permitted;
 use super::*;
 
 #[derive(Serialize)]
@@ -78,15 +77,6 @@ fn request_failure(error: RequestError) -> Failure {
     }
 }
 
-struct Streaming {
-    api: Arc<Api>,
-    headers: HeaderMap,
-    page_id: String,
-    watch: Watch,
-    check_at: Instant,
-    stopping: watch::Receiver<bool>,
-}
-
 pub(super) async fn handle_device_events(
     State(api): State<Arc<Api>>,
     Path((page_id, device)): Path<(String, String)>,
@@ -104,39 +94,21 @@ pub(super) async fn handle_device_events(
             snapshot: watch.snapshot.clone(),
         })
         .ok();
-    let stopping = api.stopping.subscribe();
-    let check_at = Instant::now() + api.timing.access_recheck;
-    let streaming = Streaming {
+    let stream = unfold(watch, |mut watch| async move {
+        let update = watch.events.recv().await.ok()?;
+        let event = Event::default()
+            .event(update.name())
+            .json_data(&*update)
+            .ok()?;
+        Some((event, watch))
+    });
+    Ok(while_permitted(
         api,
         headers,
         page_id,
-        watch,
-        check_at,
-        stopping,
-    };
-    let stream = unfold(streaming, |mut streaming| async move {
-        let mut stopping = streaming.stopping.clone();
-        loop {
-            tokio::select! {
-                received = streaming.watch.events.recv() => {
-                    let update = match received {
-                        Ok(update) => update,
-                        Err(RecvError::Closed | RecvError::Lagged(_)) => return None,
-                    };
-                    let event = Event::default().event(update.name()).json_data(&*update).ok()?;
-                    return Some((Ok(event), streaming));
-                }
-                _ = stopping.wait_for(|stopping| *stopping) => return None,
-                _ = sleep_until(streaming.check_at) => {
-                    if watcher(&streaming.api, &streaming.headers, &streaming.page_id).is_err() {
-                        return None;
-                    }
-                    streaming.check_at = Instant::now() + streaming.api.timing.access_recheck;
-                }
-            }
-        }
-    });
-    Ok(Sse::new(iter(first.map(Ok)).chain(stream)).keep_alive(KeepAlive::default()))
+        watcher,
+        iter(first).chain(stream),
+    ))
 }
 
 #[derive(Serialize)]
@@ -151,15 +123,6 @@ fn frame_event(image: &str) -> Option<Event> {
         .ok()
 }
 
-struct Previewing {
-    api: Arc<Api>,
-    headers: HeaderMap,
-    page_id: String,
-    watch: PreviewWatch,
-    check_at: Instant,
-    stopping: watch::Receiver<bool>,
-}
-
 pub(super) async fn handle_device_preview(
     State(api): State<Arc<Api>>,
     Path((page_id, device)): Path<(String, String)>,
@@ -169,38 +132,22 @@ pub(super) async fn handle_device_preview(
     known_device(&api, &page_id, &device)?;
     let watch = api.remote_control.watch_preview((&page_id, &device));
     let first = watch.frame.as_deref().and_then(frame_event);
-    let stopping = api.stopping.subscribe();
-    let check_at = Instant::now() + api.timing.access_recheck;
-    let previewing = Previewing {
-        api,
-        headers,
-        page_id,
-        watch,
-        check_at,
-        stopping,
-    };
-    let stream = unfold(previewing, |mut previewing| async move {
-        let mut stopping = previewing.stopping.clone();
+    let stream = unfold(watch, |mut watch| async move {
         loop {
-            tokio::select! {
-                received = previewing.watch.frames.recv() => {
-                    match received {
-                        Ok(frame) => return Some((Ok(frame_event(&frame)?), previewing)),
-                        Err(RecvError::Lagged(_)) => {}
-                        Err(RecvError::Closed) => return None,
-                    }
-                }
-                _ = stopping.wait_for(|stopping| *stopping) => return None,
-                _ = sleep_until(previewing.check_at) => {
-                    if previewer(&previewing.api, &previewing.headers, &previewing.page_id).is_err() {
-                        return None;
-                    }
-                    previewing.check_at = Instant::now() + previewing.api.timing.access_recheck;
-                }
+            match watch.frames.recv().await {
+                Ok(frame) => return Some((frame_event(&frame)?, watch)),
+                Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => return None,
             }
         }
     });
-    Ok(Sse::new(iter(first.map(Ok)).chain(stream)).keep_alive(KeepAlive::default()))
+    Ok(while_permitted(
+        api,
+        headers,
+        page_id,
+        previewer,
+        iter(first).chain(stream),
+    ))
 }
 
 pub(super) async fn handle_rick_roll(
