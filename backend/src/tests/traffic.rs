@@ -1,5 +1,11 @@
 use super::*;
 
+fn unread(text: &str) -> String {
+    serde_json::from_str(text)
+        .map(|message| kind(&message))
+        .unwrap_or_else(|_| "invalid".to_string())
+}
+
 #[test]
 fn messages_are_counted_per_kind() {
     let traffic = Traffic::default();

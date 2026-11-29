@@ -73,13 +73,7 @@ fn name(value: &Value) -> Option<&str> {
         .filter(|name| name.len() <= 40 && name.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
-pub fn unread(text: &str) -> String {
-    serde_json::from_str(text)
-        .map(|message| kind(&message))
-        .unwrap_or_else(|_| "invalid".to_string())
-}
-
-fn kind(message: &Value) -> String {
+pub fn kind(message: &Value) -> String {
     let Some(top) = name(message) else {
         return "invalid".to_string();
     };

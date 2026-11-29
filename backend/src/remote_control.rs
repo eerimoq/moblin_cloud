@@ -32,30 +32,6 @@ enum Outcome {
     Error {},
 }
 
-impl Outcome {
-    fn name(&self) -> &'static str {
-        match self {
-            Self::Ok {} => "ok",
-            Self::WrongPassword {} => "wrongPassword",
-            Self::UnknownRequest {} => "unknownRequest",
-            Self::NotIdentified {} => "notIdentified",
-            Self::AlreadyIdentified {} => "alreadyIdentified",
-            Self::Error {} => "error",
-        }
-    }
-}
-
-impl MessageToStreamer {
-    fn kind(&self) -> String {
-        match self {
-            Self::Hello { .. } => "hello".to_string(),
-            Self::Identified { .. } => "identified".to_string(),
-            Self::Request { data, .. } => data.name().to_string(),
-            Self::Pong {} => "pong".to_string(),
-        }
-    }
-}
-
 #[derive(Debug, PartialEq, Serialize)]
 struct Authentication {
     challenge: String,
@@ -103,18 +79,6 @@ enum MessageToAssistant {
     Ping {},
 }
 
-impl MessageToAssistant {
-    fn kind(&self) -> String {
-        match self {
-            Self::Identify { .. } => "identify".to_string(),
-            Self::Response { result, .. } => format!("response:{}", result.name()),
-            Self::Event { data } => data.name().to_string(),
-            Self::Preview { .. } => "preview".to_string(),
-            Self::Ping {} => "ping".to_string(),
-        }
-    }
-}
-
 fn lenient_attestation<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Attestation>, D::Error> {
@@ -143,18 +107,6 @@ enum Event {
     State {
         data: Value,
     },
-}
-
-impl Event {
-    fn name(&self) -> &'static str {
-        match self {
-            Self::WheelOfLuck { .. } => "wheelOfLuck",
-            Self::Icon { .. } => "icon",
-            Self::MediaShare { .. } => "mediaShare",
-            Self::Status { .. } => "status",
-            Self::State { .. } => "state",
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -263,21 +215,6 @@ enum Request {
     StopPreview {},
     #[serde(untagged)]
     Control(Control),
-}
-
-impl Request {
-    fn name(&self) -> &'static str {
-        match self {
-            Self::Tip { .. } => "tip",
-            Self::GetSettings {} => "getSettings",
-            Self::GetStatus {} => "getStatus",
-            Self::StartStatus { .. } => "startStatus",
-            Self::StopStatus {} => "stopStatus",
-            Self::StartPreview {} => "startPreview",
-            Self::StopPreview {} => "stopPreview",
-            Self::Control(control) => control.name(),
-        }
-    }
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -1142,8 +1079,9 @@ async fn send(
     traffic: &Traffic,
     socket_traffic: &SocketTraffic,
 ) -> Result<()> {
-    let text = serde_json::to_string(message)?;
-    traffic.sent(&message.kind(), text.len());
+    let value = serde_json::to_value(message)?;
+    let text = value.to_string();
+    traffic.sent(&traffic::kind(&value), text.len());
     socket_traffic.sent(text.len());
     socket.send(Message::Text(text.into())).await?;
     Ok(())
@@ -1478,12 +1416,12 @@ impl Streamers {
 
     fn receive(&self, text: &str, socket_traffic: &SocketTraffic) -> Option<MessageToAssistant> {
         socket_traffic.received(text.len());
-        let message = serde_json::from_str::<MessageToAssistant>(text).ok();
-        let kind = message
+        let value = serde_json::from_str::<Value>(text).ok();
+        let kind = value
             .as_ref()
-            .map_or_else(|| traffic::unread(text), MessageToAssistant::kind);
+            .map_or_else(|| "invalid".to_string(), traffic::kind);
         self.traffic.received(&kind, text.len());
-        message
+        serde_json::from_value(value?).ok()
     }
 
     fn handle(
