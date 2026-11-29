@@ -16,6 +16,8 @@ COVERED = [
     "frontend/src/data/moblinStreamSettings.ts",
     "frontend/src/data/streamUrls.ts",
     "frontend/src/data/streamWizard.ts",
+    "frontend/src/components/chatSettings",
+    "frontend/src/data/moblinChatSettings.ts",
 ]
 
 

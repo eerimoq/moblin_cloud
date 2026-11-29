@@ -395,6 +395,15 @@ pub enum Control {
     DeleteStream {
         id: Uuid,
     },
+    GetChat {
+        #[serde(default)]
+        secrets: bool,
+    },
+    UpdateChat {
+        chat: Value,
+        #[serde(default)]
+        secrets: bool,
+    },
     CreateWidget {
         widget: Value,
         #[serde(rename = "sceneIds")]
@@ -515,6 +524,8 @@ impl Control {
             Self::CreateStream { .. } => "createStream",
             Self::UpdateStream { .. } => "updateStream",
             Self::DeleteStream { .. } => "deleteStream",
+            Self::GetChat { .. } => "getChat",
+            Self::UpdateChat { .. } => "updateChat",
             Self::CreateWidget { .. } => "createWidget",
             Self::UpdateWidget { .. } => "updateWidget",
             Self::DeleteWidget { .. } => "deleteWidget",
@@ -552,6 +563,7 @@ impl Control {
             Self::GetScenes {} => Some("scenes"),
             Self::GetWidgets { .. } => Some("widgets"),
             Self::GetStream { .. } => Some("stream"),
+            Self::GetChat { .. } => Some("chat"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
             Self::GetEditorOptions {} => Some("options"),
@@ -575,6 +587,8 @@ impl Control {
                 | Self::CreateStream { .. }
                 | Self::UpdateStream { .. }
                 | Self::DeleteStream { .. }
+                | Self::GetChat { .. }
+                | Self::UpdateChat { .. }
                 | Self::CreateWidget { .. }
                 | Self::UpdateWidget { .. }
                 | Self::DeleteWidget { .. }
@@ -588,6 +602,8 @@ impl Control {
             Self::GetStream { secrets, .. }
             | Self::CreateStream { secrets, .. }
             | Self::UpdateStream { secrets, .. }
+            | Self::GetChat { secrets }
+            | Self::UpdateChat { secrets, .. }
             | Self::GetWidgets { secrets }
             | Self::CreateWidget { secrets, .. }
             | Self::UpdateWidget { secrets, .. } => Some(secrets),
@@ -601,20 +617,22 @@ impl Control {
             Self::GetScenes {}
                 | Self::GetWidgets { .. }
                 | Self::GetStream { .. }
+                | Self::GetChat { .. }
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
                 | Self::GetEditorOptions {}
         )
     }
 
-    pub(crate) fn streams(&self) -> bool {
-        matches!(
-            self,
+    pub(crate) fn edits(&self) -> &'static str {
+        match self {
             Self::GetStream { .. }
-                | Self::CreateStream { .. }
-                | Self::UpdateStream { .. }
-                | Self::DeleteStream { .. }
-        )
+            | Self::CreateStream { .. }
+            | Self::UpdateStream { .. }
+            | Self::DeleteStream { .. } => "streams",
+            Self::GetChat { .. } | Self::UpdateChat { .. } => "chat settings",
+            _ => "scenes",
+        }
     }
 
     fn wait(&self, answer: Duration) -> Duration {

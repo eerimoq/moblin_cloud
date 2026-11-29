@@ -442,6 +442,39 @@ async fn scene_editor_requests_answer_moblins_data() {
         response.text().await.unwrap(),
         "Moblin refused the change. Reload the streams and try again."
     );
+    let chat = json!({"enabled": false});
+    let call = tokio::spawn(control(json!({"updateChat": {"chat": chat}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(
+        request["request"]["data"],
+        json!({"updateChat": {"chat": chat, "secrets": true}})
+    );
+    socket
+        .send(Message::text(
+            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
+                .to_string(),
+        ))
+        .await
+        .unwrap();
+    let response = call.await.unwrap().unwrap();
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        response.text().await.unwrap(),
+        "Moblin refused the change. Reload the chat settings and try again."
+    );
+    let call = tokio::spawn(control(json!({"getChat": {}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(
+        request["request"]["data"],
+        json!({"getChat": {"secrets": true}})
+    );
+    answer(&mut socket, &request, json!({"getChat": {"chat": chat}})).await;
+    let response = call.await.unwrap().unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"chat": chat})
+    );
     let call = tokio::spawn(control(
         json!({"getStream": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}),
     ));
@@ -512,6 +545,14 @@ async fn scene_editor_requests_answer_moblins_data() {
         request = receive(&mut socket).await;
     }
     answer(&mut socket, &request, json!({"getScenes": {"scenes": []}})).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
+    let response = as_viewer(json!({"updateChat": {"chat": {}}}))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let call = tokio::spawn(as_viewer(json!({"getChat": {}})));
+    let request = receive(&mut socket).await;
+    answer(&mut socket, &request, json!({"getChat": {"chat": {}}})).await;
     assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
 }
 
@@ -1124,6 +1165,14 @@ async fn assistants_get_secrets_only_when_allowed() {
         (
             json!({"createStream": {"stream": stream, "secrets": true}}),
             json!({"createStream": {"stream": stream, "secrets": false}}),
+        ),
+        (
+            json!({"getChat": {"secrets": true}}),
+            json!({"getChat": {"secrets": false}}),
+        ),
+        (
+            json!({"updateChat": {"chat": stream, "secrets": true}}),
+            json!({"updateChat": {"chat": stream, "secrets": false}}),
         ),
         (
             json!({"getWidgets": {}}),

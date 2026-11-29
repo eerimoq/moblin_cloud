@@ -242,7 +242,9 @@ export type EditorControl =
   | { getStream: { id: string } }
   | { createStream: { stream: object } }
   | { updateStream: { stream: object } }
-  | { deleteStream: { id: string } };
+  | { deleteStream: { id: string } }
+  | { getChat: object }
+  | { updateChat: { chat: object } };
 
 export type MoblinFilter =
   | "pixellate"

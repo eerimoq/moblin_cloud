@@ -1,6 +1,7 @@
 from .suites import access
 from .suites import account
 from .suites import assistants
+from .suites import chat_settings
 from .suites import deliveries
 from .suites import devices
 from .suites import effects
@@ -34,6 +35,7 @@ def create_suites(context):
         remote_control.tests(context),
         scene_editor.tests(context),
         stream_settings.tests(context),
+        chat_settings.tests(context),
         paypal.tests(context),
         stripe.tests(context),
         payments.tests(context),

@@ -11,7 +11,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - `editTips` covers the settings and banner routes; test sends and Send again are always allowed.
 - `goLive` only limits going live: ending the stream is always allowed.
 - Controls need `remoteControl: control`, except `sendMessage` and the requests that only read Moblin's settings (`Control::reads_only`), which `view` is enough for.
-- Moblin decides what a secret is. The requests that carry stream or widget settings (`getStream`, `createStream`, `updateStream`, `getWidgets`, `createWidget`, `updateWidget`) have a `secrets` flag the backend always sets from the caller's `secrets` right, whatever the page sent: without secrets Moblin leaves them out of its answers, keeps its own values on updates and uses its defaults on creates. Moblin requires the flag, so a backend that sends it must be deployed before a Moblin that requires it is released. Moblins from before the flag ignore it and send everything, which is accepted since hardly anyone used their scene editor requests.
+- Moblin decides what a secret is. The requests that carry stream, chat or widget settings (`getStream`, `createStream`, `updateStream`, `getChat`, `updateChat`, `getWidgets`, `createWidget`, `updateWidget`) have a `secrets` flag the backend always sets from the caller's `secrets` right, whatever the page sent: without secrets Moblin leaves them out of its answers, keeps its own values on updates and uses its defaults on creates. Moblin requires the flag, so a backend that sends it must be deployed before a Moblin that requires it is released. Moblins from before the flag ignore it and send everything, which is accepted since hardly anyone used their scene editor requests.
 - `sendMessage` only needs `view`, and its `name` is always set to the caller's account name, whatever the page sends.
 - An assistant's answers go through `without_payments`, and items in their recent list have no `provider`. `payable` is kept, so the dashboard can tell whether the page takes payments.
 - An assistant saving settings keeps the page's currency, whatever the request says.
@@ -27,7 +27,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - `remote_control::Control` is Moblin's own requests; ids are parsed as UUIDs like Moblin decodes them.
 - A control that changes the settings is followed by a `getSettings` while someone watches.
 - The scene editor's scenes, widgets, media items and players are passed through as `serde_json::Value`, only checked for a UUID `id` in `Control::valid`, so the backend does not follow Moblin's settings types. A new `get*` request needs its key in `Control::answers`.
-- A Moblin `error` to a scene editor request means an unknown or taken id, so it is answered 409 `refused`.
+- A Moblin `error` to a scene editor, stream or chat settings request means an unknown or taken id or a change Moblin's own views would not allow, so it is answered 409 `refused`.
 - The log line names the request, never its body.
 - No large files go through the backend or the remote control.
 

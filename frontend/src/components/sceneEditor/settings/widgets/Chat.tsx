@@ -30,7 +30,7 @@ export function ChatForm(props: WidgetFormProps) {
         />
         <Show when={showAll()}>
           <FontRows
-            editor={props.editor}
+            fonts={props.editor.state.options?.fonts ?? []}
             stack={props.stack}
             family={chat().fontFamily}
             style={chat().fontStyle}

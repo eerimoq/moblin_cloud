@@ -672,6 +672,102 @@
       ],
       "commit": "0292c5e7e",
       "branch": "remote-control-streams"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinChatSettings.ts",
+        "frontend/src/data/moblinChatSettings.test.ts"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsChat.swift",
+        "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/store.ts",
+        "frontend/src/components/chatSettings/store.test.ts",
+        "frontend/src/components/chatSettings/ChatSettings.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatSettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlChat.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/Appearance.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatSettingsAppearanceView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/Layout.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatSettingsLayoutView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/Filters.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatFiltersSettingsView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/Nicknames.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatNicknamesSettingsView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/TextToSpeech.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatTextToSpeechSettingsView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/chatSettings/Bot.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Chat/ChatBotSettingsView.swift",
+        "Moblin/View/Utils/OpenAiSettingsView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
+    },
+    {
+      "files": [
+        "frontend/src/components/sceneEditor/settings/widgets/Voices.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Utils/VoicesView.swift"
+      ],
+      "commit": "67bfaf80c",
+      "branch": "remote-control-chat"
     }
   ]
 }

@@ -49,11 +49,10 @@ fn control_failure(control: &Control, error: RequestError) -> Failure {
         return failure(
             "refused",
             StatusCode::CONFLICT,
-            if control.streams() {
-                "Moblin refused the change. Reload the streams and try again."
-            } else {
-                "Moblin refused the change. Reload the scenes and try again."
-            },
+            &format!(
+                "Moblin refused the change. Reload the {} and try again.",
+                control.edits()
+            ),
         );
     }
     request_failure(error)

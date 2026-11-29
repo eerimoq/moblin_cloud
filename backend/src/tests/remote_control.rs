@@ -145,6 +145,17 @@ fn messages_to_streamer_match_moblin() {
         r#"{"request":{"id":20,"data":{"getStream":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b","secrets":false}}}}"#
     );
     assert_eq!(
+        editor(Control::GetChat { secrets: false }),
+        r#"{"request":{"id":20,"data":{"getChat":{"secrets":false}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateChat {
+            chat: serde_json::json!({"enabled": false}),
+            secrets: true
+        }),
+        r#"{"request":{"id":20,"data":{"updateChat":{"chat":{"enabled":false},"secrets":true}}}}"#
+    );
+    assert_eq!(
         editor(Control::CreateStream {
             stream: serde_json::json!({"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Kick"}),
             secrets: true
@@ -692,6 +703,11 @@ fn sent_messages_are_counted_like_unread_ones() {
             secrets: true,
         },
         Control::DeleteStream { id },
+        Control::GetChat { secrets: true },
+        Control::UpdateChat {
+            chat: serde_json::json!({}),
+            secrets: false,
+        },
     ];
     let messages = [
         MessageToStreamer::Hello {

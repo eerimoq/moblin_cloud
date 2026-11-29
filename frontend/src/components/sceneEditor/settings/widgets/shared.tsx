@@ -9,6 +9,7 @@ import {
   videoSourceOf,
 } from "../../videoSources";
 import type {
+  EditorOptions,
   FontDesign,
   FontWeight,
   SettingsWidget,
@@ -47,13 +48,13 @@ export const fontWeightItems = (): { id: FontWeight; name: string }[] => [
 ];
 
 export function FontRows(props: {
-  editor: Editor;
+  fonts: EditorOptions["fonts"];
   stack: Stack;
   family: string | null;
   style: string;
   onChange: (family: string | null, style: string) => void;
 }) {
-  const families = () => props.editor.state.options?.fonts ?? [];
+  const families = () => props.fonts;
   const styles = () => families().find((font) => font.family === props.family)?.styles ?? [];
   const familyItems = (): PickerItem[] => [
     { id: "", name: t("System") },

@@ -22,6 +22,7 @@ import {
 } from "./MoblinParts";
 import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
 import StreamsSettings from "./streamSettings/StreamsSettings";
+import ChatSettings from "./chatSettings/ChatSettings";
 import type { Editor } from "./sceneEditor/store";
 import type { Control, Named } from "../data/account";
 import { formatBits } from "../data/moblin";
@@ -324,6 +325,7 @@ function MoblinCloud(props: {
 type SettingsPage =
   | "root"
   | "streams"
+  | "chat"
   | "macros"
   | "moblinCloud"
   | "alerts"
@@ -335,6 +337,7 @@ function Settings(props: { remote: Remote }) {
   const titles = (): Record<SettingsPage, string> => ({
     root: t("Settings"),
     streams: t("Streams"),
+    chat: t("Chat"),
     macros: t("Macros"),
     moblinCloud: t("Moblin Cloud"),
     alerts: t("Message"),
@@ -344,6 +347,7 @@ function Settings(props: { remote: Remote }) {
   const parents: Record<SettingsPage, SettingsPage> = {
     root: "root",
     streams: "root",
+    chat: "root",
     macros: "root",
     moblinCloud: "root",
     alerts: "moblinCloud",
@@ -366,8 +370,15 @@ function Settings(props: { remote: Remote }) {
   );
   return (
     <Show
-      when={page() !== "streams"}
-      fallback={<StreamsSettings remote={props.remote} onBack={() => setPage("root")} />}
+      when={page() !== "streams" && page() !== "chat"}
+      fallback={
+        <Show
+          when={page() === "chat"}
+          fallback={<StreamsSettings remote={props.remote} onBack={() => setPage("root")} />}
+        >
+          <ChatSettings remote={props.remote} onBack={() => setPage("root")} />
+        </Show>
+      }
     >
       <PanelView
         title={titles()[page()]}
@@ -381,6 +392,7 @@ function Settings(props: { remote: Remote }) {
           <Match when={page() === "root"}>
             <Group footer={t("Only the settings Moblin shares over remote control are here.")}>
               <NavRow icon="broadcast" label={t("Streams")} onClick={() => setPage("streams")} />
+              <NavRow icon="chat" label={t("Chat")} onClick={() => setPage("chat")} />
               <NavRow icon="list" label={t("Macros")} onClick={() => setPage("macros")} />
               <NavRow
                 icon="cloud"

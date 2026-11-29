@@ -41,6 +41,30 @@ STREAM_SECRETS = [
     ["whip", "headers"],
     ["previewStream", "url"],
 ]
+CHAT_SECRETS = [
+    ["ttsMonster", "apiToken"],
+    ["elevenLabs", "apiKey"],
+    ["botCommandAi", "baseUrl"],
+    ["botCommandAi", "apiKey"],
+]
+CHAT_RANGES = {
+    "fontSize": (10, 30),
+    "bigGifScale": (1, 10),
+    "height": (0.2, 1),
+    "width": (0.2, 1),
+    "bottomPoints": (0, 200),
+    "maximumAge": (1, float("inf")),
+    "textToSpeechSayVolume": (0.3, 1),
+    "textToSpeechRate": (0.3, 0.6),
+    "textToSpeechPauseBetweenMessages": (0.5, 15),
+}
+CHAT_PHONE_ONLY = [
+    "predefinedMessages",
+    "predefinedMessagesFilter",
+    "activityFeedHeight",
+    "showFirstTimeChatterMessage",
+    "showNewFollowerMessage",
+]
 WIDGET_SECRETS = [
     ["alerts", "ai", "baseUrl"],
     ["alerts", "ai", "apiKey"],
@@ -145,6 +169,10 @@ class FakeMoblin:
                 "S1",
                 "S2",
                 "A1",
+                "CF1",
+                "CN1",
+                "CC1",
+                "CP1",
                 "M1",
                 "M2",
                 "W1",
@@ -447,6 +475,13 @@ class FakeMoblin:
                 {"getVideoSourceSnapshot": optional("image", self.video_source_snapshot(body["id"]))},
             ),
             **self.stream_handlers(body),
+            "getChat": lambda: (
+                OK,
+                {"getChat": {"chat": self.shown(CHAT_SECRETS, self.database["chat"], body)}},
+            ),
+            "updateChat": lambda: self.update_chat(
+                self.kept(CHAT_SECRETS, body["chat"], self.database["chat"], body)
+            ),
         }
         handler = handlers.get(kind)
         return handler() if handler is not None else None
@@ -529,6 +564,72 @@ class FakeMoblin:
         if busy and stream.get("url", old.get("url")) != old.get("url"):
             return ERROR, None
         streams[index] = {**stream, "id": old["id"], "enabled": old["enabled"]}
+        return OK, None
+
+    @staticmethod
+    def valid_permissions(old: dict, new: dict) -> bool:
+        tier = new.get("minimumSubscriberTier", 1)
+        cooldown = new.get("cooldown")
+        return (tier == old.get("minimumSubscriberTier", 1) or tier in [1, 2, 3]) and (
+            cooldown == old.get("cooldown") or cooldown in [None, 1, 2, 3, 5, 10, 15, 30, 60]
+        )
+
+    @staticmethod
+    def valid_alias(old: list[dict], new: dict) -> bool:
+        alias = new.get("alias", "")
+        replacement = new.get("replacement", "")
+        return (
+            any(other.get("alias") == alias for other in old)
+            or (
+                alias.startswith("!")
+                and len(alias) > 1
+                and not alias.startswith("!moblin")
+                and len(alias.split(" ")) == 1
+            )
+        ) and (
+            any(other.get("replacement") == replacement for other in old)
+            or (replacement.startswith("!moblin") and len(replacement.split()) > 1)
+        )
+
+    def valid_chat(self, chat: dict) -> bool:
+        old = self.database["chat"]
+        lists = [
+            chat.get("usernamesToIgnore", []),
+            chat.get("nicknames", {}).get("nicknames", []),
+            chat.get("customCommands", []),
+        ]
+        urls = [
+            get_path(chat, ["botCommandAi", "baseUrl"]),
+            get_path(chat, ["botCommandSnapshot", "webRemoteControlUrl"]),
+        ]
+        commands = chat.get("botCommandPermissions", {})
+        old_commands = old.get("botCommandPermissions", {})
+        return (
+            all(
+                key not in chat or chat[key] == old.get(key) or low <= chat[key] <= high
+                for key, (low, high) in CHAT_RANGES.items()
+            )
+            and all(len({item["id"].upper() for item in items}) == len(items) for items in lists)
+            and all(not url or url.startswith(("http://", "https://")) for url in urls)
+            and all(self.valid_permissions(old_commands.get(name, {}), commands[name]) for name in commands)
+            and all(self.valid_custom_command(old, command) for command in chat.get("customCommands", []))
+            and all(self.valid_alias(old.get("aliases", []), alias) for alias in chat.get("aliases", []))
+        )
+
+    def valid_custom_command(self, old: dict, command: dict) -> bool:
+        old_command = find(old.get("customCommands", []), command["id"]) or {}
+        return (command.get("name", "") == old_command.get("name") or bool(command.get("name"))) and (
+            self.valid_permissions(old_command.get("permissions", {}), command.get("permissions", {}))
+        )
+
+    def update_chat(self, chat: dict) -> tuple[dict, dict | None]:
+        if not self.valid_chat(chat):
+            return ERROR, None
+        old = self.database["chat"]
+        self.database["chat"] = {
+            **{key: value for key, value in chat.items() if key not in CHAT_PHONE_ONLY},
+            **{key: old[key] for key in CHAT_PHONE_ONLY if key in old},
+        }
         return OK, None
 
     def delete_stream(self, stream_id: str) -> tuple[dict, dict | None]:

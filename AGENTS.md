@@ -20,6 +20,7 @@ Read the file for the part you are working on before changing it:
 - `frontend/AGENTS.md` — the frontend's tests, build and rules.
 - `frontend/src/components/sceneEditor/AGENTS.md` — the scene editor.
 - `frontend/src/components/streamSettings/AGENTS.md` — the stream settings.
+- `frontend/src/components/chatSettings/AGENTS.md` — the chat settings.
 - `backend/AGENTS.md` — the backend's modules, payments, Moblin sessions, sign in and running a single test.
 - `backend/src/api/AGENTS.md` — the routes and who may call them.
 - `mobtop/AGENTS.md` — running mobtop and its pitfalls.
@@ -49,7 +50,7 @@ just dev-frontend   # vite dev server; proxies /api -> localhost:8080
 
 The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes in their own process and start the backend and the frontend each in a new session, killing the whole process group on exit: killing only `cargo run` or `npm` leaves the backend or vite running.
 
-`just moblin-drift` (needs Moblin checked out at `../moblin`) lists, per port, the Moblin commits on the `remote-control-scenes-and-widgets` branch (`--ref` for another) not yet ported; `--diff` shows the Swift diffs and `--mark <file>...` marks files as ported. Only mark a file once its Swift changes are ported, never to silence the script's errors about missing files or commits. `scripts/moblin_ports.json` maps each scene editor and stream settings file, the backend's `remote_control.rs` and the fake Moblin to the Swift they port, so a new file in either needs an entry. A port with its own `branch` is compared with that Moblin branch instead of the default one.
+`just moblin-drift` (needs Moblin checked out at `../moblin`) lists, per port, the Moblin commits on the `remote-control-scenes-and-widgets` branch (`--ref` for another) not yet ported; `--diff` shows the Swift diffs and `--mark <file>...` marks files as ported. Only mark a file once its Swift changes are ported, never to silence the script's errors about missing files or commits. `scripts/moblin_ports.json` maps each scene editor, stream settings and chat settings file, the backend's `remote_control.rs` and the fake Moblin to the Swift they port, so a new file in either needs an entry. A port with its own `branch` is compared with that Moblin branch instead of the default one.
 
 ## Rules across the projects
 
@@ -62,6 +63,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - Viewer-facing backend errors are full sentences the page shows as they are, and stay English like the Terms and admin pages.
 - An assistant must never get a streamer's Moblin Cloud key or payment details.
 - The `mediaShare` tip kind, the `mediaShare` event and the `setTipsMediaShareWidget` and `skipMediaShare` requests need a Moblin that has them. An older Moblin never sends the `mediaShare` event, so its page takes no videos.
+- The `getChat` and `updateChat` requests need a Moblin that has them. An older Moblin does not know them, so its chat settings can't be opened.
 - A tag publishes the Docker images and a push to main deploys the frontend, so never create a tag or dispatch a deploy workflow to test a change.
 
 ## Conventions

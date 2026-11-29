@@ -14,9 +14,9 @@ import {
 } from "../../Form";
 import { FontRows, fontDesignItems, fontWeightItems, type WidgetFormProps } from "./shared";
 import type { Stack } from "../../Stack";
-import type { Editor } from "../../store";
 import {
   newUuid,
+  type EditorOptions,
   type FontDesign,
   type FontWeight,
   type HorizontalAlignment,
@@ -29,11 +29,11 @@ const suggestionTime = "🕑 {shortTime}";
 const suggestionCity = "{countryFlag} {city}";
 const suggestionMovement = "📏 {distance} 💨 {speed} 🏔️ {altitude}";
 
+const suggestionTravel = `${suggestionWeather}\n${suggestionTime}\n${suggestionCity}\n${suggestionMovement}`;
+const suggestionDebug = "{time}\n{bitrateAndTotal}\n{debugOverlay}";
+
 const suggestions = (isPhone: boolean): { name: string; text: string }[] => [
-  {
-    name: t("Travel"),
-    text: `${suggestionWeather}\n${suggestionTime}\n${suggestionCity}\n${suggestionMovement}`,
-  },
+  { name: t("Travel"), text: suggestionTravel },
   { name: t("Weather"), text: suggestionWeather },
   { name: t("Time"), text: suggestionTime },
   { name: t("Date"), text: "📅 {date}" },
@@ -47,9 +47,14 @@ const suggestions = (isPhone: boolean): { name: string; text: string }[] => [
   { name: t("Apple workout step count"), text: "🚶{stepCount}" },
   { name: t("Subtitles"), text: "{subtitles}" },
   { name: t("Muted"), text: "{muted}" },
-  { name: t("Debug"), text: "{time}\n{bitrateAndTotal}\n{debugOverlay}" },
+  { name: t("Debug"), text: suggestionDebug },
   { name: t("Tesla"), text: "🚗 Tesla\n⚙️ {teslaDrive}\n🔋 {teslaBatteryLevel}\n🔈 {teslaMedia}" },
   { name: t("Racing"), text: "🏎️ Racing 🏎️\n{lapTimes}" },
+];
+
+const chatBotSuggestions = (): { name: string; text: string }[] => [
+  { name: t("Travel"), text: suggestionTravel.replaceAll("\n", " ") },
+  { name: t("Debug"), text: suggestionDebug.replaceAll("\n", " ") },
 ];
 
 const speedUnits = (): [string, string][] => [
@@ -82,7 +87,6 @@ type Variable = {
 };
 
 function VariableRow(props: {
-  editor: Editor;
   variable: Variable;
   stack: Stack;
   onAppend: (value: string) => void;
@@ -136,14 +140,21 @@ const now = () => new Date();
 
 type VariableSection = { header?: string; footer?: JSX.Element; variables: Variable[] };
 
-const variablePages = (editor: Editor): { title: string; sections: VariableSection[] }[] => [
+const variablePages = (
+  options: EditorOptions | null,
+  widget: boolean,
+): { title: string; sections: VariableSection[] }[] => [
   {
     title: t("General"),
     sections: [
       {
         variables: [
-          { title: "{checkbox}", description: t("Show a checkbox") },
-          { title: "{rating}", description: t("Show a 0-5 rating") },
+          ...(widget
+            ? [
+                { title: "{checkbox}", description: t("Show a checkbox") },
+                { title: "{rating}", description: t("Show a 0-5 rating") },
+              ]
+            : []),
           { title: "{muted}", description: t("Show muted") },
           { title: "{browserTitle}", description: t("Show browser title") },
           { title: "{gForce}", description: t("Show G-force") },
@@ -189,9 +200,13 @@ const variablePages = (editor: Editor): { title: string; sections: VariableSecti
               }),
             }),
           },
-          { title: "{timer}", description: t("Show a timer") },
-          { title: "{stopwatch}", description: t("Show a stopwatch") },
-          { title: "{lapTimes}", description: t("Show lap times") },
+          ...(widget
+            ? [
+                { title: "{timer}", description: t("Show a timer") },
+                { title: "{stopwatch}", description: t("Show a stopwatch") },
+                { title: "{lapTimes}", description: t("Show lap times") },
+              ]
+            : []),
         ],
       },
     ],
@@ -318,27 +333,31 @@ const variablePages = (editor: Editor): { title: string; sections: VariableSecti
       },
     ],
   },
-  {
-    title: t("Language"),
-    sections: [
-      {
-        variables: [
-          { title: "{subtitles}", description: t("Show subtitles in app language") },
-          {
-            title: "{subtitles:<language-identifier>}",
-            description: t("Show subtitles in given language"),
-          },
-        ],
-      },
-    ],
-  },
+  ...(widget
+    ? [
+        {
+          title: t("Language"),
+          sections: [
+            {
+              variables: [
+                { title: "{subtitles}", description: t("Show subtitles in app language") },
+                {
+                  title: "{subtitles:<language-identifier>}",
+                  description: t("Show subtitles in given language"),
+                },
+              ],
+            },
+          ],
+        },
+      ]
+    : []),
   {
     title: t("Workout"),
     sections: [
       {
         header: t("Apple workout"),
         variables: [
-          ...((editor.state.options?.isPhone ?? true)
+          ...((options?.isPhone ?? true)
             ? [{ title: "{heartRate}", description: t("Show heart rate.") }]
             : []),
           { title: "{stepCount}", description: t("Show step count.") },
@@ -348,7 +367,7 @@ const variablePages = (editor: Editor): { title: string; sections: VariableSecti
       {
         header: t("Other devices"),
         variables: [
-          ...(editor.state.options?.workoutDevices ?? []).flatMap((device) => [
+          ...(options?.workoutDevices ?? []).flatMap((device) => [
             {
               title: `{heartRate:${device.name}}`,
               description: t('Show heart rate for heart rate device called "{name}"', {
@@ -428,12 +447,11 @@ const normalizedFormat = (formatString: string) =>
 const isWorkoutVariable = (format: string) =>
   /\{(heartrate|activeenergyburned|power|stepcount|workoutdistance)(:[^}]*)?\}/.test(format);
 
-function TextFormatWarnings(props: { editor: Editor; value: string }) {
+function TextFormatWarnings(props: { options: EditorOptions | null; value: string }) {
   return (
     <Show
       when={
-        isWorkoutVariable(normalizedFormat(props.value)) &&
-        !(props.editor.state.options?.workoutActive ?? true)
+        isWorkoutVariable(normalizedFormat(props.value)) && !(props.options?.workoutActive ?? true)
       }
     >
       <Section>
@@ -483,13 +501,16 @@ const setFormatString = (text: SettingsWidgetText, formatString: string) => {
   text.needsGForce = /\{(gforce|gforcerecentmax|gforcemax)\}/.test(format);
 };
 
-function TextPage(props: WidgetFormProps) {
+export function TextFormatPage(props: {
+  options: EditorOptions | null;
+  stack: Stack;
+  widget: boolean;
+  value: string;
+  onCommit: (text: string) => void;
+}) {
   const readOnly = useReadOnly();
-  const value = () => props.widget.text.formatString;
-  const commit = (text: string) =>
-    props.edit((widget) => {
-      setFormatString(widget.text, text);
-    });
+  const value = () => props.value;
+  const commit = (text: string) => props.onCommit(text);
   const append = (variable: string) => commit(`${value()}${variable}`);
   return (
     <>
@@ -505,15 +526,16 @@ function TextPage(props: WidgetFormProps) {
           onInput={(event) => commit(event.currentTarget.value)}
         />
       </Section>
-      <TextFormatWarnings editor={props.editor} value={value()} />
+      <TextFormatWarnings options={props.options} value={value()} />
       <SuggestionsRow
         stack={props.stack}
         value={value()}
-        isPhone={props.editor.state.options?.isPhone ?? true}
+        isPhone={props.options?.isPhone ?? true}
+        widget={props.widget}
         onPick={commit}
       />
       <Section header={t("Variables")}>
-        <For each={variablePages(props.editor)}>
+        <For each={variablePages(props.options, props.widget)}>
           {(page) => (
             <LinkRow
               label={page.title}
@@ -527,7 +549,6 @@ function TextPage(props: WidgetFormProps) {
                           <For each={section.variables}>
                             {(variable) => (
                               <VariableRow
-                                editor={props.editor}
                                 variable={variable}
                                 stack={props.stack}
                                 onAppend={append}
@@ -548,10 +569,27 @@ function TextPage(props: WidgetFormProps) {
   );
 }
 
+function TextPage(props: WidgetFormProps) {
+  return (
+    <TextFormatPage
+      options={props.editor.state.options}
+      stack={props.stack}
+      widget
+      value={props.widget.text.formatString}
+      onCommit={(text) =>
+        props.edit((widget) => {
+          setFormatString(widget.text, text);
+        })
+      }
+    />
+  );
+}
+
 export function SuggestionsRow(props: {
   stack: Stack;
   value: string;
   isPhone: boolean;
+  widget?: boolean;
   onPick: (text: string) => void;
 }) {
   const readOnly = useReadOnly();
@@ -564,7 +602,9 @@ export function SuggestionsRow(props: {
             title: t("Suggestions"),
             render: () => (
               <Section>
-                <For each={suggestions(props.isPhone)}>
+                <For
+                  each={props.widget === false ? chatBotSuggestions() : suggestions(props.isPhone)}
+                >
                   {(suggestion) => (
                     <div class="flex flex-col px-4 py-2">
                       <button
@@ -575,9 +615,13 @@ export function SuggestionsRow(props: {
                           if (
                             props.value === "" ||
                             (await ask(
-                              t(
-                                "Are you sure you want to replace the content of the current text widget?",
-                              ),
+                              props.widget === false
+                                ? t(
+                                    "Are you sure you want to replace the text of the current command?",
+                                  )
+                                : t(
+                                    "Are you sure you want to replace the content of the current text widget?",
+                                  ),
                               t("Yes"),
                             ))
                           ) {
@@ -621,7 +665,7 @@ export function TextForm(props: WidgetFormProps) {
           }
         />
       </Section>
-      <TextFormatWarnings editor={props.editor} value={text().formatString} />
+      <TextFormatWarnings options={props.editor.state.options} value={text().formatString} />
       <Section header={t("Colors")}>
         <ColorRow
           label={t("Background")}
@@ -659,7 +703,7 @@ export function TextForm(props: WidgetFormProps) {
           }
         />
         <FontRows
-          editor={props.editor}
+          fonts={props.editor.state.options?.fonts ?? []}
           stack={props.stack}
           family={text().fontFamily}
           style={text().fontStyle}

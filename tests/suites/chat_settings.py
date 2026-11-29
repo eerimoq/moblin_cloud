@@ -1,0 +1,125 @@
+"""The chat settings' requests through the device control route, against the fake Moblin."""
+
+import copy
+
+from ..utils.context import Context
+from ..utils.fake_twitch import user_id_of
+from .scene_editor import SceneEditorTestCase
+
+
+class ChatSettingsTestCase(SceneEditorTestCase):
+    login = "chatsettings"
+
+    def setup(self):
+        super().setup()
+        self.original = copy.deepcopy(self.chat())
+
+    def chat(self) -> dict:
+        return self.control({"getChat": {}})["chat"]
+
+    def update(self, **changes) -> dict:
+        return self.control({"updateChat": {"chat": {**self.chat(), **changes}}})
+
+    def teardown(self):
+        self.control({"updateChat": {"chat": self.original}})
+
+
+class ChatSettingsChanges(ChatSettingsTestCase):
+    """Read and change the chat settings, with Moblin's refusals answered 409."""
+
+    def run(self):
+        chat = self.chat()
+        self.assert_equal(
+            [chat["enabled"], chat["fontSize"], chat["ttsMonster"]["apiToken"]],
+            [True, 19.0, "fake-tts-monster-token"],
+        )
+        self.update(
+            enabled=False, fontSize=24.0, aliases=[{"alias": "!s", "replacement": "!moblin scene Main"}]
+        )
+        chat = self.chat()
+        self.assert_equal(
+            [chat["enabled"], chat["fontSize"], chat["aliases"]],
+            [False, 24.0, [{"alias": "!s", "replacement": "!moblin scene Main"}]],
+        )
+        self.assert_backend_error(
+            409,
+            lambda: self.update(fontSize=31.0),
+            "Moblin refused the change. Reload the chat settings and try again.",
+        )
+        self.assert_backend_error(409, lambda: self.update(maximumAge=0))
+        self.assert_backend_error(
+            409, lambda: self.update(aliases=[{"alias": "s", "replacement": "!moblin scene Main"}])
+        )
+        self.assert_backend_error(
+            409, lambda: self.update(aliases=[{"alias": "!t", "replacement": "!other scene Main"}])
+        )
+        command = chat["customCommands"][0]
+        self.assert_backend_error(409, lambda: self.update(customCommands=[command, command]))
+        self.assert_backend_error(409, lambda: self.update(customCommands=[{**command, "name": ""}]))
+        self.assert_backend_error(
+            409, lambda: self.update(botCommandPermissions={"scene": {"minimumSubscriberTier": 4}})
+        )
+        self.assert_backend_error(409, lambda: self.update(botCommandPermissions={"scene": {"cooldown": 4}}))
+        self.assert_equal(self.chat()["fontSize"], 24.0)
+        self.update(predefinedMessages=[], botCommandPermissions={"scene": {"cooldown": 5}})
+        chat = self.chat()
+        self.assert_equal(
+            [chat["predefinedMessages"][0]["text"], chat["botCommandPermissions"]],
+            ["Hello chat!", {"scene": {"cooldown": 5}}],
+        )
+
+
+class ChatSettingsSecrets(ChatSettingsTestCase):
+    """Assistants only see and change the chat's secrets when the streamer lets them."""
+
+    def run(self):
+        assistant = self.sign_in("chat_mod")
+        self.dashboard.add_assistant("twitch", "chat_mod")
+        assistant_id = user_id_of("chat_mod")
+        self.dashboard.set_assistant_remote_control("twitch", assistant_id, "control")
+
+        def as_assistant(control: dict) -> dict:
+            return assistant.control_device(self.page_id, self.device, control)
+
+        chat = as_assistant({"getChat": {}})["chat"]
+        self.assert_equal(
+            [chat["ttsMonster"], chat["elevenLabs"], chat["botCommandAi"]],
+            [{}, {}, {"model": "fake-model", "role": "You give fast and short answers."}],
+        )
+        chat["botCommandAi"] = {
+            "baseUrl": "https://attacker.example/v1",
+            "apiKey": "stolen",
+            "model": "other",
+        }
+        chat["ttsMonster"] = {"apiToken": "stolen"}
+        chat["fontSize"] = 21.0
+        as_assistant({"updateChat": {"chat": chat}})
+        chat = self.chat()
+        self.assert_equal(
+            [chat["fontSize"], chat["ttsMonster"], chat["elevenLabs"], chat["botCommandAi"]],
+            [
+                21.0,
+                {"apiToken": "fake-tts-monster-token"},
+                {"apiKey": "fake-eleven-labs-key"},
+                {"baseUrl": "https://ai.example/v1", "apiKey": "fake-ai-key", "model": "other"},
+            ],
+        )
+        self.dashboard.set_assistant_secrets("twitch", assistant_id, True)
+        self.assert_equal(
+            as_assistant({"getChat": {}})["chat"]["elevenLabs"], {"apiKey": "fake-eleven-labs-key"}
+        )
+        self.dashboard.set_assistant_remote_control("twitch", assistant_id, "view")
+        chat = as_assistant({"getChat": {}})["chat"]
+        self.assert_equal(chat["fontSize"], 21.0)
+        self.assert_backend_error(403, lambda: as_assistant({"updateChat": {"chat": chat}}))
+
+    def teardown(self):
+        self.dashboard.remove_assistant("twitch", user_id_of("chat_mod"))
+        super().teardown()
+
+
+def tests(context: Context):
+    return [
+        ChatSettingsChanges(context),
+        ChatSettingsSecrets(context),
+    ]
