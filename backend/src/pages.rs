@@ -6,7 +6,7 @@ use ring::digest::{SHA256, digest};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use crate::database::Database;
+use crate::database::{Database, query_all};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
@@ -459,20 +459,13 @@ impl Pages {
 
     pub fn icons(&self, ids: &[String]) -> HashMap<String, String> {
         let ids = serde_json::to_string(ids).unwrap_or_default();
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(
-                "SELECT id, icon FROM page_icons WHERE id IN (SELECT value FROM json_each(?1))",
-            )
-            .and_then(|mut statement| {
-                statement
-                    .query_map([ids], |row| Ok((row.get(0)?, row.get(1)?)))?
-                    .collect::<rusqlite::Result<_>>()
-            });
-        result.unwrap_or_else(|error| {
-            warn!("failed to read the page icons: {error:#}");
-            HashMap::new()
-        })
+        query_all(
+            &self.database.lock(),
+            "SELECT id, icon FROM page_icons WHERE id IN (SELECT value FROM json_each(?1))",
+            [ids],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read the page icons",
+        )
     }
 
     pub fn set_icon(&self, id: &str, icon: &str) {

@@ -7,7 +7,7 @@ use log::warn;
 use rusqlite::{Connection, OptionalExtension, Params, params};
 use serde::{Deserialize, Serialize};
 
-use crate::database::Database;
+use crate::database::{Database, query_all};
 use crate::deliveries::now;
 use crate::effects;
 
@@ -212,33 +212,19 @@ impl Orders {
     }
 
     pub fn expire(&self) -> Vec<(String, Order)> {
-        let database = self.database.lock();
-        let rows = database
-            .prepare_cached(
-                "DELETE FROM orders WHERE state = 'created' AND created_at < ?1 RETURNING id, details",
-            )
-            .and_then(|mut statement| {
-                statement
-                    .query_map([now().saturating_sub(self.deadline)], |row| {
-                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
-        match rows {
-            Ok(rows) => rows
-                .into_iter()
-                .filter_map(|(id, details)| {
-                    let order = serde_json::from_str(&details)
-                        .map_err(|error| warn!("failed to parse order {id}: {error}"))
-                        .ok()?;
-                    Some((id, order))
-                })
-                .collect(),
-            Err(error) => {
-                warn!("failed to remove expired orders: {error:#}");
-                Vec::new()
-            }
-        }
+        query_all::<_, Vec<_>>(
+            &self.database.lock(),
+            "DELETE FROM orders WHERE state = 'created' AND created_at < ?1 RETURNING id, details",
+            [now().saturating_sub(self.deadline)],
+            |row| {
+                let id: String = row.get(0)?;
+                Ok(parse_order(&id, &row.get::<_, String>(1)?).map(|order| (id, order)))
+            },
+            "remove expired orders",
+        )
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     pub fn insert(&self, id: &str, order: &Order) -> Result<()> {
@@ -272,9 +258,7 @@ impl Orders {
             Ok(Some((state, details, late))) => Some(Saved {
                 id: id.to_string(),
                 stage: Stage::parse(&state)?,
-                order: serde_json::from_str(&details)
-                    .map_err(|error| warn!("failed to parse order {id}: {error}"))
-                    .ok()?,
+                order: parse_order(id, &details)?,
                 late,
             }),
             Ok(None) => None,
@@ -349,48 +333,28 @@ impl Orders {
     }
 
     pub fn unsettled(&self, min_age: Duration) -> Vec<Saved> {
-        let database = self.database.lock();
-        let rows = database
-            .prepare_cached(
-                "SELECT id, details, created_at < ?2 FROM orders WHERE state = 'capturing' AND updated_at <= ?1 ORDER BY updated_at",
-            )
-            .and_then(|mut statement| {
-                statement
-                    .query_map(
-                        params![
-                            now().saturating_sub(min_age.as_secs()),
-                            now().saturating_sub(self.deadline)
-                        ],
-                        |row| {
-                            Ok((
-                                row.get::<_, String>(0)?,
-                                row.get::<_, String>(1)?,
-                                row.get::<_, bool>(2)?,
-                            ))
-                        },
-                    )?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
-        match rows {
-            Ok(rows) => rows
-                .into_iter()
-                .filter_map(|(id, details, late)| {
-                    let order = serde_json::from_str(&details)
-                        .map_err(|error| warn!("failed to parse order {id}: {error}"))
-                        .ok()?;
-                    Some(Saved {
-                        id,
-                        stage: Stage::Capturing,
-                        order,
-                        late,
-                    })
-                })
-                .collect(),
-            Err(error) => {
-                warn!("failed to read unsettled orders: {error:#}");
-                Vec::new()
-            }
-        }
+        query_all::<_, Vec<_>>(
+            &self.database.lock(),
+            "SELECT id, details, created_at < ?2 FROM orders WHERE state = 'capturing' AND updated_at <= ?1 ORDER BY updated_at",
+            params![
+                now().saturating_sub(min_age.as_secs()),
+                now().saturating_sub(self.deadline)
+            ],
+            |row| {
+                let id: String = row.get(0)?;
+                let late = row.get(2)?;
+                Ok(parse_order(&id, &row.get::<_, String>(1)?).map(|order| Saved {
+                    id,
+                    stage: Stage::Capturing,
+                    order,
+                    late,
+                }))
+            },
+            "read unsettled orders",
+        )
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     pub fn recent(
@@ -432,57 +396,34 @@ impl Orders {
     }
 
     fn read_orders(&self, sql: &str, params: impl Params) -> Vec<(String, u64, Order)> {
-        let rows = self
-            .database
-            .lock()
-            .prepare_cached(sql)
-            .and_then(|mut statement| {
-                statement
-                    .query_map(params, |row| {
-                        Ok((
-                            row.get::<_, String>(0)?,
-                            row.get::<_, u64>(1)?,
-                            row.get::<_, String>(2)?,
-                        ))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
-        match rows {
-            Ok(rows) => rows
-                .into_iter()
-                .filter_map(|(id, at, details)| {
-                    let order = serde_json::from_str(&details)
-                        .map_err(|error| warn!("failed to parse order {id}: {error}"))
-                        .ok()?;
-                    Some((id, at, order))
-                })
-                .collect(),
-            Err(error) => {
-                warn!("failed to read recent orders: {error:#}");
-                Vec::new()
-            }
-        }
+        query_all::<_, Vec<_>>(
+            &self.database.lock(),
+            sql,
+            params,
+            |row| {
+                let id: String = row.get(0)?;
+                let at = row.get(1)?;
+                Ok(parse_order(&id, &row.get::<_, String>(2)?).map(|order| (id, at, order)))
+            },
+            "read recent orders",
+        )
+        .into_iter()
+        .flatten()
+        .collect()
     }
 
     pub fn prune(&self) {
         let database = self.database.lock();
         let cutoff = now().saturating_sub(30 * 24 * 60 * 60);
-        let given_up = database
-            .prepare_cached("DELETE FROM orders WHERE state != 'captured' AND created_at < ?1 RETURNING id, state")
-            .and_then(|mut statement| {
-                statement
-                    .query_map([cutoff], |row| {
-                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
-        match given_up {
-            Ok(given_up) => {
-                for (id, state) in given_up {
-                    warn!("giving up on {state} order {id} after 30 days");
-                }
-            }
-            Err(error) => warn!("failed to prune orders: {error:#}"),
+        let given_up: Vec<(String, String)> = query_all(
+            &database,
+            "DELETE FROM orders WHERE state != 'captured' AND created_at < ?1 RETURNING id, state",
+            [cutoff],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "prune orders",
+        );
+        for (id, state) in given_up {
+            warn!("giving up on {state} order {id} after 30 days");
         }
         if let Err(error) = database.execute(
             "DELETE FROM orders WHERE state = 'captured' AND updated_at < ?1",
@@ -491,6 +432,12 @@ impl Orders {
             warn!("failed to prune captured orders: {error:#}");
         }
     }
+}
+
+fn parse_order(id: &str, details: &str) -> Option<Order> {
+    serde_json::from_str(details)
+        .map_err(|error| warn!("failed to parse order {id}: {error}"))
+        .ok()
 }
 
 #[cfg(test)]

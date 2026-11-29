@@ -6,7 +6,7 @@ use log::warn;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
-use crate::database::Database;
+use crate::database::{Database, query_all};
 use crate::deliveries::now;
 use crate::pages::Look;
 
@@ -281,19 +281,15 @@ pub struct KnownDevice {
 const ACCOUNT_OF_PAGE: &str = "(SELECT id FROM accounts WHERE page_id = ?1)";
 
 pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
-    let result = connection
-        .prepare_cached(&format!(
+    query_all(
+        connection,
+        &format!(
             "SELECT id FROM devices WHERE account = {ACCOUNT_OF_PAGE} ORDER BY last_seen DESC, rowid DESC"
-        ))
-        .and_then(|mut statement| {
-            statement
-                .query_map([page_id], |row| row.get(0))?
-                .collect::<rusqlite::Result<_>>()
-        });
-    result.unwrap_or_else(|error| {
-        warn!("failed to read the devices of {page_id}: {error:#}");
-        Vec::new()
-    })
+        ),
+        [page_id],
+        |row| row.get(0),
+        format_args!("read the devices of {page_id}"),
+    )
 }
 
 const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium";
@@ -556,24 +552,19 @@ impl Accounts {
 
     pub fn get_many(&self, ids: &[&str]) -> HashMap<String, Account> {
         let ids = serde_json::to_string(ids).unwrap_or_default();
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(&format!(
+        query_all(
+            &self.database.lock(),
+            &format!(
                 "SELECT {COLUMNS}, {IDENTITIES} FROM accounts
                  WHERE id IN (SELECT value FROM json_each(?1))"
-            ))
-            .and_then(|mut statement| {
-                statement
-                    .query_map([ids], |row| {
-                        let account = account(row)?;
-                        Ok((account.id.clone(), account))
-                    })?
-                    .collect::<rusqlite::Result<_>>()
-            });
-        result.unwrap_or_else(|error| {
-            warn!("failed to read accounts: {error:#}");
-            HashMap::new()
-        })
+            ),
+            [ids],
+            |row| {
+                let account = account(row)?;
+                Ok((account.id.clone(), account))
+            },
+            "read accounts",
+        )
     }
 
     pub fn page_of_moblin_cloud_key(&self, moblin_cloud_key: &str) -> Option<String> {
@@ -735,27 +726,22 @@ impl Accounts {
     }
 
     pub fn known_devices(&self, page_id: &str) -> Vec<KnownDevice> {
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(&format!(
+        query_all(
+            &self.database.lock(),
+            &format!(
                 "SELECT id, name, last_seen FROM devices WHERE account = {ACCOUNT_OF_PAGE}
                  ORDER BY last_seen DESC, rowid DESC"
-            ))
-            .and_then(|mut statement| {
-                statement
-                    .query_map([page_id], |row| {
-                        Ok(KnownDevice {
-                            id: row.get(0)?,
-                            name: row.get(1)?,
-                            last_seen: row.get(2)?,
-                        })
-                    })?
-                    .collect::<rusqlite::Result<_>>()
-            });
-        result.unwrap_or_else(|error| {
-            warn!("failed to read the devices of {page_id}: {error:#}");
-            Vec::new()
-        })
+            ),
+            [page_id],
+            |row| {
+                Ok(KnownDevice {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    last_seen: row.get(2)?,
+                })
+            },
+            format_args!("read the devices of {page_id}"),
+        )
     }
 
     pub fn start_paypal(&self, id: &str, tracking_id: String) -> Result<Account, AccountError> {
@@ -796,20 +782,13 @@ impl Accounts {
     }
 
     pub fn disconnect_paypal(&self, merchant_id: &str) -> Vec<String> {
-        let database = self.database.lock();
-        database
-            .prepare_cached(
-                "UPDATE accounts SET merchant_id = NULL WHERE merchant_id = ?1 RETURNING id",
-            )
-            .and_then(|mut statement| {
-                statement
-                    .query_map([merchant_id], |row| row.get(0))?
-                    .collect()
-            })
-            .unwrap_or_else(|error| {
-                warn!("failed to save accounts: {error:#}");
-                Vec::new()
-            })
+        query_all(
+            &self.database.lock(),
+            "UPDATE accounts SET merchant_id = NULL WHERE merchant_id = ?1 RETURNING id",
+            [merchant_id],
+            |row| row.get(0),
+            "save accounts",
+        )
     }
 
     pub fn forget_paypal(&self, id: &str) -> Result<Account, AccountError> {
@@ -883,20 +862,13 @@ impl Accounts {
     }
 
     fn list(&self, condition: &str, values: impl rusqlite::Params) -> Vec<Account> {
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(&format!(
-                "SELECT {COLUMNS}, {IDENTITIES} FROM accounts WHERE {condition}"
-            ))
-            .and_then(|mut statement| {
-                statement
-                    .query_map(values, account)?
-                    .collect::<rusqlite::Result<_>>()
-            });
-        result.unwrap_or_else(|error| {
-            warn!("failed to read accounts: {error:#}");
-            Vec::new()
-        })
+        query_all(
+            &self.database.lock(),
+            &format!("SELECT {COLUMNS}, {IDENTITIES} FROM accounts WHERE {condition}"),
+            values,
+            account,
+            "read accounts",
+        )
     }
 
     pub fn forget_stripe(&self, id: &str) -> Result<Account, AccountError> {
@@ -1037,41 +1009,37 @@ impl Accounts {
                  WHERE broadcaster = {broadcaster}"
             )
         };
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(&format!(
+        let assistants: Vec<(String, Assistant)> = query_all(
+            &self.database.lock(),
+            &format!(
                 "{} UNION ALL {} ORDER BY platform DESC, name COLLATE NOCASE",
                 arm(Platform::Twitch, "?1"),
                 arm(Platform::Kick, "?2")
-            ))
-            .and_then(|mut statement| {
-                statement
-                    .query_map(broadcasters, |row| {
-                        Ok((
-                            row.get::<_, String>(0)?,
-                            Assistant {
-                                user_id: row.get(1)?,
-                                login: row.get(2)?,
-                                name: row.get(3)?,
-                                avatar: row.get(4)?,
-                                preview: row.get(5)?,
-                                go_live: row.get(6)?,
-                                edit_tips: row.get(7)?,
-                                remote_control: Access::of(row.get(8)?),
-                                secrets: row.get(9)?,
-                                last_active: row.get(10)?,
-                                last_remote_control: row.get(11)?,
-                            },
-                        ))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
+            ),
+            broadcasters,
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    Assistant {
+                        user_id: row.get(1)?,
+                        login: row.get(2)?,
+                        name: row.get(3)?,
+                        avatar: row.get(4)?,
+                        preview: row.get(5)?,
+                        go_live: row.get(6)?,
+                        edit_tips: row.get(7)?,
+                        remote_control: Access::of(row.get(8)?),
+                        secrets: row.get(9)?,
+                        last_active: row.get(10)?,
+                        last_remote_control: row.get(11)?,
+                    },
+                ))
+            },
+            "read assistants",
+        );
         let mut twitch = Vec::new();
         let mut kick = Vec::new();
-        for (platform, assistant) in result.unwrap_or_else(|error| {
-            warn!("failed to read assistants: {error:#}");
-            Vec::new()
-        }) {
+        for (platform, assistant) in assistants {
             match Platform::parse(&platform) {
                 Some(Platform::Twitch) => twitch.push(assistant),
                 Some(Platform::Kick) => kick.push(assistant),
@@ -1120,28 +1088,20 @@ impl Accounts {
                               WHERE assistant = {assistant})"
             )
         };
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(&format!(
+        query_all::<(String, Account), Vec<_>>(
+            &self.database.lock(),
+            &format!(
                 "{} UNION ALL {} ORDER BY platform DESC, channel COLLATE NOCASE",
                 arm(Platform::Twitch, "?1"),
                 arm(Platform::Kick, "?2")
-            ))
-            .and_then(|mut statement| {
-                statement
-                    .query_map(assistants, |row| {
-                        Ok((row.get::<_, String>(10)?, account(row)?))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
-        result
-            .unwrap_or_else(|error| {
-                warn!("failed to read assistants: {error:#}");
-                Vec::new()
-            })
-            .into_iter()
-            .filter_map(|(platform, account)| Some((Platform::parse(&platform)?, account)))
-            .collect()
+            ),
+            assistants,
+            |row| Ok((row.get(10)?, account(row)?)),
+            "read assistants",
+        )
+        .into_iter()
+        .filter_map(|(platform, account)| Some((Platform::parse(&platform)?, account)))
+        .collect()
     }
 
     pub fn page_of_identity(&self, platform: Platform, user_id: &str) -> Option<String> {
@@ -1169,31 +1129,17 @@ impl Accounts {
             .map(|(platform, login)| [platform.name(), login.as_str()])
             .collect::<Vec<_>>();
         let logins = serde_json::to_string(&logins).unwrap_or_default();
-        let database = self.database.lock();
-        let result = database
-            .prepare_cached(
-                "SELECT platform, identities.login, page_id FROM identities
-                 JOIN accounts ON accounts.id = identities.account
-                 WHERE identities.login != '' AND (platform, identities.login) IN
-                     (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?1))",
-            )
-            .and_then(|mut statement| {
-                statement
-                    .query_map([logins], |row| {
-                        Ok((
-                            row.get::<_, String>(0)?,
-                            row.get::<_, String>(1)?,
-                            row.get::<_, String>(2)?,
-                        ))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            });
-        result
-            .unwrap_or_else(|error| {
-                warn!("failed to read identities: {error:#}");
-                Vec::new()
-            })
-            .into_iter()
+        query_all::<(String, String, String), Vec<_>>(
+            &self.database.lock(),
+            "SELECT platform, identities.login, page_id FROM identities
+             JOIN accounts ON accounts.id = identities.account
+             WHERE identities.login != '' AND (platform, identities.login) IN
+                 (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?1))",
+            [logins],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            "read identities",
+        )
+        .into_iter()
             .filter_map(|(platform, login, page_id)| {
                 Some((Platform::parse(&platform)?, login, page_id))
             })

@@ -4,7 +4,7 @@ use log::warn;
 use rusqlite::Connection;
 use serde::Serialize;
 
-use crate::database::Database;
+use crate::database::{Database, query_all};
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Counter {
@@ -38,31 +38,24 @@ impl Counters {
     }
 
     pub fn all(&self) -> Vec<Counter> {
-        let database = self.database.lock();
-        let counters = database
-            .prepare_cached(
-                "SELECT name,
-                        coalesce(sum(value) FILTER (WHERE day = date('now')), 0),
-                        coalesce(sum(value) FILTER (WHERE day >= date('now', '-6 days')), 0),
-                        sum(value)
-                 FROM counters GROUP BY name ORDER BY name",
-            )
-            .and_then(|mut statement| {
-                statement
-                    .query_map([], |row| {
-                        Ok(Counter {
-                            name: row.get(0)?,
-                            today: row.get(1)?,
-                            week: row.get(2)?,
-                            total: row.get(3)?,
-                        })
-                    })?
-                    .collect()
-            });
-        counters.unwrap_or_else(|error| {
-            warn!("failed to read counters: {error:#}");
-            Vec::new()
-        })
+        query_all(
+            &self.database.lock(),
+            "SELECT name,
+                    coalesce(sum(value) FILTER (WHERE day = date('now')), 0),
+                    coalesce(sum(value) FILTER (WHERE day >= date('now', '-6 days')), 0),
+                    sum(value)
+             FROM counters GROUP BY name ORDER BY name",
+            [],
+            |row| {
+                Ok(Counter {
+                    name: row.get(0)?,
+                    today: row.get(1)?,
+                    week: row.get(2)?,
+                    total: row.get(3)?,
+                })
+            },
+            "read counters",
+        )
     }
 }
 

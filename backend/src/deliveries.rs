@@ -12,7 +12,7 @@ use tokio::time::sleep;
 use crate::accounts;
 use crate::changes::Change;
 use crate::counters;
-use crate::database::Database;
+use crate::database::{Database, query_all};
 use crate::effects;
 use crate::pages::format_price;
 use crate::payments::MediaPlatform;
@@ -476,69 +476,40 @@ pub fn insert(
 }
 
 fn query(database: &Connection, sql: &str, params: impl Params) -> Vec<Delivery> {
-    let deliveries = database.prepare_cached(sql).and_then(|mut statement| {
-        statement
-            .query_map(params, |row| {
-                Ok((
-                    row.get("request_id")?,
-                    row.get("streamer")?,
-                    row.get("requested_at")?,
-                    row.get::<_, String>("item")?,
-                    row.get::<_, String>("delivered")?,
-                    row.get("failure")?,
-                    row.get("finished")?,
-                    row.get::<_, Option<String>>("test")?.is_some(),
-                    row.get("resends")?,
-                    row.get("held")?,
-                    row.get("outcome")?,
-                ))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()
-    });
-    match deliveries {
-        Ok(deliveries) => deliveries
-            .into_iter()
-            .filter_map(
-                |(
-                    request_id,
-                    streamer,
-                    requested_at,
-                    item,
-                    delivered,
-                    failure,
-                    finished,
-                    test,
-                    resends,
-                    held,
-                    outcome,
-                )| {
-                    match serde_json::from_str(&item) {
-                        Ok(item) => Some(Delivery {
-                            streamer,
-                            request_id,
-                            requested_at,
-                            item,
-                            delivered: serde_json::from_str(&delivered).unwrap_or_default(),
-                            failure,
-                            finished,
-                            test,
-                            resends,
-                            held,
-                            outcome,
-                        }),
-                        Err(error) => {
-                            warn!("failed to parse delivery {request_id}: {error}");
-                            None
-                        }
-                    }
-                },
-            )
-            .collect(),
-        Err(error) => {
-            warn!("failed to read deliveries: {error:#}");
-            Vec::new()
-        }
-    }
+    query_all::<_, Vec<_>>(
+        database,
+        sql,
+        params,
+        |row| {
+            let request_id: String = row.get("request_id")?;
+            let item: String = row.get("item")?;
+            let item = match serde_json::from_str(&item) {
+                Ok(item) => item,
+                Err(error) => {
+                    warn!("failed to parse delivery {request_id}: {error}");
+                    return Ok(None);
+                }
+            };
+            let delivered: String = row.get("delivered")?;
+            Ok(Some(Delivery {
+                streamer: row.get("streamer")?,
+                request_id,
+                requested_at: row.get("requested_at")?,
+                item,
+                delivered: serde_json::from_str(&delivered).unwrap_or_default(),
+                failure: row.get("failure")?,
+                finished: row.get("finished")?,
+                test: row.get::<_, Option<String>>("test")?.is_some(),
+                resends: row.get("resends")?,
+                held: row.get("held")?,
+                outcome: row.get("outcome")?,
+            }))
+        },
+        "read deliveries",
+    )
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 async fn deliver(

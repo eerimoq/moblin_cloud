@@ -1,8 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use std::fmt::Display;
+
 use anyhow::{Context, Result};
-use rusqlite::{Connection, OptionalExtension};
+use log::warn;
+use rusqlite::{Connection, OptionalExtension, Params, Row};
 
 pub struct Database {
     connection: Mutex<Connection>,
@@ -62,6 +65,22 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         }
     }
     Ok(())
+}
+
+pub fn query_all<T, C: FromIterator<T> + Default>(
+    connection: &Connection,
+    sql: &str,
+    params: impl Params,
+    map: impl FnMut(&Row) -> rusqlite::Result<T>,
+    what: impl Display,
+) -> C {
+    connection
+        .prepare_cached(sql)
+        .and_then(|mut statement| statement.query_map(params, map)?.collect())
+        .unwrap_or_else(|error| {
+            warn!("failed to {what}: {error:#}");
+            C::default()
+        })
 }
 
 impl Database {
