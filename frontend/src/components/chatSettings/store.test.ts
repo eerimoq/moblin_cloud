@@ -10,11 +10,16 @@ type Moblin = {
   sent: Control[];
 };
 
+const aliasId = "6A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D";
+
 const kindOf = (control: Control) => Object.keys(control)[0];
 
 const setUp = (readOnly = false) => {
   const moblin: Moblin = {
-    chat: { fontSize: 19, aliases: [{ alias: "!brb", replacement: "!moblin scene BRB" }] },
+    chat: {
+      fontSize: 19,
+      aliases: [{ id: aliasId, alias: "!brb", replacement: "!moblin scene BRB" }],
+    },
     refuse: false,
     unreachable: false,
     sent: [],
@@ -68,7 +73,7 @@ describe("chat store", () => {
     expect(kinds(moblin)).toEqual(["getChat", "getEditorOptions"]);
   });
 
-  test("an edit is sent as the whole chat, aliases without ids", async () => {
+  test("an edit is sent as the whole chat", async () => {
     const { moblin, chat } = setUp();
     await chat.load();
     chat.edit((draft) => {
@@ -79,7 +84,7 @@ describe("chat store", () => {
     expect([moblin.chat.fontSize, moblin.chat.height, moblin.chat.aliases]).toEqual([
       24,
       0.7,
-      [{ alias: "!brb", replacement: "!moblin scene BRB" }],
+      [{ id: aliasId, alias: "!brb", replacement: "!moblin scene BRB" }],
     ]);
   });
 

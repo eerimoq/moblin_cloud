@@ -2,7 +2,7 @@ import { createRoot, createStore, onCleanup, type Accessor, runWithOwner } from 
 import { clone, errorText, same } from "../sceneEditor/store";
 import { BackendError } from "../../data/backend";
 import type { EditorOptions } from "../../data/moblinSettings";
-import { encodeChat, normalizeChat, type SettingsChat } from "../../data/moblinChatSettings";
+import { normalizeChat, type SettingsChat } from "../../data/moblinChatSettings";
 import type { Control } from "../../data/account";
 import { t } from "../../i18n";
 
@@ -137,7 +137,7 @@ export function createChat(
             const chat = state.chat ? clone(state.chat) : null;
             if (chat && synced && !same(chat, synced)) {
               try {
-                await request({ updateChat: { chat: encodeChat(chat) } });
+                await request({ updateChat: { chat } });
                 synced = chat;
               } catch (error) {
                 if (!refused(error)) {

@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import {
   ButtonRow,
   LinkRow,
@@ -445,50 +445,12 @@ function AliasesPage(props: ChatFormProps) {
       <ButtonRow
         label={t("Create")}
         onClick={() =>
-          props.stack.push({ title: t("Alias"), render: () => <NewAliasPage {...props} /> })
+          props.edit((draft) => {
+            draft.aliases.push(newChatBotAlias());
+          })
         }
       />
     </Section>
-  );
-}
-
-function NewAliasPage(props: ChatFormProps) {
-  const [alias, setAlias] = createSignal(newChatBotAlias());
-  return (
-    <>
-      <Section>
-        <TextRow
-          stack={props.stack}
-          label={t("Alias")}
-          value={alias().alias}
-          validate={chatBotAliasError}
-          onSubmit={(value) => setAlias({ ...alias(), alias: value })}
-        />
-        <TextRow
-          stack={props.stack}
-          label={t("Replacement")}
-          value={alias().replacement}
-          validate={chatBotReplacementError}
-          onSubmit={(value) => setAlias({ ...alias(), replacement: value })}
-        />
-      </Section>
-      <Section>
-        <ButtonRow
-          label={t("Create")}
-          disabled={
-            chatBotAliasError(alias().alias) !== null ||
-            chatBotReplacementError(alias().replacement) !== null
-          }
-          onClick={() => {
-            const created = alias();
-            props.edit((draft) => {
-              draft.aliases.push(created);
-            });
-            props.stack.pop();
-          }}
-        />
-      </Section>
-    </>
   );
 }
 

@@ -172,6 +172,7 @@ class FakeMoblin:
                 "CF1",
                 "CN1",
                 "CC1",
+                "CA1",
                 "CP1",
                 "M1",
                 "M2",
@@ -576,10 +577,11 @@ class FakeMoblin:
 
     @staticmethod
     def valid_alias(old: list[dict], new: dict) -> bool:
+        old_alias = find(old, new["id"]) or {"alias": "!myalias", "replacement": "!moblin"}
         alias = new.get("alias", "")
         replacement = new.get("replacement", "")
         return (
-            any(other.get("alias") == alias for other in old)
+            alias == old_alias.get("alias")
             or (
                 alias.startswith("!")
                 and len(alias) > 1
@@ -587,7 +589,7 @@ class FakeMoblin:
                 and len(alias.split(" ")) == 1
             )
         ) and (
-            any(other.get("replacement") == replacement for other in old)
+            replacement == old_alias.get("replacement")
             or (replacement.startswith("!moblin") and len(replacement.split()) > 1)
         )
 
@@ -597,6 +599,7 @@ class FakeMoblin:
             chat.get("usernamesToIgnore", []),
             chat.get("nicknames", {}).get("nicknames", []),
             chat.get("customCommands", []),
+            chat.get("aliases", []),
         ]
         urls = [
             get_path(chat, ["botCommandAi", "baseUrl"]),
@@ -623,6 +626,10 @@ class FakeMoblin:
         )
 
     def update_chat(self, chat: dict) -> tuple[dict, dict | None]:
+        if "aliases" in chat:
+            chat["aliases"] = [
+                {**alias, "id": alias.get("id") or str(uuid.uuid4()).upper()} for alias in chat["aliases"]
+            ]
         if not self.valid_chat(chat):
             return ERROR, None
         old = self.database["chat"]

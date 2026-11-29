@@ -7,7 +7,6 @@ import {
   chatFilterWords,
   defaultChat,
   defaultChatBotPermissions,
-  encodeChat,
   normalizeChat,
 } from "./moblinChatSettings";
 
@@ -61,22 +60,25 @@ describe("normalizeChat", () => {
       predefinedMessages: [{ text: "Hello" }],
       botCommandPermissions: { future: { cooldown: 3 } },
     });
-    const encoded = roundTrip(encodeChat(chat));
+    const encoded = roundTrip(chat);
     expect(encoded.predefinedMessages).toEqual([{ text: "Hello" }]);
     expect((encoded.botCommandPermissions as Record<string, unknown>).future).toEqual({
       cooldown: 3,
     });
   });
 
-  test("aliases get ids from their position and are encoded without them", () => {
-    const aliases = [
-      { alias: "!a", replacement: "!moblin tts on" },
-      { alias: "!b", replacement: "!moblin tts off" },
-    ];
-    const chat = normalizeChat({ aliases });
-    expect(new Set(chat.aliases.map((alias) => alias.id)).size).toBe(2);
-    expect(encodeChat(chat).aliases).toEqual(aliases);
-    expect(normalizeChat(roundTrip(encodeChat(chat)))).toEqual(chat);
+  test("aliases keep Moblin's ids and get ids from their position from an older Moblin", () => {
+    const aliasId = "6A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D";
+    const chat = normalizeChat({
+      aliases: [
+        { id: aliasId, alias: "!a", replacement: "!moblin tts on" },
+        { alias: "!b", replacement: "!moblin tts off" },
+        { alias: "!c", replacement: "!moblin tts off" },
+      ],
+    });
+    expect(chat.aliases[0].id).toBe(aliasId);
+    expect(new Set(chat.aliases.map((alias) => alias.id)).size).toBe(3);
+    expect(normalizeChat(roundTrip(chat))).toEqual(chat);
   });
 });
 

@@ -118,7 +118,7 @@ def database(ids: dict[str, str], icon: str) -> dict:
                 }
             ],
             "nicknames": {"nicknames": [{"id": ids["CN1"], "user": "erik", "nickname": "The boss"}]},
-            "aliases": [{"alias": "!brb", "replacement": "!moblin scene BRB"}],
+            "aliases": [{"id": ids["CA1"], "alias": "!brb", "replacement": "!moblin scene BRB"}],
             "customCommands": [{"id": ids["CC1"], "name": "socials", "formatString": "Follow me!"}],
             "ttsMonster": {"apiToken": "fake-tts-monster-token"},
             "elevenLabs": {"apiKey": "fake-eleven-labs-key"},

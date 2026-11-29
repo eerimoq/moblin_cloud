@@ -1,5 +1,4 @@
 import {
-  derivedId,
   idOf,
   isPlainObject,
   merged,
@@ -259,8 +258,8 @@ export const normalizeChat = (raw: Record<string, unknown>): SettingsChat => {
     user: "",
     nickname: "",
   }));
-  chat.aliases = mergedList(raw.aliases, (_, index) => ({
-    id: derivedId(`chat:alias:${index}`),
+  chat.aliases = mergedList(raw.aliases, (item, index) => ({
+    id: idOf(item, `chat:alias:${index}`),
     alias: "",
     replacement: "",
   }));
@@ -272,11 +271,6 @@ export const normalizeChat = (raw: Record<string, unknown>): SettingsChat => {
   }));
   return chat;
 };
-
-export const encodeChat = (chat: SettingsChat): Record<string, unknown> => ({
-  ...chat,
-  aliases: chat.aliases.map(({ alias, replacement }) => ({ alias, replacement })),
-});
 
 export const chatFilterMessage = (filter: ChatFilter) => filter.messageWords.join(" ");
 

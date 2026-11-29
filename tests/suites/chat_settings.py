@@ -33,26 +33,38 @@ class ChatSettingsChanges(ChatSettingsTestCase):
             [chat["enabled"], chat["fontSize"], chat["ttsMonster"]["apiToken"]],
             [True, 19.0, "fake-tts-monster-token"],
         )
-        self.update(
-            enabled=False, fontSize=24.0, aliases=[{"alias": "!s", "replacement": "!moblin scene Main"}]
-        )
+        alias = {
+            "id": "3F2E1D0C-9B8A-4766-8544-332211009988",
+            "alias": "!s",
+            "replacement": "!moblin scene Main",
+        }
+        self.update(enabled=False, fontSize=24.0, aliases=[alias])
         chat = self.chat()
-        self.assert_equal(
-            [chat["enabled"], chat["fontSize"], chat["aliases"]],
-            [False, 24.0, [{"alias": "!s", "replacement": "!moblin scene Main"}]],
-        )
+        self.assert_equal([chat["enabled"], chat["fontSize"], chat["aliases"]], [False, 24.0, [alias]])
         self.assert_backend_error(
             409,
             lambda: self.update(fontSize=31.0),
             "Moblin refused the change. Reload the chat settings and try again.",
         )
         self.assert_backend_error(409, lambda: self.update(maximumAge=0))
+        self.assert_backend_error(409, lambda: self.update(aliases=[{**alias, "alias": "s"}]))
         self.assert_backend_error(
-            409, lambda: self.update(aliases=[{"alias": "s", "replacement": "!moblin scene Main"}])
+            409, lambda: self.update(aliases=[{**alias, "replacement": "!other scene Main"}])
         )
+        self.assert_backend_error(409, lambda: self.update(aliases=[alias, alias]))
+        new_alias = {
+            "id": "7A6B5C4D-3E2F-4A1B-9C8D-7E6F5A4B3C2D",
+            "alias": "!myalias",
+            "replacement": "!moblin",
+        }
+        self.update(aliases=[new_alias, alias])
+        self.assert_equal(self.chat()["aliases"], [new_alias, alias])
         self.assert_backend_error(
-            409, lambda: self.update(aliases=[{"alias": "!t", "replacement": "!other scene Main"}])
+            409, lambda: self.update(aliases=[{**new_alias, "replacement": "!moblinx"}, alias])
         )
+        renamed = {**new_alias, "alias": "!t", "replacement": "!moblin scene BRB"}
+        self.update(aliases=[renamed, alias])
+        self.assert_equal(self.chat()["aliases"], [renamed, alias])
         command = chat["customCommands"][0]
         self.assert_backend_error(409, lambda: self.update(customCommands=[command, command]))
         self.assert_backend_error(409, lambda: self.update(customCommands=[{**command, "name": ""}]))
