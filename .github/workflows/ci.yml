@@ -9,28 +9,34 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+
 jobs:
   check:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            backend
+            mobtop
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
       - name: Install Python dependencies
         run: pip install -r requirements.txt
+      - name: Install tools
+        run: brew install just oxfmt oxlint codespell
       - name: Source code styling
-        run: |
-          brew install just oxfmt
-          just style-check
+        run: just style-check
       - name: Linting
-        run: |
-          brew install oxlint
-          just lint
+        run: just lint
       - name: Spell checking
-        run: |
-          brew install codespell
-          just spell-check
+        run: just spell-check
       - uses: actions/setup-node@v7
         with:
           node-version: 26
