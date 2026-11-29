@@ -42,6 +42,7 @@ export const pages = {
   monitor: "/monitor/",
   admin: "/admin/",
   terms: "/terms/",
+  versions: "/versions/",
 } as const;
 
 export const deviceUrl = (page: string, device: string) =>

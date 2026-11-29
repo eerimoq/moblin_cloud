@@ -37,6 +37,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - Run `just machine-translate` after adding or changing strings. Strings without a translation show in English.
 - Only the chosen language's `src/locales/<code>.json` is loaded, with top-level await, so `t()` works at module level in `src/data/`.
 - The Terms page and the admin page stay English.
+- The version history's entries in `src/data/versions.ts` stay English, newest first. Only the page around them is translated.
 
 ## Phone replica
 

@@ -69,6 +69,7 @@ export default defineConfig({
         "connect/index.html",
         "admin/index.html",
         "terms/index.html",
+        "versions/index.html",
         "404.html",
       ],
     },
