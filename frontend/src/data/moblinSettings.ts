@@ -92,6 +92,10 @@ export type SettingsSceneWidget = {
   y: number;
   size: number;
   alignment: SettingsAlignment;
+  cropX: number;
+  cropY: number;
+  cropWidth: number;
+  cropHeight: number;
   centerOffsetMigrated: boolean;
 };
 
@@ -245,6 +249,9 @@ export const widgetTypeSymbol = (type: SettingsWidgetType): string =>
   })[type];
 
 export const hasPosition = (type: SettingsWidgetType) => type !== "Scene";
+
+export const hasCrop = (type: SettingsWidgetType) =>
+  ["Image", "Browser", "Map", "QR code", "Video source", "Snapshot"].includes(type);
 
 export const hasSize = (type: SettingsWidgetType) =>
   [
@@ -634,11 +641,6 @@ export type SettingsVideoEffect = {
     cornerRadius: number;
     borderWidth: number;
     borderColor: RgbColor;
-    cropEnabled: boolean;
-    cropX: number;
-    cropY: number;
-    cropWidth: number;
-    cropHeight: number;
   };
   dewarp360: { pan: number; tilt: number; zoom: number };
   anamorphicLens: { scale: number };
@@ -765,6 +767,10 @@ export const defaultSceneWidget = (
     y: 0,
     size: 100,
     alignment: "TopLeft",
+    cropX: 0,
+    cropY: 0,
+    cropWidth: 1,
+    cropHeight: 1,
     centerOffsetMigrated: true,
   };
   switch (type) {
@@ -896,11 +902,6 @@ export const defaultEffect = (id: string): SettingsVideoEffect => ({
     cornerRadius: 0.1,
     borderWidth: 0,
     borderColor: black(),
-    cropEnabled: false,
-    cropX: 0.25,
-    cropY: 0,
-    cropWidth: 0.5,
-    cropHeight: 1,
   },
   dewarp360: { pan: 0, tilt: 0, zoom: 1 },
   anamorphicLens: { scale: 1.33 },
@@ -1207,6 +1208,10 @@ export const normalizeScene = (raw: Record<string, unknown>): SettingsScene => {
     y: 0,
     size: 100,
     alignment: "TopLeft" as SettingsAlignment,
+    cropX: 0,
+    cropY: 0,
+    cropWidth: 1,
+    cropHeight: 1,
     centerOffsetMigrated: false,
   }));
   scene.widgets.forEach(migrateCenterOffsets);

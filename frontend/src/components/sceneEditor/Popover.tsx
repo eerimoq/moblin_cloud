@@ -52,10 +52,18 @@ export function Popover(props: {
   );
 }
 
-export function PopoverList(props: { children: JSX.Element }) {
+export function PopoverList(props: { title: string; footer?: JSX.Element; children: JSX.Element }) {
   return (
-    <div class="flex max-h-[360px] min-w-[220px] flex-col overflow-y-auto p-[5px] [scrollbar-width:none]">
-      {props.children}
+    <div class="flex max-h-[360px] min-w-[220px] flex-col pb-[5px]">
+      <span class="shrink-0 px-[16px] pt-[14px] pb-[4px] text-[12px] text-phone-border uppercase">
+        {props.title}
+      </span>
+      <div class="flex min-h-0 flex-col overflow-y-auto px-[5px] [scrollbar-width:none]">
+        {props.children}
+      </div>
+      <Show when={props.footer}>
+        <div class="flex shrink-0 flex-col px-[5px]">{props.footer}</div>
+      </Show>
     </div>
   );
 }
@@ -83,14 +91,4 @@ export function PopoverRow(props: {
       </Show>
     </button>
   );
-}
-
-export function PopoverTitle(props: { text: string }) {
-  return (
-    <span class="px-[11px] pt-[11px] pb-[5px] text-[13px] text-phone-border">{props.text}</span>
-  );
-}
-
-export function PopoverDivider() {
-  return <div class="my-[2px] h-px bg-phone-separator" />;
 }

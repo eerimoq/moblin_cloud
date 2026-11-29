@@ -20,6 +20,7 @@ from websockets.sync.client import connect
 
 from .fake_moblin_database import database
 from .fake_moblin_database import editor_options
+from .fake_moblin_database import scene_widget as new_scene_widget
 from .fake_moblin_database import video_sources
 
 LOGGER = logging.getLogger(__name__)
@@ -659,16 +660,7 @@ class FakeMoblin:
             return result
         for scene in scenes:
             assert scene is not None
-            scene.setdefault("widgets", []).append(
-                {
-                    "id": str(uuid.uuid4()).upper(),
-                    "widgetId": widget["id"],
-                    "x": 0.0,
-                    "y": 0.0,
-                    "size": 100.0,
-                    "centerOffsetMigrated": True,
-                }
-            )
+            scene.setdefault("widgets", []).append(new_scene_widget(str(uuid.uuid4()).upper(), widget["id"]))
         self.scenes_changed()
         return OK, None
 
@@ -814,8 +806,14 @@ class FakeMoblin:
         assert widget is not None
         size = float(scene_widget.get("size", 100)) / 100
         sized = widget["type"] in ("Image", "Browser", "Video source", "Map", "QR code", "Snapshot")
-        box_width = int(width * size) if sized else 48
-        box_height = int(height * size) if sized else 14
+        box_width = 48
+        box_height = 14
+        if sized:
+            content_width = width * float(scene_widget.get("cropWidth", 1))
+            content_height = height * float(scene_widget.get("cropHeight", 1))
+            scale = min(width * size / content_width, height * size / content_height)
+            box_width = int(content_width * scale)
+            box_height = int(content_height * scale)
         alignment = scene_widget.get("alignment", "TopLeft")
         x_offset = int(width * float(scene_widget.get("x", 0)) / 100)
         y_offset = int(height * float(scene_widget.get("y", 0)) / 100)
@@ -838,10 +836,21 @@ class FakeMoblin:
             "Video source": (230, 120, 90),
         }
         color = bytes(colors.get(widget["type"], (200, 120, 220)))
+        crop_x = float(scene_widget.get("cropX", 0))
+        crop_y = float(scene_widget.get("cropY", 0))
+        edges_x = []
+        if crop_x <= 0.0001:
+            edges_x.append(left)
+        if crop_x + float(scene_widget.get("cropWidth", 1)) >= 0.9999:
+            edges_x.append(left + box_width - 1)
+        edges_y = []
+        if crop_y <= 0.0001:
+            edges_y.append(top)
+        if crop_y + float(scene_widget.get("cropHeight", 1)) >= 0.9999:
+            edges_y.append(top + box_height - 1)
         for y in range(max(0, top), min(height, top + box_height)):
             for x in range(max(0, left), min(width, left + box_width)):
-                edge = y in (top, top + box_height - 1) or x in (left, left + box_width - 1)
-                if edge or not sized:
+                if y in edges_y or x in edges_x or not sized:
                     canvas[3 * (y * width + x) : 3 * (y * width + x) + 3] = color
 
     def run_preview(self):

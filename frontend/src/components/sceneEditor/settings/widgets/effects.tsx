@@ -14,7 +14,6 @@ import {
   useReadOnly,
 } from "../../Form";
 import { MaskCanvas, maskMinimumPoints } from "./MaskCanvas";
-import { PositioningRectangle } from "./PositioningRectangle";
 import type { WidgetFormProps } from "./shared";
 import { asset } from "../../../../asset";
 import {
@@ -110,35 +109,6 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                 onChange={(color) =>
                   edit((draft) => {
                     draft.shape.borderColor = color;
-                  })
-                }
-              />
-            </Section>
-            <Section header={t("Crop")}>
-              <PositioningRectangle
-                image={snapshot()}
-                portrait={portrait()}
-                rect={{
-                  x: current().shape.cropX,
-                  y: current().shape.cropY,
-                  width: current().shape.cropWidth,
-                  height: current().shape.cropHeight,
-                }}
-                onChange={(rect) =>
-                  edit((draft) => {
-                    draft.shape.cropX = rect.x;
-                    draft.shape.cropY = rect.y;
-                    draft.shape.cropWidth = rect.width;
-                    draft.shape.cropHeight = rect.height;
-                  })
-                }
-              />
-              <ToggleRow
-                label={t("Enabled")}
-                on={current().shape.cropEnabled}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.shape.cropEnabled = on;
                   })
                 }
               />

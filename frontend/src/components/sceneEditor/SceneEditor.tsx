@@ -10,7 +10,11 @@ import { SceneWizard } from "./wizards/SceneWizard";
 import { EffectWizard } from "./wizards/EffectWizard";
 import { WidgetWizard } from "./wizards/WidgetWizard";
 import type { DeviceSettings, DeviceState } from "../../data/account";
-import { clamped, sceneEditorLayout } from "../../data/sceneEditorGeometry";
+import {
+  clamped,
+  sceneEditorCroppedLayout,
+  sceneEditorLayout,
+} from "../../data/sceneEditorGeometry";
 import { SceneResolver } from "../../data/sceneResolver";
 import {
   widgetOutlines,
@@ -122,6 +126,24 @@ export default function SceneEditor(props: {
     });
   };
 
+  const onCrop = (outline: WidgetOutline, rect: Rect, uncroppedRect: Rect) => {
+    const edited = scene();
+    if (!edited) {
+      return;
+    }
+    editor.editScene(edited.id, (draft) => {
+      const sceneWidget = draft.widgets.find(
+        (candidate) => candidate.id === outline.sceneWidget.id,
+      );
+      if (sceneWidget) {
+        Object.assign(
+          sceneWidget,
+          sceneEditorCroppedLayout(sceneWidget, rect, uncroppedRect, canvas()),
+        );
+      }
+    });
+  };
+
   const previewSource = () =>
     props.preview
       ? `data:image/${props.preview.startsWith("iVBOR") ? "png" : "jpeg"};base64,${props.preview}`
@@ -166,7 +188,7 @@ export default function SceneEditor(props: {
               title: "",
               render: () => (
                 <p class="grid flex-1 place-items-center text-[17px] text-phone-border">
-                  {t("No widget selected")}
+                  {t("No scene selected")}
                 </p>
               ),
             };
@@ -216,6 +238,7 @@ export default function SceneEditor(props: {
               }
               onMove={onMove}
               onResize={onResize}
+              onCrop={onCrop}
               readOnly={editor.readOnly()}
             />
           </Show>

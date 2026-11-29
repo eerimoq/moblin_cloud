@@ -2,14 +2,30 @@ import { describe, expect, test } from "vitest";
 import type { SettingsAlignment } from "./moblinSettings";
 import {
   sceneEditorAlignedLayout,
+  sceneEditorCropEdgeRange,
+  sceneEditorCroppedEdges,
+  sceneEditorCroppedLayout,
+  sceneEditorCroppedRect,
   sceneEditorFixedPoint,
   sceneEditorHandlePoint,
   sceneEditorLayout,
   sceneEditorResizedRect,
   sceneEditorSnapAxis,
+  sceneEditorSnapEdge,
   sceneEditorTapSelection,
+  sceneEditorUncroppedRect,
+  type SceneEditorEdge,
 } from "./sceneEditorGeometry";
-import { layoutPosition, type Layout, type Point, type Rect, type Size } from "./widgetOutlines";
+import {
+  layoutCrop,
+  layoutPosition,
+  layoutScale,
+  type Layout,
+  type LayoutCrop,
+  type Point,
+  type Rect,
+  type Size,
+} from "./widgetOutlines";
 
 const canvasSize = { width: 1920, height: 1080 };
 
@@ -30,6 +46,16 @@ const makeLayout = (alignment: SettingsAlignment): Layout => ({
   size: 100,
   alignment,
 });
+
+const expectLayout = (actual: Layout, expected: Layout) => {
+  expect(actual.alignment).toBe(expected.alignment);
+  const values = (layout: Layout) => {
+    const crop = layoutCrop(layout);
+    return [layout.x, layout.y, layout.size, crop.x, crop.y, crop.width, crop.height];
+  };
+  const expectedValues = values(expected);
+  values(actual).forEach((value, index) => expect(value).toBeCloseTo(expectedValues[index]!, 3));
+};
 
 const sizeOf = (rect: Rect): Size => ({ width: rect.width, height: rect.height });
 
@@ -231,5 +257,120 @@ describe("sceneEditorLayout", () => {
     const layout = sceneEditorLayout(makeLayout("TopLeft"), rect, canvasSize);
     expect(layout.x).toBe(-100);
     expect(layout.y).toBe(-100);
+  });
+});
+
+describe("SceneEditorGeometrySuite crop", () => {
+  const uncroppedRect = { x: 480, y: 270, width: 960, height: 540 };
+  const croppedRect = { x: 720, y: 270, width: 480, height: 540 };
+
+  test("uncroppedRectContainsCroppedRectAtCrop", () => {
+    const crop = { x: 0.25, y: 0.5, width: 0.5, height: 0.25 };
+    expect(sceneEditorUncroppedRect({ x: 200, y: 150, width: 200, height: 50 }, crop)).toEqual({
+      x: 100,
+      y: 50,
+      width: 400,
+      height: 200,
+    });
+  });
+
+  test.each(allAlignments)("croppedLayoutKeepsRemainingContentInPlace %s", (alignment) => {
+    const layout = sceneEditorCroppedLayout(
+      makeLayout(alignment),
+      croppedRect,
+      uncroppedRect,
+      canvasSize,
+    );
+    expectPoint(layoutPosition(layout, sizeOf(croppedRect), canvasSize), croppedRect);
+  });
+
+  test("croppedLayoutKeepsContentScale", () => {
+    const layout = sceneEditorCroppedLayout(
+      makeLayout("TopLeft"),
+      croppedRect,
+      uncroppedRect,
+      canvasSize,
+    );
+    expect(layoutScale(layout, { width: 480, height: 540 }, canvasSize)).toBe(1);
+  });
+
+  test("croppedLayoutCropIsFractionOfUncroppedRect", () => {
+    const layout = sceneEditorCroppedLayout(
+      makeLayout("TopLeft"),
+      croppedRect,
+      uncroppedRect,
+      canvasSize,
+    );
+    expect(layoutCrop(layout)).toEqual({ x: 0.25, y: 0, width: 0.5, height: 1 });
+  });
+
+  test.each(allAlignments)("uncroppingRestoresLayout %s", (alignment) => {
+    const original = sceneEditorLayout(
+      { ...makeLayout(alignment), size: 50 },
+      uncroppedRect,
+      canvasSize,
+    );
+    const cropped = sceneEditorCroppedLayout(original, croppedRect, uncroppedRect, canvasSize);
+    expectLayout(
+      sceneEditorCroppedLayout(cropped, uncroppedRect, uncroppedRect, canvasSize),
+      original,
+    );
+  });
+
+  test("croppedLayoutLargerThanCanvasIsScaledDownToFullSize", () => {
+    const rect = { x: 0, y: 0, width: 3840, height: 1080 };
+    expect(sceneEditorCroppedLayout(makeLayout("TopLeft"), rect, rect, canvasSize).size).toBe(100);
+  });
+
+  test.each<[SceneEditorEdge, [number, number]]>([
+    ["left", [480, 1152]],
+    ["right", [768, 1440]],
+    ["top", [270, 783]],
+    ["bottom", [297, 810]],
+  ])("cropEdgeStaysInsideUncroppedRectWithMinimumSize %s", (edge, expected) => {
+    expect(sceneEditorCropEdgeRange(croppedRect, uncroppedRect, canvasSize, edge)).toEqual(
+      expected,
+    );
+  });
+
+  test("cropEdgeDoesNotMakeWidgetLargerThanCanvas", () => {
+    const rect = { x: 0, y: 0, width: 1000, height: 540 };
+    const uncropped = { x: -1000, y: 0, width: 4000, height: 540 };
+    expect(sceneEditorCropEdgeRange(rect, uncropped, canvasSize, "right")).toEqual([200, 1920]);
+  });
+
+  test.each<[SceneEditorEdge, Rect]>([
+    ["left", { x: 800, y: 270, width: 400, height: 540 }],
+    ["right", { x: 720, y: 270, width: 80, height: 540 }],
+    ["top", { x: 720, y: 800, width: 480, height: 10 }],
+    ["bottom", { x: 720, y: 270, width: 480, height: 530 }],
+  ])("croppedRectMovesOnlyDraggedEdge %s", (edge, expected) => {
+    expect(sceneEditorCroppedRect(croppedRect, edge, 800)).toEqual(expected);
+  });
+
+  test("cropEdgeSnapsToCloseTarget", () => {
+    expect(sceneEditorSnapEdge(957, [480, 1152], 4, [100, 960])).toEqual({
+      position: 960,
+      guide: 960,
+    });
+  });
+
+  test("cropEdgeDoesNotSnapToTargetOutsideRange", () => {
+    expect(sceneEditorSnapEdge(1151, [480, 1152], 4, [1153])).toEqual({ position: 1151 });
+  });
+
+  test("cropEdgeIsClampedToRange", () => {
+    expect(sceneEditorSnapEdge(2000, [480, 1152], 4, []).position).toBe(1152);
+  });
+
+  test.each<[LayoutCrop, SceneEditorEdge[]]>([
+    [{ x: 0, y: 0, width: 1, height: 1 }, []],
+    [{ x: 0.1, y: 0, width: 0.9, height: 1 }, ["left"]],
+    [{ x: 0, y: 0, width: 0.9, height: 1 }, ["right"]],
+    [{ x: 0, y: 0.1, width: 1, height: 0.9 }, ["top"]],
+    [{ x: 0, y: 0, width: 1, height: 0.9 }, ["bottom"]],
+    [{ x: 0.1, y: 0.1, width: 0.8, height: 0.8 }, ["left", "right", "top", "bottom"]],
+  ])("croppedEdgesAreEdgesInsideContent %o", (crop, expected) => {
+    expect(sceneEditorCroppedEdges(crop)).toEqual(expected);
   });
 });

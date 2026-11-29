@@ -1,34 +1,58 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import Icon from "../Icon";
 import { widgetIcon } from "./icons";
-import { hasPosition, hasSize, type SettingsAlignment } from "../../data/moblinSettings";
+import { hasCrop, hasPosition, hasSize, type SettingsAlignment } from "../../data/moblinSettings";
 import {
   clamped,
   distance,
   hitRect,
+  isHorizontalEdge,
   rectContains,
   rectMaxX,
   rectMaxY,
   rectMidX,
   rectMidY,
+  sceneEditorCropEdgeRange,
+  sceneEditorCroppedEdges,
+  sceneEditorCroppedRect,
+  sceneEditorEdgePoint,
+  sceneEditorEdges,
   sceneEditorFixedPoint,
   sceneEditorHandlePoint,
   sceneEditorResizedRect,
   sceneEditorSnapAxis,
+  sceneEditorSnapEdge,
   sceneEditorSnapResizeAxis,
   sceneEditorTapSelection,
+  sceneEditorUncroppedRect,
   widgetOutlineViewRect,
+  type SceneEditorEdge,
 } from "../../data/sceneEditorGeometry";
-import type { Point, Rect, Size, WidgetOutline } from "../../data/widgetOutlines";
+import {
+  layoutCrop,
+  type Point,
+  type Rect,
+  type Size,
+  type WidgetOutline,
+} from "../../data/widgetOutlines";
 
 type Edit = {
   outline: WidgetOutline;
-  mode: "move" | "resize";
+  mode: "move" | "resize" | "crop";
   anchor: SettingsAlignment;
   startSize: number;
   rect: Rect;
   guideX?: number;
   guideY?: number;
+  edge?: SceneEditorEdge;
+  uncroppedRect?: Rect;
+};
+
+const edgeClips: Record<SceneEditorEdge, string> = {
+  left: "inset(0 calc(100% - 2px) 0 0)",
+  right: "inset(0 0 0 calc(100% - 2px))",
+  top: "inset(0 0 calc(100% - 2px) 0)",
+  bottom: "inset(calc(100% - 2px) 0 0 0)",
 };
 
 const handleAnchors: SettingsAlignment[] = ["TopLeft", "TopRight", "BottomLeft", "BottomRight"];
@@ -41,6 +65,7 @@ export default function Canvas(props: {
   onSelect: (id: string | null) => void;
   onMove: (outline: WidgetOutline, rect: Rect) => void;
   onResize: (outline: WidgetOutline, size: number, rect: Rect) => void;
+  onCrop: (outline: WidgetOutline, rect: Rect, uncroppedRect: Rect) => void;
   readOnly?: boolean;
 }) {
   const [edit, setEdit] = createSignal<Edit | null>(null);
@@ -216,6 +241,68 @@ export default function Canvas(props: {
     resize(distance(point, fixed) / startDistance);
   };
 
+  const isCroppable = (outline: WidgetOutline) => outline.sized && hasCrop(outline.widget.type);
+  const cropEdges = (outline: WidgetOutline) => {
+    const rect = viewRect(currentRect(outline));
+    return sceneEditorEdges.filter(
+      (edge) =>
+        (edit()?.mode === "crop" && edit()?.edge === edge) ||
+        (isHorizontalEdge(edge) ? rect.height : rect.width) >= 76,
+    );
+  };
+  const croppedEdges = (outline: WidgetOutline) =>
+    isCroppable(outline) ? sceneEditorCroppedEdges(layoutCrop(outline.sceneWidget)) : [];
+
+  const cropHandleChanged = (outline: WidgetOutline, edge: SceneEditorEdge, translation: Size) => {
+    let current = edit();
+    if (!current) {
+      current = {
+        outline,
+        mode: "crop",
+        anchor: outline.alignment,
+        startSize: outline.sceneWidget.size,
+        rect: outline.rect,
+        edge,
+        uncroppedRect: sceneEditorUncroppedRect(outline.rect, layoutCrop(outline.sceneWidget)),
+      };
+    }
+    if (current.mode !== "crop" || !current.edge || !current.uncroppedRect) {
+      return;
+    }
+    const rect = current.outline.rect;
+    const delta = canvasDelta(translation);
+    const start = sceneEditorEdgePoint(rect, current.edge);
+    const others = props.outlines.filter((candidate) => candidate.id !== current.outline.id);
+    const positions = sceneEditorCropEdgeRange(
+      rect,
+      current.uncroppedRect,
+      props.canvas,
+      current.edge,
+    );
+    const horizontal = isHorizontalEdge(current.edge);
+    const snap = horizontal
+      ? sceneEditorSnapEdge(start.x + delta.width, positions, snapThreshold(), [
+          0,
+          props.canvas.width / 2,
+          props.canvas.width,
+          ...others.flatMap(snapTargetsX),
+        ])
+      : sceneEditorSnapEdge(start.y + delta.height, positions, snapThreshold(), [
+          0,
+          props.canvas.height / 2,
+          props.canvas.height,
+          ...others.flatMap(snapTargetsY),
+        ]);
+    const next: Edit = {
+      ...current,
+      rect: sceneEditorCroppedRect(rect, current.edge, snap.position),
+      guideX: horizontal ? snap.guide : undefined,
+      guideY: horizontal ? undefined : snap.guide,
+    };
+    setEdit(next);
+    props.onCrop(current.outline, next.rect, current.uncroppedRect);
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) {
       return;
@@ -304,6 +391,23 @@ export default function Canvas(props: {
                   : "transparent",
             }}
           />
+          <Show when={selected()}>
+            <For each={croppedEdges(outline)}>
+              {(edge) => (
+                <div
+                  class="absolute"
+                  style={{
+                    left: `${rect().x}px`,
+                    top: `${rect().y}px`,
+                    width: `${rect().width}px`,
+                    height: `${rect().height}px`,
+                    border: `2px ${dash() ? "dashed" : "solid"} var(--color-phone-orange)`,
+                    "clip-path": edgeClips[edge],
+                  }}
+                />
+              )}
+            </For>
+          </Show>
         </Show>
         <div class="absolute inset-0 flex flex-col items-start">
           <div class="min-h-0" style={{ flex: `0 1 ${Math.max(labelY(), 0)}px` }} />
@@ -343,6 +447,60 @@ export default function Canvas(props: {
     return props.readOnly || !outline || !isResizable(outline) || edit()?.mode === "move"
       ? undefined
       : outline;
+  };
+
+  const croppedOutline = () => {
+    const outline = selectedOutline();
+    return props.readOnly || !outline || !isCroppable(outline) || edit()?.mode === "move"
+      ? undefined
+      : outline;
+  };
+
+  const cropHandleView = (outline: () => WidgetOutline, edge: SceneEditorEdge) => {
+    const point = () => viewPoint(sceneEditorEdgePoint(currentRect(outline()), edge));
+    const horizontal = isHorizontalEdge(edge);
+    let handlePressed: Point | null = null;
+    const released = () => {
+      handlePressed = null;
+      setEdit(null);
+    };
+    return (
+      <div
+        class={[
+          "absolute grid -translate-1/2 place-items-center",
+          horizontal ? "h-[32px] w-[44px] cursor-ew-resize" : "h-[44px] w-[32px] cursor-ns-resize",
+        ]}
+        style={{ left: `${point().x}px`, top: `${point().y}px` }}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          if (event.button !== 0) {
+            return;
+          }
+          event.currentTarget.setPointerCapture(event.pointerId);
+          handlePressed = localPoint(event);
+        }}
+        onPointerMove={(event) => {
+          if (!handlePressed) {
+            return;
+          }
+          const local = localPoint(event);
+          cropHandleChanged(outline(), edge, {
+            width: local.x - handlePressed.x,
+            height: local.y - handlePressed.y,
+          });
+        }}
+        onPointerUp={released}
+        onPointerCancel={released}
+      >
+        <span
+          class={[
+            "rounded-full border-2 border-white",
+            horizontal ? "h-[24px] w-[10px]" : "h-[10px] w-[24px]",
+            croppedEdges(outline()).includes(edge) ? "bg-phone-orange" : "bg-phone-tint",
+          ]}
+        />
+      </div>
+    );
   };
 
   const handleView = (outline: () => WidgetOutline, anchor: SettingsAlignment) => {
@@ -411,6 +569,20 @@ export default function Canvas(props: {
         width={props.size.width}
         height={props.size.height}
       >
+        <Show when={edit()?.mode === "crop" && edit()?.uncroppedRect}>
+          {(uncropped) => (
+            <rect
+              x={viewRect(uncropped()).x}
+              y={viewRect(uncropped()).y}
+              width={viewRect(uncropped()).width}
+              height={viewRect(uncropped()).height}
+              fill="none"
+              stroke="var(--color-phone-tint)"
+              stroke-width="1"
+              stroke-dasharray="4 4"
+            />
+          )}
+        </Show>
         <Show when={edit()}>
           {(current) => (
             <>
@@ -430,6 +602,11 @@ export default function Canvas(props: {
           )}
         </Show>
       </svg>
+      <Show when={croppedOutline()}>
+        {(outline) => (
+          <For each={cropEdges(outline())}>{(edge) => cropHandleView(outline, edge)}</For>
+        )}
+      </Show>
       <Show when={resizedOutline()}>
         {(outline) => <For each={handleAnchors}>{(anchor) => handleView(outline, anchor)}</For>}
       </Show>

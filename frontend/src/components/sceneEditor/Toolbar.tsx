@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import Icon, { type IconName } from "../Icon";
 import { ask, choose } from "../Modal";
 import { widgetIcon } from "./icons";
-import { Popover, PopoverDivider, PopoverList, PopoverRow, PopoverTitle } from "./Popover";
+import { Popover, PopoverList, PopoverRow } from "./Popover";
 import type { Editor } from "./store";
 import { defaultSceneWidget, sameId, type SettingsScene } from "../../data/moblinSettings";
 import { SceneResolver } from "../../data/sceneResolver";
@@ -332,20 +332,22 @@ export default function Toolbar(props: {
         style={props.vertical ? { top: `${popoverOffset()}px` } : { left: `${popoverOffset()}px` }}
       >
         <Popover open={open() === "scenes"} side={side()} onClose={close}>
-          <PopoverList>
-            <Show when={!props.editor.readOnly()}>
-              <PopoverRow
-                icon="plus-square-dashed"
-                text={t("Create scene")}
-                tinted
-                onClick={() => {
-                  close();
-                  props.onCreateScene();
-                }}
-              />
-              <PopoverDivider />
-            </Show>
-            <PopoverTitle text={t("Scenes")} />
+          <PopoverList
+            title={props.editor.readOnly() ? t("Show scene") : t("Switch to scene")}
+            footer={
+              <Show when={!props.editor.readOnly()}>
+                <PopoverRow
+                  icon="plus"
+                  text={t("Create scene")}
+                  tinted
+                  onClick={() => {
+                    close();
+                    props.onCreateScene();
+                  }}
+                />
+              </Show>
+            }
+          >
             <For each={props.editor.state.scenes}>
               {(scene) => (
                 <PopoverRow
@@ -359,21 +361,23 @@ export default function Toolbar(props: {
           </PopoverList>
         </Popover>
         <Popover open={open() === "add"} side={side()} onClose={close}>
-          <PopoverList>
-            <PopoverRow
-              icon="plus-square-dashed"
-              text={t("Create widget")}
-              tinted
-              onClick={() => {
-                close();
-                props.onCreateWidget();
-              }}
-            />
-            <PopoverDivider />
-            <PopoverTitle text={t("Widgets")} />
+          <PopoverList
+            title={t("Add widget to scene")}
+            footer={
+              <PopoverRow
+                icon="plus"
+                text={t("Create widget")}
+                tinted
+                onClick={() => {
+                  close();
+                  props.onCreateWidget();
+                }}
+              />
+            }
+          >
             <Show when={addable().length === 0}>
               <p class="p-[11px] text-[17px] text-phone-border">
-                {t("All are already in this scene. Create a new one.")}
+                {t("All widgets are already in this scene.")}
               </p>
             </Show>
             <For each={addable()}>
@@ -388,8 +392,7 @@ export default function Toolbar(props: {
           </PopoverList>
         </Popover>
         <Popover open={open() === "widgets"} side={side()} onClose={close}>
-          <PopoverList>
-            <PopoverTitle text={t("Widgets")} />
+          <PopoverList title={t("Select widget")}>
             <For each={inScene()}>
               {(outline) => (
                 <PopoverRow

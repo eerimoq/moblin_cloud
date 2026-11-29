@@ -108,6 +108,10 @@ export class SceneResolver {
           y: 0,
           size: 100,
           alignment: "TopLeft",
+          cropX: 0,
+          cropY: 0,
+          cropWidth: 1,
+          cropHeight: 1,
           centerOffsetMigrated: true,
         },
       ];

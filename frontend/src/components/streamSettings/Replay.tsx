@@ -36,7 +36,9 @@ function LayoutSection(props: StreamFormProps) {
       <fieldset disabled={readOnly()} class="contents">
         <CopyPasteLayoutAndAlignment
           layout={replay()}
-          onPaste={(layout) => edit((draft) => Object.assign(draft, layout))}
+          onPaste={({ x, y, size, alignment }) =>
+            edit((draft) => Object.assign(draft, { x, y, size, alignment }))
+          }
           onAlignment={(alignment) =>
             edit((draft) => {
               const canvas = dimensions() as Size;

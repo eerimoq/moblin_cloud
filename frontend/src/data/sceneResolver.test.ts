@@ -27,6 +27,10 @@ const sceneWidgetOf = (widget: SettingsWidget) => ({
   y: 0,
   size: 100,
   alignment: "TopLeft" as const,
+  cropX: 0,
+  cropY: 0,
+  cropWidth: 1,
+  cropHeight: 1,
   centerOffsetMigrated: true,
 });
 

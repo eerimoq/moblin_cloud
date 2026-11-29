@@ -1,4 +1,5 @@
 import {
+  hasCrop,
   isHorizontalCenter,
   isLeft,
   isTop,
@@ -21,7 +22,39 @@ export type Layout = {
   y: number;
   size: number;
   alignment: SettingsAlignment;
+  cropX?: number;
+  cropY?: number;
+  cropWidth?: number;
+  cropHeight?: number;
 };
+
+export type LayoutCrop = { x: number; y: number; width: number; height: number };
+
+export const fullCrop: LayoutCrop = { x: 0, y: 0, width: 1, height: 1 };
+
+export const layoutCrop = (layout: Layout): LayoutCrop => ({
+  x: layout.cropX ?? 0,
+  y: layout.cropY ?? 0,
+  width: layout.cropWidth ?? 1,
+  height: layout.cropHeight ?? 1,
+});
+
+export const cropFields = (crop: LayoutCrop) => ({
+  cropX: crop.x,
+  cropY: crop.y,
+  cropWidth: crop.width,
+  cropHeight: crop.height,
+});
+
+export const isFullCrop = (crop: LayoutCrop) =>
+  crop.x === 0 && crop.y === 0 && crop.width === 1 && crop.height === 1;
+
+export const cropRegion = (crop: LayoutCrop, region: Rect): Rect => ({
+  x: region.x + crop.x * region.width,
+  y: region.y + crop.y * region.height,
+  width: crop.width * region.width,
+  height: crop.height * region.height,
+});
 
 export type WidgetOutline = {
   id: string;
@@ -81,6 +114,24 @@ const fitInLayout = (size: Size | null, layout: Layout, canvas: Size): Size | nu
 };
 
 export const widgetOutlineSize = (
+  widget: SettingsWidget,
+  layout: Layout,
+  canvas: Size,
+): Size | null => {
+  const crop = layoutCrop(layout);
+  if (!hasCrop(widget.type) || isFullCrop(crop)) {
+    return widgetContentOutlineSize(widget, layout, canvas);
+  }
+  const size = widgetContentOutlineSize(widget, { ...layout, size: 100 }, canvas);
+  if (!size) {
+    return null;
+  }
+  const cropped = cropRegion(crop, { x: 0, y: 0, ...size });
+  const scale = layoutScale(layout, cropped, canvas);
+  return { width: cropped.width * scale, height: cropped.height * scale };
+};
+
+const widgetContentOutlineSize = (
   widget: SettingsWidget,
   layout: Layout,
   canvas: Size,

@@ -7,6 +7,7 @@ import { WidgetSettings } from "./WidgetSettings";
 import {
   alignmentName,
   hasAlignment,
+  hasCrop,
   hasPosition,
   hasSize,
   mirrorPositionHorizontally,
@@ -18,6 +19,9 @@ import {
 } from "../../../data/moblinSettings";
 import { sceneEditorAlignedLayout } from "../../../data/sceneEditorGeometry";
 import {
+  cropFields,
+  fullCrop,
+  layoutCrop,
   sceneEditorWidgetWidth,
   widgetOutlineSize,
   type Layout,
@@ -72,7 +76,7 @@ export function CopyLayoutButton(props: { layout: Layout }) {
       class={layoutButtonClass}
       onClick={() => {
         const { x, y, size, alignment } = props.layout;
-        setCopiedLayout({ x, y, size, alignment });
+        setCopiedLayout({ x, y, size, alignment, ...cropFields(layoutCrop(props.layout)) });
       }}
     >
       {t("Copy layout")}
@@ -145,7 +149,14 @@ export function SceneWidgetSettings(props: {
   return (
     <Show when={sceneWidget() && widget() && { layout: sceneWidget()!, widget: widget()! }}>
       {(current) => {
-        const paste = (layout: Layout) => edit((draft) => Object.assign(draft, layout));
+        const paste = (layout: Layout) =>
+          edit((draft) =>
+            Object.assign(
+              draft,
+              layout,
+              cropFields(hasCrop(current().widget.type) ? layoutCrop(layout) : fullCrop),
+            ),
+          );
         const width = (size: number) =>
           sceneEditorWidgetWidth(current().widget, current().layout, size, props.canvas);
         return (
