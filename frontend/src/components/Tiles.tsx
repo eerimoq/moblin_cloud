@@ -21,6 +21,7 @@ export const panelKinds = [
   "message",
   "toybox",
   "web",
+  "tally",
 ] as const;
 
 export type PanelKind = (typeof panelKinds)[number];

@@ -64,6 +64,11 @@ fn layouts_are_sanitized_like_the_web() {
             {"panel": "toybox"},
         ])
     );
+    let tally = json!({"panel": "tally", "device": "d"});
+    assert_eq!(
+        serde_json::to_value(sanitize(&tally).unwrap()).unwrap(),
+        tally
+    );
     let sizes: Vec<f64> = value["sizes"]
         .as_array()
         .unwrap()

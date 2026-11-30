@@ -5,7 +5,7 @@ import { controlDevice } from "../data/account";
 import { BackendError, isSignedOut } from "../data/backend";
 import { t } from "../i18n";
 
-const messageErrorText = (error: unknown) =>
+export const messageErrorText = (error: unknown) =>
   error instanceof BackendError && [403, 409, 502, 504].includes(error.status) && error.message
     ? error.message
     : t("Something went wrong. Try again.");

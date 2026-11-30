@@ -383,6 +383,22 @@ pub enum Control {
         id: Option<Uuid>,
     },
     SkipMediaShare {},
+    ShowTally(Tally),
+    HideTally {},
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RgbColor {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tally {
+    pub message: String,
+    pub background: RgbColor,
+    pub foreground: RgbColor,
 }
 
 fn has_uuid_id(object: &Value) -> bool {
@@ -474,6 +490,8 @@ impl Control {
             Self::SetTipsWheelOfLuckWidget { .. } => "setTipsWheelOfLuckWidget",
             Self::SetTipsMediaShareWidget { .. } => "setTipsMediaShareWidget",
             Self::SkipMediaShare {} => "skipMediaShare",
+            Self::ShowTally(_) => "showTally",
+            Self::HideTally {} => "hideTally",
         }
     }
 
@@ -482,6 +500,7 @@ impl Control {
             Self::SendMessage { text, .. } => {
                 !text.trim().is_empty() && text.chars().count() <= 300
             }
+            Self::ShowTally(tally) => tally.message.chars().count() <= 30,
             Self::CreateScene { scene: object }
             | Self::UpdateScene { scene: object }
             | Self::CreateStream { stream: object, .. }
@@ -924,6 +943,7 @@ struct Session {
     status_requested: bool,
     preview_requested: bool,
     socket_traffic: Arc<SocketTraffic>,
+    tally: Option<Tally>,
 }
 
 impl Session {
@@ -1030,6 +1050,7 @@ pub struct Device {
     pub wheel: bool,
     pub media: bool,
     pub reconnecting: bool,
+    pub tally: Option<Tally>,
 }
 
 pub struct Identity {
@@ -1189,6 +1210,7 @@ impl Streamers {
                 wheel: wheel == Some(session.number),
                 media: media == Some(session.number),
                 reconnecting: session.reconnecting,
+                tally: session.tally.clone(),
             })
             .collect()
     }
@@ -1322,12 +1344,17 @@ impl Streamers {
             status_requested: false,
             preview_requested: false,
             socket_traffic,
+            tally: None,
         };
         let page_sessions = sessions.by_page.entry(page_id.to_string()).or_default();
         match page_sessions.iter_mut().find(|old| old.device == device) {
             Some(old) => {
                 session.wheel = old.wheel.take();
                 session.media = old.media.clone();
+                session.tally = old.tally.take();
+                if let Some(tally) = &session.tally {
+                    session.send(Request::Control(Control::ShowTally(tally.clone())));
+                }
                 *old = session;
             }
             None => page_sessions.push(session),
@@ -1670,10 +1697,21 @@ impl Streamers {
     ) -> Result<Option<Value>, RequestError> {
         let changes_settings = control.changes_settings();
         let wait = control.wait(answer);
+        let tally = match &control {
+            Control::ShowTally(tally) => Some(Some(tally.clone())),
+            Control::HideTally {} => Some(None),
+            _ => None,
+        };
         let data = self
             .request((page_id, device), Request::Control(control), wait)
             .await?;
         let mut sessions = self.sessions.lock().unwrap();
+        if let Some(tally) = tally
+            && let Some(session) = sessions.get_mut(page_id, device, None)
+        {
+            session.tally = tally;
+            self.changes.notify(page_id, Change::Account);
+        }
         if changes_settings
             && sessions.monitor_mut(page_id, device).is_some()
             && let Some(session) = sessions.get_mut(page_id, device, None)

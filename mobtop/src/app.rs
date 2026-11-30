@@ -16,7 +16,7 @@ use crate::account::{
     self, Account, AllRecent, Assisting, Connect, Device, EFFECTS, Item, Kind, Recent,
 };
 use crate::backend::{Backend, BackendError};
-use crate::controls::{self, Control};
+use crate::controls::{self, Control, TALLY_PRESETS};
 use crate::feed::Feed;
 use crate::layout::{self, Direction, Divider, Leaf, Pane, Panel, Zone};
 use crate::menu::{self, Action, Menu, MenuKind};
@@ -143,6 +143,7 @@ pub struct Hits {
     pub menu: Option<Rect>,
     pub menu_items: Vec<(Rect, usize)>,
     pub rows: Vec<(u64, u16, usize)>,
+    pub buttons: Vec<(u64, Rect, usize)>,
 }
 
 pub struct Monitor {
@@ -1085,6 +1086,34 @@ impl App {
         self.spawn(async move { Message::Farted(backend.fart(&page, EFFECTS[index]).await) });
     }
 
+    fn tally(&mut self, leaf: u64, index: usize) {
+        let Some(monitor) = self.monitor_mut() else {
+            return;
+        };
+        let Some(page) = &monitor.page else {
+            return;
+        };
+        let Some(last) = (page.devices.len() * TALLY_PRESETS.len()).checked_sub(1) else {
+            return;
+        };
+        let index = index.min(last);
+        let device = &page.devices[index / TALLY_PRESETS.len()];
+        let refused = if !device.connected {
+            Some(format!("{} is not connected.", device.name))
+        } else if page.remote_control != "control" {
+            Some("The streamer has not let you control Moblin.".to_string())
+        } else {
+            None
+        };
+        let control = controls::tally(index % TALLY_PRESETS.len(), device.tally.as_ref());
+        let device = device.id.clone();
+        monitor.selected.insert(leaf, index);
+        match refused {
+            Some(refused) => self.set_status(refused, true),
+            None => self.send_control(&device, control),
+        }
+    }
+
     fn start_sign_in(&mut self, platform: Platform) {
         self.screen = Screen::SigningIn {
             platform,
@@ -1378,6 +1407,42 @@ impl App {
             (Panel::Toybox, KeyCode::Enter | KeyCode::Char('f')) => {
                 let selected = monitor.selected_of(leaf.id);
                 self.fart(leaf.id, selected)
+            }
+            (
+                Panel::Tally,
+                KeyCode::Up
+                | KeyCode::Char('k')
+                | KeyCode::Down
+                | KeyCode::Char('j')
+                | KeyCode::Left
+                | KeyCode::Right,
+            ) => {
+                let count = monitor
+                    .page
+                    .as_ref()
+                    .map_or(0, |page| page.devices.len() * TALLY_PRESETS.len());
+                let selected = monitor.selected_of(leaf.id).min(count.saturating_sub(1));
+                let column = selected % TALLY_PRESETS.len();
+                let moved = match code {
+                    KeyCode::Up | KeyCode::Char('k') => selected.checked_sub(TALLY_PRESETS.len()),
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        Some(selected + TALLY_PRESETS.len()).filter(|moved| *moved < count)
+                    }
+                    KeyCode::Left => column.checked_sub(1).map(|_| selected - 1),
+                    _ => (column + 1 < TALLY_PRESETS.len()).then_some(selected + 1),
+                };
+                monitor.selected.insert(leaf.id, moved.unwrap_or(selected));
+            }
+            (Panel::Tally, KeyCode::Char(digit @ '1'..='3')) => {
+                let row = monitor.selected_of(leaf.id) / TALLY_PRESETS.len();
+                self.tally(
+                    leaf.id,
+                    row * TALLY_PRESETS.len() + digit as usize - '1' as usize,
+                )
+            }
+            (Panel::Tally, KeyCode::Enter) => {
+                let selected = monitor.selected_of(leaf.id);
+                self.tally(leaf.id, selected)
             }
             (Panel::Web, KeyCode::Enter) => {
                 monitor.modal = Some(Modal::Input(Input {
@@ -1827,6 +1892,16 @@ impl App {
                     .iter()
                     .find(|(id, y, _)| *id == leaf && *y == row)
                     .map(|(_, _, index)| *index);
+                let pressed = monitor
+                    .hits
+                    .borrow()
+                    .buttons
+                    .iter()
+                    .find(|(id, rect, _)| *id == leaf && rect.contains((column, row).into()))
+                    .map(|(_, _, index)| *index);
+                if let Some(index) = pressed {
+                    return self.tally(leaf, index);
+                }
                 if let Some(index) = picked {
                     monitor.selected.insert(leaf, index);
                     if monitor

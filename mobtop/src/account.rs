@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::sign_in::Platform;
 
@@ -41,6 +42,8 @@ pub struct Device {
     pub name: String,
     pub connected: bool,
     pub reconnecting: bool,
+    #[serde(default)]
+    pub tally: Option<Value>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

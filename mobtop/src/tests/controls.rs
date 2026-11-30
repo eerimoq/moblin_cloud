@@ -39,6 +39,24 @@ fn controls_match_the_backend_shapes() {
         json!({"startMacro": {"id": "m"}})
     );
     assert_eq!(message("hi").body, json!({"sendMessage": {"text": "hi"}}));
+    let live = json!({
+        "message": "LIVE",
+        "background": {"red": 255, "green": 0, "blue": 0},
+        "foreground": {"red": 255, "green": 255, "blue": 255},
+    });
+    assert_eq!(tally(0, None).key, "tally");
+    assert_eq!(tally(0, None).body, json!({"showTally": live}));
+    assert_eq!(tally(0, Some(&live)).body, json!({"hideTally": {}}));
+    assert_eq!(tally(0, Some(&live)).key, "tally");
+    assert_eq!(
+        tally(1, Some(&live)).body["showTally"]["message"],
+        "PREVIEW"
+    );
+    assert_eq!(shown_tally(&live), Some(0));
+    assert_eq!(shown_tally(&tally(2, None).body["showTally"]), Some(2));
+    let mut other = live.clone();
+    other["background"]["blue"] = json!(1);
+    assert_eq!(shown_tally(&other), None);
 }
 
 #[test]

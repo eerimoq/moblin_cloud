@@ -8,6 +8,12 @@ from ..utils.devices import RawDevice
 from ..utils.events import EventStream
 from ..utils.test_case import TestCase
 
+LIVE_TALLY = {
+    "message": "LIVE",
+    "background": {"red": 255, "green": 0, "blue": 0},
+    "foreground": {"red": 255, "green": 255, "blue": 255},
+}
+
 
 class DevicesTestCase(TestCase):
     """Devices of one streamer's page speaking Moblin Cloud's WebSocket by hand, each test with its own streamer."""
@@ -342,6 +348,9 @@ class DevicesControls(DevicesTestCase):
             {"setMute": {}},
             {"sendMessage": {"text": " "}},
             {"sendMessage": {"text": "x" * 301}},
+            {"showTally": {**LIVE_TALLY, "message": "x" * 31}},
+            {"showTally": {**LIVE_TALLY, "background": {"red": 256, "green": 0, "blue": 0}}},
+            {"showTally": {"message": "LIVE"}},
             {"setScene": {"id": "not-a-uuid"}},
             {"importSettings": {"data": ""}},
             {"setMute": {"on": True}, "setTorch": {"on": True}},
@@ -411,6 +420,9 @@ class DevicesEveryControl(DevicesTestCase):
             {"startMacro": {"id": some_id}},
             {"stopMacro": {"id": some_id}},
             {"setGimbalTracking": {"on": True}},
+            {"showTally": LIVE_TALLY},
+            {"showTally": {**LIVE_TALLY, "message": ""}},
+            {"hideTally": {}},
         ]
         for control in controls:
             self.assert_equal(self.dashboard.control_device(self.page_id, "EC1", control), {}, f"{control}")
@@ -478,6 +490,38 @@ class DevicesEvents(DevicesTestCase):
         )
 
 
+class DevicesTally(DevicesTestCase):
+    """List the tally sent to each device and show it again when the device reconnects, until its session ends."""
+
+    login = "devicestally"
+
+    def run(self):
+        first = self.connect("T1")
+        self.connect("T2")
+        self.wait_for_device("T1", connected=True, tally=None)
+        self.wait_for_device("T2", connected=True, tally=None)
+        preview = {**LIVE_TALLY, "message": "PREVIEW", "background": {"red": 0, "green": 160, "blue": 0}}
+        self.assert_equal(self.dashboard.control_device(self.page_id, "T1", {"showTally": LIVE_TALLY}), {})
+        self.dashboard.control_device(self.page_id, "T2", {"showTally": preview})
+        self.wait_for_device("T1", tally=LIVE_TALLY)
+        self.wait_for_device("T2", tally=preview)
+        self.assert_in({"showTally": LIVE_TALLY}, first.requests)
+        self.dashboard.control_device(self.page_id, "T2", {"hideTally": {}})
+        self.wait_for_device("T2", tally=None)
+        self.assert_equal(self.device("T1")["tally"], LIVE_TALLY)
+        first.close(1001)
+        self.wait_for_device("T1", connected=False, reconnecting=True, tally=LIVE_TALLY)
+        again = self.connect("T1")
+        self.wait_until(lambda: {"showTally": LIVE_TALLY} in again.requests, "the tally to be shown again")
+        self.wait_for_device("T1", connected=True, tally=LIVE_TALLY)
+        again.close()
+        self.wait_for_device("T1", connected=False, reconnecting=False, tally=None)
+        last = self.connect("T1")
+        self.wait_for_device("T1", connected=True)
+        time.sleep(0.5)
+        self.assert_false(any("showTally" in request for request in last.requests), "no tally to show again")
+
+
 def tests(context: Context):
     return [
         DevicesNeedAnId(context),
@@ -492,4 +536,5 @@ def tests(context: Context):
         DevicesControls(context),
         DevicesEveryControl(context),
         DevicesEvents(context),
+        DevicesTally(context),
     ]

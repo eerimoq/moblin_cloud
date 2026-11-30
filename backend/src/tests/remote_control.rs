@@ -389,6 +389,39 @@ fn messages_to_streamer_match_moblin() {
     assert!(!message(" ").valid());
     assert!(message(&"å".repeat(300)).valid());
     assert!(!message(&"å".repeat(301)).valid());
+    let tally = |message: &str| {
+        Control::ShowTally(Tally {
+            message: message.to_string(),
+            background: RgbColor {
+                red: 255,
+                green: 0,
+                blue: 0,
+            },
+            foreground: RgbColor {
+                red: 255,
+                green: 255,
+                blue: 255,
+            },
+        })
+    };
+    assert_eq!(
+        control(27, tally("LIVE")),
+        r#"{"request":{"id":27,"data":{"showTally":{"message":"LIVE","background":{"red":255,"green":0,"blue":0},"foreground":{"red":255,"green":255,"blue":255}}}}}"#
+    );
+    assert_eq!(
+        control(28, Control::HideTally {}),
+        r#"{"request":{"id":28,"data":{"hideTally":{}}}}"#
+    );
+    assert!(tally("").valid());
+    assert!(tally(&"å".repeat(30)).valid());
+    assert!(!tally(&"å".repeat(31)).valid());
+    assert!(
+        serde_json::from_str::<Control>(
+            r#"{"showTally":{"message":"LIVE","background":{"red":256,"green":0,"blue":0},"foreground":{"red":0,"green":0,"blue":0}}}"#
+        )
+        .is_err()
+    );
+    assert!(serde_json::from_str::<Control>(r#"{"showTally":{"message":"LIVE"}}"#).is_err());
 }
 
 #[test]

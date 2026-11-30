@@ -27,6 +27,12 @@ pub const REACTIONS: [(&str, &str); 5] = [
     ("pizzaChef", "Pizza chef"),
 ];
 
+pub const TALLY_PRESETS: [(&str, [u8; 3], [u8; 3]); 3] = [
+    ("LIVE", [255, 0, 0], [255, 255, 255]),
+    ("PREVIEW", [0, 160, 0], [255, 255, 255]),
+    ("STANDBY", [255, 200, 0], [0, 0, 0]),
+];
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Control {
     pub key: String,
@@ -107,6 +113,40 @@ pub fn macro_run(id: &str, running: bool) -> Control {
 
 pub fn message(text: &str) -> Control {
     Control::new("sendMessage", json!({ "text": text }))
+}
+
+fn rgb([red, green, blue]: [u8; 3]) -> Value {
+    json!({ "red": red, "green": green, "blue": blue })
+}
+
+pub fn tally(index: usize, shown: Option<&Value>) -> Control {
+    let control = if shown.and_then(shown_tally) == Some(index) {
+        action("hideTally")
+    } else {
+        let (message, background, foreground) = TALLY_PRESETS[index];
+        Control::new(
+            "showTally",
+            json!({
+                "message": message,
+                "background": rgb(background),
+                "foreground": rgb(foreground),
+            }),
+        )
+    };
+    Control {
+        key: "tally".to_string(),
+        ..control
+    }
+}
+
+pub fn shown_tally(tally: &Value) -> Option<usize> {
+    TALLY_PRESETS
+        .iter()
+        .position(|(message, background, foreground)| {
+            tally["message"] == *message
+                && tally["background"] == rgb(*background)
+                && tally["foreground"] == rgb(*foreground)
+        })
 }
 
 pub fn flag(state: &Map<String, Value>, key: &str) -> Option<bool> {

@@ -227,6 +227,7 @@ class AccountDevices(AccountTestCase):
                         "media": False,
                         "lastSeen": None,
                         "watchers": [],
+                        "tally": None,
                     }
                     for number in range(1, 6)
                 ],

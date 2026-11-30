@@ -8,7 +8,7 @@ import MoblinScreen, {
   topLeftIcons,
   topRightIcons,
 } from "../components/MoblinScreen";
-import MomMessage from "../components/MomMessage";
+import MomMessage, { messageErrorText } from "../components/MomMessage";
 import { Notice, Spinner } from "../components/PageParts";
 import Tiles, {
   type Leaf,
@@ -21,6 +21,7 @@ import Tiles, {
 import { useDeviceFeed, usePreviewFeed, type DeviceFeed } from "../components/deviceFeed";
 import {
   type Account,
+  controlDevice,
   type Device,
   fetchMonitorLayout,
   saveMonitorLayout,
@@ -30,6 +31,7 @@ import {
 } from "../data/account";
 import { BackendError, isSignedOut } from "../data/backend";
 import { effectName, effects, isFart } from "../data/effects";
+import { cssColor, shownPreset, type Tally, tallyPresets } from "../data/tally";
 import { formatBytes } from "../format";
 import { createFlash } from "../flash";
 import { fullscreen, fullscreenOffered, toggleFullscreen } from "../viewport";
@@ -60,6 +62,7 @@ const panelNames = (): Record<PanelKind, string> => ({
   message: t("Message to the streamer"),
   toybox: t("Toybox"),
   web: t("Web page"),
+  tally: t("Tally"),
 });
 
 const panelIcons: Record<PanelKind, IconName> = {
@@ -70,6 +73,7 @@ const panelIcons: Record<PanelKind, IconName> = {
   message: "chat",
   toybox: "sparkles",
   web: "globe",
+  tally: "broadcast",
 };
 
 const devicePanels: PanelKind[] = ["phone", "graphs", "status", "message"];
@@ -1007,6 +1011,104 @@ function ToyboxPanel(props: { session: string; page: string; onSignOut: () => vo
   );
 }
 
+function TallyPanel(props: {
+  session: string;
+  page: string;
+  account: Account;
+  onSignOut: () => void;
+}) {
+  const [sending, setSending] = createSignal<string[]>([]);
+  const [error, setError] = createSignal<string | null>(null);
+  const control = () => props.account.remoteControl === "control";
+
+  const toggle = async (device: Device, preset: Tally) => {
+    if (sending().includes(device.id)) {
+      return;
+    }
+    setSending((current) => [...current, device.id]);
+    setError(null);
+    try {
+      await controlDevice(
+        props.session,
+        props.page,
+        device.id,
+        shownPreset(device.tally) === preset ? { hideTally: {} } : { showTally: preset },
+      );
+    } catch (error) {
+      if (isSignedOut(error)) {
+        props.onSignOut();
+      } else {
+        setError(messageErrorText(error));
+      }
+    } finally {
+      setSending((current) => current.filter((id) => id !== device.id));
+    }
+  };
+
+  return (
+    <div class="flex flex-col gap-3 p-3">
+      <Show when={!control()}>
+        <span class="text-[12px] text-muted">
+          {t("The streamer has not let you control Moblin.")}
+        </span>
+      </Show>
+      <Show
+        when={props.account.devices.length > 0}
+        fallback={
+          <span class="text-[13px] text-muted">{t("The streamer has no Moblin devices yet.")}</span>
+        }
+      >
+        <For keyed={false} each={props.account.devices}>
+          {(device) => (
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="flex w-32 min-w-0 items-center gap-1.5 text-[14px] font-semibold text-ink">
+                <span
+                  class={[
+                    "size-2 shrink-0 rounded-full",
+                    device().connected ? "bg-leaf" : "bg-line",
+                  ]}
+                />
+                <span class="truncate" title={device().name}>
+                  {device().name}
+                </span>
+              </span>
+              <For each={tallyPresets}>
+                {(preset) => (
+                  <button
+                    type="button"
+                    disabled={!control() || !device().connected}
+                    aria-pressed={shownPreset(device().tally) === preset ? "true" : "false"}
+                    onClick={() => void toggle(device(), preset)}
+                    style={{
+                      "background-color": cssColor(preset.background),
+                      color: cssColor(preset.foreground),
+                    }}
+                    class={[
+                      "min-w-24 rounded-xl px-3 py-1.5 font-display text-[14px] font-bold tracking-wide outline-none disabled:opacity-50",
+                      shownPreset(device().tally) === preset
+                        ? "ring-2 ring-ink ring-offset-2 ring-offset-page"
+                        : "hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ink",
+                    ]}
+                  >
+                    {preset.message}
+                  </button>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
+      </Show>
+      <Show when={error()}>
+        {(error) => (
+          <Notice error onClose={() => setError(null)}>
+            {error()}
+          </Notice>
+        )}
+      </Show>
+    </div>
+  );
+}
+
 function DevicePanel(props: {
   session: string;
   page: string;
@@ -1140,6 +1242,13 @@ export default function Monitor(props: {
             <WebPanel leaf={leaf()} account={props.account} actions={actions} />
           ) : props.account.remoteControl === "none" ? (
             <Note>{t("The streamer has not let you use the remote control.")}</Note>
+          ) : panel === "tally" ? (
+            <TallyPanel
+              session={props.session}
+              page={props.page}
+              account={props.account}
+              onSignOut={props.onSignOut}
+            />
           ) : (
             <Show
               when={device()?.id}

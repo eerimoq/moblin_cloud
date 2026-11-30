@@ -673,6 +673,7 @@ async fn assistants_view_and_send_messages_but_control_the_device_only_when_allo
     for body in [
         json!({"setTorch": {"on": true}}),
         json!({"setLive": {"on": false}}),
+        json!({"hideTally": {}}),
     ] {
         refused(
             control(&assistant, body).await.unwrap(),
@@ -925,6 +926,105 @@ async fn streams_end_when_the_backend_stops() {
             break;
         }
     }
+}
+
+#[tokio::test]
+async fn the_tally_is_shown_again_when_moblin_reconnects() {
+    let (address, api) = start_api_lingering(Duration::from_secs(5)).await;
+    let client = reqwest::Client::new();
+    let (session, moblin_cloud_key, page_id) = streamer(&api);
+    let control_url = format!("http://{address}/account/pages/{page_id}/devices/A/control");
+    let control = |body: Value| {
+        client
+            .post(&control_url)
+            .bearer_auth(&session)
+            .json(&body)
+            .send()
+    };
+    let tally = async || {
+        client
+            .get(format!("http://{address}/account/pages/{page_id}"))
+            .bearer_auth(&session)
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()["devices"][0]["tally"]
+            .clone()
+    };
+    let live = json!({
+        "message": "LIVE",
+        "background": {"red": 255, "green": 0, "blue": 0},
+        "foreground": {"red": 255, "green": 255, "blue": 255},
+    });
+    let mut changes = Events::open(
+        &client,
+        &format!("http://{address}/account/pages/{page_id}/events"),
+        &session,
+    )
+    .await;
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(changes.next().await.0, "account");
+    assert_eq!(tally().await, Value::Null);
+    let call = tokio::spawn(control(json!({"showTally": live})));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], json!({"showTally": live}));
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::ACCEPTED);
+    assert_eq!(changes.next().await.0, "account");
+    assert_eq!(tally().await, live);
+    let call = tokio::spawn(control(json!({"hideTally": {}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], json!({"hideTally": {}}));
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::ACCEPTED);
+    assert_eq!(changes.next().await.0, "account");
+    assert_eq!(tally().await, Value::Null);
+    let call = tokio::spawn(control(json!({"showTally": live})));
+    let request = receive(&mut socket).await;
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::ACCEPTED);
+    assert_eq!(changes.next().await.0, "account");
+    drop(socket);
+    assert_eq!(changes.next().await.0, "account");
+    assert_eq!(tally().await, live);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(changes.next().await.0, "account");
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], json!({"showTally": live}));
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(tally().await, live);
+    let mut replacement = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(changes.next().await.0, "account");
+    let request = receive(&mut replacement).await;
+    assert_eq!(request["request"]["data"], json!({"showTally": live}));
+    drop(socket);
+    replacement
+        .close(Some(CloseFrame {
+            code: CloseCode::Normal,
+            reason: "".into(),
+        }))
+        .await
+        .unwrap();
+    assert_eq!(changes.next().await.0, "account");
+    assert_eq!(tally().await, Value::Null);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(changes.next().await.0, "account");
+    assert!(
+        timeout(Duration::from_millis(200), receive(&mut socket))
+            .await
+            .is_err()
+    );
+    let long = "å".repeat(31);
+    let response = control(json!({"showTally": {
+        "message": long,
+        "background": {"red": 0, "green": 0, "blue": 0},
+        "foreground": {"red": 0, "green": 0, "blue": 0},
+    }}))
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]

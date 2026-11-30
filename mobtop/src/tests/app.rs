@@ -67,6 +67,10 @@ fn streams_follow_the_panes_devices() {
     }));
     let (devices, previews) = wanted_streams(&monitor);
     assert_eq!(devices, HashSet::from(["a".to_string(), "b".to_string()]));
+    let shown = monitor.layout.clone();
+    monitor.layout = layout::sanitize(&serde_json::json!({"panel": "tally", "device": "a"}));
+    assert!(wanted_streams(&monitor).0.is_empty());
+    monitor.layout = shown;
     assert_eq!(previews, HashSet::from(["b".to_string()]));
     monitor.layout = layout::sanitize(&serde_json::json!({"panel": "graphs", "device": "gone"}));
     let (devices, previews) = wanted_streams(&monitor);

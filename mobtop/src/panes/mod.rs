@@ -3,6 +3,7 @@ mod graphs;
 mod message;
 mod phone;
 mod status;
+mod tally;
 mod toybox;
 mod web;
 
@@ -98,6 +99,7 @@ pub fn hints(monitor: &Monitor) -> Vec<(&'static str, &'static str)> {
             ("1-4", "filter"),
         ],
         Some(Panel::Toybox) => vec![("↑↓", "select"), ("enter", "play"), ("1-9", "play")],
+        Some(Panel::Tally) => vec![("arrows", "select"), ("enter", "toggle"), ("1-3", "toggle")],
         Some(Panel::Web) => vec![("enter", "address"), ("t", "Twitch chat"), ("o", "open")],
         _ => Vec::new(),
     };
@@ -327,6 +329,7 @@ fn draw_leaf(frame: &mut Frame, rect: Rect, monitor: &Monitor, leaf: &Leaf) {
         Panel::Message => message::draw(frame, inner, monitor, leaf),
         Panel::Toybox => toybox::draw(frame, inner, monitor, leaf),
         Panel::Web => web::draw(frame, inner, monitor, leaf),
+        Panel::Tally => tally::draw(frame, inner, monitor, leaf),
     }
 }
 

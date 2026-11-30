@@ -16,10 +16,11 @@ pub enum Panel {
     Message,
     Toybox,
     Web,
+    Tally,
 }
 
 impl Panel {
-    pub const ALL: [Panel; 7] = [
+    pub const ALL: [Panel; 8] = [
         Panel::Phone,
         Panel::Activity,
         Panel::Graphs,
@@ -27,6 +28,7 @@ impl Panel {
         Panel::Message,
         Panel::Toybox,
         Panel::Web,
+        Panel::Tally,
     ];
 
     fn parse(name: &str) -> Option<Self> {
@@ -48,6 +50,7 @@ impl Panel {
             Panel::Message => "Message to the streamer",
             Panel::Toybox => "Toybox",
             Panel::Web => "Web page",
+            Panel::Tally => "Tally",
         }
     }
 

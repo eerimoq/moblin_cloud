@@ -9,6 +9,7 @@ use log::info;
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{Access, Account, AccountError, Assistant, Platform};
+use crate::remote_control::Tally;
 
 use super::*;
 
@@ -98,6 +99,7 @@ pub(super) struct DeviceResponse {
     media: bool,
     last_seen: Option<u64>,
     watchers: Vec<WatcherResponse>,
+    tally: Option<Tally>,
 }
 
 #[derive(Serialize)]
@@ -161,6 +163,7 @@ pub(super) fn devices(api: &Api, page_id: &str, with_watchers: bool) -> Vec<Devi
             media: device.media,
             last_seen: None,
             watchers: watching.remove(&device.id).unwrap_or_default(),
+            tally: device.tally.clone(),
         })
         .collect();
     devices.extend(
@@ -176,6 +179,7 @@ pub(super) fn devices(api: &Api, page_id: &str, with_watchers: bool) -> Vec<Devi
                 wheel: false,
                 media: false,
                 last_seen: Some(known.last_seen),
+                tally: None,
             }),
     );
     devices

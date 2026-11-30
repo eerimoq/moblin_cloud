@@ -11,6 +11,7 @@ import {
   type Settings,
 } from "./remoteControl";
 import { t } from "../i18n";
+import type { Tally } from "./tally";
 import { readStored, store } from "../storage";
 
 export type Device = {
@@ -22,6 +23,7 @@ export type Device = {
   media: boolean;
   lastSeen: number | null;
   watchers: { name: string; avatar: string | null }[];
+  tally: Tally | null;
 };
 
 export type Account = {
@@ -223,6 +225,8 @@ export type Control =
   | { setMoblinCloudWheelOfLuckWidget: { id?: string } }
   | { setTipsMediaShareWidget: { id?: string } }
   | { skipMediaShare: object }
+  | { showTally: Tally }
+  | { hideTally: object }
   | EditorControl;
 
 export type EditorControl =
