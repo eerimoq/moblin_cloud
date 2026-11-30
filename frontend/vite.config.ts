@@ -14,6 +14,26 @@ export default defineConfig({
     solid(),
     tailwindcss(),
     {
+      name: "preload-fonts",
+      transformIndexHtml: {
+        order: "post",
+        handler: (_, { bundle }) =>
+          Object.keys(bundle ?? {})
+            .filter((name) => /\/(fredoka|nunito-sans)-latin-\d+-normal-[^/]+\.woff2$/.test(name))
+            .map((name) => ({
+              tag: "link",
+              attrs: {
+                rel: "preload",
+                href: base + name,
+                as: "font",
+                type: "font/woff2",
+                crossorigin: "",
+              },
+              injectTo: "head",
+            })),
+      },
+    },
+    {
       name: "twitch-pages",
       configureServer(server) {
         server.middlewares.use((req, res, next) => {

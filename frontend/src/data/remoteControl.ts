@@ -78,13 +78,33 @@ export const accentAttributes = (accent: string | null | undefined) =>
     ? { "data-accent": "custom", style: { "--accent": accent! } }
     : { "data-accent": accent ?? undefined };
 
-const fontFamilies: Record<string, string[]> = {
-  rounded: [],
-  modern: ["Poppins:wght@500;600;700"],
-  serif: ["Playfair+Display:wght@500..700"],
-  mono: ["JetBrains+Mono:wght@500..700"],
-  handwritten: ["Caveat:wght@500..700"],
-  pixel: ["Pixelify+Sans:wght@500..700"],
+const fontFamilies: Record<string, () => Promise<unknown>[]> = {
+  rounded: () => [],
+  modern: () => [
+    import("@fontsource/poppins/500.css"),
+    import("@fontsource/poppins/600.css"),
+    import("@fontsource/poppins/700.css"),
+  ],
+  serif: () => [
+    import("@fontsource/playfair-display/500.css"),
+    import("@fontsource/playfair-display/600.css"),
+    import("@fontsource/playfair-display/700.css"),
+  ],
+  mono: () => [
+    import("@fontsource/jetbrains-mono/500.css"),
+    import("@fontsource/jetbrains-mono/600.css"),
+    import("@fontsource/jetbrains-mono/700.css"),
+  ],
+  handwritten: () => [
+    import("@fontsource/caveat/500.css"),
+    import("@fontsource/caveat/600.css"),
+    import("@fontsource/caveat/700.css"),
+  ],
+  pixel: () => [
+    import("@fontsource/pixelify-sans/500.css"),
+    import("@fontsource/pixelify-sans/600.css"),
+    import("@fontsource/pixelify-sans/700.css"),
+  ],
 };
 
 export const fonts = Object.keys(fontFamilies);
@@ -92,19 +112,12 @@ export const fonts = Object.keys(fontFamilies);
 const loadedFonts = new Set<string>();
 
 export const loadFonts = (names: string[]) => {
-  const families = names
-    .filter((name) => !loadedFonts.has(name))
-    .flatMap((name) => {
+  for (const name of names) {
+    if (!loadedFonts.has(name)) {
       loadedFonts.add(name);
-      return fontFamilies[name] ?? [];
-    });
-  if (families.length === 0) {
-    return;
+      fontFamilies[name]?.();
+    }
   }
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?${families.map((family) => `family=${family}`).join("&")}&display=swap`;
-  document.head.append(link);
 };
 
 export type Price = {
