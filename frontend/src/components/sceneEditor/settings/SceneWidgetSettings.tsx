@@ -1,6 +1,6 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import Icon from "../../Icon";
-import { Section, useReadOnly, ValueEditCompact } from "../Form";
+import { FeatureVideoSection, Section, useReadOnly, ValueEditCompact } from "../Form";
 import type { Stack } from "../Stack";
 import type { Editor } from "../store";
 import { WidgetSettings } from "./WidgetSettings";
@@ -27,6 +27,7 @@ import {
   type Layout,
   type Size,
 } from "../../../data/widgetOutlines";
+import { links } from "../../../data/links";
 import { t } from "../../../i18n";
 
 const [copiedLayout, setCopiedLayout] = createSignal<Layout | null>(null);
@@ -145,12 +146,24 @@ export function SceneWidgetSettings(props: {
         change(target);
       }
     });
+  const editing = (active: boolean) => {
+    if (active) {
+      editor.layoutChangeStarted(props.scene.id, props.sceneWidgetId);
+    } else {
+      editor.layoutChangeEnded();
+    }
+  };
+  const editOnce = (change: (layout: SettingsSceneWidget) => void) => {
+    editing(true);
+    edit(change);
+    editing(false);
+  };
 
   return (
     <Show when={sceneWidget() && widget() && { layout: sceneWidget()!, widget: widget()! }}>
       {(current) => {
         const paste = (layout: Layout) =>
-          edit((draft) =>
+          editOnce((draft) =>
             Object.assign(
               draft,
               layout,
@@ -187,7 +200,7 @@ export function SceneWidgetSettings(props: {
                     layout={current().layout}
                     onPaste={paste}
                     onAlignment={(alignment) =>
-                      edit((draft) =>
+                      editOnce((draft) =>
                         Object.assign(
                           draft,
                           sceneEditorAlignedLayout(
@@ -213,6 +226,7 @@ export function SceneWidgetSettings(props: {
                     mirror={mirrorPositionHorizontally(current().layout.alignment)}
                     decrementIcon="arrow-left-circle"
                     incrementIcon="arrow-right-circle"
+                    onEditing={editing}
                     onChange={(value) =>
                       edit((draft) => {
                         draft.x = value;
@@ -227,6 +241,7 @@ export function SceneWidgetSettings(props: {
                     mirror={mirrorPositionVertically(current().layout.alignment)}
                     decrementIcon="arrow-up-circle"
                     incrementIcon="arrow-down-circle"
+                    onEditing={editing}
                     onChange={(value) =>
                       edit((draft) => {
                         draft.y = value;
@@ -243,6 +258,7 @@ export function SceneWidgetSettings(props: {
                     total={width(100)}
                     decrementIcon="resize-down"
                     incrementIcon="resize-up"
+                    onEditing={editing}
                     onChange={(value) =>
                       edit((draft) => {
                         draft.size = value;
@@ -253,6 +269,10 @@ export function SceneWidgetSettings(props: {
               </Section>
             </Show>
             <WidgetSettings editor={editor} stack={props.stack} widgetId={props.widgetId} />
+            <FeatureVideoSection
+              label={t("Widget positioning")}
+              url={links.widgetPositioningVideo}
+            />
           </>
         );
       }}

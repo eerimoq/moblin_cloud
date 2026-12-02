@@ -70,6 +70,18 @@ export function LinkRow(props: {
   );
 }
 
+export function FeatureVideoSection(props: { label: string; url: string }) {
+  return (
+    <Section header={t("Help and inspiration")}>
+      <a class={rowClass} href={props.url} target="_blank" rel="noreferrer">
+        <Icon name="play-rectangle" class="size-[18px] shrink-0 text-phone-tint" />
+        <span class="min-w-0 flex-1 truncate">{props.label}</span>
+        <Icon name="chevron-right" class="size-[16px] shrink-0 text-phone-border" />
+      </a>
+    </Section>
+  );
+}
+
 export function ToggleRow(props: {
   label: string;
   icon?: IconName;
@@ -383,15 +395,27 @@ export function SliderRow(props: {
   );
 }
 
-function RepeatButton(props: { icon: IconName; disabled: boolean; onAction: () => void }) {
+function RepeatButton(props: {
+  icon: IconName;
+  disabled: boolean;
+  onEditing?: (editing: boolean) => void;
+  onAction: () => void;
+}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pressing = false;
   const stop = () => {
     clearTimeout(timer);
     clearInterval(timer);
     timer = undefined;
+    if (pressing) {
+      pressing = false;
+      props.onEditing?.(false);
+    }
   };
   const start = () => {
     stop();
+    pressing = true;
+    props.onEditing?.(true);
     props.onAction();
     timer = setTimeout(() => {
       timer = setInterval(() => {
@@ -420,7 +444,9 @@ function RepeatButton(props: { icon: IconName; disabled: boolean; onAction: () =
       onLostPointerCapture={stop}
       onClick={(event) => {
         if (event.detail === 0) {
+          props.onEditing?.(true);
           props.onAction();
+          props.onEditing?.(false);
         }
       }}
     >
@@ -439,6 +465,7 @@ export function ValueEditCompact(props: {
   decrementIcon: IconName;
   incrementIcon: IconName;
   onChange: (value: number) => void;
+  onEditing?: (editing: boolean) => void;
 }) {
   const zero = () => props.zero ?? 0;
   const pixels = (value: number) => zero() + toPixels(value, props.total - zero());
@@ -459,7 +486,9 @@ export function ValueEditCompact(props: {
     }
     const number = Number(typed.trim());
     if (!Number.isNaN(number) && typed.trim() !== "") {
+      props.onEditing?.(true);
       setPixels(number);
+      props.onEditing?.(false);
     }
     setText(null);
   };
@@ -483,11 +512,13 @@ export function ValueEditCompact(props: {
         <RepeatButton
           icon={props.decrementIcon}
           disabled={props.value === (props.mirror ? props.maximum : props.minimum)}
+          onEditing={props.onEditing}
           onAction={() => add(props.mirror ? 1 : -1)}
         />
         <RepeatButton
           icon={props.incrementIcon}
           disabled={props.value === (props.mirror ? props.minimum : props.maximum)}
+          onEditing={props.onEditing}
           onAction={() => add(props.mirror ? -1 : 1)}
         />
       </div>

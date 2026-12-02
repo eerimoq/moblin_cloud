@@ -2,6 +2,7 @@ import { createSignal, Show } from "solid-js";
 import Icon from "../../Icon";
 import { ButtonRow, Footer, MenuRow, ReorderableList, Section } from "../Form";
 import { widgetIcon } from "../icons";
+import { SceneWizard } from "./SceneWizard";
 import { CheckList, InlineField, NextRow, Sheet } from "./Sheet";
 import { formatShortDuration, Lines, validUrl } from "../settings/widgets/shared";
 import { sports } from "../settings/widgets/Scoreboard";
@@ -27,6 +28,7 @@ import {
   type ScoreboardSport,
   type SettingsWidget,
   type SettingsWidgetType,
+  type VideoSourceFields,
 } from "../../../data/moblinSettings";
 import { SceneResolver } from "../../../data/sceneResolver";
 import { t } from "../../../i18n";
@@ -39,7 +41,17 @@ export function WidgetWizard(props: {
   const editor = props.editor;
   const [type, setType] = createSignal<SettingsWidgetType>("Text");
   const [name, setName] = createSignal("");
-  const [widget, setWidget] = createSignal<SettingsWidget>(newWidget("Text"));
+  const initialWidget = () => {
+    const widget = newWidget("Text");
+    const front = editor.state.videoSources.find((source) => source.position === "Front");
+    if (front) {
+      applyVideoSource(widget.vTuber, front);
+      applyVideoSource(widget.pngTuber, front);
+    }
+    return widget;
+  };
+  const [widget, setWidget] = createSignal<SettingsWidget>(initialWidget());
+  const [creatingScene, setCreatingScene] = createSignal(false);
   const [sceneIds, setSceneIds] = createSignal<string[]>(props.sceneId ? [props.sceneId] : []);
   const nameError = () =>
     editor.state.widgets.some((candidate) => candidate.name === name())
@@ -93,7 +105,7 @@ export function WidgetWizard(props: {
               )
             }
           />
-          <div class="overflow-hidden rounded-[10px] bg-phone-row">
+          <div class="shrink-0 overflow-hidden rounded-[10px] bg-phone-row">
             <button
               type="button"
               class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-tint"
@@ -105,11 +117,32 @@ export function WidgetWizard(props: {
         </>
       ),
     });
-  const phonePage = (stack: Stack, text: string) =>
+  const phonePage = (
+    stack: Stack,
+    text: string,
+    videoSource?: (widget: SettingsWidget) => VideoSourceFields,
+  ) =>
     stack.push({
       title: basicTitle(),
       render: () => (
         <>
+          <Show when={videoSource}>
+            {(fields) => (
+              <Section>
+                <MenuRow
+                  label={t("Video source")}
+                  items={videoSourceMenuItems(editor.state.videoSources, fields()(widget()))}
+                  selected={videoSourceItemId(fields()(widget()))}
+                  onPick={(id) => {
+                    const source = videoSourceOf(editor.state.videoSources, id);
+                    if (source) {
+                      edit((draft) => applyVideoSource(fields()(draft), source));
+                    }
+                  }}
+                />
+              </Section>
+            )}
+          </Show>
           <Footer>{text}</Footer>
           <NextRow onClick={() => scenesPage(stack)} />
         </>
@@ -325,8 +358,55 @@ export function WidgetWizard(props: {
           ),
         });
       case "VTuber":
+        return phonePage(
+          stack,
+          t("Pick the model on the phone once the widget is created."),
+          (draft) => draft.vTuber,
+        );
       case "PNGTuber":
-        return phonePage(stack, t("Pick the model on the phone once the widget is created."));
+        return phonePage(
+          stack,
+          t("Pick the model on the phone once the widget is created."),
+          (draft) => draft.pngTuber,
+        );
+      case "Scene":
+        return stack.push({
+          title: basicTitle(),
+          render: () => (
+            <>
+              <Section header={t("Scene")}>
+                {[
+                  { id: null, name: t("-- None --") },
+                  ...new SceneResolver(editor.state.scenes, editor.state.widgets).selectableScenes(
+                    widget(),
+                  ),
+                ].map((choice) => (
+                  <button
+                    type="button"
+                    class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px]"
+                    onClick={() =>
+                      edit((draft) => {
+                        draft.scene.sceneId = choice.id;
+                      })
+                    }
+                  >
+                    <span class="min-w-0 flex-1 truncate">{choice.name}</span>
+                    <Show
+                      when={
+                        choice.id === widget().scene.sceneId ||
+                        sameId(choice.id, widget().scene.sceneId)
+                      }
+                    >
+                      <Icon name="check" class="size-[18px] text-phone-tint" />
+                    </Show>
+                  </button>
+                ))}
+                <ButtonRow label={t("Create scene")} onClick={() => setCreatingScene(true)} />
+              </Section>
+              <NextRow onClick={() => scenesPage(stack)} />
+            </>
+          ),
+        });
       case "Wheel of luck":
         return stack.push({
           title: basicTitle(),
@@ -403,34 +483,48 @@ export function WidgetWizard(props: {
     }
   };
   return (
-    <Sheet
-      onClose={props.onClose}
-      root={(stack) => ({
-        title: t("Create widget wizard"),
-        render: () => (
-          <>
-            <Section footer={widgetTypeDescription(type())}>
-              <MenuRow
-                label={t("Type")}
-                items={widgetTypes.map((candidate) => ({
-                  id: candidate,
-                  name: widgetTypeName(candidate),
-                }))}
-                selected={type()}
-                onPick={(id) => setType(id as SettingsWidgetType)}
+    <>
+      <Sheet
+        onClose={props.onClose}
+        root={(stack) => ({
+          title: t("Create widget wizard"),
+          render: () => (
+            <>
+              <Section footer={widgetTypeDescription(type())}>
+                <MenuRow
+                  label={t("Type")}
+                  items={widgetTypes.map((candidate) => ({
+                    id: candidate,
+                    name: widgetTypeName(candidate),
+                  }))}
+                  selected={type()}
+                  onPick={(id) => setType(id as SettingsWidgetType)}
+                />
+              </Section>
+              <InlineField
+                header={t("Name")}
+                value={name()}
+                placeholder={t("My widget")}
+                error={nameError()}
+                onInput={setName}
               />
-            </Section>
-            <InlineField
-              header={t("Name")}
-              value={name()}
-              placeholder={t("My widget")}
-              error={nameError()}
-              onInput={setName}
-            />
-            <NextRow disabled={nameError() !== null} onClick={() => typePage(stack)} />
-          </>
-        ),
-      })}
-    />
+              <NextRow disabled={nameError() !== null} onClick={() => typePage(stack)} />
+            </>
+          ),
+        })}
+      />
+      <Show when={creatingScene()}>
+        <SceneWizard
+          editor={editor}
+          nameOnly
+          onCreated={(scene) =>
+            edit((draft) => {
+              draft.scene.sceneId = scene.id;
+            })
+          }
+          onClose={() => setCreatingScene(false)}
+        />
+      </Show>
+    </>
   );
 }

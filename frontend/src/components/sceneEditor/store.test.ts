@@ -105,3 +105,67 @@ test("an enabled scene is switched to once the device has it enabled", async () 
   expect(editor.state.sceneId).toBeNull();
   editor.dispose();
 });
+
+test("a layout change is undone, an unchanged one is not kept and another scene forgets them", async () => {
+  const widgetId = "3C4D5E6F-7A8B-4C9D-8E1F-2A3B4C5D6E7F";
+  const sceneWidgetId = "4D5E6F7A-8B9C-4D0E-9F2A-3B4C5D6E7F8A";
+  const answers: Record<string, unknown> = {
+    getScenes: {
+      scenes: [
+        {
+          id: mainId,
+          name: "Main",
+          widgets: [{ id: sceneWidgetId, widgetId, x: 10, y: 20, size: 30 }],
+        },
+        { id: brbId, name: "BRB", widgets: [] },
+      ],
+    },
+    getWidgets: { widgets: [{ id: widgetId, name: "Image", type: "Image" }] },
+    getVideoSources: { videoSources: [] },
+    getAlertsMediaGallery: { gallery: {} },
+    getEditorOptions: { options: { scoreboardPlayers: [] } },
+  };
+  const request = async <T>(control: Control): Promise<T> =>
+    (answers[Object.keys(control)[0]!] ?? {}) as T;
+  const editor = createEditor(
+    request,
+    async () => {},
+    () => mainId,
+    () => false,
+    () => false,
+  );
+  await vi.runAllTimersAsync();
+  const layout = () => {
+    const sceneWidget = editor.state.scenes[0]!.widgets[0]!;
+    return [sceneWidget.x, sceneWidget.y, sceneWidget.size];
+  };
+  const move = (x: number) => {
+    editor.layoutChangeStarted(mainId, sceneWidgetId);
+    editor.editScene(mainId, (draft) => {
+      draft.widgets[0]!.x = x;
+    });
+    editor.layoutChangeEnded();
+  };
+  move(40);
+  move(40);
+  move(50);
+  flush();
+  expect(layout()).toEqual([50, 20, 30]);
+  expect(editor.state.undos.length).toBe(2);
+  editor.undo();
+  flush();
+  expect(layout()).toEqual([40, 20, 30]);
+  editor.undo();
+  editor.undo();
+  flush();
+  expect(layout()).toEqual([10, 20, 30]);
+  expect(editor.state.undos).toEqual([]);
+  move(60);
+  editor.selectScene(mainId);
+  flush();
+  expect(editor.state.undos.length).toBe(1);
+  editor.selectScene(brbId);
+  flush();
+  expect(editor.state.undos).toEqual([]);
+  editor.dispose();
+});

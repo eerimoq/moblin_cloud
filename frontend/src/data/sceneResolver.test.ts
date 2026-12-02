@@ -130,6 +130,28 @@ describe("SceneResolverSuite", () => {
     ]);
   });
 
+  test("addableWidgetConflicts", () => {
+    const text = makeWidget("Text");
+    const image = makeWidget("Image");
+    const nested = makeScene("Nested", [image]);
+    const sceneWidget = makeSceneWidget("Scene", nested);
+    const main = makeScene("Main", [text, sceneWidget]);
+    const resolver = new SceneResolver([main, nested], [text, image, sceneWidget]);
+    expect(
+      resolver
+        .addableWidgetConflicts(nested)
+        .map((addable) => `${addable.widget.name}: ${addable.conflictingScene?.name ?? ""}`),
+    ).toEqual(["Text: Main"]);
+  });
+
+  test("sceneWidgetShowingSceneIsNotAddable", () => {
+    const text = makeWidget("Text");
+    const scene = makeScene("Scene", []);
+    const sceneWidget = makeSceneWidget("Scene widget", scene);
+    const resolver = new SceneResolver([scene], [text, sceneWidget]);
+    expect(resolver.addableWidgets(scene).map((widget) => widget.name)).toEqual(["Text"]);
+  });
+
   test("addableWidgetsWithOldDuplicates", () => {
     const text = makeWidget("Text");
     const image = makeWidget("Image");

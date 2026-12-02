@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { MenuRow, Section } from "../Form";
 import { widgetIcon } from "../icons";
 import { CheckList, InlineField, NextRow, Sheet } from "./Sheet";
@@ -20,7 +20,12 @@ import {
 import { SceneResolver } from "../../../data/sceneResolver";
 import { t } from "../../../i18n";
 
-export function SceneWizard(props: { editor: Editor; onClose: () => void }) {
+export function SceneWizard(props: {
+  editor: Editor;
+  nameOnly?: boolean;
+  onCreated?: (scene: SettingsScene) => void;
+  onClose: () => void;
+}) {
   const editor = props.editor;
   const [scene, setScene] = createSignal(defaultScene(newUuid()));
   const [name, setName] = createSignal("");
@@ -31,6 +36,9 @@ export function SceneWizard(props: { editor: Editor; onClose: () => void }) {
       : null;
   const create = () => {
     const created: SettingsScene = { ...scene(), widgets: [] };
+    if (props.nameOnly) {
+      created.enabled = false;
+    }
     created.name =
       name() === ""
         ? makeUniqueName(
@@ -54,12 +62,28 @@ export function SceneWizard(props: { editor: Editor; onClose: () => void }) {
         });
       }
     }
+    props.onClose();
+    if (props.onCreated) {
+      props.onCreated(created);
+      return;
+    }
     editor.set((state) => {
       state.selection = null;
     });
     editor.selectScene(created.id);
-    props.onClose();
   };
+  const createRow = () => (
+    <div class="shrink-0 overflow-hidden rounded-[10px] bg-phone-row">
+      <button
+        type="button"
+        class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-tint disabled:opacity-35"
+        disabled={nameError() !== null}
+        onClick={create}
+      >
+        {t("Create")}
+      </button>
+    </div>
+  );
   return (
     <Sheet
       onClose={props.onClose}
@@ -74,55 +98,49 @@ export function SceneWizard(props: { editor: Editor; onClose: () => void }) {
               error={nameError()}
               onInput={setName}
             />
-            <Section>
-              <MenuRow
-                label={t("Video source")}
-                items={videoSourceMenuItems(editor.state.videoSources, scene())}
-                selected={videoSourceItemId(scene())}
-                onPick={(id) => {
-                  const source = videoSourceOf(editor.state.videoSources, id);
-                  if (source) {
-                    const next = { ...scene() };
-                    applyVideoSource(next, source);
-                    setScene(next);
-                  }
-                }}
+            <Show when={!props.nameOnly} fallback={createRow()}>
+              <Section>
+                <MenuRow
+                  label={t("Video source")}
+                  items={videoSourceMenuItems(editor.state.videoSources, scene())}
+                  selected={videoSourceItemId(scene())}
+                  onPick={(id) => {
+                    const source = videoSourceOf(editor.state.videoSources, id);
+                    if (source) {
+                      const next = { ...scene() };
+                      applyVideoSource(next, source);
+                      setScene(next);
+                    }
+                  }}
+                />
+              </Section>
+              <NextRow
+                disabled={nameError() !== null}
+                onClick={() =>
+                  stack.push({
+                    title: t("Widgets to add to the scene"),
+                    render: () => (
+                      <>
+                        <CheckList
+                          items={editor.state.widgets}
+                          label={(widget) => widget.name}
+                          icon={(widget) => widgetIcon(widget.type)}
+                          checked={(widget) => widgetIds().some((id) => sameId(id, widget.id))}
+                          onToggle={(widget) =>
+                            setWidgetIds((ids) =>
+                              ids.some((id) => sameId(id, widget.id))
+                                ? ids.filter((id) => !sameId(id, widget.id))
+                                : [...ids, widget.id],
+                            )
+                          }
+                        />
+                        {createRow()}
+                      </>
+                    ),
+                  })
+                }
               />
-            </Section>
-            <NextRow
-              disabled={nameError() !== null}
-              onClick={() =>
-                stack.push({
-                  title: t("Widgets to add to the scene"),
-                  render: () => (
-                    <>
-                      <CheckList
-                        items={editor.state.widgets}
-                        label={(widget) => widget.name}
-                        icon={(widget) => widgetIcon(widget.type)}
-                        checked={(widget) => widgetIds().some((id) => sameId(id, widget.id))}
-                        onToggle={(widget) =>
-                          setWidgetIds((ids) =>
-                            ids.some((id) => sameId(id, widget.id))
-                              ? ids.filter((id) => !sameId(id, widget.id))
-                              : [...ids, widget.id],
-                          )
-                        }
-                      />
-                      <div class="overflow-hidden rounded-[10px] bg-phone-row">
-                        <button
-                          type="button"
-                          class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-tint"
-                          onClick={create}
-                        >
-                          {t("Create")}
-                        </button>
-                      </div>
-                    </>
-                  ),
-                })
-              }
-            />
+            </Show>
           </>
         ),
       })}

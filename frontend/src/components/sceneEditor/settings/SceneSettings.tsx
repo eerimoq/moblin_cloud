@@ -3,6 +3,7 @@ import Icon from "../../Icon";
 import {
   ButtonRow,
   ColorRow,
+  FeatureVideoSection,
   MenuRow,
   PickerRow,
   ReorderableList,
@@ -30,6 +31,7 @@ import {
 } from "../../../data/moblinSettings";
 import { SceneResolver } from "../../../data/sceneResolver";
 import type { Size } from "../../../data/widgetOutlines";
+import { links } from "../../../data/links";
 import { t } from "../../../i18n";
 
 const stabilizationModes = (): { id: VideoStabilizationMode; name: string }[] => [
@@ -96,10 +98,12 @@ export function SceneSettings(props: {
   );
   const edit = (change: (scene: SettingsScene) => void) => editor.editScene(props.sceneId, change);
   const resolver = createMemo(() => new SceneResolver(editor.state.scenes, editor.state.widgets));
-  const addable = createMemo(() => {
+  const candidates = createMemo(() => {
     const current = scene();
-    return current ? resolver().addableWidgets(current) : [];
+    return current ? resolver().addableWidgetConflicts(current) : [];
   });
+  const addable = () => candidates().filter((candidate) => !candidate.conflictingScene);
+  const conflicting = () => candidates().filter((candidate) => candidate.conflictingScene);
   const widgetOf = (widgetId: string) =>
     editor.state.widgets.find((widget) => sameId(widget.id, widgetId));
   const showAll = () => editor.state.options?.showAllSettings ?? true;
@@ -108,13 +112,13 @@ export function SceneSettings(props: {
       title: t("Add widget"),
       render: () => (
         <Section>
-          {addable().map((widget) => (
+          {addable().map(({ widget }) => (
             <button
               type="button"
               class="flex min-h-[44px] w-full items-center gap-2 px-4 py-2 text-left text-[17px]"
               disabled={readOnly()}
               onClick={() => {
-                if (addable().some((candidate) => sameId(candidate.id, widget.id))) {
+                if (addable().some((candidate) => sameId(candidate.widget.id, widget.id))) {
                   edit((draft) => {
                     draft.widgets.push(
                       defaultSceneWidget(widget.id, widget.type, widget.scoreboard.type),
@@ -127,6 +131,17 @@ export function SceneSettings(props: {
               <Icon name={widgetIcon(widget.type)} class="size-[18px] shrink-0 text-phone-tint" />
               <span class="min-w-0 flex-1 truncate">{widget.name}</span>
             </button>
+          ))}
+          {conflicting().map(({ widget, conflictingScene }) => (
+            <div class="flex min-h-[44px] w-full items-center gap-2 px-4 py-2 text-left text-[17px] text-phone-border">
+              <Icon name={widgetIcon(widget.type)} class="size-[18px] shrink-0" />
+              <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
+                <span class="truncate">{widget.name}</span>
+                <span class="truncate text-[12px]">
+                  {t("Already in {name}", { name: conflictingScene!.name })}
+                </span>
+              </span>
+            </div>
           ))}
         </Section>
       ),
@@ -206,7 +221,7 @@ export function SceneSettings(props: {
                 })
               }
             />
-            <ButtonRow label={t("Add")} disabled={addable().length === 0} onClick={addWidget} />
+            <ButtonRow label={t("Add")} disabled={candidates().length === 0} onClick={addWidget} />
             <ButtonRow label={t("Create")} onClick={() => props.onCreateWidget()} />
           </Section>
           <Section
@@ -393,6 +408,7 @@ export function SceneSettings(props: {
               }
             />
           </Section>
+          <FeatureVideoSection label={t("Widget positioning")} url={links.widgetPositioningVideo} />
         </>
       )}
     </Show>

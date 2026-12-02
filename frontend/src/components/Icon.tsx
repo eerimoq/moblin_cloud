@@ -82,6 +82,7 @@ export type IconName =
   | "flashlight"
   | "stealth"
   | "reload"
+  | "undo"
   | "gear"
   | "flame"
   | "bolt"
@@ -509,6 +510,9 @@ export default function Icon(props: Props) {
         </Match>
         <Match when={props.name === "stealth"}>
           <path d="M2 19h20M7 19a5 5 0 0 1 10 0M3 15.5h2M19 15.5h2M5.5 10.5l1.3 1.3M18.5 10.5l-1.3 1.3M12 3v6M9.5 6.5 12 9l2.5-2.5" />
+        </Match>
+        <Match when={props.name === "undo"}>
+          <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
         </Match>
         <Match when={props.name === "reload"}>
           <path d="M20 12a8 8 0 1 1-2.3-5.7M20 3.5V8h-4.5" />

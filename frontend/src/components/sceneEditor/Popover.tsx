@@ -71,21 +71,29 @@ export function PopoverList(props: { title: string; footer?: JSX.Element; childr
 export function PopoverRow(props: {
   icon: IconName;
   text: string;
+  detail?: string;
   checked?: boolean;
   tinted?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       class={[
-        "flex items-center gap-[8px] p-[11px] text-left text-[17px]",
+        "flex items-center gap-[8px] p-[11px] text-left text-[17px] disabled:text-phone-border",
         props.tinted ? "text-phone-tint" : "text-white",
       ]}
+      disabled={props.disabled}
       onClick={() => props.onClick()}
     >
       <Icon name={props.icon} class="size-[20px] w-[32px] shrink-0" />
-      <span class="min-w-0 flex-1 truncate">{props.text}</span>
+      <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
+        <span class="truncate">{props.text}</span>
+        <Show when={props.detail}>
+          <span class="truncate text-[12px] text-phone-border">{props.detail}</span>
+        </Show>
+      </span>
       <Show when={props.checked}>
         <Icon name="check" class="size-[18px] shrink-0" />
       </Show>

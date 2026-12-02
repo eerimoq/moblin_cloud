@@ -21,6 +21,11 @@ export const resolvedEnabled = (resolved: ResolvedSceneWidget) =>
 export const firstWidgets = (resolved: ResolvedScene) =>
   resolved.widgets.filter((widget) => widget.first);
 
+export type AddableWidget = { widget: SettingsWidget; conflictingScene: SettingsScene | undefined };
+
+export const isSceneWidgetShowing = (widget: SettingsWidget, scene: SettingsScene) =>
+  widget.type === "Scene" && sameId(widget.scene.sceneId, scene.id);
+
 type Change =
   | { add: { sceneId: string; widgetId: string } }
   | { setScene: { widgetId: string; sceneId: string } };
@@ -55,11 +60,25 @@ export class SceneResolver {
   }
 
   addableWidgets(scene: SettingsScene) {
+    return this.addableWidgetConflicts(scene)
+      .filter((addable) => !addable.conflictingScene)
+      .map((addable) => addable.widget);
+  }
+
+  addableWidgetConflicts(scene: SettingsScene): AddableWidget[] {
     const before = this.resolveAll();
-    return this.widgets.filter(
-      (widget) =>
-        !this.introducesDuplicates({ add: { sceneId: scene.id, widgetId: widget.id } }, before),
-    );
+    return this.widgets
+      .filter((widget) => !isSceneWidgetShowing(widget, scene))
+      .map((widget) => ({
+        widget,
+        conflictingScene: this.duplicatingScene(
+          { add: { sceneId: scene.id, widgetId: widget.id } },
+          before,
+        ),
+      }))
+      .filter(
+        (addable) => !addable.conflictingScene || !sameId(addable.conflictingScene.id, scene.id),
+      );
   }
 
   selectableScenes(widget: SettingsWidget) {
@@ -78,8 +97,18 @@ export class SceneResolver {
   }
 
   private introducesDuplicates(change: Change, before: ResolvedScene[]) {
-    return this.scenes.some((scene, index) => {
-      const resolved = before[index]!;
+    return this.duplicatingScene(change, before) !== undefined;
+  }
+
+  private duplicatingScene(change: Change, before: ResolvedScene[]) {
+    const candidates = this.scenes.map((scene, index) => ({ scene, resolved: before[index]! }));
+    if ("add" in change) {
+      const index = candidates.findIndex(({ scene }) => sameId(scene.id, change.add.sceneId));
+      if (index >= 0) {
+        candidates.unshift(...candidates.splice(index, 1));
+      }
+    }
+    return candidates.find(({ scene, resolved }) => {
       if ("add" in change) {
         if (!resolved.sceneIds.some((id) => sameId(id, change.add.sceneId))) {
           return false;
@@ -94,7 +123,7 @@ export class SceneResolver {
       return [...afterCounts].some(
         ([widgetId, count]) => count > (beforeCounts.get(widgetId) ?? 0),
       );
-    });
+    })?.scene;
   }
 
   private sceneWidgets(scene: SettingsScene, change: Change | undefined): SettingsSceneWidget[] {

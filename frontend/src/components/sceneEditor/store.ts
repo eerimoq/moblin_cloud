@@ -21,11 +21,28 @@ import {
   type EditorOptions,
   type ScoreboardPlayer,
   type SettingsScene,
+  type SettingsSceneWidget,
   type SettingsWidget,
   type VideoSource,
 } from "../../data/moblinSettings";
 import { t } from "../../i18n";
 import type { Control } from "../../data/account";
+
+type UndoLayout = Omit<SettingsSceneWidget, "id" | "widgetId">;
+
+export type EditorUndo = { sceneId: string; sceneWidgetId: string; layout: UndoLayout };
+
+const undoLayout = (sceneWidget: SettingsSceneWidget): UndoLayout => ({
+  x: sceneWidget.x,
+  y: sceneWidget.y,
+  size: sceneWidget.size,
+  alignment: sceneWidget.alignment,
+  cropX: sceneWidget.cropX,
+  cropY: sceneWidget.cropY,
+  cropWidth: sceneWidget.cropWidth,
+  cropHeight: sceneWidget.cropHeight,
+  centerOffsetMigrated: sceneWidget.centerOffsetMigrated,
+});
 
 export type EditorState = {
   loading: boolean;
@@ -44,6 +61,7 @@ export type EditorState = {
   sceneId: string | null;
   selection: string | null;
   showingSettings: boolean;
+  undos: EditorUndo[];
   effectWizard: string | null;
   snapshots: Record<string, string | null>;
   syncing: boolean;
@@ -61,6 +79,10 @@ export type Editor = {
   readOnly: Accessor<boolean>;
   scene: Accessor<SettingsScene | undefined>;
   selectScene: (id: string) => void;
+  layoutChangeStarted: (sceneId: string, sceneWidgetId: string) => void;
+  layoutChangeEnded: () => void;
+  undo: () => void;
+  clearUndos: () => void;
   editScene: (id: string, change: (scene: SettingsScene) => void) => void;
   editWidget: (id: string, change: (widget: SettingsWidget) => void) => void;
   addScene: (scene: SettingsScene) => void;
@@ -136,6 +158,7 @@ export function createEditor(
         sceneId: null,
         selection: null,
         showingSettings: false,
+        undos: [],
         effectWizard: null,
         snapshots: {},
         syncing: false,
@@ -158,6 +181,12 @@ export function createEditor(
       let lastSync = 0;
       let pendingSwitch: string | null = null;
       let disposed = false;
+      let layoutChangeUndo: EditorUndo | null = null;
+
+      const findSceneWidget = (scenes: SettingsScene[], sceneId: string, sceneWidgetId: string) =>
+        scenes
+          .find((candidate) => sameId(candidate.id, sceneId))
+          ?.widgets.find((candidate) => candidate.id === sceneWidgetId);
 
       const fetchAll = async () => {
         const [scenes, widgets, videoSources, gallery, options] = await Promise.all([
@@ -312,6 +341,11 @@ export function createEditor(
             adopt(draft.scenes[index]);
             if (placeholderId !== undefined && sameId(draft.selection, placeholderId)) {
               draft.selection = added.id;
+            }
+            for (const undo of draft.undos) {
+              if (undo.sceneWidgetId === placeholderId) {
+                undo.sceneWidgetId = added.id;
+              }
             }
           });
         }
@@ -469,11 +503,15 @@ export function createEditor(
         selectScene: (id) => {
           const viewOnly = readOnly();
           const current = currentScene();
+          const edited = scene();
           let switchNow = false;
           setState((draft) => {
             const picked = draft.scenes.find((candidate) => sameId(candidate.id, id));
             if (!picked) {
               return;
+            }
+            if (!edited || !sameId(edited.id, id)) {
+              draft.undos = [];
             }
             if (viewOnly) {
               draft.sceneId = id;
@@ -497,6 +535,55 @@ export function createEditor(
           if (switchNow) {
             void control({ setScene: { id } });
           }
+        },
+        layoutChangeStarted: (sceneId, sceneWidgetId) => {
+          layoutChangeUndo = null;
+          setState((draft) => {
+            const sceneWidget = findSceneWidget(draft.scenes, sceneId, sceneWidgetId);
+            if (sceneWidget) {
+              layoutChangeUndo = { sceneId, sceneWidgetId, layout: undoLayout(sceneWidget) };
+            }
+          });
+        },
+        layoutChangeEnded: () => {
+          const undo = layoutChangeUndo;
+          layoutChangeUndo = null;
+          if (!undo) {
+            return;
+          }
+          setState((draft) => {
+            const sceneWidget = findSceneWidget(draft.scenes, undo.sceneId, undo.sceneWidgetId);
+            if (!sceneWidget || same(undoLayout(sceneWidget), undo.layout)) {
+              return;
+            }
+            draft.undos.push(undo);
+            if (draft.undos.length > 50) {
+              draft.undos.shift();
+            }
+          });
+        },
+        undo: () => {
+          let undo: EditorUndo | undefined;
+          setState((draft) => {
+            const last = draft.undos.pop();
+            undo = last && { ...last, layout: { ...last.layout } };
+          });
+          if (!undo) {
+            return;
+          }
+          const { sceneWidgetId, layout } = undo;
+          editor.editScene(undo.sceneId, (draft) => {
+            const sceneWidget = draft.widgets.find((candidate) => candidate.id === sceneWidgetId);
+            if (sceneWidget) {
+              Object.assign(sceneWidget, layout);
+            }
+          });
+        },
+        clearUndos: () => {
+          layoutChangeUndo = null;
+          setState((draft) => {
+            draft.undos = [];
+          });
         },
         editScene: (id, change) => {
           if (readOnly()) {

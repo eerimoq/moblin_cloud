@@ -33,7 +33,7 @@ export function Sheet(props: { root: (stack: Stack) => Page; onClose: () => void
 
 export function NextRow(props: { disabled?: boolean; onClick: () => void }) {
   return (
-    <div class="flex flex-col overflow-hidden rounded-[10px] bg-phone-row">
+    <div class="flex shrink-0 flex-col overflow-hidden rounded-[10px] bg-phone-row">
       <button
         type="button"
         class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-tint disabled:opacity-35"
@@ -55,7 +55,7 @@ export function CheckList<T extends { id: string }>(props: {
 }) {
   return (
     <Show when={props.items.length > 0}>
-      <div class="flex flex-col divide-y divide-phone-separator overflow-hidden rounded-[10px] bg-phone-row">
+      <div class="flex shrink-0 flex-col divide-y divide-phone-separator overflow-hidden rounded-[10px] bg-phone-row">
         {props.items.map((item) => (
           <button
             type="button"

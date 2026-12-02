@@ -46,6 +46,7 @@ type Edit = {
   guideY?: number;
   edge?: SceneEditorEdge;
   uncroppedRect?: Rect;
+  startTranslation?: Size;
 };
 
 const edgeClips: Record<SceneEditorEdge, string> = {
@@ -66,18 +67,19 @@ export default function Canvas(props: {
   onMove: (outline: WidgetOutline, rect: Rect) => void;
   onResize: (outline: WidgetOutline, size: number, rect: Rect) => void;
   onCrop: (outline: WidgetOutline, rect: Rect, uncroppedRect: Rect) => void;
+  onEditStart: (outline: WidgetOutline) => void;
+  onEditEnd: () => void;
   readOnly?: boolean;
 }) {
   const [edit, setEdit] = createSignal<Edit | null>(null);
   let lastTap: Point | null = null;
   let surface: HTMLDivElement | undefined;
-  let pressed: { point: Point; moved: boolean } | null = null;
+  let pressed: Point | null = null;
 
   const scale = () => props.canvas.width / props.size.width;
   const snapThreshold = () => 4 * scale();
-  const editable = () => props.outlines.filter((outline) => outline.inScene);
   const selectedOutline = createMemo(() =>
-    editable().find((outline) => outline.id === props.selected),
+    props.outlines.find((outline) => outline.id === props.selected),
   );
   const viewRect = (rect: Rect) => widgetOutlineViewRect(rect, props.canvas, props.size);
   const viewPoint = (point: Point): Point => {
@@ -88,6 +90,21 @@ export default function Canvas(props: {
     width: translation.width * scale(),
     height: translation.height * scale(),
   });
+  const editDelta = (current: Edit, translation: Size): Size => {
+    if (!current.startTranslation && (translation.width !== 0 || translation.height !== 0)) {
+      current.startTranslation = translation;
+    }
+    const start = current.startTranslation ?? translation;
+    return canvasDelta({
+      width: translation.width - start.width,
+      height: translation.height - start.height,
+    });
+  };
+  const isTap = (translation: Size) => Math.hypot(translation.width, translation.height) < 2;
+  const endEdit = () => {
+    props.onEditEnd();
+    setEdit(null);
+  };
   const currentRect = (outline: WidgetOutline) => {
     const current = edit();
     return current && current.outline.id === outline.id ? current.rect : outline.rect;
@@ -98,7 +115,7 @@ export default function Canvas(props: {
     return { x: (event.clientX - bounds.left) / factor, y: (event.clientY - bounds.top) / factor };
   };
   const outlinesAt = (location: Point) =>
-    editable()
+    props.outlines
       .slice()
       .reverse()
       .map((outline) => ({
@@ -134,9 +151,11 @@ export default function Canvas(props: {
 
   const moveChanged = (translation: Size) => {
     let current = edit();
-    if (!current) {
+    if (current) {
+      current = { ...current };
+    } else {
       const outline = selectedOutline();
-      if (!outline || !hasPosition(outline.widget.type)) {
+      if (isTap(translation) || !outline || !hasPosition(outline.widget.type)) {
         return;
       }
       current = {
@@ -146,11 +165,12 @@ export default function Canvas(props: {
         startSize: outline.sceneWidget.size,
         rect: outline.rect,
       };
+      props.onEditStart(outline);
     }
     if (current.mode !== "move") {
       return;
     }
-    const delta = canvasDelta(translation);
+    const delta = editDelta(current, translation);
     const rect = current.outline.rect;
     const position = { x: rect.x + delta.width, y: rect.y + delta.height };
     const others = props.outlines.filter((outline) => outline.id !== current.outline.id);
@@ -178,9 +198,8 @@ export default function Canvas(props: {
     props.onMove(current.outline, next.rect);
   };
 
-  const resize = (factor: number) => {
-    const current = edit();
-    if (!current || current.mode !== "resize") {
+  const resize = (current: Edit, factor: number) => {
+    if (current.mode !== "resize") {
       return;
     }
     const rect = current.outline.rect;
@@ -220,25 +239,29 @@ export default function Canvas(props: {
   };
 
   const handleChanged = (outline: WidgetOutline, anchor: SettingsAlignment, translation: Size) => {
-    if (!edit()) {
-      setEdit({
+    let started = edit();
+    if (!started) {
+      started = {
         outline,
         mode: "resize",
         anchor,
         startSize: outline.sceneWidget.size,
         rect: outline.rect,
-      });
+      };
+      props.onEditStart(outline);
     }
-    const current = edit()!.outline;
-    const fixed = sceneEditorFixedPoint(current.rect, current.alignment, edit()!.anchor);
-    const start = sceneEditorHandlePoint(current.rect, edit()!.anchor);
-    const delta = canvasDelta(translation);
+    started = { ...started };
+    const delta = editDelta(started, translation);
+    setEdit(started);
+    const current = started.outline;
+    const fixed = sceneEditorFixedPoint(current.rect, current.alignment, started.anchor);
+    const start = sceneEditorHandlePoint(current.rect, started.anchor);
     const point = { x: start.x + delta.width, y: start.y + delta.height };
     const startDistance = distance(start, fixed);
     if (startDistance <= 0) {
       return;
     }
-    resize(distance(point, fixed) / startDistance);
+    resize(started, distance(point, fixed) / startDistance);
   };
 
   const isCroppable = (outline: WidgetOutline) => outline.sized && hasCrop(outline.widget.type);
@@ -255,7 +278,9 @@ export default function Canvas(props: {
 
   const cropHandleChanged = (outline: WidgetOutline, edge: SceneEditorEdge, translation: Size) => {
     let current = edit();
-    if (!current) {
+    if (current) {
+      current = { ...current };
+    } else {
       current = {
         outline,
         mode: "crop",
@@ -265,12 +290,13 @@ export default function Canvas(props: {
         edge,
         uncroppedRect: sceneEditorUncroppedRect(outline.rect, layoutCrop(outline.sceneWidget)),
       };
+      props.onEditStart(outline);
     }
     if (current.mode !== "crop" || !current.edge || !current.uncroppedRect) {
       return;
     }
     const rect = current.outline.rect;
-    const delta = canvasDelta(translation);
+    const delta = editDelta(current, translation);
     const start = sceneEditorEdgePoint(rect, current.edge);
     const others = props.outlines.filter((candidate) => candidate.id !== current.outline.id);
     const positions = sceneEditorCropEdgeRange(
@@ -308,29 +334,24 @@ export default function Canvas(props: {
       return;
     }
     surface?.setPointerCapture(event.pointerId);
-    pressed = { point: localPoint(event), moved: false };
+    pressed = localPoint(event);
   };
   const onPointerMove = (event: PointerEvent) => {
     if (!pressed || props.readOnly) {
       return;
     }
     const point = localPoint(event);
-    const translation = { width: point.x - pressed.point.x, height: point.y - pressed.point.y };
-    if (!pressed.moved && Math.hypot(translation.width, translation.height) < 5) {
-      return;
-    }
-    pressed.moved = true;
-    moveChanged(translation);
+    moveChanged({ width: point.x - pressed.x, height: point.y - pressed.y });
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!pressed) {
       return;
     }
-    const moved = pressed.moved;
     const point = localPoint(event);
+    const tap = !edit() && isTap({ width: point.x - pressed.x, height: point.y - pressed.y });
     pressed = null;
-    setEdit(null);
-    if (!moved) {
+    endEdit();
+    if (tap) {
       selectAt(point);
     }
   };
@@ -345,7 +366,6 @@ export default function Canvas(props: {
     const stroke = () => color(outline, selected());
     const dash = () => (outline.inScene && outline.enabled ? undefined : "4 4");
     const dotSize = () => (selected() ? 12 : 8);
-    const labelY = () => (rect().y > 24 && !outline.sized ? rect().y - 24 : rect().y + 4);
     return (
       <div class="pointer-events-none absolute inset-0">
         <Show
@@ -409,19 +429,39 @@ export default function Canvas(props: {
             </For>
           </Show>
         </Show>
-        <div class="absolute inset-0 flex flex-col items-start">
-          <div class="min-h-0" style={{ flex: `0 1 ${Math.max(labelY(), 0)}px` }} />
-          <div class="flex w-full shrink-0">
-            <div class="min-w-0" style={{ flex: `0 1 ${Math.max(rect().x + 4, 0)}px` }} />
-            <div
-              class={[
-                "flex shrink-0 items-center gap-[3px] rounded-[3px] px-[4px] py-[2px] text-[13px] leading-[16px] whitespace-nowrap text-white",
-                selected() ? "bg-phone-tint font-semibold" : "bg-black/60",
-              ]}
-            >
-              <Icon name={widgetIcon(outline.widget.type)} class="size-[13px]" />
-              <span>{outline.widget.name}</span>
-            </div>
+      </div>
+    );
+  };
+
+  const sceneWidgetLabelOffset = (outline: WidgetOutline) =>
+    24 *
+    Math.max(
+      props.outlines
+        .filter((candidate) => candidate.widget.type === "Scene")
+        .findIndex((candidate) => candidate.id === outline.id),
+      0,
+    );
+
+  const outlineLabelView = (outline: WidgetOutline) => {
+    const selected = () => outline.id === props.selected;
+    const rect = () => viewRect(currentRect(outline));
+    const labelY = () =>
+      rect().y > 24 && !outline.sized
+        ? rect().y - 24
+        : rect().y + 4 + sceneWidgetLabelOffset(outline);
+    return (
+      <div class="pointer-events-none absolute inset-0 flex flex-col items-start">
+        <div class="min-h-0" style={{ flex: `0 1 ${Math.max(labelY(), 0)}px` }} />
+        <div class="flex w-full shrink-0">
+          <div class="min-w-0" style={{ flex: `0 1 ${Math.max(rect().x + 4, 0)}px` }} />
+          <div
+            class={[
+              "flex shrink-0 items-center gap-[3px] rounded-[3px] px-[4px] py-[2px] text-[13px] leading-[16px] whitespace-nowrap text-white",
+              selected() ? "bg-phone-tint font-semibold" : "bg-black/60",
+            ]}
+          >
+            <Icon name={widgetIcon(outline.widget.type)} class="size-[13px]" />
+            <span>{outline.widget.name}</span>
           </div>
         </div>
       </div>
@@ -462,7 +502,7 @@ export default function Canvas(props: {
     let handlePressed: Point | null = null;
     const released = () => {
       handlePressed = null;
-      setEdit(null);
+      endEdit();
     };
     return (
       <div
@@ -508,7 +548,7 @@ export default function Canvas(props: {
     let handlePressed: Point | null = null;
     const released = () => {
       handlePressed = null;
-      setEdit(null);
+      endEdit();
     };
     return (
       <div
@@ -555,14 +595,20 @@ export default function Canvas(props: {
       onPointerUp={onPointerUp}
       onPointerCancel={() => {
         pressed = null;
-        setEdit(null);
+        endEdit();
       }}
     >
       <For each={props.outlines.filter((outline) => outline.id !== props.selected)}>
         {outlineView}
       </For>
-      <Show when={props.outlines.find((outline) => outline.id === props.selected)} keyed>
+      <Show when={selectedOutline()} keyed>
         {outlineView}
+      </Show>
+      <For each={props.outlines.filter((outline) => outline.id !== props.selected)}>
+        {outlineLabelView}
+      </For>
+      <Show when={selectedOutline()} keyed>
+        {outlineLabelView}
       </Show>
       <svg
         class="pointer-events-none absolute inset-0"

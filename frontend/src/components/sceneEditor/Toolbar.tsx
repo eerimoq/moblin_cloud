@@ -6,7 +6,7 @@ import { Popover, PopoverList, PopoverRow } from "./Popover";
 import type { Editor } from "./store";
 import { defaultSceneWidget, sameId, type SettingsScene } from "../../data/moblinSettings";
 import { SceneResolver } from "../../data/sceneResolver";
-import type { WidgetOutline } from "../../data/widgetOutlines";
+import { widgetOutlines, type Size, type WidgetOutline } from "../../data/widgetOutlines";
 import { t } from "../../i18n";
 
 export function ToolButton(props: {
@@ -77,17 +77,19 @@ export default function Toolbar(props: {
   scene: SettingsScene | undefined;
   selected: WidgetOutline | undefined;
   outlines: WidgetOutline[];
+  canvas: Size;
   vertical: boolean;
   width: number;
   height: number;
   onClose: () => void;
   onCreateScene: () => void;
-  onCreateWidget: () => void;
+  onCreateWidget: (sceneId: string) => void;
 }) {
-  const [open, setOpen] = createSignal<"scenes" | "add" | "widgets" | null>(null);
+  type Kind = "scenes" | "add" | "addNested" | "widgets";
+  const [open, setOpen] = createSignal<Kind | null>(null);
   const [popoverOffset, setPopoverOffset] = createSignal(0);
   const close = () => setOpen(null);
-  const openAt = (kind: "scenes" | "add" | "widgets") => (offset: number) => {
+  const openAt = (kind: Kind) => (offset: number) => {
     setPopoverOffset(
       Math.max(4, Math.min(offset, (props.vertical ? props.height : props.width) - 240)),
     );
@@ -96,10 +98,22 @@ export default function Toolbar(props: {
   const resolver = createMemo(
     () => new SceneResolver(props.editor.state.scenes, props.editor.state.widgets),
   );
-  const addable = createMemo(() => (props.scene ? resolver().addableWidgets(props.scene) : []));
+  const nestedScene = createMemo(() => {
+    const widget = props.selected?.widget;
+    return widget?.type === "Scene" ? resolver().findScene(widget.scene.sceneId) : undefined;
+  });
+  const addScene = () => (open() === "addNested" ? nestedScene() : props.scene);
+  const addable = createMemo(() => {
+    const scene = addScene();
+    return scene ? resolver().addableWidgetConflicts(scene) : [];
+  });
+  const selectedScene = () => {
+    const id = props.selected?.scene.id;
+    return props.editor.state.scenes.find((candidate) => sameId(candidate.id, id));
+  };
 
   const drawOrderTarget = (up: boolean) => {
-    const scene = props.scene;
+    const scene = selectedScene();
     const selected = props.selected;
     if (!scene || !selected) {
       return null;
@@ -110,9 +124,7 @@ export default function Toolbar(props: {
     if (index < 0) {
       return null;
     }
-    const shown = new Set(
-      props.outlines.filter((outline) => outline.inScene).map((outline) => outline.id),
-    );
+    const shown = new Set(props.outlines.map((outline) => outline.id));
     const step = up ? 1 : -1;
     let target = index + step;
     while (target >= 0 && target < scene.widgets.length && !shown.has(scene.widgets[target]!.id)) {
@@ -122,7 +134,7 @@ export default function Toolbar(props: {
   };
   const moveInDrawOrder = (up: boolean) => {
     const move = drawOrderTarget(up);
-    const scene = props.scene;
+    const scene = selectedScene();
     if (!move || !scene) {
       return;
     }
@@ -134,7 +146,7 @@ export default function Toolbar(props: {
 
   const removeWidget = async () => {
     const selected = props.selected;
-    const scene = props.scene;
+    const scene = selectedScene();
     if (!selected || !scene) {
       return;
     }
@@ -183,22 +195,21 @@ export default function Toolbar(props: {
     props.editor.selectScene(scene.id);
   };
 
-  const inScene = () => props.outlines.filter((outline) => outline.inScene);
-
   const pickScene = (scene: SettingsScene) => {
-    const widgetId = props.scene?.widgets.find(
-      (candidate) => candidate.id === props.editor.state.selection,
-    )?.widgetId;
+    const widgetId = props.selected?.widget.id;
+    const selection =
+      widgetOutlines(scene, resolver(), props.canvas).find((outline) =>
+        sameId(outline.widget.id, widgetId),
+      )?.id ?? null;
     props.editor.set((state) => {
-      state.selection =
-        scene.widgets.find((candidate) => sameId(candidate.widgetId, widgetId))?.id ?? null;
+      state.selection = selection;
     });
     props.editor.selectScene(scene.id);
     close();
   };
 
   const addWidget = (widgetId: string) => {
-    const scene = props.scene;
+    const scene = addScene();
     const widget = props.editor.state.widgets.find((candidate) => sameId(candidate.id, widgetId));
     if (!scene || !widget) {
       return;
@@ -220,21 +231,35 @@ export default function Toolbar(props: {
   const side = () => (props.vertical ? "left" : "above");
 
   return (
-    <div class={["relative shrink-0", props.vertical ? "h-full w-[52px]" : "h-[52px] w-full"]}>
+    <div
+      class={[
+        "relative flex shrink-0 items-center",
+        props.vertical ? "h-full w-[52px] flex-col pt-[8px]" : "h-[52px] w-full px-[8px]",
+      ]}
+    >
+      <Show when={props.vertical}>
+        <ToolButton icon="close" label={t("Close")} onClick={() => props.onClose()} />
+      </Show>
       <div
         class={[
-          "flex h-full w-full items-center gap-[2px] [scrollbar-width:none]",
+          "flex min-h-0 min-w-0 flex-1 items-center gap-[2px] [scrollbar-width:none]",
           props.vertical ? "flex-col overflow-y-auto" : "overflow-x-auto",
         ]}
       >
-        <ToolButton icon="close" label={t("Close")} onClick={() => props.onClose()} />
-        <Divider vertical={props.vertical} />
         <PopoverButton
           icon="photo-on-rectangle"
           label={t("Scenes")}
           vertical={props.vertical}
           onOpen={openAt("scenes")}
         />
+        <Show when={!props.editor.readOnly()}>
+          <ToolButton
+            icon="undo"
+            label={t("Undo")}
+            disabled={props.editor.state.undos.length === 0}
+            onClick={() => props.editor.undo()}
+          />
+        </Show>
         <Show when={props.scene}>
           {(scene) => (
             <Show
@@ -257,7 +282,7 @@ export default function Toolbar(props: {
                   <PopoverButton
                     icon="list"
                     label={t("Select widget")}
-                    disabled={inScene().length === 0}
+                    disabled={props.outlines.length === 0}
                     vertical={props.vertical}
                     onOpen={openAt("widgets")}
                   />
@@ -309,6 +334,16 @@ export default function Toolbar(props: {
                     disabled={drawOrderTarget(false) === null}
                     onClick={() => moveInDrawOrder(false)}
                   />
+                  <Show when={nestedScene()}>
+                    {(nested) => (
+                      <PopoverButton
+                        icon="plus"
+                        label={t("Add widget to {name}", { name: nested().name })}
+                        vertical={props.vertical}
+                        onOpen={openAt("addNested")}
+                      />
+                    )}
+                  </Show>
                   <ToolButton
                     icon="sliders"
                     label={t("Widget settings")}
@@ -327,6 +362,9 @@ export default function Toolbar(props: {
           )}
         </Show>
       </div>
+      <Show when={!props.vertical}>
+        <ToolButton icon="close" label={t("Close")} onClick={() => props.onClose()} />
+      </Show>
       <div
         class={["absolute", props.vertical ? "right-[48px]" : "bottom-[48px]"]}
         style={props.vertical ? { top: `${popoverOffset()}px` } : { left: `${popoverOffset()}px` }}
@@ -360,32 +398,48 @@ export default function Toolbar(props: {
             </For>
           </PopoverList>
         </Popover>
-        <Popover open={open() === "add"} side={side()} onClose={close}>
+        <Popover open={open() === "add" || open() === "addNested"} side={side()} onClose={close}>
           <PopoverList
-            title={t("Add widget to scene")}
+            title={
+              open() === "addNested"
+                ? t("Add widget to {name}", { name: nestedScene()?.name ?? "" })
+                : t("Add widget to scene")
+            }
             footer={
               <PopoverRow
                 icon="plus"
                 text={t("Create widget")}
                 tinted
                 onClick={() => {
+                  const scene = addScene();
                   close();
-                  props.onCreateWidget();
+                  if (scene) {
+                    props.onCreateWidget(scene.id);
+                  }
                 }}
               />
             }
           >
             <Show when={addable().length === 0}>
-              <p class="p-[11px] text-[17px] text-phone-border">
-                {t("All widgets are already in this scene.")}
-              </p>
+              <p class="p-[11px] text-[17px] text-phone-border">{t("No widgets to add.")}</p>
             </Show>
-            <For each={addable()}>
-              {(widget) => (
+            <For each={addable().filter((candidate) => !candidate.conflictingScene)}>
+              {(candidate) => (
                 <PopoverRow
-                  icon={widgetIcon(widget.type)}
-                  text={widget.name}
-                  onClick={() => addWidget(widget.id)}
+                  icon={widgetIcon(candidate.widget.type)}
+                  text={candidate.widget.name}
+                  onClick={() => addWidget(candidate.widget.id)}
+                />
+              )}
+            </For>
+            <For each={addable().filter((candidate) => candidate.conflictingScene)}>
+              {(candidate) => (
+                <PopoverRow
+                  icon={widgetIcon(candidate.widget.type)}
+                  text={candidate.widget.name}
+                  detail={t("Already in {name}", { name: candidate.conflictingScene!.name })}
+                  disabled
+                  onClick={() => {}}
                 />
               )}
             </For>
@@ -393,7 +447,7 @@ export default function Toolbar(props: {
         </Popover>
         <Popover open={open() === "widgets"} side={side()} onClose={close}>
           <PopoverList title={t("Select widget")}>
-            <For each={inScene()}>
+            <For each={props.outlines}>
               {(outline) => (
                 <PopoverRow
                   icon={widgetIcon(outline.widget.type)}

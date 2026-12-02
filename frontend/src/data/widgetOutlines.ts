@@ -58,6 +58,7 @@ export const cropRegion = (crop: LayoutCrop, region: Rect): Rect => ({
 
 export type WidgetOutline = {
   id: string;
+  scene: SettingsScene;
   sceneWidget: SettingsSceneWidget;
   widget: SettingsWidget;
   rect: Rect;
@@ -196,18 +197,19 @@ export const widgetOutlines = (
   const outlines: WidgetOutline[] = [];
   const resolved = resolver.resolve(scene, true);
   for (const drawn of firstWidgets(resolved)) {
-    if (drawn.widget.type !== "Scene" || !scene.widgets.includes(drawn.sceneWidget)) {
+    if (drawn.widget.type !== "Scene") {
       continue;
     }
     outlines.push({
       id: drawn.sceneWidget.id,
+      scene: drawn.scene,
       sceneWidget: drawn.sceneWidget,
       widget: drawn.widget,
       rect: { x: 0, y: 0, width: canvas.width, height: canvas.height },
       alignment: drawn.sceneWidget.alignment,
       sized: true,
-      inScene: true,
-      enabled: drawn.widget.enabled,
+      inScene: sameId(drawn.scene.id, scene.id),
+      enabled: resolvedEnabled(drawn),
     });
   }
   for (const drawn of firstWidgets(resolved)) {
@@ -220,6 +222,7 @@ export const widgetOutlines = (
     const position = layoutPosition(layout, size ?? { width: 0, height: 0 }, canvas);
     outlines.push({
       id: drawn.sceneWidget.id,
+      scene: drawn.scene,
       sceneWidget: drawn.sceneWidget,
       widget,
       rect: { x: position.x, y: position.y, width: size?.width ?? 0, height: size?.height ?? 0 },

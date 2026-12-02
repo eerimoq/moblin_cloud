@@ -23,7 +23,7 @@
         "Moblin/Various/Model/ModelResolvedScene.swift",
         "MoblinTests/Moblin/Various/Model/SceneResolverSuite.swift"
       ],
-      "commit": "cbe4b01ab"
+      "commit": "00713f227"
     },
     {
       "files": [
@@ -58,7 +58,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorView.swift",
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "0c57d2734"
+      "commit": "00713f227"
     },
     {
       "files": [
@@ -92,7 +92,7 @@
       "moblin": [
         "Moblin/View/Utils/ValueEditView.swift"
       ],
-      "commit": "002d8f540"
+      "commit": "00713f227"
     },
     {
       "files": [
@@ -115,7 +115,7 @@
         "Moblin/View/Utils/PositionEditView.swift",
         "Moblin/View/Utils/SizeEditView.swift"
       ],
-      "commit": "002d8f540"
+      "commit": "00713f227"
     },
     {
       "files": [
@@ -126,7 +126,7 @@
         "Moblin/View/Settings/Scenes/Widgets/Widget/WidgetSettingsView.swift",
         "Moblin/View/Settings/Scenes/Widgets/WidgetsSettingsView.swift"
       ],
-      "commit": "0c57d2734"
+      "commit": "00713f227"
     },
     {
       "files": [

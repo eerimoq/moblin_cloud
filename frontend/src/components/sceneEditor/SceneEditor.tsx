@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import Icon from "../Icon";
 import Canvas from "./Canvas";
 import { SceneSettings } from "./settings/SceneSettings";
@@ -42,8 +42,9 @@ export default function SceneEditor(props: {
   const resolver = createMemo(() => new SceneResolver(editor.state.scenes, editor.state.widgets));
   const outlines = createMemo(() => widgetOutlines(scene(), resolver(), canvas()));
   const selected = createMemo(() =>
-    outlines().find((outline) => outline.id === editor.state.selection && outline.inScene),
+    outlines().find((outline) => outline.id === editor.state.selection),
   );
+  onSettled(() => editor.clearUndos());
   const landscape = () => props.width > props.height;
   const panelHeight = () => props.height * 0.45;
   const area = (): Size =>
@@ -93,14 +94,12 @@ export default function SceneEditor(props: {
       }),
   );
 
-  const [wizard, setWizard] = createSignal<"scene" | "widget" | null>(null);
+  const [wizard, setWizard] = createSignal<{ scene: true } | { widget: string | null } | null>(
+    null,
+  );
 
   const onMove = (outline: WidgetOutline, rect: Rect) => {
-    const edited = scene();
-    if (!edited) {
-      return;
-    }
-    editor.editScene(edited.id, (draft) => {
+    editor.editScene(outline.scene.id, (draft) => {
       const sceneWidget = draft.widgets.find(
         (candidate) => candidate.id === outline.sceneWidget.id,
       );
@@ -110,11 +109,7 @@ export default function SceneEditor(props: {
     });
   };
   const onResize = (outline: WidgetOutline, size: number, rect: Rect) => {
-    const edited = scene();
-    if (!edited) {
-      return;
-    }
-    editor.editScene(edited.id, (draft) => {
+    editor.editScene(outline.scene.id, (draft) => {
       const sceneWidget = draft.widgets.find(
         (candidate) => candidate.id === outline.sceneWidget.id,
       );
@@ -127,11 +122,7 @@ export default function SceneEditor(props: {
   };
 
   const onCrop = (outline: WidgetOutline, rect: Rect, uncroppedRect: Rect) => {
-    const edited = scene();
-    if (!edited) {
-      return;
-    }
-    editor.editScene(edited.id, (draft) => {
+    editor.editScene(outline.scene.id, (draft) => {
       const sceneWidget = draft.widgets.find(
         (candidate) => candidate.id === outline.sceneWidget.id,
       );
@@ -163,7 +154,7 @@ export default function SceneEditor(props: {
               <SceneWidgetSettings
                 editor={editor}
                 stack={stack}
-                scene={edited!}
+                scene={widgetOutline.scene}
                 sceneWidgetId={widgetOutline.sceneWidget.id}
                 widgetId={widgetOutline.widget.id}
                 canvas={canvas()}
@@ -180,7 +171,7 @@ export default function SceneEditor(props: {
                   sceneId={edited.id}
                   canvas={canvas()}
                   settings={props.settings}
-                  onCreateWidget={() => setWizard("widget")}
+                  onCreateWidget={() => setWizard({ widget: edited.id })}
                 />
               ),
             }
@@ -239,6 +230,10 @@ export default function SceneEditor(props: {
               onMove={onMove}
               onResize={onResize}
               onCrop={onCrop}
+              onEditStart={(outline) =>
+                editor.layoutChangeStarted(outline.scene.id, outline.sceneWidget.id)
+              }
+              onEditEnd={() => editor.layoutChangeEnded()}
               readOnly={editor.readOnly()}
             />
           </Show>
@@ -294,22 +289,26 @@ export default function SceneEditor(props: {
         scene={scene()}
         selected={selected()}
         outlines={outlines()}
+        canvas={canvas()}
         vertical={landscape()}
         width={props.width}
         height={props.height}
         onClose={() => props.onClose()}
-        onCreateScene={() => setWizard("scene")}
-        onCreateWidget={() => setWizard("widget")}
+        onCreateScene={() => setWizard({ scene: true })}
+        onCreateWidget={(sceneId) => setWizard({ widget: sceneId })}
       />
-      <Show when={wizard() === "scene"}>
-        <SceneWizard editor={editor} onClose={() => setWizard(null)} />
-      </Show>
-      <Show when={wizard() === "widget"}>
-        <WidgetWizard
-          editor={editor}
-          sceneId={scene()?.id ?? null}
-          onClose={() => setWizard(null)}
-        />
+      <Show when={wizard()} keyed>
+        {(shown) =>
+          "scene" in shown ? (
+            <SceneWizard editor={editor} onClose={() => setWizard(null)} />
+          ) : (
+            <WidgetWizard
+              editor={editor}
+              sceneId={shown.widget ?? scene()?.id ?? null}
+              onClose={() => setWizard(null)}
+            />
+          )
+        }
       </Show>
       <Show when={editor.state.effectWizard}>
         {(widgetId) => (
