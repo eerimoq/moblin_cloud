@@ -19,7 +19,7 @@ pub const FILTERS: [(&str, &str); 16] = [
     ("beauty", "Beauty"),
 ];
 
-pub const REACTIONS: [(&str, &str); 11] = [
+pub const REACTIONS: [(&str, &str); 12] = [
     ("fireworks", "Fireworks"),
     ("balloons", "Balloons"),
     ("hearts", "Hearts"),
@@ -30,6 +30,7 @@ pub const REACTIONS: [(&str, &str); 11] = [
     ("sparkle", "Sparkle"),
     ("pope", "Pope"),
     ("pizzaChef", "Pizza chef"),
+    ("clown", "Clown"),
     ("poop", "Poop"),
 ];
 

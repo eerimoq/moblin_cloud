@@ -376,7 +376,7 @@ export const chatBotCommands = (): ChatBotCommand[] => [
       t("Perform reaction."),
       "",
       t(
-        "<reaction> is hearts, fireworks, balloons, confetti, lasers, glasses, sparkle, pope, pizzachef or poop.",
+        "<reaction> is hearts, fireworks, balloons, confetti, lasers, glasses, sparkle, pope, pizzachef, clown or poop.",
       ),
     ],
   },

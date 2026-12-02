@@ -282,6 +282,7 @@ export type MoblinReaction =
   | "sparkle"
   | "pope"
   | "pizzaChef"
+  | "clown"
   | "poop";
 
 export type Recent = {

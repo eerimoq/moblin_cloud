@@ -446,6 +446,7 @@ pub enum Reaction {
     Sparkle {},
     Pope {},
     PizzaChef {},
+    Clown {},
     Poop {},
 }
 
