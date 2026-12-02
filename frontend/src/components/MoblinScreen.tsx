@@ -13,7 +13,6 @@ import {
   type DeviceState,
   type DeviceStatus,
   type MoblinFilter,
-  type MoblinReaction,
   type Named,
   type StatusItem,
   type TopLeftItem,
@@ -87,26 +86,22 @@ const quickButtons = (): QuickButton[] => [
   { type: "Reload browser widgets", name: t("Reload browser widgets"), page: 1 },
   { type: "Black screen", name: t("Stealth mode"), page: 1 },
   { type: "Poll", name: t("Poll"), page: 2 },
+  { type: "Reactions", name: t("Reactions"), page: 2 },
+  { type: "Pixellate", name: t("Pixellate"), page: 2 },
   { type: "Pinch", name: t("Pinch"), page: 2 },
   { type: "Whirlpool", name: t("Whirlpool"), page: 2 },
   { type: "Blur faces", name: t("Blur faces"), page: 2 },
   { type: "Privacy", name: t("Privacy"), page: 2 },
-  { type: "Glasses", name: t("Glasses"), page: 2 },
-  { type: "Sparkle", name: t("Sparkle"), page: 2 },
-  { type: "Poop", name: t("Poop"), page: 2 },
-  { type: "Pope", name: t("Pope"), page: 2 },
-  { type: "Pizza chef", name: t("Pizza chef"), page: 2 },
   { type: "Movie", name: t("Movie"), page: 2 },
   { type: "4:3", name: "4:3", page: 2 },
   { type: "CRT", name: "CRT", page: 2 },
-  { type: "Pixellate", name: t("Pixellate"), page: 2 },
   { type: "Gray scale", name: t("Gray scale"), page: 2 },
   { type: "Sepia", name: t("Sepia"), page: 2 },
   { type: "Triple", name: t("Triple"), page: 2 },
   { type: "Twin", name: t("Twin"), page: 2 },
-  { type: "Moblin in mouth", name: t("Moblin in mouth"), page: 2 },
   { type: "Camera man", name: t("Camera man"), page: 2 },
   { type: "Beauty filter", name: t("Beauty"), page: 2 },
+  { type: "Moblin in mouth", name: t("Moblin in mouth"), page: 2 },
   { type: "Instant replay", name: t("Instant replay"), page: 3 },
   { type: "Auto scene switcher", name: t("Auto scene switcher"), page: 3 },
   { type: "Macros", name: t("Macros"), page: 3 },
@@ -146,11 +141,7 @@ const buttonIcons: Record<string, IconName> = {
   "Preview stream": "video-circle",
   "Camera man": "video",
   "Moblin in mouth": "mouth",
-  Glasses: "sunglasses",
-  Sparkle: "eye",
-  Poop: "poop",
-  Pope: "mitre",
-  "Pizza chef": "chef-hat",
+  Reactions: "face-smiling",
 };
 
 const filters: Record<string, MoblinFilter> = {
@@ -172,14 +163,6 @@ const filters: Record<string, MoblinFilter> = {
   "Camera man": "cameraMan",
 };
 
-const reactions: Record<string, MoblinReaction> = {
-  Glasses: "glasses",
-  Sparkle: "sparkle",
-  Poop: "poop",
-  Pope: "pope",
-  "Pizza chef": "pizzaChef",
-};
-
 const panels: Record<string, Panel> = {
   Mic: "mic",
   Bitrate: "bitrate",
@@ -187,6 +170,7 @@ const panels: Record<string, Panel> = {
   "Auto scene switcher": "autoSceneSwitcher",
   Macros: "macros",
   Widgets: "sceneWidgets",
+  Reactions: "reactions",
 };
 
 function Chip(props: { icon: IconName; text?: string; ok?: boolean; before?: boolean }) {
@@ -635,12 +619,6 @@ export default function MoblinScreen(props: {
     if (filter) {
       return send("setFilter", {
         setFilter: { filter: { [filter]: {} } as Record<MoblinFilter, object>, on: !on },
-      });
-    }
-    const reaction = reactions[button.type];
-    if (reaction) {
-      return send("triggerReaction", {
-        triggerReaction: { reaction: { [reaction]: {} } as Record<MoblinReaction, object> },
       });
     }
     const opened = panels[button.type];

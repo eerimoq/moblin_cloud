@@ -271,7 +271,18 @@ export type MoblinFilter =
   | "moblinInMouth"
   | "cameraMan";
 
-export type MoblinReaction = "glasses" | "sparkle" | "pope" | "pizzaChef" | "poop";
+export type MoblinReaction =
+  | "fireworks"
+  | "balloons"
+  | "hearts"
+  | "confetti"
+  | "lasers"
+  | "rain"
+  | "glasses"
+  | "sparkle"
+  | "pope"
+  | "pizzaChef"
+  | "poop";
 
 export type Recent = {
   id: string;

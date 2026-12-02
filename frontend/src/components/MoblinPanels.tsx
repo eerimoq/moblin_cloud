@@ -25,8 +25,9 @@ import StreamsSettings from "./streamSettings/StreamsSettings";
 import ChatSettings from "./chatSettings/ChatSettings";
 import MacrosSettings from "./macrosSettings/MacrosSettings";
 import type { Editor } from "./sceneEditor/store";
-import type { Control, Named } from "../data/account";
+import type { Control, MoblinReaction, Named } from "../data/account";
 import { formatBits } from "../data/moblin";
+import { appleReactions, macroReactions } from "../data/moblinMacros";
 import { t } from "../i18n";
 
 export type Panel =
@@ -36,6 +37,7 @@ export type Panel =
   | "autoSceneSwitcher"
   | "macros"
   | "sceneWidgets"
+  | "reactions"
   | "settings";
 
 function Mics(props: { remote: Remote; footer?: string }) {
@@ -195,6 +197,63 @@ function Macros(props: { remote: Remote }) {
         </For>
       </Group>
     </Show>
+  );
+}
+
+function ReactionsSection(props: {
+  remote: Remote;
+  apple: boolean;
+  header: string;
+  footer: string;
+}) {
+  return (
+    <div class="flex flex-col">
+      <span class="px-4 pb-1.5 text-[13px] text-phone-border uppercase">{props.header}</span>
+      <div class="grid grid-cols-3 gap-2">
+        <For
+          each={macroReactions().filter(
+            (reaction) => appleReactions.includes(reaction.id) === props.apple,
+          )}
+        >
+          {(reaction) => (
+            <button
+              type="button"
+              class="grid min-h-[44px] place-items-center rounded-[8px] bg-phone-row px-3 py-[7px] text-center text-[15px] leading-[1.2] text-phone-tint"
+              disabled={props.remote.disabled("triggerReaction")}
+              onClick={() =>
+                void props.remote.control({
+                  triggerReaction: {
+                    reaction: { [reaction.id]: {} } as Record<MoblinReaction, object>,
+                  },
+                })
+              }
+            >
+              <span class="line-clamp-2">{reaction.name}</span>
+            </button>
+          )}
+        </For>
+      </div>
+      <span class="px-4 pt-1.5 text-[13px] text-phone-border">{props.footer}</span>
+    </div>
+  );
+}
+
+function Reactions(props: { remote: Remote }) {
+  return (
+    <>
+      <ReactionsSection
+        remote={props.remote}
+        apple={true}
+        header="Apple"
+        footer={t("Only works with the front camera.")}
+      />
+      <ReactionsSection
+        remote={props.remote}
+        apple={false}
+        header="Moblin"
+        footer={t("Only works on faces in the scene's video source.")}
+      />
+    </>
   );
 }
 
@@ -470,6 +529,11 @@ export default function Panels(props: {
       <Match when={props.panel === "macros"}>
         <PanelView title={t("Macros")}>
           <Macros remote={props.remote} />
+        </PanelView>
+      </Match>
+      <Match when={props.panel === "reactions"}>
+        <PanelView title={t("Reactions")}>
+          <Reactions remote={props.remote} />
         </PanelView>
       </Match>
       <Match when={props.panel === "settings"}>

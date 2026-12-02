@@ -301,6 +301,10 @@ fn messages_to_streamer_match_moblin() {
     );
     assert!(
         serde_json::from_str::<Control>(r#"{"triggerReaction":{"reaction":{"hearts":{}}}}"#)
+            .is_ok()
+    );
+    assert!(
+        serde_json::from_str::<Control>(r#"{"triggerReaction":{"reaction":{"thumbsUp":{}}}}"#)
             .is_err()
     );
     assert!(serde_json::from_str::<Control>(r#"{"setStream":{"id":"A"}}"#).is_err());

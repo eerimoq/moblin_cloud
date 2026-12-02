@@ -436,6 +436,12 @@ pub enum Filter {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Reaction {
+    Fireworks {},
+    Balloons {},
+    Hearts {},
+    Confetti {},
+    Lasers {},
+    Rain {},
     Glasses {},
     Sparkle {},
     Pope {},

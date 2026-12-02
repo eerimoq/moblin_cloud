@@ -190,6 +190,15 @@ export const macroReactions = (): { id: MacroReaction; name: string }[] => [
   { id: "poop", name: t("Poop") },
 ];
 
+export const appleReactions: MacroReaction[] = [
+  "fireworks",
+  "balloons",
+  "hearts",
+  "confetti",
+  "lasers",
+  "rain",
+];
+
 export const reactionOf = (reaction: Partial<Record<MacroReaction, object>>) =>
   (Object.keys(reaction)[0] ?? "fireworks") as MacroReaction;
 
