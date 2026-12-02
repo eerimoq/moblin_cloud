@@ -6,6 +6,36 @@ export type Version = {
 
 export const versions: Version[] = [
   {
+    version: "0.183.0",
+    date: "2026-12-02",
+    changes: [
+      { text: "Clown reaction.", idea: "Crozbo" },
+      { text: "Scene editor's lists scroll instead of running off the screen." },
+    ],
+  },
+  {
+    version: "0.182.0",
+    date: "2026-12-02",
+    changes: [
+      { text: "Nested scene widgets and undo in the scene editor." },
+      { text: "Reactions quick button in the phone replica." },
+    ],
+  },
+  {
+    version: "0.181.0",
+    date: "2026-11-30",
+    changes: [{ text: "Macros settings in the phone replica's settings.", idea: "Crozbo" }],
+  },
+  {
+    version: "0.180.0",
+    date: "2026-11-30",
+    changes: [
+      { text: "Tally pane in the Monitor and mobtop." },
+      { text: "Crop widgets with edge handles in the scene editor, like in Moblin app." },
+      { text: "Self-host the fonts." },
+    ],
+  },
+  {
     version: "0.179.0",
     date: "2026-11-29",
     changes: [{ text: "Version history.", idea: "Crozbo" }],
