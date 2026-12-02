@@ -160,24 +160,6 @@ async fn streamers_test_their_effects() {
 }
 
 #[tokio::test]
-async fn effects_can_be_listened_to() {
-    let (address, _api) = start_api(None).await;
-    let response = reqwest::get(format!("http://{address}/effects/perfect-fart"))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()["content-type"], "audio/mpeg");
-    assert_eq!(
-        response.bytes().await.unwrap(),
-        include_bytes!("../../effects/perfect-fart.mp3").as_slice()
-    );
-    let response = reqwest::get(format!("http://{address}/effects/burp"))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-}
-
-#[tokio::test]
 async fn subscribers_play_effects_every_month() {
     let twitch = start_twitch().await;
     let (address, api) = start_api_with(None, None, Some(twitch_app(&twitch)), None, None).await;

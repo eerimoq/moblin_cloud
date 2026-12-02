@@ -297,7 +297,6 @@ pub fn router(api: Arc<Api>) -> Router {
             "/pages/{id}/effects/orders/{order_id}/capture",
             capture("effect"),
         )
-        .route("/effects/{id}", get(handle_effect_media))
         .route("/pages/{id}/media", get(handle_media))
         .route(
             "/pages/{id}/media/subscriber",

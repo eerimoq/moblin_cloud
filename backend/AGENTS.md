@@ -77,7 +77,7 @@ Stripe:
 - A `Monitor` outlives the device's sessions, so watchers keep it when the device reconnects, and a device connecting while watched is sent the requests again (`resume_watching`). The preview works the same way apart from the status monitors.
 - Older Moblins answer empty settings, push nothing and ignore the controls, and their settings have no `moblinCloud`.
 - Moblin never reports its tally, so the session keeps the last one shown through the backend for the device list, and a change is an `account` change. Moblin hides it whenever the connection drops, so a device connecting again while its session lingers is sent it again, and it is forgotten with the session.
-- A new Store icon in Moblin needs a row in `icons.rs`, or the backend ignores it. The sounds in `src/effects/` are copied from Moblin's `Alerts.bundle`, and Moblin only plays the ones in its `allBundledAlertsMediaGallerySounds`, by the name in `effects.rs`.
+- A new Store icon in Moblin needs a row in `icons.rs`, or the backend ignores it. The page plays an effect's sound from the frontend's `public/effects/<id>.mp3`, copied from Moblin's `Alerts.bundle`, so a new row in `effects.rs` needs its file there. Moblin only plays the ones in its `allBundledAlertsMediaGallerySounds`, by the name in `effects.rs`.
 
 ## App Attest
 

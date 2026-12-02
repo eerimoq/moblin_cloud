@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { backendUrl } from "./backend";
+import { asset } from "../asset";
 import { t } from "../i18n";
 
 const effectNames: Record<string, string> = {
@@ -89,7 +89,7 @@ export const stopEffect = () => {
 
 export const playEffect = (id: string) => {
   stopEffect();
-  const audio = new Audio(`${backendUrl}/effects/${id}`);
+  const audio = new Audio(asset(`effects/${id}.mp3`));
   const ended = () => {
     if (playing === audio) {
       stopEffect();

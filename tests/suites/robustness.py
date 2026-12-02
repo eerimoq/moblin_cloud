@@ -121,7 +121,6 @@ class RobustnessPathsAndQueries(RobustnessTestCase):
                 f"/pages/twitch/{odd}",
                 f"/pages/kick/{odd}",
                 f"/icons/{odd}",
-                f"/effects/{odd}",
                 f"/account/pages/{odd}",
                 f"/account/pages/{odd}/recent?kind=tip",
                 f"/account/pages/{self.page_id}/devices/{odd}/events",

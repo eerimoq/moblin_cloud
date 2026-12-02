@@ -80,7 +80,6 @@ class PagesPublicRoutes(PagesTestCase):
             "/pages/AAAAAAAAAAAAAAAA",
             "/pages/AAAAAAAAAAAAAAAA/image",
             "/pages/AAAAAAAAAAAAAAAA/events",
-            "/effects/nope",
         ]:
             response = requests.get(f"{self.backend.url}{path}", timeout=10)
             self.assert_equal(response.status_code, 404, path)

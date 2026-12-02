@@ -4,8 +4,6 @@ use anyhow::Result;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
-use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
 use crate::effects;
@@ -63,19 +61,6 @@ pub(super) fn viewer_effect(effect: &str) -> Result<String, Failure> {
             StatusCode::BAD_REQUEST,
             "That effect is no longer available. Reload the page.",
         ))
-}
-
-pub(super) async fn handle_effect_media(Path(id): Path<String>) -> Result<Response, StatusCode> {
-    let effect = effects::effect(&id).ok_or(StatusCode::NOT_FOUND)?;
-    Ok((
-        [
-            (CONTENT_TYPE, effect.content_type),
-            (CACHE_CONTROL, "public, max-age=86400"),
-            (X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        ],
-        effect.data,
-    )
-        .into_response())
 }
 
 #[cfg(test)]

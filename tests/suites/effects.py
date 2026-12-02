@@ -1,8 +1,7 @@
-import requests
-
 from ..utils.context import Context
 from ..utils.devices import RecordingMoblin
 from ..utils.test_case import TestCase
+from ..utils.utils import REPO_DIR
 
 EFFECTS = [
     "fart",
@@ -42,7 +41,7 @@ class EffectsTestCase(TestCase):
 
 
 class EffectsOptions(EffectsTestCase):
-    """List the effects a viewer can pick and serve each one's sound so the page can play it."""
+    """List the effects a viewer can pick, each with its own sound in the frontend for the page to play."""
 
     login = "effectoptions"
 
@@ -51,17 +50,12 @@ class EffectsOptions(EffectsTestCase):
         self.assert_equal(effects["effects"], None)
         self.assert_equal(effects["subEffects"], None)
         self.assert_equal(effects["options"], [{"id": effect, "kind": "sound"} for effect in EFFECTS])
-        bodies = set()
+        sounds = set()
         for effect in EFFECTS:
-            response = requests.get(f"{self.backend.url}/effects/{effect}", timeout=10)
-            self.assert_equal(response.status_code, 200, effect)
-            self.assert_true(response.headers["content-type"].startswith("audio/"), response.headers)
-            self.assert_true(len(response.content) > 1000, effect)
-            bodies.add(response.content)
-        self.assert_equal(len(bodies), len(EFFECTS), "every effect has its own sound")
-        for unknown in ["nope", "FART", "fart.mp3", "..%2Ffart"]:
-            response = requests.get(f"{self.backend.url}/effects/{unknown}", timeout=10)
-            self.assert_equal(response.status_code, 404, unknown)
+            sound = (REPO_DIR / "frontend" / "public" / "effects" / f"{effect}.mp3").read_bytes()
+            self.assert_true(len(sound) > 1000, effect)
+            sounds.add(sound)
+        self.assert_equal(len(sounds), len(EFFECTS), "every effect has its own sound")
 
 
 class EffectsNeedPayments(EffectsTestCase):
