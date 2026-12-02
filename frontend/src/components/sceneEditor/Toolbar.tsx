@@ -229,6 +229,8 @@ export default function Toolbar(props: {
       state.showingSettings = !state.showingSettings;
     });
   const side = () => (props.vertical ? "left" : "above");
+  const popoverMaxHeight = () =>
+    Math.min(360, props.vertical ? props.height - popoverOffset() - 4 : props.height - 52);
 
   return (
     <div
@@ -371,6 +373,7 @@ export default function Toolbar(props: {
       >
         <Popover open={open() === "scenes"} side={side()} onClose={close}>
           <PopoverList
+            maxHeight={popoverMaxHeight()}
             title={props.editor.readOnly() ? t("Show scene") : t("Switch to scene")}
             footer={
               <Show when={!props.editor.readOnly()}>
@@ -400,6 +403,7 @@ export default function Toolbar(props: {
         </Popover>
         <Popover open={open() === "add" || open() === "addNested"} side={side()} onClose={close}>
           <PopoverList
+            maxHeight={popoverMaxHeight()}
             title={
               open() === "addNested"
                 ? t("Add widget to {name}", { name: nestedScene()?.name ?? "" })
@@ -446,7 +450,7 @@ export default function Toolbar(props: {
           </PopoverList>
         </Popover>
         <Popover open={open() === "widgets"} side={side()} onClose={close}>
-          <PopoverList title={t("Select widget")}>
+          <PopoverList title={t("Select widget")} maxHeight={popoverMaxHeight()}>
             <For each={props.outlines}>
               {(outline) => (
                 <PopoverRow

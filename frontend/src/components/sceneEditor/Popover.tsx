@@ -52,9 +52,17 @@ export function Popover(props: {
   );
 }
 
-export function PopoverList(props: { title: string; footer?: JSX.Element; children: JSX.Element }) {
+export function PopoverList(props: {
+  title: string;
+  maxHeight: number;
+  footer?: JSX.Element;
+  children: JSX.Element;
+}) {
   return (
-    <div class="flex max-h-[360px] min-w-[220px] flex-col pb-[5px]">
+    <div
+      class="flex min-w-[220px] flex-col pb-[5px]"
+      style={{ "max-height": `${props.maxHeight}px` }}
+    >
       <span class="shrink-0 px-[16px] pt-[14px] pb-[4px] text-[12px] text-phone-border uppercase">
         {props.title}
       </span>
