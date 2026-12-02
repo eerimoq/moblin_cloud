@@ -20,12 +20,15 @@ import {
   type Remote,
   rowClass,
 } from "./MoblinParts";
+import { FeatureVideosGrid } from "./sceneEditor/Form";
 import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
 import StreamsSettings from "./streamSettings/StreamsSettings";
 import ChatSettings from "./chatSettings/ChatSettings";
 import MacrosSettings from "./macrosSettings/MacrosSettings";
 import type { Editor } from "./sceneEditor/store";
 import type { Control, MoblinReaction, Named } from "../data/account";
+import { allFeatureVideos } from "../data/featureVideos";
+import { links } from "../data/links";
 import { formatBits } from "../data/moblin";
 import { appleReactions, macroReactions } from "../data/moblinMacros";
 import { t } from "../i18n";
@@ -388,6 +391,7 @@ type SettingsPage =
   | "chat"
   | "macros"
   | "moblinCloud"
+  | "helpAndSupport"
   | "alerts"
   | "wheelOfLuck"
   | "media";
@@ -400,6 +404,7 @@ function Settings(props: { remote: Remote }) {
     chat: t("Chat"),
     macros: t("Macros"),
     moblinCloud: t("Moblin Cloud"),
+    helpAndSupport: t("Help and support"),
     alerts: t("Message"),
     wheelOfLuck: t("Wheel of luck"),
     media: t("Media share"),
@@ -410,6 +415,7 @@ function Settings(props: { remote: Remote }) {
     chat: "root",
     macros: "root",
     moblinCloud: "root",
+    helpAndSupport: "root",
     alerts: "moblinCloud",
     wheelOfLuck: "moblinCloud",
     media: "moblinCloud",
@@ -460,6 +466,30 @@ function Settings(props: { remote: Remote }) {
                   onClick={() => setPage("moblinCloud")}
                 />
               </Group>
+              <Group>
+                <NavRow
+                  icon="question-circle"
+                  label={t("Help and support")}
+                  onClick={() => setPage("helpAndSupport")}
+                />
+              </Group>
+            </Match>
+            <Match when={page() === "helpAndSupport"}>
+              <Group
+                footer={t(
+                  "Feel free to join Moblin Discord server or write an issue on Github if you need help or want to give feedback.",
+                )}
+              >
+                <a class={rowClass} href={links.discord} target="_blank" rel="noreferrer">
+                  <Icon name="discord" class="size-[18px] shrink-0 text-phone-tint" />
+                  <span class="min-w-0 flex-1 truncate">Discord</span>
+                </a>
+                <a class={rowClass} href={links.github} target="_blank" rel="noreferrer">
+                  <Icon name="github" class="size-[18px] shrink-0 text-phone-tint" />
+                  <span class="min-w-0 flex-1 truncate">Github</span>
+                </a>
+              </Group>
+              <FeatureVideosGrid header={t("Videos")} videos={allFeatureVideos} />
             </Match>
             <Match when={page() === "moblinCloud"}>
               <MoblinCloud remote={props.remote} widgets={widgets()} onOpen={setPage} />

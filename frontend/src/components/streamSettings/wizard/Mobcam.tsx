@@ -1,8 +1,9 @@
 import { onSettled } from "solid-js";
-import { Section } from "../../sceneEditor/Form";
+import { FeatureVideosSection, Section } from "../../sceneEditor/Form";
 import { NextRow } from "../../sceneEditor/wizards/Sheet";
 import { General } from "./General";
 import { ExternalLink, pushPage, type WizardPageProps } from "./shared";
+import { featureVideos } from "../../../data/featureVideos";
 import { t, tRich } from "../../../i18n";
 
 export function Mobcam(props: WizardPageProps) {
@@ -36,6 +37,7 @@ export function Mobcam(props: WizardPageProps) {
         </div>
       </Section>
       <NextRow onClick={() => pushPage(wizard, t("General"), General)} />
+      <FeatureVideosSection videos={[featureVideos.webcamInObs]} />
     </>
   );
 }

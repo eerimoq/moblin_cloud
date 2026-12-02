@@ -3,6 +3,11 @@ import type { JSX } from "@solidjs/web";
 import Icon, { type IconName } from "../Icon";
 import { Choices, PhoneSwitch, rowClass } from "../MoblinParts";
 import type { Stack } from "./Stack";
+import {
+  type FeatureVideo,
+  featureVideoThumbnailUrl,
+  featureVideoUrl,
+} from "../../data/featureVideos";
 import { type RgbColor } from "../../data/moblinSettings";
 import { clamped } from "../../data/sceneEditorGeometry";
 import { toPixels } from "../../data/widgetOutlines";
@@ -70,16 +75,39 @@ export function LinkRow(props: {
   );
 }
 
-export function FeatureVideoSection(props: { label: string; url: string }) {
+export function FeatureVideosGrid(props: { header: string; videos: FeatureVideo[] }) {
   return (
-    <Section header={t("Help and inspiration")}>
-      <a class={rowClass} href={props.url} target="_blank" rel="noreferrer">
-        <Icon name="play-rectangle" class="size-[18px] shrink-0 text-phone-tint" />
-        <span class="min-w-0 flex-1 truncate">{props.label}</span>
-        <Icon name="chevron-right" class="size-[16px] shrink-0 text-phone-border" />
-      </a>
-    </Section>
+    <div class="flex flex-col">
+      <span class="px-4 pb-1.5 text-[13px] text-phone-border uppercase">{props.header}</span>
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-[15px]">
+        <For each={props.videos}>
+          {(video) => (
+            <a
+              class="relative grid aspect-9/16 place-items-center overflow-hidden rounded-[10px] bg-phone-row"
+              href={featureVideoUrl(video)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t("Watch on YouTube")}
+            >
+              <img
+                class="absolute inset-0 size-full object-cover"
+                src={featureVideoThumbnailUrl(video)}
+                alt=""
+                loading="lazy"
+              />
+              <span class="relative grid size-[40px] place-items-center rounded-full bg-black/50 text-white">
+                <Icon name="play" class="size-[20px] fill-current" />
+              </span>
+            </a>
+          )}
+        </For>
+      </div>
+    </div>
   );
+}
+
+export function FeatureVideosSection(props: { videos: FeatureVideo[] }) {
+  return <FeatureVideosGrid header={t("Help and inspiration")} videos={props.videos} />;
 }
 
 export function ToggleRow(props: {

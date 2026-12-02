@@ -135,6 +135,7 @@ export type IconName =
   | "cable-slash"
   | "trash-slash"
   | "info-circle"
+  | "question-circle"
   | "arrow-up"
   | "arrow-down"
   | "stopwatch"
@@ -704,6 +705,10 @@ export default function Icon(props: Props) {
         </Match>
         <Match when={props.name === "trash-slash"}>
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3M4 20 20 4" />
+        </Match>
+        <Match when={props.name === "question-circle"}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 16.5h.01" />
         </Match>
         <Match when={props.name === "info-circle"}>
           <circle cx="12" cy="12" r="9" />

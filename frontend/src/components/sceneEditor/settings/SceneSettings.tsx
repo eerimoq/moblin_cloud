@@ -3,7 +3,7 @@ import Icon from "../../Icon";
 import {
   ButtonRow,
   ColorRow,
-  FeatureVideoSection,
+  FeatureVideosSection,
   MenuRow,
   PickerRow,
   ReorderableList,
@@ -31,7 +31,7 @@ import {
 } from "../../../data/moblinSettings";
 import { SceneResolver } from "../../../data/sceneResolver";
 import type { Size } from "../../../data/widgetOutlines";
-import { links } from "../../../data/links";
+import { featureVideos } from "../../../data/featureVideos";
 import { t } from "../../../i18n";
 
 const stabilizationModes = (): { id: VideoStabilizationMode; name: string }[] => [
@@ -408,7 +408,7 @@ export function SceneSettings(props: {
               }
             />
           </Section>
-          <FeatureVideoSection label={t("Widget positioning")} url={links.widgetPositioningVideo} />
+          <FeatureVideosSection videos={[featureVideos.widgetPositioning]} />
         </>
       )}
     </Show>

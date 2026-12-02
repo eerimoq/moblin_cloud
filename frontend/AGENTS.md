@@ -44,6 +44,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - `MoblinScreen` is a replica of Moblin's landscape UI, drawn at Moblin's point sizes on an 852×393 screen and scaled, built only from what the remote control protocol gives: the device's `state`, `status` and `settings`. There is no chat, and Moblin's other settings are its defaults.
 - The quick buttons are the replica's own fixed list (`quickButtons`), since the protocol does not say which buttons the phone shows.
 - The preview stream is only opened while it is shown, to save the device's traffic.
+- The YouTube shorts in `data/featureVideos.ts` are Moblin's `FeatureVideos.swift`, shown where Moblin's views show them, and their thumbnails are Moblin's bundled ones, copied into `public/feature-videos/`, so a new short needs both. A short on a Moblin settings page the replica does not have is only in Help and support.
 
 ## Monitor
 

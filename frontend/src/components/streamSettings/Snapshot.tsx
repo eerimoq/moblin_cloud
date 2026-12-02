@@ -1,5 +1,6 @@
-import { Secret, Section, TextRow, ToggleRow } from "../sceneEditor/Form";
+import { FeatureVideosSection, Secret, Section, TextRow, ToggleRow } from "../sceneEditor/Form";
 import type { StreamFormProps } from "./StreamsSettings";
+import { featureVideos } from "../../data/featureVideos";
 import { cleanUrl } from "../../data/streamUrls";
 import { t } from "../../i18n";
 
@@ -71,6 +72,7 @@ export function SnapshotSettings(props: StreamFormProps) {
           }
         />
       </Section>
+      <FeatureVideosSection videos={[featureVideos.chatSnapshotsToDiscord]} />
     </>
   );
 }

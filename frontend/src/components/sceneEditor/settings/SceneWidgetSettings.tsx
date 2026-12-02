@@ -1,6 +1,6 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import Icon from "../../Icon";
-import { FeatureVideoSection, Section, useReadOnly, ValueEditCompact } from "../Form";
+import { FeatureVideosSection, Section, useReadOnly, ValueEditCompact } from "../Form";
 import type { Stack } from "../Stack";
 import type { Editor } from "../store";
 import { WidgetSettings } from "./WidgetSettings";
@@ -27,7 +27,7 @@ import {
   type Layout,
   type Size,
 } from "../../../data/widgetOutlines";
-import { links } from "../../../data/links";
+import { featureVideos } from "../../../data/featureVideos";
 import { t } from "../../../i18n";
 
 const [copiedLayout, setCopiedLayout] = createSignal<Layout | null>(null);
@@ -269,10 +269,7 @@ export function SceneWidgetSettings(props: {
               </Section>
             </Show>
             <WidgetSettings editor={editor} stack={props.stack} widgetId={props.widgetId} />
-            <FeatureVideoSection
-              label={t("Widget positioning")}
-              url={links.widgetPositioningVideo}
-            />
+            <FeatureVideosSection videos={[featureVideos.widgetPositioning]} />
           </>
         );
       }}

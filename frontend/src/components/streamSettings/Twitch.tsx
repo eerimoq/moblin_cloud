@@ -1,5 +1,14 @@
-import { LinkRow, MenuRow, PlainRow, Section, TextRow, ToggleRow } from "../sceneEditor/Form";
+import {
+  FeatureVideosSection,
+  LinkRow,
+  MenuRow,
+  PlainRow,
+  Section,
+  TextRow,
+  ToggleRow,
+} from "../sceneEditor/Form";
 import type { StreamFormProps } from "./StreamsSettings";
+import { featureVideos } from "../../data/featureVideos";
 import type { SettingsTwitchAlerts } from "../../data/moblinStreamSettings";
 import { t } from "../../i18n";
 
@@ -103,6 +112,7 @@ export function TwitchSettings(props: StreamFormProps) {
         <LinkRow label={t("Chat")} onClick={() => openAlerts(t("Chat"), "twitchChatAlerts")} />
         <LinkRow label={t("Toasts")} onClick={() => openAlerts(t("Toasts"), "twitchToastAlerts")} />
       </Section>
+      <FeatureVideosSection videos={[featureVideos.twitchRaid]} />
     </>
   );
 }
