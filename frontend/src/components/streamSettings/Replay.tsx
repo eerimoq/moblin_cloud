@@ -51,6 +51,7 @@ function LayoutSection(props: StreamFormProps) {
           }
         />
         <ValueEditCompact
+          title={t("X")}
           value={replay().x}
           minimum={-100}
           maximum={100}
@@ -65,6 +66,7 @@ function LayoutSection(props: StreamFormProps) {
           }
         />
         <ValueEditCompact
+          title={t("Y")}
           value={replay().y}
           minimum={-100}
           maximum={100}
@@ -79,6 +81,7 @@ function LayoutSection(props: StreamFormProps) {
           }
         />
         <ValueEditCompact
+          title={t("Size")}
           value={replay().size}
           minimum={1}
           maximum={100}

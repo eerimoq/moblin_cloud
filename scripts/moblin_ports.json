@@ -23,16 +23,16 @@
         "Moblin/Various/Model/ModelResolvedScene.swift",
         "MoblinTests/Moblin/Various/Model/SceneResolverSuite.swift"
       ],
-      "commit": "00713f227"
+      "commit": "5237c9bde"
     },
     {
       "files": [
         "frontend/src/data/widgetOutlines.ts"
       ],
       "moblin": [
-        "Moblin/Various/Model/ModelWidgetOutlines.swift"
+        "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "c960f2964"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -43,7 +43,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorGeometry.swift",
         "MoblinTests/Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorGeometrySuite.swift"
       ],
-      "commit": "0c57d2734"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -58,7 +58,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorView.swift",
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "00713f227"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -92,7 +92,7 @@
       "moblin": [
         "Moblin/View/Utils/ValueEditView.swift"
       ],
-      "commit": "00713f227"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -115,7 +115,7 @@
         "Moblin/View/Utils/PositionEditView.swift",
         "Moblin/View/Utils/SizeEditView.swift"
       ],
-      "commit": "00713f227"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -126,7 +126,7 @@
         "Moblin/View/Settings/Scenes/Widgets/Widget/WidgetSettingsView.swift",
         "Moblin/View/Settings/Scenes/Widgets/WidgetsSettingsView.swift"
       ],
-      "commit": "00713f227"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -194,7 +194,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Chat"
       ],
-      "commit": "c960f2964"
+      "commit": "274c86804"
     },
     {
       "files": [
@@ -266,7 +266,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Scene"
       ],
-      "commit": "cbe4b01ab"
+      "commit": "5237c9bde"
     },
     {
       "files": [
@@ -510,7 +510,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Replay/StreamReplaySettingsView.swift"
       ],
-      "commit": "7237d1c52",
+      "commit": "274c86804",
       "branch": "remote-control-streams"
     },
     {

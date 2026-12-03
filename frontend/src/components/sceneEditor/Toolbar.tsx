@@ -1,10 +1,16 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import Icon, { type IconName } from "../Icon";
 import { ask, choose } from "../Modal";
+import { sceneWidgetColors } from "./Canvas";
 import { widgetIcon } from "./icons";
-import { Popover, PopoverList, PopoverRow } from "./Popover";
+import { Popover, PopoverList, PopoverRow, PopoverSectionTitle } from "./Popover";
 import type { Editor } from "./store";
-import { defaultSceneWidget, sameId, type SettingsScene } from "../../data/moblinSettings";
+import {
+  defaultSceneWidget,
+  hasPosition,
+  sameId,
+  type SettingsScene,
+} from "../../data/moblinSettings";
 import { SceneResolver } from "../../data/sceneResolver";
 import { widgetOutlines, type Size, type WidgetOutline } from "../../data/widgetOutlines";
 import { t } from "../../i18n";
@@ -105,7 +111,7 @@ export default function Toolbar(props: {
   const addScene = () => (open() === "addNested" ? nestedScene() : props.scene);
   const addable = createMemo(() => {
     const scene = addScene();
-    return scene ? resolver().addableWidgetConflicts(scene) : [];
+    return scene ? resolver().addableWidgets(scene) : [];
   });
   const selectedScene = () => {
     const id = props.selected?.scene.id;
@@ -124,10 +130,17 @@ export default function Toolbar(props: {
     if (index < 0) {
       return null;
     }
-    const shown = new Set(props.outlines.map((outline) => outline.id));
+    const hasOutline = (widgetId: string) => {
+      const widget = resolver().findWidget(widgetId);
+      return widget !== undefined && (widget.type === "Scene" || hasPosition(widget.type));
+    };
     const step = up ? 1 : -1;
     let target = index + step;
-    while (target >= 0 && target < scene.widgets.length && !shown.has(scene.widgets[target]!.id)) {
+    while (
+      target >= 0 &&
+      target < scene.widgets.length &&
+      !hasOutline(scene.widgets[target]!.widgetId)
+    ) {
       target += step;
     }
     return target >= 0 && target < scene.widgets.length ? { index, target } : null;
@@ -198,8 +211,8 @@ export default function Toolbar(props: {
   const pickScene = (scene: SettingsScene) => {
     const widgetId = props.selected?.widget.id;
     const selection =
-      widgetOutlines(scene, resolver(), props.canvas).find((outline) =>
-        sameId(outline.widget.id, widgetId),
+      widgetOutlines(scene, resolver(), props.canvas).find(
+        (outline) => sameId(outline.widget.id, widgetId) && outline.front,
       )?.id ?? null;
     props.editor.set((state) => {
       state.selection = selection;
@@ -223,6 +236,46 @@ export default function Toolbar(props: {
     });
     close();
   };
+
+  type WidgetSection = {
+    title: string | undefined;
+    color: string | undefined;
+    outlines: WidgetOutline[];
+  };
+  const widgetSections = createMemo(() => {
+    const outlines = props.outlines;
+    const colors = sceneWidgetColors(
+      outlines,
+      props.editor.state.scenes,
+      props.editor.state.widgets,
+    );
+    const parentIds: (string | undefined)[] = [undefined];
+    const outlinesByParentId = new Map<string | undefined, WidgetOutline[]>();
+    for (const outline of outlines) {
+      const parentId = outline.parentSceneWidgetId;
+      if (!outlinesByParentId.has(parentId) && parentId !== undefined) {
+        parentIds.push(parentId);
+      }
+      outlinesByParentId.set(parentId, [...(outlinesByParentId.get(parentId) ?? []), outline]);
+    }
+    return parentIds.flatMap((parentId): WidgetSection[] => {
+      const parentOutlines = outlinesByParentId.get(parentId);
+      if (!parentOutlines) {
+        return [];
+      }
+      if (parentId === undefined) {
+        return [{ title: undefined, color: undefined, outlines: parentOutlines }];
+      }
+      const parent = outlines.find((outline) => outline.sceneWidget.id === parentId);
+      return [
+        {
+          title: parent?.widget.name ?? parentOutlines[0]!.scene.name,
+          color: colors.get(parentId),
+          outlines: parentOutlines,
+        },
+      ];
+    });
+  });
 
   const toggleSettings = () =>
     props.editor.set((state) => {
@@ -427,23 +480,12 @@ export default function Toolbar(props: {
             <Show when={addable().length === 0}>
               <p class="p-[11px] text-[17px] text-phone-border">{t("No widgets to add.")}</p>
             </Show>
-            <For each={addable().filter((candidate) => !candidate.conflictingScene)}>
-              {(candidate) => (
+            <For each={addable()}>
+              {(widget) => (
                 <PopoverRow
-                  icon={widgetIcon(candidate.widget.type)}
-                  text={candidate.widget.name}
-                  onClick={() => addWidget(candidate.widget.id)}
-                />
-              )}
-            </For>
-            <For each={addable().filter((candidate) => candidate.conflictingScene)}>
-              {(candidate) => (
-                <PopoverRow
-                  icon={widgetIcon(candidate.widget.type)}
-                  text={candidate.widget.name}
-                  detail={t("Already in {name}", { name: candidate.conflictingScene!.name })}
-                  disabled
-                  onClick={() => {}}
+                  icon={widgetIcon(widget.type)}
+                  text={widget.name}
+                  onClick={() => addWidget(widget.id)}
                 />
               )}
             </For>
@@ -451,18 +493,27 @@ export default function Toolbar(props: {
         </Popover>
         <Popover open={open() === "widgets"} side={side()} onClose={close}>
           <PopoverList title={t("Select widget")} maxHeight={popoverMaxHeight()}>
-            <For each={props.outlines}>
-              {(outline) => (
-                <PopoverRow
-                  icon={widgetIcon(outline.widget.type)}
-                  text={outline.widget.name}
-                  onClick={() => {
-                    props.editor.set((state) => {
-                      state.selection = outline.id;
-                    });
-                    close();
-                  }}
-                />
+            <For each={widgetSections()}>
+              {(section) => (
+                <>
+                  <Show when={section.title}>
+                    {(title) => <PopoverSectionTitle text={title()} color={section.color} />}
+                  </Show>
+                  <For each={section.outlines}>
+                    {(outline) => (
+                      <PopoverRow
+                        icon={widgetIcon(outline.widget.type)}
+                        text={outline.widget.name}
+                        onClick={() => {
+                          props.editor.set((state) => {
+                            state.selection = outline.id;
+                          });
+                          close();
+                        }}
+                      />
+                    )}
+                  </For>
+                </>
               )}
             </For>
           </PopoverList>

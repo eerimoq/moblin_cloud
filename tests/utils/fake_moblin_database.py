@@ -11,12 +11,15 @@ def scene_widget(scene_widget_id: str, widget_id: str, **layout) -> dict:
         "x": 0.0,
         "y": 0.0,
         "size": 100.0,
+        "width": 100.0,
+        "height": 100.0,
         "alignment": "TopLeft",
         "cropX": 0.0,
         "cropY": 0.0,
         "cropWidth": 1.0,
         "cropHeight": 1.0,
         "centerOffsetMigrated": True,
+        "widthAndHeightMigrated": True,
         **layout,
     }
 

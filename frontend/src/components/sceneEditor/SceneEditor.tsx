@@ -16,6 +16,7 @@ import {
   sceneEditorLayout,
 } from "../../data/sceneEditorGeometry";
 import { SceneResolver } from "../../data/sceneResolver";
+import { widgetLayoutWidthAndHeightRange } from "../../data/moblinSettings";
 import {
   widgetOutlines,
   type Rect,
@@ -94,9 +95,9 @@ export default function SceneEditor(props: {
       }),
   );
 
-  const [wizard, setWizard] = createSignal<{ scene: true } | { widget: string | null } | null>(
-    null,
-  );
+  const [wizard, setWizard] = createSignal<
+    { scene: true } | { widget: string | null; select?: boolean } | null
+  >(null);
 
   const onMove = (outline: WidgetOutline, rect: Rect) => {
     editor.editScene(outline.scene.id, (draft) => {
@@ -116,6 +117,21 @@ export default function SceneEditor(props: {
       if (sceneWidget) {
         Object.assign(sceneWidget, sceneEditorLayout(sceneWidget, rect, canvas()), {
           size: clamped(size, 1, 100),
+        });
+      }
+    });
+  };
+
+  const onResizeWidthAndHeight = (outline: WidgetOutline, rect: Rect) => {
+    const [minimum, maximum] = widgetLayoutWidthAndHeightRange;
+    editor.editScene(outline.scene.id, (draft) => {
+      const sceneWidget = draft.widgets.find(
+        (candidate) => candidate.id === outline.sceneWidget.id,
+      );
+      if (sceneWidget) {
+        Object.assign(sceneWidget, sceneEditorLayout(sceneWidget, rect, canvas()), {
+          width: clamped((100 * rect.width) / canvas().width, minimum, maximum),
+          height: clamped((100 * rect.height) / canvas().height, minimum, maximum),
         });
       }
     });
@@ -219,6 +235,8 @@ export default function SceneEditor(props: {
           <Show when={fit().width > 0}>
             <Canvas
               outlines={outlines()}
+              scenes={editor.state.scenes}
+              widgets={editor.state.widgets}
               canvas={canvas()}
               size={fit()}
               selected={editor.state.selection}
@@ -229,6 +247,7 @@ export default function SceneEditor(props: {
               }
               onMove={onMove}
               onResize={onResize}
+              onResizeWidthAndHeight={onResizeWidthAndHeight}
               onCrop={onCrop}
               onEditStart={(outline) =>
                 editor.layoutChangeStarted(outline.scene.id, outline.sceneWidget.id)
@@ -295,7 +314,7 @@ export default function SceneEditor(props: {
         height={props.height}
         onClose={() => props.onClose()}
         onCreateScene={() => setWizard({ scene: true })}
-        onCreateWidget={(sceneId) => setWizard({ widget: sceneId })}
+        onCreateWidget={(sceneId) => setWizard({ widget: sceneId, select: true })}
       />
       <Show when={wizard()} keyed>
         {(shown) =>
@@ -306,6 +325,14 @@ export default function SceneEditor(props: {
               editor={editor}
               sceneId={shown.widget ?? scene()?.id ?? null}
               onClose={() => setWizard(null)}
+              onAdded={
+                shown.select
+                  ? (sceneWidgetId) =>
+                      editor.set((state) => {
+                        state.selection = sceneWidgetId;
+                      })
+                  : undefined
+              }
             />
           )
         }

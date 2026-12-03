@@ -9,12 +9,7 @@ import { WheelOfLuckQuickControls } from "./settings/widgets/WheelOfLuck";
 import { createStack, NavigationView } from "./Stack";
 import type { Editor } from "./store";
 import { sameId, type SettingsWidget } from "../../data/moblinSettings";
-import {
-  firstWidgets,
-  resolvedEnabled,
-  SceneResolver,
-  type ResolvedSceneWidget,
-} from "../../data/sceneResolver";
+import { resolvedEnabled, SceneResolver, type ResolvedSceneWidget } from "../../data/sceneResolver";
 import type { Size } from "../../data/widgetOutlines";
 import { t } from "../../i18n";
 
@@ -35,7 +30,7 @@ export default function SceneWidgetsPanel(props: {
       return [];
     }
     const resolver = new SceneResolver(editor.state.scenes, editor.state.widgets);
-    return firstWidgets(resolver.resolve(current, true));
+    return resolver.resolve(current, true).widgets.filter((widget) => widget.front);
   });
   const edit = (id: string) => (change: (widget: SettingsWidget) => void) =>
     editor.editWidget(id, change);

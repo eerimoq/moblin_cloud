@@ -484,6 +484,7 @@ function RepeatButton(props: {
 }
 
 export function ValueEditCompact(props: {
+  title: string;
   value: number;
   minimum: number;
   maximum: number;
@@ -524,6 +525,7 @@ export function ValueEditCompact(props: {
   return (
     <fieldset disabled={readOnly()} class="contents">
       <div class="flex min-h-[44px] w-full items-center gap-2 px-4 py-1">
+        <span class="min-w-[60px] shrink-0">{props.title}</span>
         <input
           type="text"
           inputmode="decimal"

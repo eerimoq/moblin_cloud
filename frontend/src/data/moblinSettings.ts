@@ -91,12 +91,15 @@ export type SettingsSceneWidget = {
   x: number;
   y: number;
   size: number;
+  width: number;
+  height: number;
   alignment: SettingsAlignment;
   cropX: number;
   cropY: number;
   cropWidth: number;
   cropHeight: number;
   centerOffsetMigrated: boolean;
+  widthAndHeightMigrated: boolean;
 };
 
 export type VideoStabilizationMode =
@@ -271,7 +274,11 @@ export const hasSize = (type: SettingsWidgetType) =>
     "Scoreboard",
   ].includes(type);
 
+export const hasWidthAndHeight = (type: SettingsWidgetType) => type === "Chat";
+
 export const hasAlignment = hasPosition;
+
+export const widgetLayoutWidthAndHeightRange: [number, number] = [10, 100];
 
 export type FontDesign = "Default" | "Serif" | "Rounded" | "Monospaced";
 export type FontWeight = "Regular" | "Light" | "Bold";
@@ -767,12 +774,15 @@ export const defaultSceneWidget = (
     x: 0,
     y: 0,
     size: 100,
+    width: 100,
+    height: 100,
     alignment: "TopLeft",
     cropX: 0,
     cropY: 0,
     cropWidth: 1,
     cropHeight: 1,
     centerOffsetMigrated: true,
+    widthAndHeightMigrated: true,
   };
   switch (type) {
     case "Image":
@@ -795,6 +805,7 @@ export const defaultSceneWidget = (
       break;
     case "Chat":
       sceneWidget.alignment = "BottomLeft";
+      sceneWidget.width = 20;
       break;
     case "Chat emote combo":
       sceneWidget.x = 2;
@@ -1208,12 +1219,15 @@ export const normalizeScene = (raw: Record<string, unknown>): SettingsScene => {
     x: 0,
     y: 0,
     size: 100,
+    width: 100,
+    height: 100,
     alignment: "TopLeft" as SettingsAlignment,
     cropX: 0,
     cropY: 0,
     cropWidth: 1,
     cropHeight: 1,
     centerOffsetMigrated: false,
+    widthAndHeightMigrated: false,
   }));
   scene.widgets.forEach(migrateCenterOffsets);
   if (!scene.enabled && typeof raw.enabled !== "boolean") {
@@ -1223,6 +1237,28 @@ export const normalizeScene = (raw: Record<string, unknown>): SettingsScene => {
     scene.cameraPosition = "Back";
   }
   return scene;
+};
+
+export const migrateChatWidgetSizesToLayouts = (
+  scenes: SettingsScene[],
+  widgets: SettingsWidget[],
+  canvasWidth: number,
+) => {
+  const [minimum, maximum] = widgetLayoutWidthAndHeightRange;
+  const inRange = (value: number) => Math.min(maximum, Math.max(minimum, value));
+  for (const scene of scenes) {
+    for (const sceneWidget of scene.widgets) {
+      if (sceneWidget.widthAndHeightMigrated) {
+        continue;
+      }
+      const widget = widgets.find((candidate) => sameId(candidate.id, sceneWidget.widgetId));
+      if (widget?.type === "Chat") {
+        sceneWidget.width = inRange((2000 * widget.chat.fontSize) / canvasWidth);
+        sceneWidget.height = inRange(100 * widget.chat.height);
+      }
+      sceneWidget.widthAndHeightMigrated = true;
+    }
+  }
 };
 
 export const normalizeWidget = (raw: Record<string, unknown>): SettingsWidget => {

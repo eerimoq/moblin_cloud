@@ -9,6 +9,7 @@ import {
   sceneEditorFixedPoint,
   sceneEditorHandlePoint,
   sceneEditorLayout,
+  sceneEditorResizeAxis,
   sceneEditorResizedRect,
   sceneEditorSnapAxis,
   sceneEditorSnapEdge,
@@ -176,6 +177,31 @@ describe("SceneEditorGeometrySuite", () => {
     const position = layoutPosition(layout, sizeOf(resized), canvasSize);
     const moved = { ...position, ...sizeOf(resized) };
     expectPoint(sceneEditorFixedPoint(moved, "TopLeft", anchor), fixed);
+  });
+
+  test.each(allAlignments)("resizeWidthAndHeightKeepsAlignedPoint %s", (alignment) => {
+    const rect = { x: 500, y: 300, width: 400, height: 300 };
+    const fixed = sceneEditorFixedPoint(rect, alignment, alignment);
+    const resized = sceneEditorResizedRect(rect, fixed, 1.5, 0.5);
+    expectPoint(sceneEditorFixedPoint(resized, alignment, alignment), fixed);
+    expect(sizeOf(resized)).toEqual({ width: 600, height: 150 });
+  });
+
+  test.each([
+    [1100, 1.5],
+    [700, 0.5],
+    [5000, 2],
+    [300, 0.25],
+  ])("resizeAxisFactorFollowsHandleWithinLimits %s", (current, expected) => {
+    expect(sceneEditorResizeAxis(900, current, 500, [500, 900], [0.25, 2], 1, []).factor).toBe(
+      expected,
+    );
+  });
+
+  test("resizeAxisSnapsEdgeToTarget", () => {
+    const resize = sceneEditorResizeAxis(900, 1103, 500, [500, 900], [0.25, 2], 10, [1100]);
+    expect(resize.factor).toBe(1.5);
+    expect(resize.guide).toBe(1100);
   });
 
   test("handleIsOppositeAlignedCorner", () => {

@@ -26,7 +26,9 @@ test("a read-only editor shows the scenes but changes and sends nothing", async 
     getWidgets: { widgets: [] },
     getVideoSources: { videoSources: [] },
     getAlertsMediaGallery: { gallery: {} },
-    getEditorOptions: { options: { scoreboardPlayers: [] } },
+    getEditorOptions: {
+      options: { scoreboardPlayers: [], canvasSize: { width: 1920, height: 1080 } },
+    },
   };
   const request = async <T>(control: Control): Promise<T> => {
     sent.push(control);
@@ -75,7 +77,9 @@ test("an enabled scene is switched to once the device has it enabled", async () 
     getWidgets: { widgets: [] },
     getVideoSources: { videoSources: [] },
     getAlertsMediaGallery: { gallery: {} },
-    getEditorOptions: { options: { scoreboardPlayers: [] } },
+    getEditorOptions: {
+      options: { scoreboardPlayers: [], canvasSize: { width: 1920, height: 1080 } },
+    },
   };
   const request = async <T>(control: Control): Promise<T> => {
     sent.push(control);
@@ -123,7 +127,9 @@ test("a layout change is undone, an unchanged one is not kept and another scene 
     getWidgets: { widgets: [{ id: widgetId, name: "Image", type: "Image" }] },
     getVideoSources: { videoSources: [] },
     getAlertsMediaGallery: { gallery: {} },
-    getEditorOptions: { options: { scoreboardPlayers: [] } },
+    getEditorOptions: {
+      options: { scoreboardPlayers: [], canvasSize: { width: 1920, height: 1080 } },
+    },
   };
   const request = async <T>(control: Control): Promise<T> =>
     (answers[Object.keys(control)[0]!] ?? {}) as T;

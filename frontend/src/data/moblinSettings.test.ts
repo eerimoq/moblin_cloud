@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import {
   defaultEffect,
   defaultScene,
+  defaultSceneWidget,
   defaultWidget,
   encodeEffect,
   encodeScene,
   encodeWidget,
   makeUniqueName,
+  migrateChatWidgetSizesToLayouts,
   normalizeScene,
   normalizeWidget,
   widgetTypes,
@@ -140,6 +142,52 @@ describe("normalizeScene", () => {
     });
     expect(scene.widgets[0]).toMatchObject({ x: 10, y: 20 });
     expect(normalizeScene(roundTrip(scene))).toEqual(scene);
+  });
+});
+
+describe("migrateChatWidgetSizesToLayouts", () => {
+  const chatFixture = (sceneWidget: Record<string, unknown> = {}) => {
+    const widget = normalizeWidget({
+      id: widgetId,
+      type: "Chat",
+      chat: { fontSize: 24, height: 0.5 },
+    });
+    const scene = normalizeScene({ id: sceneId, widgets: [{ widgetId, ...sceneWidget }] });
+    return { widget, scene, sceneWidget: scene.widgets[0]! };
+  };
+
+  test.each([
+    [1920, 25],
+    [1080, 48000 / 1080],
+    [1280, 37.5],
+  ])(
+    "an old chat scene widget's width on a %s wide canvas comes from the font size",
+    (canvasWidth, expected) => {
+      const fixture = chatFixture();
+      migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], canvasWidth);
+      expect(fixture.sceneWidget.width).toBeCloseTo(expected, 4);
+    },
+  );
+
+  test("an old chat scene widget's height comes from the chat height", () => {
+    const fixture = chatFixture();
+    migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], 1920);
+    expect(fixture.sceneWidget.height).toBe(50);
+    expect(fixture.sceneWidget.widthAndHeightMigrated).toBe(true);
+  });
+
+  test("a migrated chat scene widget is not migrated again", () => {
+    const fixture = chatFixture({ width: 60, height: 70, widthAndHeightMigrated: true });
+    migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], 1920);
+    expect(fixture.sceneWidget).toMatchObject({ width: 60, height: 70 });
+  });
+
+  test("a new chat scene widget is not migrated", () => {
+    const fixture = chatFixture();
+    const sceneWidget = defaultSceneWidget(widgetId, "Chat");
+    fixture.scene.widgets = [sceneWidget];
+    migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], 1920);
+    expect(sceneWidget).toMatchObject({ width: 20, height: 100 });
   });
 });
 

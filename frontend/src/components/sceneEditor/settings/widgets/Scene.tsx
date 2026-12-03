@@ -1,20 +1,13 @@
-import { createMemo, Show } from "solid-js";
+import { Show } from "solid-js";
 import Icon from "../../../Icon";
 import { Section, useReadOnly } from "../../Form";
 import { type WidgetFormProps } from "./shared";
 import { sameId } from "../../../../data/moblinSettings";
-import { SceneResolver } from "../../../../data/sceneResolver";
 import { t } from "../../../../i18n";
 
 export function SceneForm(props: WidgetFormProps) {
   const readOnly = useReadOnly();
-  const resolver = createMemo(
-    () => new SceneResolver(props.editor.state.scenes, props.editor.state.widgets),
-  );
-  const choices = () => [
-    { id: null, name: t("-- None --") },
-    ...resolver().selectableScenes(props.widget),
-  ];
+  const choices = () => [{ id: null, name: t("-- None --") }, ...props.editor.state.scenes];
   const selected = (id: string | null) =>
     id === props.widget.scene.sceneId || sameId(id, props.widget.scene.sceneId);
   return (

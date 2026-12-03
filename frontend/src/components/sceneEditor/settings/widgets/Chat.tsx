@@ -72,19 +72,6 @@ export function ChatForm(props: WidgetFormProps) {
             })
           }
         />
-        <SliderRow
-          label={t("Height")}
-          value={chat().height}
-          minimum={0.1}
-          maximum={1}
-          step={0.01}
-          format={(value) => `${Math.round(100 * value)}%`}
-          onChange={(height) =>
-            props.edit((draft) => {
-              draft.chat.height = height;
-            })
-          }
-        />
         <Show when={showAll()}>
           <MenuRow
             label={t("Display style")}

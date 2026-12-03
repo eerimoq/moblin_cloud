@@ -108,6 +108,36 @@ export const sceneEditorSnapResizeAxis = (
   return closest;
 };
 
+export type SceneEditorAxisResize = { factor: number; guide?: number };
+
+export const sceneEditorResizeAxis = (
+  start: number,
+  current: number,
+  fixed: number,
+  edges: number[],
+  factors: [number, number],
+  threshold: number,
+  targets: number[],
+): SceneEditorAxisResize => {
+  const startDistance = Math.abs(start - fixed);
+  if (startDistance <= 1) {
+    return { factor: 1 };
+  }
+  const factor = clamped((current - fixed) / (start - fixed), factors[0], factors[1]);
+  const snap = sceneEditorSnapResizeAxis(
+    edges,
+    fixed,
+    factor,
+    factors,
+    threshold / startDistance,
+    targets,
+  );
+  if (!snap) {
+    return { factor };
+  }
+  return { factor: snap.factor, guide: snap.guide };
+};
+
 export const sceneEditorHandlePoint = (rect: Rect, alignment: SettingsAlignment): Point => ({
   x: mirrorPositionHorizontally(alignment) ? rect.x : rectMaxX(rect),
   y: mirrorPositionVertically(alignment) ? rect.y : rectMaxY(rect),
@@ -122,11 +152,16 @@ export const sceneEditorFixedPoint = (
   y: isVerticalCenter(alignment) ? rectMidY(rect) : isTop(anchor) ? rect.y : rectMaxY(rect),
 });
 
-export const sceneEditorResizedRect = (rect: Rect, fixed: Point, factor: number): Rect => ({
-  x: fixed.x + (rect.x - fixed.x) * factor,
-  y: fixed.y + (rect.y - fixed.y) * factor,
-  width: rect.width * factor,
-  height: rect.height * factor,
+export const sceneEditorResizedRect = (
+  rect: Rect,
+  fixed: Point,
+  factorX: number,
+  factorY = factorX,
+): Rect => ({
+  x: fixed.x + (rect.x - fixed.x) * factorX,
+  y: fixed.y + (rect.y - fixed.y) * factorY,
+  width: rect.width * factorX,
+  height: rect.height * factorY,
 });
 
 export type SceneEditorEdge = "left" | "right" | "top" | "bottom";

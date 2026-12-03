@@ -76,10 +76,22 @@ export function PopoverList(props: {
   );
 }
 
+export function PopoverSectionTitle(props: { text: string; color: string | undefined }) {
+  return (
+    <div class="flex items-center gap-[6px] px-[11px] pt-[12px] pb-[2px]">
+      <Show when={props.color}>
+        {(color) => (
+          <span class="size-[8px] shrink-0 rounded-full" style={{ background: color() }} />
+        )}
+      </Show>
+      <span class="truncate text-[12px] font-semibold text-phone-border">{props.text}</span>
+    </div>
+  );
+}
+
 export function PopoverRow(props: {
   icon: IconName;
   text: string;
-  detail?: string;
   checked?: boolean;
   tinted?: boolean;
   disabled?: boolean;
@@ -96,12 +108,7 @@ export function PopoverRow(props: {
       onClick={() => props.onClick()}
     >
       <Icon name={props.icon} class="size-[20px] w-[32px] shrink-0" />
-      <span class="flex min-w-0 flex-1 flex-col gap-[2px]">
-        <span class="truncate">{props.text}</span>
-        <Show when={props.detail}>
-          <span class="truncate text-[12px] text-phone-border">{props.detail}</span>
-        </Show>
-      </span>
+      <span class="min-w-0 flex-1 truncate">{props.text}</span>
       <Show when={props.checked}>
         <Icon name="check" class="size-[18px] shrink-0" />
       </Show>

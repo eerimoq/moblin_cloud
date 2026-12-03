@@ -11,7 +11,7 @@ import {
   type SettingsSceneWidget,
   type SettingsWidget,
 } from "./moblinSettings";
-import { SceneResolver, firstWidgets, resolvedEnabled } from "./sceneResolver";
+import { SceneResolver, resolvedEnabled, uniqueSceneWidgets } from "./sceneResolver";
 
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
@@ -21,6 +21,8 @@ export type Layout = {
   x: number;
   y: number;
   size: number;
+  width?: number;
+  height?: number;
   alignment: SettingsAlignment;
   cropX?: number;
   cropY?: number;
@@ -61,11 +63,13 @@ export type WidgetOutline = {
   scene: SettingsScene;
   sceneWidget: SettingsSceneWidget;
   widget: SettingsWidget;
+  parentSceneWidgetId: string | undefined;
   rect: Rect;
   alignment: SettingsAlignment;
   sized: boolean;
   inScene: boolean;
   enabled: boolean;
+  front: boolean;
 };
 
 export const toPixels = (percentage: number, total: number) => (percentage * total) / 100;
@@ -167,7 +171,10 @@ const widgetContentOutlineSize = (
       return { width: wheelSide + (0.3 * wheelSide) / 12, height: wheelSide };
     }
     case "Chat":
-      return { width: 20 * widget.chat.fontSize, height: widget.chat.height * canvas.height };
+      return {
+        width: toPixels(layout.width ?? 100, canvas.width),
+        height: toPixels(layout.height ?? 100, canvas.height),
+      };
     case "Video source":
     case "Snapshot":
     case "Slideshow":
@@ -195,41 +202,45 @@ export const widgetOutlines = (
     return [];
   }
   const outlines: WidgetOutline[] = [];
-  const resolved = resolver.resolve(scene, true);
-  for (const drawn of firstWidgets(resolved)) {
-    if (drawn.widget.type !== "Scene") {
+  const sceneWidgets = uniqueSceneWidgets(resolver.resolve(scene, true));
+  for (const resolved of sceneWidgets) {
+    if (resolved.widget.type !== "Scene") {
       continue;
     }
     outlines.push({
-      id: drawn.sceneWidget.id,
-      scene: drawn.scene,
-      sceneWidget: drawn.sceneWidget,
-      widget: drawn.widget,
+      id: resolved.sceneWidget.id,
+      scene: resolved.scene,
+      sceneWidget: resolved.sceneWidget,
+      widget: resolved.widget,
+      parentSceneWidgetId: resolved.parentSceneWidget?.id,
       rect: { x: 0, y: 0, width: canvas.width, height: canvas.height },
-      alignment: drawn.sceneWidget.alignment,
+      alignment: resolved.sceneWidget.alignment,
       sized: true,
-      inScene: sameId(drawn.scene.id, scene.id),
-      enabled: resolvedEnabled(drawn),
+      inScene: sameId(resolved.scene.id, scene.id),
+      enabled: resolvedEnabled(resolved),
+      front: resolved.front,
     });
   }
-  for (const drawn of firstWidgets(resolved)) {
-    const widget = drawn.widget;
+  for (const resolved of sceneWidgets) {
+    const widget = resolved.widget;
     if (!hasPosition(widget.type)) {
       continue;
     }
-    const layout = drawn.sceneWidget;
+    const layout = resolved.sceneWidget;
     const size = widgetOutlineSize(widget, layout, canvas);
     const position = layoutPosition(layout, size ?? { width: 0, height: 0 }, canvas);
     outlines.push({
-      id: drawn.sceneWidget.id,
-      scene: drawn.scene,
-      sceneWidget: drawn.sceneWidget,
+      id: resolved.sceneWidget.id,
+      scene: resolved.scene,
+      sceneWidget: resolved.sceneWidget,
       widget,
+      parentSceneWidgetId: resolved.parentSceneWidget?.id,
       rect: { x: position.x, y: position.y, width: size?.width ?? 0, height: size?.height ?? 0 },
       alignment: layout.alignment,
       sized: size !== null,
-      inScene: sameId(drawn.scene.id, scene.id),
-      enabled: resolvedEnabled(drawn),
+      inScene: sameId(resolved.scene.id, scene.id),
+      enabled: resolvedEnabled(resolved),
+      front: resolved.front,
     });
   }
   return outlines;

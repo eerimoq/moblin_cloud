@@ -10,12 +10,14 @@ import {
   hasCrop,
   hasPosition,
   hasSize,
+  hasWidthAndHeight,
   mirrorPositionHorizontally,
   mirrorPositionVertically,
   sameId,
   type SettingsAlignment,
   type SettingsScene,
   type SettingsSceneWidget,
+  widgetLayoutWidthAndHeightRange,
 } from "../../../data/moblinSettings";
 import { sceneEditorAlignedLayout } from "../../../data/sceneEditorGeometry";
 import {
@@ -77,7 +79,15 @@ export function CopyLayoutButton(props: { layout: Layout }) {
       class={layoutButtonClass}
       onClick={() => {
         const { x, y, size, alignment } = props.layout;
-        setCopiedLayout({ x, y, size, alignment, ...cropFields(layoutCrop(props.layout)) });
+        setCopiedLayout({
+          x,
+          y,
+          size,
+          width: props.layout.width ?? 100,
+          height: props.layout.height ?? 100,
+          alignment,
+          ...cropFields(layoutCrop(props.layout)),
+        });
       }}
     >
       {t("Copy layout")}
@@ -219,6 +229,7 @@ export function SceneWidgetSettings(props: {
                 </Show>
                 <Show when={hasPosition(current().widget.type)}>
                   <ValueEditCompact
+                    title={t("X")}
                     value={current().layout.x}
                     minimum={-100}
                     maximum={100}
@@ -234,6 +245,7 @@ export function SceneWidgetSettings(props: {
                     }
                   />
                   <ValueEditCompact
+                    title={t("Y")}
                     value={current().layout.y}
                     minimum={-100}
                     maximum={100}
@@ -251,6 +263,7 @@ export function SceneWidgetSettings(props: {
                 </Show>
                 <Show when={hasSize(current().widget.type)}>
                   <ValueEditCompact
+                    title={t("Size")}
                     value={current().layout.size}
                     minimum={1}
                     maximum={100}
@@ -262,6 +275,38 @@ export function SceneWidgetSettings(props: {
                     onChange={(value) =>
                       edit((draft) => {
                         draft.size = value;
+                      })
+                    }
+                  />
+                </Show>
+                <Show when={hasWidthAndHeight(current().widget.type)}>
+                  <ValueEditCompact
+                    title={t("Width")}
+                    value={current().layout.width}
+                    minimum={widgetLayoutWidthAndHeightRange[0]}
+                    maximum={widgetLayoutWidthAndHeightRange[1]}
+                    total={props.canvas.width}
+                    decrementIcon="minus-circle"
+                    incrementIcon="plus-circle"
+                    onEditing={editing}
+                    onChange={(value) =>
+                      edit((draft) => {
+                        draft.width = value;
+                      })
+                    }
+                  />
+                  <ValueEditCompact
+                    title={t("Height")}
+                    value={current().layout.height}
+                    minimum={widgetLayoutWidthAndHeightRange[0]}
+                    maximum={widgetLayoutWidthAndHeightRange[1]}
+                    total={props.canvas.height}
+                    decrementIcon="minus-circle"
+                    incrementIcon="plus-circle"
+                    onEditing={editing}
+                    onChange={(value) =>
+                      edit((draft) => {
+                        draft.height = value;
                       })
                     }
                   />

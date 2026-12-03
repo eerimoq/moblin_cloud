@@ -14,6 +14,7 @@ import { BackendError } from "../../data/backend";
 import {
   encodeScene,
   encodeWidget,
+  migrateChatWidgetSizesToLayouts,
   normalizeScene,
   normalizeWidget,
   sameId,
@@ -36,12 +37,15 @@ const undoLayout = (sceneWidget: SettingsSceneWidget): UndoLayout => ({
   x: sceneWidget.x,
   y: sceneWidget.y,
   size: sceneWidget.size,
+  width: sceneWidget.width,
+  height: sceneWidget.height,
   alignment: sceneWidget.alignment,
   cropX: sceneWidget.cropX,
   cropY: sceneWidget.cropY,
   cropWidth: sceneWidget.cropWidth,
   cropHeight: sceneWidget.cropHeight,
   centerOffsetMigrated: sceneWidget.centerOffsetMigrated,
+  widthAndHeightMigrated: sceneWidget.widthAndHeightMigrated,
 });
 
 export type EditorState = {
@@ -196,9 +200,16 @@ export function createEditor(
           request<{ gallery: AlertsMediaGallery }>({ getAlertsMediaGallery: {} }),
           request<{ options: EditorOptions }>({ getEditorOptions: {} }),
         ]);
+        const normalizedScenes = scenes.scenes.map(normalizeScene);
+        const normalizedWidgets = widgets.widgets.map(normalizeWidget);
+        migrateChatWidgetSizesToLayouts(
+          normalizedScenes,
+          normalizedWidgets,
+          options.options.canvasSize.width,
+        );
         return {
-          scenes: scenes.scenes.map(normalizeScene),
-          widgets: widgets.widgets.map(normalizeWidget),
+          scenes: normalizedScenes,
+          widgets: normalizedWidgets,
           videoSources: videoSources.videoSources,
           gallery: gallery.gallery,
           options: options.options,
@@ -309,7 +320,13 @@ export function createEditor(
         scenes: SettingsScene[],
       ) => {
         const fresh = await request<{ scenes: Record<string, unknown>[] }>({ getScenes: {} });
-        for (const freshScene of fresh.scenes.map(normalizeScene)) {
+        const freshScenes = fresh.scenes.map(normalizeScene);
+        migrateChatWidgetSizesToLayouts(
+          freshScenes,
+          state.widgets,
+          state.options?.canvasSize.width ?? 1920,
+        );
+        for (const freshScene of freshScenes) {
           const added = freshScene.widgets.find((sceneWidget) =>
             sameId(sceneWidget.widgetId, widgetId),
           );

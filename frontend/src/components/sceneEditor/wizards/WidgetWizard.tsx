@@ -37,6 +37,7 @@ export function WidgetWizard(props: {
   editor: Editor;
   sceneId: string | null;
   onClose: () => void;
+  onAdded?: (sceneWidgetId: string) => void;
 }) {
   const editor = props.editor;
   const [type, setType] = createSignal<SettingsWidgetType>("Text");
@@ -73,20 +74,29 @@ export function WidgetWizard(props: {
           )
         : name();
     editor.addWidget(created);
+    let added: string | undefined;
     for (const scene of editor.state.scenes) {
       if (!sceneIds().some((id) => sameId(id, scene.id))) {
         continue;
       }
-      const addable = new SceneResolver(editor.state.scenes, editor.state.widgets).addableWidgets(
-        scene,
-      );
+      const addable = new SceneResolver(editor.state.scenes, [
+        ...editor.state.widgets,
+        created,
+      ]).addableWidgets(scene);
       if (addable.some((candidate) => sameId(candidate.id, created.id))) {
+        const sceneWidget = defaultSceneWidget(created.id, created.type, created.scoreboard.type);
         editor.editScene(scene.id, (draft) => {
-          draft.widgets.push(defaultSceneWidget(created.id, created.type, created.scoreboard.type));
+          draft.widgets.push(sceneWidget);
         });
+        if (sameId(scene.id, props.sceneId)) {
+          added = sceneWidget.id;
+        }
       }
     }
     props.onClose();
+    if (added !== undefined) {
+      props.onAdded?.(added);
+    }
   };
   const scenesPage = (stack: Stack) =>
     stack.push({
@@ -375,12 +385,7 @@ export function WidgetWizard(props: {
           render: () => (
             <>
               <Section header={t("Scene")}>
-                {[
-                  { id: null, name: t("-- None --") },
-                  ...new SceneResolver(editor.state.scenes, editor.state.widgets).selectableScenes(
-                    widget(),
-                  ),
-                ].map((choice) => (
+                {[{ id: null, name: t("-- None --") }, ...editor.state.scenes].map((choice) => (
                   <button
                     type="button"
                     class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px]"

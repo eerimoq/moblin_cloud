@@ -1,7 +1,16 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import Icon from "../Icon";
 import { widgetIcon } from "./icons";
-import { hasCrop, hasPosition, hasSize, type SettingsAlignment } from "../../data/moblinSettings";
+import {
+  hasCrop,
+  hasPosition,
+  hasSize,
+  hasWidthAndHeight,
+  type SettingsAlignment,
+  type SettingsScene,
+  type SettingsWidget,
+  widgetLayoutWidthAndHeightRange,
+} from "../../data/moblinSettings";
 import {
   clamped,
   distance,
@@ -19,6 +28,7 @@ import {
   sceneEditorEdges,
   sceneEditorFixedPoint,
   sceneEditorHandlePoint,
+  sceneEditorResizeAxis,
   sceneEditorResizedRect,
   sceneEditorSnapAxis,
   sceneEditorSnapEdge,
@@ -30,6 +40,7 @@ import {
 } from "../../data/sceneEditorGeometry";
 import {
   layoutCrop,
+  toPixels,
   type Point,
   type Rect,
   type Size,
@@ -58,14 +69,61 @@ const edgeClips: Record<SceneEditorEdge, string> = {
 
 const handleAnchors: SettingsAlignment[] = ["TopLeft", "TopRight", "BottomLeft", "BottomRight"];
 
+const sceneWidgetPalette = [
+  "var(--color-phone-green)",
+  "var(--color-phone-pink)",
+  "var(--color-phone-purple)",
+  "var(--color-phone-mint)",
+  "var(--color-phone-brown)",
+  "var(--color-phone-indigo)",
+];
+
+export const sceneWidgetColors = (
+  outlines: WidgetOutline[],
+  scenes: SettingsScene[],
+  widgets: SettingsWidget[],
+) => {
+  const indexOf = (items: { id: string }[], id: string) => {
+    const index = items.findIndex((item) => item.id.toUpperCase() === id.toUpperCase());
+    return index < 0 ? Infinity : index;
+  };
+  const order = (outline: WidgetOutline) => [
+    indexOf(scenes, outline.scene.id),
+    indexOf(widgets, outline.widget.id),
+  ];
+  const sorted = outlines
+    .filter((outline) => outline.widget.type === "Scene")
+    .map((outline) => ({ outline, order: order(outline) }))
+    .sort(
+      (first, second) => first.order[0]! - second.order[0]! || first.order[1]! - second.order[1]!,
+    );
+  const colors = new Map<string, string>();
+  sorted.forEach(({ outline }, index) => {
+    colors.set(outline.sceneWidget.id, sceneWidgetPalette[index % sceneWidgetPalette.length]!);
+  });
+  return colors;
+};
+
+export const sceneWidgetColor = (outline: WidgetOutline, colors: Map<string, string>) =>
+  outline.widget.type === "Scene"
+    ? colors.get(outline.sceneWidget.id)
+    : outline.parentSceneWidgetId === undefined
+      ? undefined
+      : colors.get(outline.parentSceneWidgetId);
+
+type LabelRow = { row: number; depth: number };
+
 export default function Canvas(props: {
   outlines: WidgetOutline[];
+  scenes: SettingsScene[];
+  widgets: SettingsWidget[];
   canvas: Size;
   size: Size;
   selected: string | null;
   onSelect: (id: string | null) => void;
   onMove: (outline: WidgetOutline, rect: Rect) => void;
   onResize: (outline: WidgetOutline, size: number, rect: Rect) => void;
+  onResizeWidthAndHeight: (outline: WidgetOutline, rect: Rect) => void;
   onCrop: (outline: WidgetOutline, rect: Rect, uncroppedRect: Rect) => void;
   onEditStart: (outline: WidgetOutline) => void;
   onEditEnd: () => void;
@@ -114,20 +172,47 @@ export default function Canvas(props: {
     const factor = bounds.width / props.size.width;
     return { x: (event.clientX - bounds.left) / factor, y: (event.clientY - bounds.top) / factor };
   };
-  const outlinesAt = (location: Point) =>
-    props.outlines
-      .slice()
-      .reverse()
-      .map((outline) => ({
-        outline,
-        hit: hitRect(viewRect(outline.rect), outline.sized, outline.alignment),
-      }))
+  const sceneWidgetLabelRows = createMemo(() => {
+    const sceneWidgetOutlines = props.outlines.filter((outline) => outline.widget.type === "Scene");
+    const rows = new Map<string, LabelRow>();
+    const addRows = (outlines: WidgetOutline[], depth: number) => {
+      for (const outline of outlines.slice().reverse()) {
+        if (rows.has(outline.id)) {
+          continue;
+        }
+        rows.set(outline.id, { row: rows.size, depth });
+        addRows(
+          sceneWidgetOutlines.filter(
+            (candidate) => candidate.parentSceneWidgetId === outline.sceneWidget.id,
+          ),
+          depth + 1,
+        );
+      }
+    };
+    addRows(
+      sceneWidgetOutlines.filter((outline) => outline.parentSceneWidgetId === undefined),
+      0,
+    );
+    addRows(sceneWidgetOutlines, 0);
+    return rows;
+  });
+  const colors = createMemo(() => sceneWidgetColors(props.outlines, props.scenes, props.widgets));
+  const outlinesAt = (location: Point) => {
+    const labelRows = sceneWidgetLabelRows();
+    return props.outlines
+      .map((outline, index) => {
+        const hit = hitRect(viewRect(outline.rect), outline.sized, outline.alignment);
+        return {
+          outline,
+          hit,
+          area: hit.width * hit.height,
+          order: labelRows.get(outline.id)?.row ?? props.outlines.length - index,
+        };
+      })
       .filter(({ hit }) => rectContains(hit, location))
-      .sort(
-        (first, second) =>
-          first.hit.width * first.hit.height - second.hit.width * second.hit.height,
-      )
+      .sort((first, second) => first.area - second.area || first.order - second.order)
       .map(({ outline }) => outline);
+  };
   const selectAt = (location: Point) => {
     const sameLocation = lastTap ? distance(lastTap, location) < 10 : false;
     lastTap = location;
@@ -139,7 +224,8 @@ export default function Canvas(props: {
       ),
     );
   };
-  const isResizable = (outline: WidgetOutline) => outline.sized && hasSize(outline.widget.type);
+  const isResizable = (outline: WidgetOutline) =>
+    outline.sized && (hasSize(outline.widget.type) || hasWidthAndHeight(outline.widget.type));
   const snapTargetsX = (outline: WidgetOutline) =>
     outline.sized
       ? [outline.rect.x, rectMidX(outline.rect), rectMaxX(outline.rect)]
@@ -238,6 +324,49 @@ export default function Canvas(props: {
     props.onResize(current.outline, current.startSize * clampedFactor, next.rect);
   };
 
+  const widthAndHeightFactors = (length: number, total: number): [number, number] => [
+    toPixels(widgetLayoutWidthAndHeightRange[0], total) / length,
+    toPixels(widgetLayoutWidthAndHeightRange[1], total) / length,
+  ];
+
+  const resizeWidthAndHeight = (current: Edit, start: Point, point: Point) => {
+    if (current.mode !== "resize") {
+      return;
+    }
+    const rect = current.outline.rect;
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    const fixed = sceneEditorFixedPoint(rect, current.outline.alignment, current.anchor);
+    const others = props.outlines.filter((outline) => outline.id !== current.outline.id);
+    const x = sceneEditorResizeAxis(
+      start.x,
+      point.x,
+      fixed.x,
+      [rect.x, rectMaxX(rect), rectMidX(rect)],
+      widthAndHeightFactors(rect.width, props.canvas.width),
+      snapThreshold(),
+      [0, props.canvas.width / 2, props.canvas.width, ...others.flatMap(snapTargetsX)],
+    );
+    const y = sceneEditorResizeAxis(
+      start.y,
+      point.y,
+      fixed.y,
+      [rect.y, rectMaxY(rect), rectMidY(rect)],
+      widthAndHeightFactors(rect.height, props.canvas.height),
+      snapThreshold(),
+      [0, props.canvas.height / 2, props.canvas.height, ...others.flatMap(snapTargetsY)],
+    );
+    const next: Edit = {
+      ...current,
+      rect: sceneEditorResizedRect(rect, fixed, x.factor, y.factor),
+      guideX: x.guide,
+      guideY: y.guide,
+    };
+    setEdit(next);
+    props.onResizeWidthAndHeight(current.outline, next.rect);
+  };
+
   const handleChanged = (outline: WidgetOutline, anchor: SettingsAlignment, translation: Size) => {
     let started = edit();
     if (!started) {
@@ -257,6 +386,10 @@ export default function Canvas(props: {
     const fixed = sceneEditorFixedPoint(current.rect, current.alignment, started.anchor);
     const start = sceneEditorHandlePoint(current.rect, started.anchor);
     const point = { x: start.x + delta.width, y: start.y + delta.height };
+    if (hasWidthAndHeight(current.widget.type)) {
+      resizeWidthAndHeight(started, start, point);
+      return;
+    }
     const startDistance = distance(start, fixed);
     if (startDistance <= 0) {
       return;
@@ -357,14 +490,17 @@ export default function Canvas(props: {
   };
 
   const color = (outline: WidgetOutline, selected: boolean) =>
-    selected ? "var(--color-phone-tint)" : outline.inScene ? "white" : "var(--color-phone-border)";
+    selected
+      ? "var(--color-phone-tint)"
+      : (sceneWidgetColor(outline, colors()) ??
+        (outline.inScene ? "white" : "var(--color-phone-border)"));
   const selectedFill = "color-mix(in srgb, var(--color-phone-tint) 25%, transparent)";
 
   const outlineView = (outline: WidgetOutline) => {
     const selected = () => outline.id === props.selected;
     const rect = () => viewRect(currentRect(outline));
     const stroke = () => color(outline, selected());
-    const dash = () => (outline.inScene && outline.enabled ? undefined : "4 4");
+    const dash = () => (outline.inScene && outline.enabled && outline.front ? undefined : "4 4");
     const dotSize = () => (selected() ? 12 : 8);
     return (
       <div class="pointer-events-none absolute inset-0">
@@ -404,11 +540,7 @@ export default function Canvas(props: {
               width: `${rect().width}px`,
               height: `${rect().height}px`,
               border: `${selected() ? 2 : 1}px ${dash() ? "dashed" : "solid"} ${stroke()}`,
-              background: selected()
-                ? selectedFill
-                : outline.widget.type === "Scene"
-                  ? "rgb(255 255 255 / 0.1)"
-                  : "transparent",
+              background: selected() ? selectedFill : "transparent",
             }}
           />
           <Show when={selected()}>
@@ -433,32 +565,32 @@ export default function Canvas(props: {
     );
   };
 
-  const sceneWidgetLabelOffset = (outline: WidgetOutline) =>
-    24 *
-    Math.max(
-      props.outlines
-        .filter((candidate) => candidate.widget.type === "Scene")
-        .findIndex((candidate) => candidate.id === outline.id),
-      0,
-    );
-
   const outlineLabelView = (outline: WidgetOutline) => {
     const selected = () => outline.id === props.selected;
     const rect = () => viewRect(currentRect(outline));
+    const labelRow = () => sceneWidgetLabelRows().get(outline.id) ?? { row: 0, depth: 0 };
+    const labelColor = () => sceneWidgetColor(outline, colors());
     const labelY = () =>
-      rect().y > 24 && !outline.sized
-        ? rect().y - 24
-        : rect().y + 4 + sceneWidgetLabelOffset(outline);
+      rect().y > 24 && !outline.sized ? rect().y - 24 : rect().y + 4 + 24 * labelRow().row;
     return (
       <div class="pointer-events-none absolute inset-0 flex flex-col items-start">
         <div class="min-h-0" style={{ flex: `0 1 ${Math.max(labelY(), 0)}px` }} />
         <div class="flex w-full shrink-0">
-          <div class="min-w-0" style={{ flex: `0 1 ${Math.max(rect().x + 4, 0)}px` }} />
+          <div
+            class="min-w-0"
+            style={{ flex: `0 1 ${Math.max(rect().x + 4 + 16 * labelRow().depth, 0)}px` }}
+          />
           <div
             class={[
               "flex shrink-0 items-center gap-[3px] rounded-[3px] px-[4px] py-[2px] text-[13px] leading-[16px] whitespace-nowrap text-white",
               selected() ? "bg-phone-tint font-semibold" : "bg-black/60",
             ]}
+            style={{
+              background:
+                selected() || !labelColor()
+                  ? undefined
+                  : `color-mix(in srgb, ${labelColor()} 80%, transparent)`,
+            }}
           >
             <Icon name={widgetIcon(outline.widget.type)} class="size-[13px]" />
             <span>{outline.widget.name}</span>
