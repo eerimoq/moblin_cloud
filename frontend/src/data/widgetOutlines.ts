@@ -164,13 +164,10 @@ const widgetContentOutlineSize = (
       return box;
     case "Chat emote combo":
       return { width: 2 * side, height: side };
-    case "Pomodoro timer":
-      return { width: widget.pomodoroTimer.width * side, height: 0.64 * side };
-    case "Wheel of luck": {
-      const wheelSide = (400 * canvas.width) / 1920;
-      return { width: wheelSide + (0.3 * wheelSide) / 12, height: wheelSide };
-    }
+    case "Wheel of luck":
+      return { width: side + (0.3 * side) / 12, height: side };
     case "Chat":
+    case "Pomodoro timer":
       return {
         width: toPixels(layout.width ?? 100, canvas.width),
         height: toPixels(layout.height ?? 100, canvas.height),

@@ -270,15 +270,37 @@ export const hasSize = (type: SettingsWidgetType) =>
     "Chat emote combo",
     "Slideshow",
     "Bingo card",
-    "Pomodoro timer",
     "Scoreboard",
+    "Wheel of luck",
   ].includes(type);
 
-export const hasWidthAndHeight = (type: SettingsWidgetType) => type === "Chat";
+export const hasWidthAndHeight = (type: SettingsWidgetType) =>
+  ["Chat", "Pomodoro timer"].includes(type);
+
+export const hasQuickButtonControls = (widget: SettingsWidget) => {
+  switch (widget.type) {
+    case "Text":
+      return (
+        widget.text.timers.length > 0 ||
+        widget.text.stopwatches.length > 0 ||
+        widget.text.checkboxes.length > 0 ||
+        widget.text.ratings.length > 0 ||
+        widget.text.lapTimes.length > 0
+      );
+    case "Scoreboard":
+      return ["generic", "padel"].includes(widget.scoreboard.type);
+    case "Wheel of luck":
+    case "Bingo card":
+    case "Pomodoro timer":
+      return true;
+    default:
+      return false;
+  }
+};
 
 export const hasAlignment = hasPosition;
 
-export const widgetLayoutWidthAndHeightRange: [number, number] = [10, 100];
+export const widgetLayoutWidthAndHeightRange: [number, number] = [1, 100];
 
 export type FontDesign = "Default" | "Serif" | "Rounded" | "Monospaced";
 export type FontWeight = "Regular" | "Light" | "Bold";
@@ -563,6 +585,7 @@ export type SettingsWidgetWheelOfLuck = {
   advanced: boolean;
   onlyShowWhenSpinning: boolean;
   options: WheelOfLuckOption[];
+  layoutMigrated: boolean;
 };
 
 export type SettingsWidgetBingoCard = {
@@ -610,6 +633,7 @@ export type SettingsWidgetPomodoroTimer = {
   breakToFocusSoundId: string | null;
   focusToBreakChatMessage: string;
   breakToFocusChatMessage: string;
+  layoutMigrated: boolean;
 };
 
 export type VideoEffectType =
@@ -828,6 +852,7 @@ export const defaultSceneWidget = (
       sceneWidget.alignment = "TopRight";
       sceneWidget.x = 1.3;
       sceneWidget.y = 31;
+      sceneWidget.size = 37;
       break;
     case "Bingo card":
       sceneWidget.alignment = "TopRight";
@@ -839,7 +864,8 @@ export const defaultSceneWidget = (
       sceneWidget.alignment = "TopRight";
       sceneWidget.x = 0.78;
       sceneWidget.y = 1.388;
-      sceneWidget.size = 20;
+      sceneWidget.width = 18;
+      sceneWidget.height = 8.4;
       break;
     default:
       break;
@@ -1140,7 +1166,7 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
   },
   chatEmoteCombo: { minimumCombo: 3, resetAfter: 5 },
   slideshow: { id: derivedId(`${id}:slideshow`), slides: [] },
-  wheelOfLuck: { advanced: false, onlyShowWhenSpinning: false, options: [] },
+  wheelOfLuck: { advanced: false, onlyShowWhenSpinning: false, options: [], layoutMigrated: false },
   bingoCard: { backgroundColor: rgb(0, 0, 0, 0.75), foregroundColor: white(), squares: [] },
   pomodoroTimer: {
     focusDuration: 30,
@@ -1158,6 +1184,7 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     breakToFocusSoundId: null,
     focusToBreakChatMessage: "",
     breakToFocusChatMessage: "",
+    layoutMigrated: false,
   },
   enabled: true,
   effects: [],
@@ -1167,6 +1194,8 @@ export const newWidget = (type: SettingsWidgetType): SettingsWidget => {
   const widget = defaultWidget(newUuid(), type);
   widget.text.formatString = "";
   widget.chat.displayStyle = "internationalNameAndUsername";
+  widget.wheelOfLuck.layoutMigrated = true;
+  widget.pomodoroTimer.layoutMigrated = true;
   widget.wheelOfLuck.options = [t("Yes"), t("No"), t("Later"), t("Spin again")].map((text) =>
     defaultWheelOption(newUuid(), text),
   );
@@ -1239,24 +1268,35 @@ export const normalizeScene = (raw: Record<string, unknown>): SettingsScene => {
   return scene;
 };
 
-export const migrateChatWidgetSizesToLayouts = (
+export const migrateWidgetSizesToLayouts = (
   scenes: SettingsScene[],
   widgets: SettingsWidget[],
-  canvasWidth: number,
+  canvas: { width: number; height: number },
 ) => {
   const [minimum, maximum] = widgetLayoutWidthAndHeightRange;
   const inRange = (value: number) => Math.min(maximum, Math.max(minimum, value));
+  const canvasMinimum = Math.min(canvas.width, canvas.height);
   for (const scene of scenes) {
     for (const sceneWidget of scene.widgets) {
-      if (sceneWidget.widthAndHeightMigrated) {
-        continue;
-      }
       const widget = widgets.find((candidate) => sameId(candidate.id, sceneWidget.widgetId));
-      if (widget?.type === "Chat") {
-        sceneWidget.width = inRange((2000 * widget.chat.fontSize) / canvasWidth);
-        sceneWidget.height = inRange(100 * widget.chat.height);
+      if (!sceneWidget.widthAndHeightMigrated) {
+        if (widget?.type === "Chat") {
+          sceneWidget.width = inRange((2000 * widget.chat.fontSize) / canvas.width);
+          sceneWidget.height = inRange(100 * widget.chat.height);
+        }
+        sceneWidget.widthAndHeightMigrated = true;
       }
-      sceneWidget.widthAndHeightMigrated = true;
+      if (widget?.type === "Pomodoro timer" && !widget.pomodoroTimer.layoutMigrated) {
+        const side = (sceneWidget.size * canvasMinimum) / 100;
+        sceneWidget.width = inRange((100 * widget.pomodoroTimer.width * side) / canvas.width);
+        sceneWidget.height = inRange((100 * 0.42 * side) / canvas.height);
+      }
+      if (widget?.type === "Wheel of luck" && !widget.wheelOfLuck.layoutMigrated) {
+        sceneWidget.size = Math.min(
+          100,
+          Math.max(1, (100 * ((400 * canvas.width) / 1920)) / canvasMinimum),
+        );
+      }
     }
   }
 };

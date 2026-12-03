@@ -14,7 +14,7 @@ import { BackendError } from "../../data/backend";
 import {
   encodeScene,
   encodeWidget,
-  migrateChatWidgetSizesToLayouts,
+  migrateWidgetSizesToLayouts,
   normalizeScene,
   normalizeWidget,
   sameId,
@@ -202,10 +202,10 @@ export function createEditor(
         ]);
         const normalizedScenes = scenes.scenes.map(normalizeScene);
         const normalizedWidgets = widgets.widgets.map(normalizeWidget);
-        migrateChatWidgetSizesToLayouts(
+        migrateWidgetSizesToLayouts(
           normalizedScenes,
           normalizedWidgets,
-          options.options.canvasSize.width,
+          options.options.canvasSize,
         );
         return {
           scenes: normalizedScenes,
@@ -321,10 +321,10 @@ export function createEditor(
       ) => {
         const fresh = await request<{ scenes: Record<string, unknown>[] }>({ getScenes: {} });
         const freshScenes = fresh.scenes.map(normalizeScene);
-        migrateChatWidgetSizesToLayouts(
+        migrateWidgetSizesToLayouts(
           freshScenes,
           state.widgets,
-          state.options?.canvasSize.width ?? 1920,
+          state.options?.canvasSize ?? { width: 1920, height: 1080 },
         );
         for (const freshScene of freshScenes) {
           const added = freshScene.widgets.find((sceneWidget) =>

@@ -1,16 +1,14 @@
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import Icon from "../Icon";
-import { Empty, Loading, rowClass, Toggle } from "../MoblinParts";
+import { Empty, Loading, rowClass } from "../MoblinParts";
 import { ButtonRow, ErrorText, ReadOnly, Section } from "./Form";
 import { widgetIcon } from "./icons";
-import { SceneWidgetSettings } from "./settings/SceneWidgetSettings";
 import { BingoCardQuickControls } from "./settings/widgets/BingoCard";
 import { WheelOfLuckQuickControls } from "./settings/widgets/WheelOfLuck";
 import { createStack, NavigationView } from "./Stack";
 import type { Editor } from "./store";
-import { sameId, type SettingsWidget } from "../../data/moblinSettings";
-import { resolvedEnabled, SceneResolver, type ResolvedSceneWidget } from "../../data/sceneResolver";
-import type { Size } from "../../data/widgetOutlines";
+import { hasQuickButtonControls, sameId, type SettingsWidget } from "../../data/moblinSettings";
+import { drawnWidgets, SceneResolver } from "../../data/sceneResolver";
 import { t } from "../../i18n";
 
 export default function SceneWidgetsPanel(props: {
@@ -20,7 +18,6 @@ export default function SceneWidgetsPanel(props: {
 }) {
   const editor = props.editor;
   const stack = createStack();
-  const canvas = (): Size => editor.state.options?.canvasSize ?? { width: 1920, height: 1080 };
   const scene = createMemo(() =>
     editor.state.scenes.find((candidate) => sameId(candidate.id, props.sceneId)),
   );
@@ -30,28 +27,14 @@ export default function SceneWidgetsPanel(props: {
       return [];
     }
     const resolver = new SceneResolver(editor.state.scenes, editor.state.widgets);
-    return resolver.resolve(current, true).widgets.filter((widget) => widget.front);
+    return drawnWidgets(resolver.resolve(current)).filter((resolved) =>
+      hasQuickButtonControls(resolved.widget),
+    );
   });
   const edit = (id: string) => (change: (widget: SettingsWidget) => void) =>
     editor.editWidget(id, change);
-  const open = (resolved: ResolvedSceneWidget) =>
-    stack.push({
-      title: () =>
-        editor.state.widgets.find((candidate) => sameId(candidate.id, resolved.widget.id))?.name ??
-        "",
-      render: () => (
-        <SceneWidgetSettings
-          editor={editor}
-          stack={stack}
-          scene={resolved.scene}
-          sceneWidgetId={resolved.sceneWidget.id}
-          widgetId={resolved.widget.id}
-          canvas={canvas()}
-        />
-      ),
-    });
   const root = {
-    title: t("Scene widgets"),
+    title: t("Widget controls"),
     render: () => (
       <Show
         when={editor.state.loaded}
@@ -63,40 +46,21 @@ export default function SceneWidgetsPanel(props: {
       >
         <Show
           when={widgets().length > 0}
-          fallback={<Empty text={t("The scene has no widgets.")} />}
+          fallback={<Empty text={t("No widgets with controls in this scene")} />}
         >
           <Section>
             <For each={widgets()}>
               {(resolved) => (
                 <>
                   <div class={rowClass}>
-                    <button
-                      type="button"
-                      class="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left"
-                      onClick={() => open(resolved)}
-                    >
-                      <Icon
-                        name={widgetIcon(resolved.widget.type)}
-                        class="size-[18px] shrink-0 text-phone-tint"
-                      />
-                      <span class="min-w-0 flex-1 truncate">{resolved.widget.name}</span>
-                    </button>
-                    <Toggle
-                      label={resolved.widget.name}
-                      on={resolved.widget.enabled}
-                      disabled={editor.readOnly()}
-                      onToggle={(on) =>
-                        edit(resolved.widget.id)((draft) => {
-                          draft.enabled = on;
-                        })
-                      }
+                    <Icon
+                      name={widgetIcon(resolved.widget.type)}
+                      class="size-[18px] shrink-0 text-phone-tint"
                     />
-                    <Icon name="chevron-right" class="size-[16px] shrink-0 text-phone-border" />
+                    <span class="min-w-0 flex-1 truncate">{resolved.widget.name}</span>
                   </div>
                   <Switch>
-                    <Match
-                      when={resolved.widget.type === "Wheel of luck" && resolvedEnabled(resolved)}
-                    >
+                    <Match when={resolved.widget.type === "Wheel of luck"}>
                       <WheelOfLuckQuickControls edit={edit(resolved.widget.id)} />
                     </Match>
                     <Match when={resolved.widget.type === "Bingo card"}>

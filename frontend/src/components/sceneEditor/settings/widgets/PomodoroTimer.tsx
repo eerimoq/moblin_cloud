@@ -1,5 +1,5 @@
 import Icon from "../../../Icon";
-import { ColorRow, MenuRow, PickerRow, Section, SliderRow, TextRow } from "../../Form";
+import { ColorRow, MenuRow, PickerRow, Section, TextRow } from "../../Form";
 import { symbolIcon } from "../../icons";
 import { minutesItems, type WidgetFormProps } from "./shared";
 import { pomodoroBreakIcons, pomodoroFocusIcons } from "../../../../data/moblinSettings";
@@ -121,20 +121,6 @@ export function PomodoroTimerForm(props: WidgetFormProps) {
             />
           </div>
         </div>
-      </Section>
-      <Section>
-        <SliderRow
-          label={t("Width")}
-          value={timer().width}
-          minimum={1}
-          maximum={5}
-          step={0.05}
-          onChange={(width) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.width = width;
-            })
-          }
-        />
       </Section>
       <Section header={t("Colors")}>
         <ColorRow

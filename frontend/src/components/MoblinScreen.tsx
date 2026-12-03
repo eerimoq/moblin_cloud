@@ -79,7 +79,7 @@ const quickButtons = (): QuickButton[] => [
   { type: "Mute", name: t("Mute"), page: 1 },
   { type: "Mic", name: t("Mic"), page: 1 },
   { type: "Record", name: t("Record"), page: 1 },
-  { type: "Widgets", name: t("Scene widgets"), page: 1 },
+  { type: "Widgets", name: t("Widget controls"), page: 1 },
   { type: "Scene editor", name: t("Scene editor"), page: 1 },
   { type: "Bitrate", name: t("Bitrate"), page: 1 },
   { type: "Connection priorities", name: t("Connection priorities"), page: 1 },

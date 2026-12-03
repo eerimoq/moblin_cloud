@@ -8,7 +8,8 @@ import {
   encodeScene,
   encodeWidget,
   makeUniqueName,
-  migrateChatWidgetSizesToLayouts,
+  migrateWidgetSizesToLayouts,
+  newWidget,
   normalizeScene,
   normalizeWidget,
   widgetTypes,
@@ -145,7 +146,11 @@ describe("normalizeScene", () => {
   });
 });
 
-describe("migrateChatWidgetSizesToLayouts", () => {
+describe("migrateWidgetSizesToLayouts", () => {
+  const landscape = { width: 1920, height: 1080 };
+  const otherSceneId = "2B3C4D5E-6F7A-4B8C-9D0E-1F2A3B4C5D6E";
+  const otherWidgetId = "3C4D5E6F-7A8B-4C9D-8E0F-2A3B4C5D6E7F";
+
   const chatFixture = (sceneWidget: Record<string, unknown> = {}) => {
     const widget = normalizeWidget({
       id: widgetId,
@@ -157,28 +162,28 @@ describe("migrateChatWidgetSizesToLayouts", () => {
   };
 
   test.each([
-    [1920, 25],
-    [1080, 48000 / 1080],
-    [1280, 37.5],
+    [1920, 1080, 25],
+    [1080, 1920, 44.444444],
+    [1280, 720, 37.5],
   ])(
-    "an old chat scene widget's width on a %s wide canvas comes from the font size",
-    (canvasWidth, expected) => {
+    "an old chat scene widget's width on a %s by %s canvas comes from the font size",
+    (width, height, expected) => {
       const fixture = chatFixture();
-      migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], canvasWidth);
+      migrateWidgetSizesToLayouts([fixture.scene], [fixture.widget], { width, height });
       expect(fixture.sceneWidget.width).toBeCloseTo(expected, 4);
     },
   );
 
   test("an old chat scene widget's height comes from the chat height", () => {
     const fixture = chatFixture();
-    migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], 1920);
+    migrateWidgetSizesToLayouts([fixture.scene], [fixture.widget], landscape);
     expect(fixture.sceneWidget.height).toBe(50);
     expect(fixture.sceneWidget.widthAndHeightMigrated).toBe(true);
   });
 
   test("a migrated chat scene widget is not migrated again", () => {
     const fixture = chatFixture({ width: 60, height: 70, widthAndHeightMigrated: true });
-    migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], 1920);
+    migrateWidgetSizesToLayouts([fixture.scene], [fixture.widget], landscape);
     expect(fixture.sceneWidget).toMatchObject({ width: 60, height: 70 });
   });
 
@@ -186,8 +191,112 @@ describe("migrateChatWidgetSizesToLayouts", () => {
     const fixture = chatFixture();
     const sceneWidget = defaultSceneWidget(widgetId, "Chat");
     fixture.scene.widgets = [sceneWidget];
-    migrateChatWidgetSizesToLayouts([fixture.scene], [fixture.widget], 1920);
+    migrateWidgetSizesToLayouts([fixture.scene], [fixture.widget], landscape);
     expect(sceneWidget).toMatchObject({ width: 20, height: 100 });
+  });
+
+  const twoScenesFixture = (type: string, settings: Record<string, unknown>) => {
+    const key = type === "Pomodoro timer" ? "pomodoroTimer" : "wheelOfLuck";
+    const widget = normalizeWidget({ id: widgetId, type, [key]: settings });
+    const first = normalizeScene({
+      id: sceneId,
+      widgets: [{ widgetId, size: 20, widthAndHeightMigrated: true }],
+    });
+    const second = normalizeScene({
+      id: otherSceneId,
+      widgets: [
+        { widgetId: otherWidgetId, widthAndHeightMigrated: true },
+        { widgetId, size: 40, widthAndHeightMigrated: true },
+      ],
+    });
+    return {
+      widget,
+      scenes: [first, second],
+      first: first.widgets[0]!,
+      other: second.widgets[0]!,
+      second: second.widgets[1]!,
+    };
+  };
+
+  test.each([
+    [1920, 1080, 20, 1.6, 18, 8.4],
+    [1080, 1920, 20, 1.6, 32, 4.725],
+    [1280, 720, 50, 5, 100, 21],
+    [1920, 1080, 1, 1, 1, 1],
+  ])(
+    "an old Pomodoro timer on a %s by %s canvas with size %s and width %s is %s by %s",
+    (width, height, size, ratio, expectedWidth, expectedHeight) => {
+      const fixture = twoScenesFixture("Pomodoro timer", { width: ratio });
+      fixture.first.size = size;
+      migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], { width, height });
+      expect(fixture.first.width).toBeCloseTo(expectedWidth, 4);
+      expect(fixture.first.height).toBeCloseTo(expectedHeight, 4);
+    },
+  );
+
+  test("an old Pomodoro timer is migrated in every scene", () => {
+    const fixture = twoScenesFixture("Pomodoro timer", { width: 2 });
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], landscape);
+    expect(fixture.second.width).toBeCloseTo(45, 4);
+    expect(fixture.second.height).toBeCloseTo(16.8, 4);
+  });
+
+  test("the Pomodoro timer migration leaves other widgets untouched", () => {
+    const fixture = twoScenesFixture("Pomodoro timer", { width: 2 });
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], landscape);
+    expect(fixture.other).toMatchObject({ x: 0, y: 0, size: 100, width: 100, height: 100 });
+  });
+
+  test("a migrated Pomodoro timer is not migrated again", () => {
+    const fixture = twoScenesFixture("Pomodoro timer", { width: 2, layoutMigrated: true });
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], landscape);
+    expect(fixture.first).toMatchObject({ width: 100, height: 100 });
+  });
+
+  test("a new Pomodoro timer is not migrated", () => {
+    const fixture = twoScenesFixture("Pomodoro timer", { width: 2 });
+    const widget = newWidget("Pomodoro timer");
+    const sceneWidget = defaultSceneWidget(widget.id, "Pomodoro timer");
+    fixture.scenes[0]!.widgets = [sceneWidget];
+    migrateWidgetSizesToLayouts(fixture.scenes, [widget], landscape);
+    expect(sceneWidget).toMatchObject({ width: 18, height: 8.4 });
+  });
+
+  test.each([
+    [1920, 1080, 37.037037],
+    [1080, 1920, 20.833333],
+    [1280, 720, 37.037037],
+  ])("an old wheel of luck on a %s by %s canvas gets size %s", (width, height, expected) => {
+    const fixture = twoScenesFixture("Wheel of luck", {});
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], { width, height });
+    expect(fixture.first.size).toBeCloseTo(expected, 4);
+  });
+
+  test("an old wheel of luck is migrated in every scene", () => {
+    const fixture = twoScenesFixture("Wheel of luck", {});
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], landscape);
+    expect(fixture.second.size).toBeCloseTo(37.037037, 4);
+  });
+
+  test("the wheel of luck migration leaves other widgets untouched", () => {
+    const fixture = twoScenesFixture("Wheel of luck", {});
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], landscape);
+    expect(fixture.other).toMatchObject({ x: 0, y: 0, size: 100, width: 100, height: 100 });
+  });
+
+  test("a migrated wheel of luck is not migrated again", () => {
+    const fixture = twoScenesFixture("Wheel of luck", { layoutMigrated: true });
+    migrateWidgetSizesToLayouts(fixture.scenes, [fixture.widget], landscape);
+    expect(fixture.first.size).toBe(20);
+  });
+
+  test("a new wheel of luck is not migrated", () => {
+    const fixture = twoScenesFixture("Wheel of luck", {});
+    const widget = newWidget("Wheel of luck");
+    const sceneWidget = defaultSceneWidget(widget.id, "Wheel of luck");
+    fixture.scenes[0]!.widgets = [sceneWidget];
+    migrateWidgetSizesToLayouts(fixture.scenes, [widget], landscape);
+    expect(sceneWidget.size).toBe(37);
   });
 });
 

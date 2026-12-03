@@ -522,7 +522,7 @@ export default function Panels(props: {
         <Show
           when={props.editor}
           fallback={
-            <PanelView title={t("Scene widgets")}>
+            <PanelView title={t("Widget controls")}>
               <Loading />
             </PanelView>
           }
