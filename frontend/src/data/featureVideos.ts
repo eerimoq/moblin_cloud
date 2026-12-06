@@ -10,9 +10,11 @@ export const featureVideos = {
   zoomAndSceneControls: { id: "5v07BwaDe0s", thumbnail: "zoom-and-scene-controls" },
   findQuickButtons: { id: "QWYT2eC-cio", thumbnail: "find-quick-buttons" },
   widgetPositioning: { id: "LvI8mal2Rk4", thumbnail: "widget-positioning" },
+  reactions: { id: "2nCTa-3D9vM", thumbnail: "reactions" },
 } as const satisfies Record<string, FeatureVideo>;
 
 export const allFeatureVideos: FeatureVideo[] = [
+  featureVideos.reactions,
   featureVideos.widgetPositioning,
   featureVideos.findQuickButtons,
   featureVideos.webcamInObs,

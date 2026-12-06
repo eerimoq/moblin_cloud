@@ -20,14 +20,14 @@ import {
   type Remote,
   rowClass,
 } from "./MoblinParts";
-import { FeatureVideosGrid } from "./sceneEditor/Form";
+import { FeatureVideosGrid, FeatureVideosSection } from "./sceneEditor/Form";
 import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
 import StreamsSettings from "./streamSettings/StreamsSettings";
 import ChatSettings from "./chatSettings/ChatSettings";
 import MacrosSettings from "./macrosSettings/MacrosSettings";
 import type { Editor } from "./sceneEditor/store";
 import type { Control, MoblinReaction, Named } from "../data/account";
-import { allFeatureVideos } from "../data/featureVideos";
+import { allFeatureVideos, featureVideos } from "../data/featureVideos";
 import { links } from "../data/links";
 import { formatBits } from "../data/moblin";
 import { appleReactions, macroReactions } from "../data/moblinMacros";
@@ -257,6 +257,7 @@ function Reactions(props: { remote: Remote }) {
         header="Moblin"
         footer={t("Only works on faces in the scene's video source.")}
       />
+      <FeatureVideosSection videos={[featureVideos.reactions]} />
     </>
   );
 }
