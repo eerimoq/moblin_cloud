@@ -51,7 +51,7 @@ const mobcamExamples = (): UrlExample[] => [
   { title: t("Computer over USB cable"), url: `mobcam://localhost:${mobcamStreamPort}` },
 ];
 
-function Examples(props: { examples: UrlExample[] }) {
+export function Examples(props: { examples: UrlExample[] }) {
   return (
     <For each={props.examples}>
       {(example) => (

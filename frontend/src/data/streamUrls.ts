@@ -25,6 +25,8 @@ const parse = (value: string): Parsed | null => {
   }
 };
 
+export const isValidNonEmpty = (value: string) => (value === "" ? t("Empty") : null);
+
 export const makeRtmpUri = (url: string) => url.split("/").slice(0, -1).join("/");
 
 export const makeRtmpStreamKey = (url: string) => url.split("/").filter(Boolean).at(-1) ?? "";

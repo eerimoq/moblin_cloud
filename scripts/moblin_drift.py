@@ -45,7 +45,7 @@ def problems(data: dict, repository: Path, given: str | None) -> list[str]:
     for path in COVERED:
         candidates = [ROOT / path] if (ROOT / path).is_file() else (ROOT / path).rglob("*")
         for candidate in candidates:
-            if candidate.is_file():
+            if candidate.is_file() and candidate.name != "AGENTS.md":
                 relative = candidate.relative_to(ROOT).as_posix()
                 if relative not in mapped:
                     found.append(f"{relative} is not in {PORTS.name}")

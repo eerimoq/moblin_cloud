@@ -1,6 +1,5 @@
 import {
   noVideoSourceId,
-  screenCaptureSourceId,
   type CameraPosition,
   type VideoSource,
   type VideoSourceFields,
@@ -17,12 +16,13 @@ const idField: Partial<Record<CameraPosition, keyof VideoSourceFields>> = {
   RTSP: "rtspCameraId",
   WHIP: "whipCameraId",
   WHEP: "whepCameraId",
+  Mobcam: "mobcamCameraId",
   "Media player": "mediaPlayerCameraId",
+  "Screen capture": "screenCaptureCameraId",
   External: "externalCameraId",
 };
 
 const fixedIds: Partial<Record<CameraPosition, string>> = {
-  "Screen capture": screenCaptureSourceId,
   None: noVideoSourceId,
 };
 

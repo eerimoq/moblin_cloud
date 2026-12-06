@@ -12,6 +12,7 @@ import {
   newWidget,
   normalizeScene,
   normalizeWidget,
+  screenCaptureSourceId,
   widgetTypes,
 } from "./moblinSettings";
 
@@ -358,6 +359,16 @@ describe("encodeWidget", () => {
     const pngTuber = defaultWidget(widgetId, "PNGTuber");
     pngTuber.pngTuber.cameraPosition = "None";
     expect(encodeWidget(pngTuber).pngTuber).not.toHaveProperty("backCameraId");
+    expect(encodeWidget(pngTuber).pngTuber).not.toHaveProperty("screenCaptureCameraId");
+    pngTuber.pngTuber.cameraPosition = "Screen capture";
+    expect((encodeWidget(pngTuber).pngTuber as Record<string, unknown>).screenCaptureCameraId).toBe(
+      screenCaptureSourceId,
+    );
+    pngTuber.pngTuber.cameraPosition = "Mobcam";
+    pngTuber.pngTuber.mobcamCameraId = "mobcam";
+    const mobcam = encodeWidget(pngTuber).pngTuber as Record<string, unknown>;
+    expect(mobcam.mobcamCameraId).toBe("mobcam");
+    expect(mobcam.screenCaptureCameraId).toBeUndefined();
   });
 
   test("sends only the settings of each effect's type", () => {

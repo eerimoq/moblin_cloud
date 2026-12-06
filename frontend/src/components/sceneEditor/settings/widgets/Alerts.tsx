@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Icon from "../../../Icon";
 import {
@@ -18,6 +18,7 @@ import {
 import { fontDesignItems, fontWeightItems, validUrl, type WidgetFormProps } from "./shared";
 import { PositioningRectangle } from "./PositioningRectangle";
 import { VoicesPage } from "./Voices";
+import { CreatePage } from "../../wizards/Sheet";
 import type { Editor } from "../../store";
 import { asset } from "../../../../asset";
 import {
@@ -32,6 +33,7 @@ import {
   type SettingsAlert,
   type SettingsWidget,
 } from "../../../../data/moblinSettings";
+import { isValidNonEmpty } from "../../../../data/streamUrls";
 import { language, t } from "../../../../i18n";
 
 type AlertPath = (widget: SettingsWidget) => SettingsAlert | undefined;
@@ -706,6 +708,8 @@ function KickPage(props: WidgetFormProps) {
   );
 }
 
+const chatBotCommandName = (value: string) => value.toLowerCase().replace(/\s+/g, "");
+
 function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" }) {
   const commands = () => props.kind === "commands";
   const items = (): { id: string; label: string; alert: SettingsAlert }[] =>
@@ -727,7 +731,7 @@ function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" 
         if (commands()) {
           const target = draft.alerts.chatBot.commands.find((candidate) => candidate.id === id);
           if (target) {
-            target.name = value.toLowerCase().replace(/\s+/g, "");
+            target.name = chatBotCommandName(value);
           }
         } else {
           const target = draft.alerts.speechToText.strings.find((candidate) => candidate.id === id);
@@ -759,10 +763,60 @@ function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" 
                 stack={props.stack}
                 label={commands() ? t("Name") : t("String")}
                 value={label()}
+                validate={(value) =>
+                  isValidNonEmpty(commands() ? chatBotCommandName(value) : value)
+                }
                 onSubmit={setLabel}
               />
             </Section>
           }
+        />
+      ),
+    });
+  };
+  const create = () => {
+    const [text, setText] = createSignal("");
+    const label = () => (commands() ? chatBotCommandName(text()) : text().trim());
+    props.stack.push({
+      title: commands() ? t("Create command") : t("Create string"),
+      render: () => (
+        <CreatePage
+          fields={[
+            {
+              header: commands() ? t("Name") : t("String"),
+              placeholder: commands() ? "myname" : undefined,
+              value: text,
+              onInput: setText,
+              footer: () =>
+                commands()
+                  ? t("Trigger with chat message '!moblin alert {name}'", { name: label() })
+                  : label() === ""
+                    ? null
+                    : t("Trigger by saying '{text}'.", { text: label() }),
+            },
+          ]}
+          disabled={label() === ""}
+          onCreate={() => {
+            props.edit((draft) => {
+              const id = newUuid();
+              if (commands()) {
+                draft.alerts.chatBot.commands.push({
+                  id,
+                  name: label(),
+                  alert: defaultAlert(`${id}:alert`),
+                  imageType: "File",
+                });
+              } else {
+                draft.alerts.speechToText.strings.push({
+                  id,
+                  string: label(),
+                  alert: defaultAlert(`${id}:alert`),
+                });
+              }
+            });
+            fixAlertMedias(props.editor);
+            props.stack.pop();
+          }}
         />
       ),
     });
@@ -813,29 +867,7 @@ function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" 
           })
         }
       />
-      <ButtonRow
-        label={t("Create")}
-        onClick={() => {
-          props.edit((draft) => {
-            const id = newUuid();
-            if (commands()) {
-              draft.alerts.chatBot.commands.push({
-                id,
-                name: "myname",
-                alert: defaultAlert(`${id}:alert`),
-                imageType: "File",
-              });
-            } else {
-              draft.alerts.speechToText.strings.push({
-                id,
-                string: "",
-                alert: defaultAlert(`${id}:alert`),
-              });
-            }
-          });
-          fixAlertMedias(props.editor);
-        }}
-      />
+      <ButtonRow label={t("Create")} onClick={create} />
     </Section>
   );
 }

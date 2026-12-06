@@ -1,6 +1,7 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import {
   ButtonRow,
+  ErrorText,
   LinkRow,
   PickerRow,
   ReorderableList,
@@ -11,6 +12,7 @@ import {
 } from "../sceneEditor/Form";
 import { validUrl } from "../sceneEditor/settings/widgets/shared";
 import { TextFormatPage } from "../sceneEditor/settings/widgets/Text";
+import { CreatePage } from "../sceneEditor/wizards/Sheet";
 import { ChatToggle, moved, type ChatFormProps } from "./ChatSettings";
 import { sameId } from "../../data/moblinSettings";
 import { cleanUrl } from "../../data/streamUrls";
@@ -323,6 +325,81 @@ function CustomCommandPage(props: ChatFormProps & { id: string }) {
 }
 
 function CustomCommandsPage(props: ChatFormProps) {
+  const create = () => {
+    const [name, setName] = createSignal("");
+    const [text, setText] = createSignal("");
+    const [createAlias, setCreateAlias] = createSignal(false);
+    const alias = () => `!${name().trim().toLowerCase()}`;
+    const aliasError = () =>
+      createAlias() && name().trim() !== "" ? chatBotAliasError(alias()) : null;
+    props.stack.push({
+      title: t("Create command"),
+      render: () => (
+        <CreatePage
+          fields={[
+            {
+              header: t("Name"),
+              placeholder: "myCommand",
+              value: name,
+              onInput: setName,
+              footer: () => t("Send the text to chat when a user sends !moblin custom <name>."),
+            },
+          ]}
+          disabled={name().trim() === "" || aliasError() !== null}
+          onCreate={() => {
+            props.edit((draft) => {
+              draft.customCommands.push({
+                ...newChatBotCustomCommand(),
+                name: name().trim(),
+                formatString: text(),
+              });
+              if (createAlias()) {
+                draft.aliases.push({
+                  ...newChatBotAlias(),
+                  alias: alias(),
+                  replacement: `!moblin custom ${name().trim()}`,
+                });
+              }
+            });
+            props.stack.pop();
+          }}
+        >
+          <Section>
+            <LinkRow
+              label={t("Text")}
+              value={text()}
+              onClick={() =>
+                props.stack.push({
+                  title: t("Text"),
+                  render: () => (
+                    <TextFormatPage
+                      options={props.options}
+                      stack={props.stack}
+                      widget={false}
+                      value={text()}
+                      onCommit={setText}
+                    />
+                  ),
+                })
+              }
+            />
+          </Section>
+          <Section
+            footer={
+              <Show
+                when={aliasError()}
+                fallback={t("Users can send !<name> instead of !moblin custom <name>.")}
+              >
+                {(error) => <ErrorText text={error()} />}
+              </Show>
+            }
+          >
+            <ToggleRow label={t("Create alias")} on={createAlias()} onToggle={setCreateAlias} />
+          </Section>
+        </CreatePage>
+      ),
+    });
+  };
   return (
     <Section
       footer={
@@ -361,14 +438,7 @@ function CustomCommandsPage(props: ChatFormProps) {
           })
         }
       />
-      <ButtonRow
-        label={t("Create")}
-        onClick={() =>
-          props.edit((draft) => {
-            draft.customCommands.push(newChatBotCustomCommand());
-          })
-        }
-      />
+      <ButtonRow label={t("Create")} onClick={create} />
     </Section>
   );
 }
@@ -415,6 +485,48 @@ function AliasPage(props: ChatFormProps & { id: string }) {
 }
 
 function AliasesPage(props: ChatFormProps) {
+  const create = () => {
+    const [alias, setAlias] = createSignal("");
+    const [replacement, setReplacement] = createSignal("");
+    props.stack.push({
+      title: t("Create alias"),
+      render: () => (
+        <CreatePage
+          fields={[
+            {
+              header: t("Alias"),
+              placeholder: "!myalias",
+              value: alias,
+              onInput: setAlias,
+              error: () => (alias().trim() === "" ? null : chatBotAliasError(alias().trim())),
+            },
+            {
+              header: t("Replacement"),
+              placeholder: "!moblin",
+              value: replacement,
+              onInput: setReplacement,
+              error: () =>
+                replacement().trim() === "" ? null : chatBotReplacementError(replacement().trim()),
+            },
+          ]}
+          disabled={
+            chatBotAliasError(alias().trim()) !== null ||
+            chatBotReplacementError(replacement().trim()) !== null
+          }
+          onCreate={() => {
+            props.edit((draft) => {
+              draft.aliases.push({
+                ...newChatBotAlias(),
+                alias: alias().trim(),
+                replacement: replacement().trim(),
+              });
+            });
+            props.stack.pop();
+          }}
+        />
+      ),
+    });
+  };
   return (
     <Section>
       <ReorderableList
@@ -442,14 +554,7 @@ function AliasesPage(props: ChatFormProps) {
           })
         }
       />
-      <ButtonRow
-        label={t("Create")}
-        onClick={() =>
-          props.edit((draft) => {
-            draft.aliases.push(newChatBotAlias());
-          })
-        }
-      />
+      <ButtonRow label={t("Create")} onClick={create} />
     </Section>
   );
 }

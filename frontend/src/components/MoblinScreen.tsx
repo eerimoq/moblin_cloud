@@ -79,7 +79,8 @@ const quickButtons = (): QuickButton[] => [
   { type: "Mute", name: t("Mute"), page: 1 },
   { type: "Mic", name: t("Mic"), page: 1 },
   { type: "Record", name: t("Record"), page: 1 },
-  { type: "Widgets", name: t("Widget controls"), page: 1 },
+  { type: "Widgets", name: t("Scene widgets"), page: 1 },
+  { type: "Widget controls", name: t("Widget controls"), page: 1 },
   { type: "Scene editor", name: t("Scene editor"), page: 1 },
   { type: "Bitrate", name: t("Bitrate"), page: 1 },
   { type: "Connection priorities", name: t("Connection priorities"), page: 1 },
@@ -120,6 +121,7 @@ const buttonIcons: Record<string, IconName> = {
   "Reload browser widgets": "reload",
   "Scene editor": "rectangle-group",
   Widgets: "photo-on-rectangle",
+  "Widget controls": "sliders",
   "Instant replay": "memories",
   Movie: "film",
   "Gray scale": "moon",
@@ -170,6 +172,7 @@ const panels: Record<string, Panel> = {
   "Auto scene switcher": "autoSceneSwitcher",
   Macros: "macros",
   Widgets: "sceneWidgets",
+  "Widget controls": "widgetControls",
   Reactions: "reactions",
 };
 
@@ -406,7 +409,9 @@ export default function MoblinScreen(props: {
   const [sceneEditorOpen, setSceneEditorOpen] = createSignal(false);
   const [panel, setPanel] = createSignal<Panel | null>(null);
   const editorNeeded = createMemo(
-    () => (sceneEditorOpen() || panel() === "sceneWidgets") && props.onRequest !== undefined,
+    () =>
+      (sceneEditorOpen() || panel() === "sceneWidgets" || panel() === "widgetControls") &&
+      props.onRequest !== undefined,
   );
   const editor = createMemo(() =>
     editorNeeded()
@@ -638,7 +643,7 @@ export default function MoblinScreen(props: {
         disabled={
           !props.connected ||
           (action()?.key ? disabled(action()!.key) : false) ||
-          ((button.type === "Scene editor" || button.type === "Widgets") && !props.onRequest)
+          (["Scene editor", "Widgets", "Widget controls"].includes(button.type) && !props.onRequest)
         }
         nameWidth={nameWidth}
         onPress={() => {

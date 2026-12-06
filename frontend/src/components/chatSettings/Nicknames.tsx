@@ -1,8 +1,10 @@
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { ButtonRow, LinkRow, ReorderableList, Section, TextRow } from "../sceneEditor/Form";
+import { CreatePage } from "../sceneEditor/wizards/Sheet";
 import { moved, type ChatFormProps } from "./ChatSettings";
 import { sameId } from "../../data/moblinSettings";
 import { newChatNickname, type ChatNickname } from "../../data/moblinChatSettings";
+import { isValidNonEmpty } from "../../data/streamUrls";
 import { t } from "../../i18n";
 
 function NicknamePage(props: ChatFormProps & { id: string }) {
@@ -23,6 +25,7 @@ function NicknamePage(props: ChatFormProps & { id: string }) {
             stack={props.stack}
             label={t("User")}
             value={nickname().user}
+            validate={isValidNonEmpty}
             onSubmit={(value) =>
               edit((draft) => {
                 draft.user = value;
@@ -33,6 +36,7 @@ function NicknamePage(props: ChatFormProps & { id: string }) {
             stack={props.stack}
             label={t("Nickname")}
             value={nickname().nickname}
+            validate={isValidNonEmpty}
             onSubmit={(value) =>
               edit((draft) => {
                 draft.nickname = value;
@@ -46,6 +50,32 @@ function NicknamePage(props: ChatFormProps & { id: string }) {
 }
 
 export function NicknamesSettings(props: ChatFormProps) {
+  const create = () => {
+    const [user, setUser] = createSignal("");
+    const [nickname, setNickname] = createSignal("");
+    props.stack.push({
+      title: t("Create nickname"),
+      render: () => (
+        <CreatePage
+          fields={[
+            { header: t("User"), value: user, onInput: setUser },
+            { header: t("Nickname"), value: nickname, onInput: setNickname },
+          ]}
+          disabled={user().trim() === "" || nickname().trim() === ""}
+          onCreate={() => {
+            props.edit((draft) => {
+              draft.nicknames.nicknames.push({
+                ...newChatNickname(),
+                user: user().trim(),
+                nickname: nickname().trim(),
+              });
+            });
+            props.stack.pop();
+          }}
+        />
+      ),
+    });
+  };
   return (
     <Section>
       <ReorderableList
@@ -75,14 +105,7 @@ export function NicknamesSettings(props: ChatFormProps) {
           })
         }
       />
-      <ButtonRow
-        label={t("Create")}
-        onClick={() =>
-          props.edit((draft) => {
-            draft.nicknames.nicknames.push(newChatNickname());
-          })
-        }
-      />
+      <ButtonRow label={t("Create")} onClick={create} />
     </Section>
   );
 }

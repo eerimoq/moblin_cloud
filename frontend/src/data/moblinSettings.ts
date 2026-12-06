@@ -57,6 +57,7 @@ export type CameraPosition =
   | "RTSP"
   | "WHIP"
   | "WHEP"
+  | "Mobcam"
   | "Media player"
   | "Screen capture"
   | "Back triple"
@@ -78,7 +79,9 @@ export type VideoSourceFields = {
   rtspCameraId: string;
   whipCameraId: string;
   whepCameraId: string;
+  mobcamCameraId: string;
   mediaPlayerCameraId: string;
+  screenCaptureCameraId: string;
   externalCameraId: string;
   externalCameraName: string;
 };
@@ -550,6 +553,7 @@ export type SettingsWidgetChat = {
   badges: boolean;
   displayStyle: ChatDisplayStyle;
   sharedChatIcons: boolean;
+  animatedEmotes: boolean;
   height: number;
   maximumNumberOfMessages: number;
 };
@@ -782,7 +786,9 @@ const videoSourceFields = (seed: string, cameraPosition: CameraPosition): VideoS
   rtspCameraId: derivedId(`${seed}:rtsp`),
   whipCameraId: derivedId(`${seed}:whip`),
   whepCameraId: derivedId(`${seed}:whep`),
+  mobcamCameraId: derivedId(`${seed}:mobcam`),
   mediaPlayerCameraId: derivedId(`${seed}:mediaPlayer`),
+  screenCaptureCameraId: screenCaptureSourceId,
   externalCameraId: "",
   externalCameraName: "",
 });
@@ -1161,6 +1167,7 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     badges: true,
     displayStyle: "internationalName",
     sharedChatIcons: false,
+    animatedEmotes: false,
     height: 1,
     maximumNumberOfMessages: 5,
   },
@@ -1379,7 +1386,9 @@ const cameraIdKeys: Partial<Record<CameraPosition, (keyof VideoSourceFields)[]>>
   RTSP: ["rtspCameraId"],
   WHIP: ["whipCameraId"],
   WHEP: ["whepCameraId"],
+  Mobcam: ["mobcamCameraId"],
   "Media player": ["mediaPlayerCameraId"],
+  "Screen capture": ["screenCaptureCameraId"],
   External: ["externalCameraId", "externalCameraName"],
 };
 

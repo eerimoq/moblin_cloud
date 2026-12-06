@@ -40,6 +40,7 @@ export type Panel =
   | "autoSceneSwitcher"
   | "macros"
   | "sceneWidgets"
+  | "widgetControls"
   | "reactions"
   | "settings";
 
@@ -510,31 +511,43 @@ function Settings(props: { remote: Remote }) {
   );
 }
 
-export default function Panels(props: {
+type PanelsProps = {
   panel: Panel;
   remote: Remote;
   editor: Editor | null;
   onOpenSceneEditor: () => void;
-}) {
+};
+
+function WidgetsPanel(props: PanelsProps & { controlsOnly: boolean }) {
+  return (
+    <Show
+      when={props.editor}
+      fallback={
+        <PanelView title={props.controlsOnly ? t("Widget controls") : t("Scene widgets")}>
+          <Loading />
+        </PanelView>
+      }
+    >
+      {(editor) => (
+        <SceneWidgetsPanel
+          editor={editor()}
+          sceneId={props.remote.state.scene}
+          controlsOnly={props.controlsOnly}
+          onOpenSceneEditor={props.onOpenSceneEditor}
+        />
+      )}
+    </Show>
+  );
+}
+
+export default function Panels(props: PanelsProps) {
   return (
     <Switch>
       <Match when={props.panel === "sceneWidgets"}>
-        <Show
-          when={props.editor}
-          fallback={
-            <PanelView title={t("Widget controls")}>
-              <Loading />
-            </PanelView>
-          }
-        >
-          {(editor) => (
-            <SceneWidgetsPanel
-              editor={editor()}
-              sceneId={props.remote.state.scene}
-              onOpenSceneEditor={props.onOpenSceneEditor}
-            />
-          )}
-        </Show>
+        <WidgetsPanel {...props} controlsOnly={false} />
+      </Match>
+      <Match when={props.panel === "widgetControls"}>
+        <WidgetsPanel {...props} controlsOnly />
       </Match>
       <Match when={props.panel === "mic"}>
         <PanelView title={t("Mic")}>

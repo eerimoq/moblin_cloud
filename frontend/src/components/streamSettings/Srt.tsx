@@ -30,6 +30,7 @@ import {
   type SrtAdaptiveBitrateAlgorithm,
   type SrtConnectionPriority,
   type SrtImplementation,
+  type SrtlaImplementation,
 } from "../../data/moblinStreamSettings";
 import { t } from "../../i18n";
 
@@ -179,6 +180,28 @@ export function SrtSettings(props: StreamFormProps) {
           }
         />
       </Section>
+      <Show when={isSrtla(props.stream)}>
+        <Section
+          footer={t(
+            '"Experimental" drops duplicate SRT acknowledgements received on multiple connections.',
+          )}
+        >
+          <MenuRow
+            label={t("SRTLA implementation")}
+            items={[
+              { id: "Classic", name: t("Classic") },
+              { id: "Experimental", name: t("Experimental") },
+            ]}
+            selected={srt().srtlaImplementation}
+            disabled={liveDisabled(props)}
+            onPick={(id) =>
+              edit((draft) => {
+                draft.srtlaImplementation = id as SrtlaImplementation;
+              })
+            }
+          />
+        </Section>
+      </Show>
     </>
   );
 }

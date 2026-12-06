@@ -1,5 +1,7 @@
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon, { type IconName } from "../../Icon";
+import { ButtonRow, Section } from "../Form";
 import { createStack, NavigationView, type Page, type Stack } from "../Stack";
 import { t } from "../../../i18n";
 
@@ -76,9 +78,10 @@ export function CheckList<T extends { id: string }>(props: {
 
 export function InlineField(props: {
   value: string;
-  placeholder: string;
+  placeholder?: string;
   onInput: (value: string) => void;
   error?: string | null;
+  footer?: string | null;
   header?: string;
 }) {
   return (
@@ -99,7 +102,46 @@ export function InlineField(props: {
       </div>
       {props.error ? (
         <span class="px-4 pt-1.5 text-[13px] font-bold text-phone-live">{props.error}</span>
+      ) : props.footer ? (
+        <span class="px-4 pt-1.5 text-[13px] text-phone-border">{props.footer}</span>
       ) : null}
     </div>
+  );
+}
+
+export type CreateField = {
+  header: string;
+  placeholder?: string;
+  value: () => string;
+  onInput: (value: string) => void;
+  error?: () => string | null;
+  footer?: () => string | null;
+};
+
+export function CreatePage(props: {
+  fields: CreateField[];
+  disabled: boolean;
+  onCreate: () => void;
+  children?: JSX.Element;
+}) {
+  return (
+    <>
+      <For each={props.fields}>
+        {(field) => (
+          <InlineField
+            header={field.header}
+            value={field.value()}
+            placeholder={field.placeholder}
+            error={field.error?.()}
+            footer={field.footer?.()}
+            onInput={field.onInput}
+          />
+        )}
+      </For>
+      {props.children}
+      <Section>
+        <ButtonRow label={t("Create")} disabled={props.disabled} onClick={props.onCreate} />
+      </Section>
+    </>
   );
 }

@@ -64,7 +64,7 @@ export function ChatForm(props: WidgetFormProps) {
       <Section header={t("General")}>
         <MenuRow
           label={t("Messages")}
-          items={pickerItems([1, 2, 3, 4, 5])}
+          items={pickerItems([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])}
           selected={String(chat().maximumNumberOfMessages)}
           onPick={(id) =>
             props.edit((draft) => {
@@ -89,6 +89,15 @@ export function ChatForm(props: WidgetFormProps) {
             onToggle={(on) =>
               props.edit((draft) => {
                 draft.chat.badges = on;
+              })
+            }
+          />
+          <ToggleRow
+            label={t("Animated emotes")}
+            on={chat().animatedEmotes}
+            onToggle={(on) =>
+              props.edit((draft) => {
+                draft.chat.animatedEmotes = on;
               })
             }
           />

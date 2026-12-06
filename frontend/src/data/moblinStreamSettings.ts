@@ -47,6 +47,7 @@ export type StreamColorRange = "Full" | "Limited";
 export type StreamRateControl = "ABR" | "CBR" | "VBR";
 export type StreamAudioCodec = "AAC" | "OPUS";
 export type SrtImplementation = "Moblin" | "Official";
+export type SrtlaImplementation = "Classic" | "Experimental";
 export type DnsLookupStrategy = "System" | "IPv4" | "IPv6" | "IPv4 and IPv6";
 export type SrtAdaptiveBitrateAlgorithm =
   | { belabox: object }
@@ -89,6 +90,7 @@ export type SettingsStreamSrt = {
   mpegtsPacketsPerPacket: number;
   dnsLookupStrategy: DnsLookupStrategy;
   implementation: SrtImplementation;
+  srtlaImplementation: SrtlaImplementation;
   bigPackets: boolean;
   bigPacketsMigrated: boolean;
   implemenationMigrated: boolean;
@@ -352,6 +354,7 @@ export const defaultStream = (id: string, name = "My stream"): SettingsStream =>
     mpegtsPacketsPerPacket: 7,
     dnsLookupStrategy: "System",
     implementation: "Moblin",
+    srtlaImplementation: "Classic",
     bigPackets: true,
     bigPacketsMigrated: true,
     implemenationMigrated: true,

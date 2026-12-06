@@ -1,14 +1,16 @@
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { ButtonRow, LinkRow, ReorderableList, Secret, Section } from "../sceneEditor/Form";
 import { NameRow } from "../sceneEditor/settings/SceneSettings";
 import { liveOrRecordingDisabled, sensitive, TextBlock, ToggleLinkRow } from "./StreamSettings";
 import type { StreamFormProps } from "./StreamsSettings";
-import { MultiStreamingUrlSettings } from "./Url";
+import { Examples, MultiStreamingUrlSettings, rtmpExamples } from "./Url";
+import { CreatePage } from "../sceneEditor/wizards/Sheet";
 import { makeUniqueName, sameId } from "../../data/moblinSettings";
 import {
   defaultDestination,
   type MultiStreamingDestination,
 } from "../../data/moblinStreamSettings";
+import { cleanUrl, isValidUrl } from "../../data/streamUrls";
 import { t } from "../../i18n";
 
 type DestinationProps = StreamFormProps & { destinationId: string };
@@ -69,6 +71,69 @@ function DestinationSettings(props: DestinationProps) {
 
 function MultiStreamingSettings(props: StreamFormProps) {
   const destinations = () => props.stream.multiStreaming.destinations;
+  const create = () => {
+    const [name, setName] = createSignal("");
+    const [url, setUrl] = createSignal("");
+    const names = destinations().map((destination) => destination.name);
+    const nameError = () =>
+      names.includes(name().trim())
+        ? t("The name '{name}' is already in use.", { name: name().trim() })
+        : null;
+    const urlError = () =>
+      cleanUrl(url()) === "" ? null : isValidUrl(cleanUrl(url()), ["rtmp", "rtmps"]);
+    props.stack.push({
+      title: t("Create destination"),
+      render: () => (
+        <CreatePage
+          fields={[
+            {
+              header: t("Name"),
+              placeholder: t("My destination"),
+              value: name,
+              onInput: setName,
+              error: nameError,
+            },
+            {
+              header: t("URL"),
+              placeholder: "rtmp://foobar.org:3321/app/5678",
+              value: url,
+              onInput: setUrl,
+              error: urlError,
+            },
+          ]}
+          disabled={nameError() !== null || cleanUrl(url()) === "" || urlError() !== null}
+          onCreate={() => {
+            props.edit((draft) => {
+              draft.multiStreaming.destinations.push({
+                ...defaultDestination(
+                  name().trim() === ""
+                    ? makeUniqueName(
+                        t("My destination"),
+                        draft.multiStreaming.destinations.map((destination) => destination.name),
+                      )
+                    : name().trim(),
+                ),
+                url: cleanUrl(url()),
+              });
+            });
+            props.stack.pop();
+          }}
+        >
+          <Section>
+            <ButtonRow
+              label={t("Examples")}
+              onClick={() =>
+                props.stack.push({
+                  title: t("Examples"),
+                  render: () => <Examples examples={rtmpExamples()} />,
+                })
+              }
+            />
+          </Section>
+        </CreatePage>
+      ),
+    });
+  };
   return (
     <>
       <Section>
@@ -114,19 +179,8 @@ function MultiStreamingSettings(props: StreamFormProps) {
         />
         <ButtonRow
           label={t("Create")}
-          disabled={liveOrRecordingDisabled(props)}
-          onClick={() =>
-            props.edit((draft) => {
-              draft.multiStreaming.destinations.push(
-                defaultDestination(
-                  makeUniqueName(
-                    "My destination",
-                    draft.multiStreaming.destinations.map((destination) => destination.name),
-                  ),
-                ),
-              );
-            })
-          }
+          disabled={liveOrRecordingDisabled(props) || !props.remote.secrets}
+          onClick={create}
         />
       </Section>
     </>

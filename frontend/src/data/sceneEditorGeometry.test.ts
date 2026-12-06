@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { SettingsAlignment } from "./moblinSettings";
+import { defaultWidget, type SettingsAlignment } from "./moblinSettings";
 import {
   sceneEditorAlignedLayout,
   sceneEditorCropEdgeRange,
@@ -26,6 +26,7 @@ import {
   type Point,
   type Rect,
   type Size,
+  widgetOutlineSize,
 } from "./widgetOutlines";
 
 const canvasSize = { width: 1920, height: 1080 };
@@ -398,5 +399,15 @@ describe("SceneEditorGeometrySuite crop", () => {
     [{ x: 0.1, y: 0.1, width: 0.8, height: 0.8 }, ["left", "right", "top", "bottom"]],
   ])("croppedEdgesAreEdgesInsideContent %o", (crop, expected) => {
     expect(sceneEditorCroppedEdges(crop)).toEqual(expected);
+  });
+});
+
+describe("widgetOutlineSize", () => {
+  test("vrmVTuberIsSquareAndLive2DFillsLayoutBox", () => {
+    const widget = defaultWidget("6F1C3A2B-0D4E-4F5A-8B7C-9D0E1F2A3B4C", "VTuber");
+    const layout = { ...makeLayout("TopLeft"), size: 50 };
+    expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 540, height: 540 });
+    widget.vTuber.type = "Live2D";
+    expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 960, height: 540 });
   });
 });

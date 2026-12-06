@@ -172,10 +172,11 @@ const widgetContentOutlineSize = (
         width: toPixels(layout.width ?? 100, canvas.width),
         height: toPixels(layout.height ?? 100, canvas.height),
       };
+    case "VTuber":
+      return widget.vTuber.type === "VRM" ? { width: side, height: side } : box;
     case "Video source":
     case "Snapshot":
     case "Slideshow":
-    case "VTuber":
     case "PNGTuber":
       return box;
     default:
