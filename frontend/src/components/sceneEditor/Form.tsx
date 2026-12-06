@@ -366,7 +366,7 @@ export function MenuRow(props: {
     <label class={[rowClass, "justify-between"]}>
       <span class="min-w-0 flex-1 truncate">{props.label}</span>
       <select
-        class="max-w-[50%] truncate bg-transparent text-right text-phone-border outline-none disabled:opacity-50"
+        class="max-w-[50%] appearance-none truncate bg-transparent text-right text-phone-border outline-none [text-align-last:right] disabled:opacity-50"
         value={props.selected}
         disabled={props.disabled || readOnly()}
         onChange={(event) => props.onPick(event.currentTarget.value)}
