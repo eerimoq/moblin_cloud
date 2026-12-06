@@ -283,7 +283,8 @@ export type MoblinReaction =
   | "pope"
   | "pizzaChef"
   | "clown"
-  | "poop";
+  | "poop"
+  | "dragon";
 
 export type Recent = {
   id: string;

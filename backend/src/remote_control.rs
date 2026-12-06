@@ -448,6 +448,7 @@ pub enum Reaction {
     PizzaChef {},
     Clown {},
     Poop {},
+    Dragon {},
 }
 
 impl Control {

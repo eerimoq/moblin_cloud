@@ -175,7 +175,8 @@ export type MacroReaction =
   | "pope"
   | "pizzaChef"
   | "clown"
-  | "poop";
+  | "poop"
+  | "dragon";
 
 export const macroReactions = (): { id: MacroReaction; name: string }[] => [
   { id: "fireworks", name: t("Fireworks") },
@@ -190,6 +191,7 @@ export const macroReactions = (): { id: MacroReaction; name: string }[] => [
   { id: "pizzaChef", name: t("Pizza chef") },
   { id: "clown", name: t("Clown") },
   { id: "poop", name: t("Poop") },
+  { id: "dragon", name: t("Dragon") },
 ];
 
 export const appleReactions: MacroReaction[] = [

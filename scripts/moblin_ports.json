@@ -84,7 +84,7 @@
         "Moblin/Various/Model/ModelRemoteControlMacros.swift",
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "696fce63d"
     },
     {
       "files": [
@@ -719,7 +719,7 @@
         "Moblin/View/Settings/Chat/ChatBotSettingsView.swift",
         "Moblin/View/Utils/OpenAiSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "696fce63d"
     },
     {
       "files": [
@@ -740,7 +740,7 @@
         "Moblin/View/Settings/Macros/MacrosSettingsView.swift",
         "MoblinTests/Moblin/View/Settings/Macros/MacrosSettingsViewSuite.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "696fce63d"
     },
     {
       "files": [
