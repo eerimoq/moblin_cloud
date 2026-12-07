@@ -254,6 +254,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
         places={places() ?? []}
         selected={current()?.id ?? null}
         onSelect={select}
+        onPick={() => select(null)}
         label={t("Map")}
         class="h-[45dvh] shrink-0 lg:h-auto lg:flex-1"
       />
