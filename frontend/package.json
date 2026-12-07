@@ -19,6 +19,8 @@
     "@paypal/paypal-js": "^11.3.0",
     "@solidjs/web": "^2.0.4",
     "@stripe/stripe-js": "^10.4.0",
+    "@types/leaflet": "^1.9.23",
+    "leaflet": "^1.9.4",
     "solid-js": "^2.0.4",
     "uqr": "^0.1.3"
   },

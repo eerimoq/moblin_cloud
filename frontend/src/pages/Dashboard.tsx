@@ -144,6 +144,7 @@ const Monitor = lazy(() => import("./Monitor"));
 const AdminView = lazy(() => import("./Admin"));
 const AccountView = lazy(() => import("./Account"));
 const ConnectView = lazy(() => import("./Connect"));
+const MapSettings = lazy(() => import("../components/MapSettings"));
 
 export const [fullWindow, setFullWindow] = createSignal(false);
 
@@ -2156,6 +2157,13 @@ function Admin(props: {
       status: () => onOff(isOn(settings().media) || isOn(settings().subMedia)),
     },
     {
+      id: "map",
+      label: t("Map"),
+      icon: "map",
+      shown: () => true,
+      status: () => null,
+    },
+    {
       id: "assistants",
       label: t("Assistants"),
       icon: "users",
@@ -2197,7 +2205,8 @@ function Admin(props: {
       <div class="min-w-0">
         <Show
           when={
-            !account().editTips && ["page", "tips", "wheel", "effects", "media"].includes(active())
+            !account().editTips &&
+            ["page", "tips", "wheel", "effects", "media", "map"].includes(active())
           }
         >
           <div class="mb-6">
@@ -2402,6 +2411,17 @@ function Admin(props: {
             onResend={resend}
           />
         </div>
+        <Show when={active() === "map"}>
+          <Loading fallback={<Spinner />}>
+            <MapSettings
+              session={props.session}
+              page={page()}
+              readOnly={!account().editTips}
+              urls={pageUrls(account()).map(({ url }) => `${url}/map`)}
+              onSignOut={props.onSignOut}
+            />
+          </Loading>
+        </Show>
         <Show when={payments()}>
           <div hidden={active() !== "payments"} class="flex flex-col gap-6">
             <Show when={settings().paypal}>

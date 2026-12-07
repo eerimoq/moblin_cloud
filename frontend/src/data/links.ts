@@ -6,6 +6,8 @@ declare global {
       backendUrl: string;
       landingPage?: "default" | "compact";
       instanceName?: string;
+      mapTilesUrl?: string;
+      mapTilesAttribution?: string;
     };
   }
 }
@@ -13,6 +15,11 @@ declare global {
 export const isCompactLanding = () => window.config.landingPage === "compact";
 
 export const instanceName = () => window.config.instanceName?.trim();
+
+export const mapTiles = () => ({
+  url: window.config.mapTilesUrl?.trim() || "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  attribution: window.config.mapTilesAttribution?.trim() || null,
+});
 
 export const cloudName = () => {
   const name = instanceName();
@@ -28,6 +35,8 @@ export const links = {
   github: "https://github.com/eerimoq/moblin",
   cloudGithub: "https://github.com/eerimoq/moblin_cloud",
   privacyPolicy: "https://eerimoq.github.io/moblin/privacy-policy/en.html",
+  placeSearch: "https://nominatim.openstreetmap.org/search",
+  osmCopyright: "https://www.openstreetmap.org/copyright",
   rickRoll: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   rickRollEmbed: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1",
 } as const;
@@ -47,5 +56,8 @@ export const pages = {
 
 export const deviceUrl = (page: string, device: string) =>
   `${asset(pages.device)}${encodeURIComponent(page)}/${encodeURIComponent(device)}`;
+
+export const mapPath = (platform: string, login: string) =>
+  asset(`/${platform}/${encodeURIComponent(login)}/map`);
 
 export const monitorUrl = (page: string) => `${asset(pages.monitor)}${encodeURIComponent(page)}`;

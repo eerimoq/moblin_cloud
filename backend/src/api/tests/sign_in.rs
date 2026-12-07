@@ -244,6 +244,7 @@ async fn streamers_sign_in_and_manage_their_page() {
             "font": null,
             "image": null,
             "icon": null,
+            "map": false,
         })
     );
     let response = client
@@ -631,6 +632,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         require_attested_moblin: false,
         remote_control: Streamers::new(std::time::Duration::ZERO),
         pages: Pages::new(database.clone()),
+        places: crate::places::Places::new(database.clone()),
         paypal: None,
         stripe: None,
         youtube: crate::youtube::YouTube::new(

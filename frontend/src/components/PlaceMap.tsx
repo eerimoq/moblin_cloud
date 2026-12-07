@@ -1,0 +1,230 @@
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { createEffect, onSettled } from "solid-js";
+import { mapTiles } from "../data/links";
+
+export type Pin = { id: string; latitude: number; longitude: number; name: string };
+
+const pinIcon = (selected: boolean) => {
+  const width = selected ? 30 : 24;
+  const height = selected ? 40 : 32;
+  return L.divIcon({
+    className: selected ? "place-pin place-pin-selected" : "place-pin",
+    html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" stroke="white" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="white"/></svg>`,
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height],
+  });
+};
+
+export default function PlaceMap(props: {
+  places: Pin[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onPick?: (latitude: number, longitude: number) => void;
+  onMove?: (id: string, latitude: number, longitude: number) => void;
+  movable?: boolean;
+  label: string;
+  class?: string;
+}) {
+  let container!: HTMLDivElement;
+  let map: L.Map | undefined;
+  let pins: L.LayerGroup | undefined;
+  let placed = false;
+  let shown: string | null = null;
+  let latest: readonly [Pin[], string | null, boolean] = [[], null, false];
+
+  const at = (point: L.LatLng): [number, number] => [
+    Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
+    Math.round(Math.max(-180, Math.min(180, point.lng)) * 1e5) / 1e5,
+  ];
+
+  const draw = () => {
+    const [places, selected, movable] = latest;
+    if (!map || !pins) {
+      return;
+    }
+    pins.clearLayers();
+    for (const place of places) {
+      const picked = place.id === selected;
+      const marker = L.marker([place.latitude, place.longitude], {
+        icon: pinIcon(picked),
+        title: place.name,
+        alt: place.name,
+        draggable: picked && movable,
+        zIndexOffset: picked ? 1000 : 0,
+      });
+      marker.on("click", () => props.onSelect(place.id));
+      marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
+      pins.addLayer(marker);
+    }
+    const target = places.find((place) => place.id === selected);
+    const key = target ? `${target.id} ${target.latitude} ${target.longitude}` : null;
+    if (target && shown !== key) {
+      const point = L.latLng(target.latitude, target.longitude);
+      if (!placed) {
+        map.setView(point, 6);
+      } else if (map.getZoom() < 5) {
+        map.flyTo(point, 5);
+      } else if (!map.getBounds().pad(-0.2).contains(point)) {
+        map.panTo(point);
+      }
+      placed = true;
+    } else if (!placed && places.length > 0) {
+      map.fitBounds(
+        L.latLngBounds(places.map((place) => [place.latitude, place.longitude])).pad(0.3),
+        { maxZoom: 6 },
+      );
+      placed = true;
+    }
+    shown = key;
+  };
+
+  createEffect(
+    () => [props.places, props.selected, props.movable === true] as const,
+    (current) => {
+      latest = current;
+      draw();
+    },
+  );
+
+  onSettled(() => {
+    const tiles = mapTiles();
+    const created = L.map(container, {
+      center: [25, 10],
+      zoom: 2,
+      maxZoom: 19,
+      zoomSnap: 0,
+      scrollWheelZoom: false,
+      maxBounds: [
+        [-85, -180],
+        [85, 180],
+      ],
+      maxBoundsViscosity: 1,
+      zoomControl: false,
+    });
+    L.control.zoom({ position: "bottomright" }).addTo(created);
+    const credit = document.createElement("span");
+    credit.textContent = tiles.attribution;
+    created.attributionControl.setPrefix(false);
+    L.tileLayer(tiles.url, {
+      maxZoom: 19,
+      attribution: tiles.attribution
+        ? credit.innerHTML
+        : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+    }).addTo(created);
+    map = created;
+    pins = L.layerGroup().addTo(created);
+    created.on("click", (event) => props.onPick?.(...at(event.latlng)));
+
+    const internals = created as unknown as {
+      _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
+      _move: (center: L.LatLng, zoom: number, data: { pinch: boolean }) => void;
+      _moveEnd: (zoomChanged: boolean) => void;
+    };
+    let pinching = false;
+    let pinchEnd: ReturnType<typeof setTimeout> | undefined;
+    const endPinch = () => {
+      clearTimeout(pinchEnd);
+      if (pinching) {
+        pinching = false;
+        internals._moveEnd(true);
+      }
+    };
+    const zoomTo = (wanted: number, around?: L.Point) => {
+      const zoom = Math.max(created.getMinZoom(), Math.min(created.getMaxZoom(), wanted));
+      const middle = created.getSize().divideBy(2);
+      const center = around
+        ? created.containerPointToLatLng(
+            middle.add(around.subtract(middle).multiplyBy(1 - 1 / created.getZoomScale(zoom))),
+          )
+        : created.getCenter();
+      if (!pinching) {
+        pinching = true;
+        internals._moveStart(true, false);
+      }
+      internals._move(center, zoom, { pinch: true });
+      clearTimeout(pinchEnd);
+      pinchEnd = setTimeout(endPinch, 120);
+    };
+
+    let target = created.getZoom();
+    let glide: number | undefined;
+    const glideOn = () => {
+      const zoom = created.getZoom();
+      const near = Math.abs(target - zoom) < 0.02;
+      zoomTo(near ? target : zoom + (target - zoom) * 0.4);
+      glide = near ? undefined : requestAnimationFrame(glideOn);
+      if (near) {
+        endPinch();
+      }
+    };
+    const step = (delta: number) => {
+      const from = glide === undefined ? created.getZoom() : target;
+      target = Math.max(created.getMinZoom(), Math.min(created.getMaxZoom(), from + delta));
+      glide ??= requestAnimationFrame(glideOn);
+      return created;
+    };
+    created.zoomIn = (delta) => step(delta ?? 1);
+    created.zoomOut = (delta) => step(-(delta ?? 1));
+    const stopGlide = () => {
+      if (glide !== undefined) {
+        cancelAnimationFrame(glide);
+        glide = undefined;
+      }
+    };
+
+    let wheeled = 0;
+    let wheelAt: L.Point | undefined;
+    let frame: number | undefined;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      stopGlide();
+      const pixels = event.deltaMode === 0 ? event.deltaY : event.deltaY * 20;
+      wheeled += pixels * (event.ctrlKey ? 0.02 : 0.006);
+      wheelAt = created.mouseEventToContainerPoint(event);
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined;
+        if (wheelAt) {
+          zoomTo(created.getZoom() - wheeled, wheelAt);
+        }
+        wheeled = 0;
+      });
+    };
+    container.addEventListener("wheel", wheel, { passive: false });
+
+    const fit = () => {
+      created.invalidateSize();
+      const size = created.getSize();
+      if (size.x > 0 && size.y > 0) {
+        created.setMinZoom(Math.log2(Math.max(size.x, size.y) / 256));
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+
+    draw();
+
+    return () => {
+      container.removeEventListener("wheel", wheel);
+      stopGlide();
+      clearTimeout(pinchEnd);
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+      }
+      observer.disconnect();
+      created.remove();
+      map = undefined;
+      pins = undefined;
+    };
+  });
+
+  return (
+    <div
+      ref={(element) => (container = element)}
+      role="application"
+      aria-label={props.label}
+      class={["place-map isolate", props.class]}
+    />
+  );
+}

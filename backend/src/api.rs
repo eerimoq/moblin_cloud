@@ -25,6 +25,7 @@ use crate::deliveries::Deliveries;
 use crate::pages::Pages;
 use crate::payments::Orders;
 use crate::paypal::PayPal;
+use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
 use crate::stripe::Stripe;
@@ -42,6 +43,7 @@ mod media;
 mod moblin;
 mod monitor;
 mod orders;
+mod places;
 mod providers;
 mod public;
 mod recent;
@@ -67,6 +69,7 @@ use moblin::*;
 use monitor::*;
 pub use orders::settle_orders;
 use orders::*;
+use places::*;
 use providers::*;
 use public::*;
 use recent::*;
@@ -101,6 +104,7 @@ pub struct Api {
     pub require_attested_moblin: bool,
     pub remote_control: Streamers,
     pub pages: Pages,
+    pub places: Places,
     pub paypal: Option<PayPal>,
     pub stripe: Option<Stripe>,
     pub youtube: YouTube,
@@ -236,6 +240,18 @@ pub fn router(api: Arc<Api>) -> Router {
         )
         .route("/account/pages/{id}/settings", post(handle_settings))
         .route(
+            "/account/pages/{id}/places",
+            post(handle_place_add).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
+        .route(
+            "/account/pages/{id}/places/{place}",
+            post(handle_place_update).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
+        .route(
+            "/account/pages/{id}/places/{place}/remove",
+            post(handle_place_remove),
+        )
+        .route(
             "/account/pages/{id}/image",
             post(handle_image).layer(DefaultBodyLimit::max(2 * 1024 * 1024)),
         )
@@ -280,6 +296,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/pages/{id}", get(handle_page))
         .route("/pages/{id}/image", get(handle_page_image))
         .route("/pages/{id}/events", get(handle_public_page_events))
+        .route("/pages/{id}/places", get(handle_places))
         .route(
             "/pages/{id}/spin/subscriber",
             get(handle_subscriber_spin_allowance).post(handle_subscriber_spin),

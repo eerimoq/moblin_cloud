@@ -25,10 +25,12 @@ jobs:
       - run: npm run build
         working-directory: frontend
       - run: |
-          echo "window.config = { backendUrl: \"$BACKEND_URL\" };" > dist/config.js
+          echo "window.config = { backendUrl: \"$BACKEND_URL\", mapTilesUrl: \"$MAP_TILES_URL\", mapTilesAttribution: \"$MAP_TILES_ATTRIBUTION\" };" > dist/config.js
         working-directory: frontend
         env:
           BACKEND_URL: ${{ vars.BACKEND_URL }}
+          MAP_TILES_URL: ${{ vars.MAP_TILES_URL }}
+          MAP_TILES_ATTRIBUTION: ${{ vars.MAP_TILES_ATTRIBUTION }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist

@@ -116,3 +116,5 @@ Stripe:
 - Each `Feature` has `enabled` next to its values, so turning one off keeps them. It defaults to true, so settings saved before the flag are on.
 - Only premium accounts upload a banner and pick a font or custom color. Premium is a flag on the account set on the admin page, and admins only have it when made premium there too. Taking it away keeps what they have and only stops new choices.
 - `banner` re-encodes every upload, so nothing but pixels is kept.
+- A map place's links are stored as the streamer typed them and only checked for https, unlike a viewer's video link: they are the streamer's own, shown on their own map, and never go to Moblin. The backend looks none of them up.
+- The map has no on and off: it is public once it has a place, which is what the profile's `map` says.

@@ -233,6 +233,17 @@ class Dashboard(Client):
         if not response.ok:
             raise BackendError(response.status_code, response.text)
 
+    def add_place(self, page_id: str, place: dict) -> dict:
+        return self.post(f"/account/pages/{quote(page_id, safe='')}/places", place)
+
+    def update_place(self, page_id: str, place_id: str, place: dict) -> dict:
+        return self.post(f"/account/pages/{quote(page_id, safe='')}/places/{place_id}", place)
+
+    def remove_place(self, page_id: str, place_id: str):
+        response = self.request("POST", f"/account/pages/{quote(page_id, safe='')}/places/{place_id}/remove")
+        if not response.ok:
+            raise BackendError(response.status_code, response.text)
+
     def rename_device(self, device: str, name: str) -> dict:
         return self.post(f"/account/devices/{device}/name", {"name": name})
 

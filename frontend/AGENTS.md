@@ -11,7 +11,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 
 - Multi-page, no router. Adding a page takes three things: the HTML file, its `src/*.tsx` entry and the `rollupOptions.input` line in `vite.config.ts`. The HTML also needs `<script src="/config.js"></script>` before its module.
 - Sub pages live in a directory so GitHub Pages serves clean URLs like `/account/`.
-- `404.html` is what GitHub Pages serves for unknown paths, so it renders the addresses with a variable part: `/twitch/<login>`, `/kick/<login>`, `/dashboard/<platform>/<login>`, `/device/<page id>/<device id>` and `/monitor/<page id>`. The dev server has the same rewrite in `vite.config.ts`.
+- `404.html` is what GitHub Pages serves for unknown paths, so it renders the addresses with a variable part: `/twitch/<login>`, `/kick/<login>`, their `/map`, `/dashboard/<platform>/<login>`, `/device/<page id>/<device id>` and `/monitor/<page id>`. The dev server has the same rewrite in `vite.config.ts`.
 - The dashboard is at `/`. `dashboard/index.html` stays for the backend's sign in, PayPal and Stripe redirects and old links. An assisted streamer's dashboard stays under `/dashboard/<platform>/<login>`, since `/<platform>/<login>` is their tip page.
 - Dashboard, Monitor, Admin, Account, Connect and the devices are one page (`SignedIn` in `pages/Dashboard.tsx`) switched in place with `history.pushState`. Sentinels like `monitorPage` and `adminPage` are values no `streamerId` can be.
 - A link token is only posted with the session stored on that browser, so a link always lands on the account signed in there.
@@ -19,7 +19,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 
 ## Rules
 
-- Keep the options in `config.js` aligned across the config type, `runtime-config.sh`, `vite.config.ts`, Compose, `.env.example` and the deployment docs. `public/config.js` and the Deploy frontend workflow only set `backendUrl`, so every other option has to be optional. `runtime-config.sh` does not escape them. Everything in it is public, so never put credentials there.
+- Keep the options in `config.js` aligned across the config type, `runtime-config.sh`, `vite.config.ts`, Compose, `.env.example` and the deployment docs. `public/config.js` only sets `backendUrl`, and the Deploy frontend workflow only that and the map tiles from the repository's variables, so every other option has to be optional and an empty one has to mean unset. `runtime-config.sh` does not escape them. Everything in it is public, so never put credentials there.
 - Landing-page selection and instance naming are presentation only. Do not let them change provider availability, authorization or device protocols. Keep the original page as the default.
 
 - The base path is dynamic: `/` when `public/CNAME` exists and `/moblin_cloud/` otherwise. Anything referencing a file under `public/` must go through `asset()` in `src/asset.ts`; never hardcode a leading slash in a src attribute.
@@ -45,6 +45,15 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - The quick buttons are the replica's own fixed list (`quickButtons`), since the protocol does not say which buttons the phone shows.
 - The preview stream is only opened while it is shown, to save the device's traffic.
 - The YouTube shorts in `data/featureVideos.ts` are Moblin's `FeatureVideos.swift`, shown where Moblin's views show them, and their thumbnails are Moblin's bundled ones, copied into `public/feature-videos/`, so a new short needs both. A short on a Moblin settings page the replica does not have is only in Help and support.
+
+## Map
+
+- The map is OpenStreetMap's: its tiles from its own servers unless `mapTilesUrl` names other tiles, drawn by Leaflet. Nothing of the map is bundled, so without those servers there is no map.
+- The dashboard's place search asks OpenStreetMap's Nominatim from the streamer's browser, never a viewer's. Its usage policy forbids searching while typing and more than a request a second, so it only searches when the form is sent and never while a search is running, and the results credit OpenStreetMap.
+- Besides the tiles, a viewer's browser only reaches the hosts the streamer linked: YouTube's thumbnail and the hosts of linked images when a place is opened, and the YouTube or Twitch player once clicked.
+- With tiles a zoom scales the loaded tiles through Leaflet's own `_moveStart`, `_move` and `_moveEnd`, like its touch pinch does, and only loads tiles once it rests. Telling Leaflet the zoom changed on every frame instead drops the tiles and flashes the background. The zoom is left where the streamer or viewer put it, between whole levels too, since snapping back felt wrong.
+- Leaflet is only loaded by the map page and the dashboard's Map section, which is why both are lazy.
+- `PlaceMap` creates the map in `onSettled`, where Solid forbids creating memos, and the compiler makes one for a ternary in a JSX prop. So it only reads its props in its effect's compute, never in `onSettled`.
 
 ## Monitor
 

@@ -17,6 +17,7 @@ from .suites import pages
 from .suites import payments
 from .suites import paypal
 from .suites import persistence
+from .suites import places
 from .suites import received
 from .suites import remote_control
 from .suites import robustness
@@ -59,6 +60,7 @@ def create_suites(context):
         kick.tests(context),
         sign_in.tests(context),
         monitor.tests(context),
+        places.tests(context),
         options.tests(context),
     ]
 

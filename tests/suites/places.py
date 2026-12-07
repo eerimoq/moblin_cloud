@@ -1,0 +1,118 @@
+import requests
+
+from ..utils.context import Context
+from ..utils.fake_twitch import user_id_of
+from ..utils.test_case import TestCase
+
+STOCKHOLM = {
+    "latitude": 59.33,
+    "longitude": 18.07,
+    "name": "Stockholm",
+    "date": "2025-06-21",
+    "text": "Midsummer",
+    "links": ["https://youtu.be/dQw4w9WgXcQ", "https://example.com/harbour.jpg"],
+}
+INVALID = "A place needs a name of at most 100 characters, and its links must start with https://."
+
+
+class PlacesTestCase(TestCase):
+    def places(self, page_id: str) -> list:
+        response = requests.get(f"{self.backend.url}/pages/{page_id}/places", timeout=10)
+        response.raise_for_status()
+        places: list = response.json()["places"]
+        return places
+
+    def has_map(self, page_id: str) -> bool:
+        response = requests.get(f"{self.backend.url}/pages/{page_id}", timeout=10)
+        response.raise_for_status()
+        has_map: bool = response.json()["map"]
+        return has_map
+
+
+class PlacesMap(PlacesTestCase):
+    """Keep the places a streamer has been, with their dates, texts and links, show them to anyone newest first, and remove them with the account."""
+
+    def run(self):
+        streamer = self.sign_in("mapstreamer")
+        page_id = streamer.page_id()
+        self.assert_equal([self.places(page_id), self.has_map(page_id)], [[], False])
+        stockholm = streamer.add_place(page_id, STOCKHOLM)
+        self.assert_equal(stockholm, {**STOCKHOLM, "id": stockholm["id"]})
+        undated = streamer.add_place(page_id, {"latitude": -33.87, "longitude": 151.21, "name": " Sydney "})
+        self.assert_equal(undated["name"], "Sydney")
+        older = streamer.add_place(
+            page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
+        )
+        self.assert_equal([place["name"] for place in self.places(page_id)], ["Stockholm", "Tokyo", "Sydney"])
+        self.assert_true(self.has_map(page_id))
+        moved = streamer.update_place(page_id, older["id"], {**older, "date": "2026-01-01", "text": "Again"})
+        self.assert_equal([moved["id"], moved["text"]], [older["id"], "Again"])
+        self.backend.restart()
+        self.assert_equal([place["name"] for place in self.places(page_id)], ["Tokyo", "Stockholm", "Sydney"])
+        streamer.remove_place(page_id, undated["id"])
+        self.assert_backend_error(
+            404, lambda: streamer.remove_place(page_id, undated["id"]), "This place is no longer on the map."
+        )
+        self.assert_equal(len(self.places(page_id)), 2)
+        streamer.delete_account()
+        response = requests.get(f"{self.backend.url}/pages/{page_id}/places", timeout=10)
+        self.assert_equal(response.status_code, 404)
+        again = self.sign_in("mapstreamer")
+        self.assert_equal(self.places(again.page_id()), [])
+
+
+class PlacesInvalid(PlacesTestCase):
+    """Refuse places without a name, off the map, with dates that do not exist or links that are not https."""
+
+    def run(self):
+        streamer = self.sign_in("mapinvalid")
+        page_id = streamer.page_id()
+        for changes in [
+            {"name": " "},
+            {"name": "x" * 101},
+            {"latitude": 90.5},
+            {"longitude": 181},
+            {"date": "2025-02-30"},
+            {"date": "last summer"},
+            {"text": "x" * 1001},
+            {"links": ["http://example.com/a.jpg"]},
+            {"links": ["javascript:alert(1)"]},
+            {"links": ["https://example.com"] * 11},
+        ]:
+            self.assert_backend_error(
+                422, lambda changes=changes: streamer.add_place(page_id, {**STOCKHOLM, **changes}), INVALID
+            )
+        self.assert_refused(lambda: streamer.add_place(page_id, {**STOCKHOLM, "text": "x" * 20_000}))
+        self.assert_equal(self.places(page_id), [])
+
+
+class PlacesAssistants(PlacesTestCase):
+    """Let only the streamer and the assistants who may edit tips change the places."""
+
+    def run(self):
+        streamer = self.sign_in("mapowner")
+        assistant = self.sign_in("mapmod")
+        page_id = streamer.page_id()
+        place = streamer.add_place(page_id, STOCKHOLM)
+        self.assert_backend_error(403, lambda: assistant.add_place(page_id, STOCKHOLM))
+        streamer.add_assistant("twitch", "mapmod")
+        refused = "The streamer has not let you edit tips."
+        self.assert_backend_error(403, lambda: assistant.add_place(page_id, STOCKHOLM), refused)
+        self.assert_backend_error(
+            403, lambda: assistant.update_place(page_id, place["id"], STOCKHOLM), refused
+        )
+        self.assert_backend_error(403, lambda: assistant.remove_place(page_id, place["id"]), refused)
+        streamer.set_assistant_edit_tips("twitch", user_id_of("mapmod"), True)
+        renamed = assistant.update_place(page_id, place["id"], {**STOCKHOLM, "name": "Gamla stan"})
+        self.assert_equal(self.places(page_id), [renamed])
+        assistant.remove_place(page_id, place["id"])
+        self.assert_equal(self.places(page_id), [])
+        self.assert_backend_error(
+            404,
+            lambda: assistant.update_place(assistant.page_id(), place["id"], STOCKHOLM),
+            "This place is no longer on the map.",
+        )
+
+
+def tests(context: Context):
+    return [PlacesMap(context), PlacesInvalid(context), PlacesAssistants(context)]

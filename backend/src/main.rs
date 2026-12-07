@@ -14,6 +14,7 @@ mod images;
 mod pages;
 mod payments;
 mod paypal;
+mod places;
 mod remote_control;
 mod requests;
 mod stripe;
@@ -45,6 +46,7 @@ use crate::deliveries::Deliveries;
 use crate::pages::Pages;
 use crate::payments::Orders;
 use crate::paypal::PayPal;
+use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
 use crate::stripe::Stripe;
@@ -294,6 +296,7 @@ async fn main() -> Result<()> {
         Some(AppAttest::new(&cli.app_id, cli.app_attest_environment))
     };
     let pages = Pages::new(database.clone());
+    let places = Places::new(database.clone());
     let counters = Counters::new(database.clone());
     let deliveries = Deliveries::new(database.clone());
     if cli.admins.is_empty() {
@@ -373,6 +376,7 @@ async fn main() -> Result<()> {
         require_attested_moblin: cli.require_attested_moblin,
         remote_control,
         pages,
+        places,
         paypal,
         stripe,
         youtube: YouTube::new(

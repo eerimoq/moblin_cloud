@@ -332,3 +332,37 @@
     background-color: transparent;
   }
 }
+
+.place-map.leaflet-container {
+  background: #e9e7df;
+  font: inherit;
+}
+.place-map .leaflet-bar {
+  border: 1.5px solid var(--color-line);
+}
+.place-map .leaflet-bar a,
+.place-map .leaflet-bar a.leaflet-disabled {
+  background: var(--color-card);
+  color: var(--color-ink);
+  border-bottom-color: var(--color-line);
+}
+.place-map .leaflet-bar a:hover,
+.place-map .leaflet-bar a:focus {
+  background: var(--color-ghost-hover);
+  color: var(--color-ink);
+}
+.place-map .leaflet-bar a.leaflet-disabled,
+.place-map .leaflet-bar a.leaflet-disabled:hover {
+  background: var(--color-card);
+  color: var(--color-muted);
+}
+.place-map .leaflet-control-attribution {
+  font-size: 11px;
+}
+.place-pin {
+  color: var(--color-moss);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+.place-pin-selected {
+  color: var(--color-leaf-bright);
+}

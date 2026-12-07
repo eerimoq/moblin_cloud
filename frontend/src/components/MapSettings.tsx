@@ -1,0 +1,466 @@
+import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { BackendError, isSignedOut } from "../data/backend";
+import {
+  addPlace,
+  dateText,
+  removePlace,
+  searchPlaces,
+  streamerPlaces,
+  updatePlace,
+  type Found,
+  type Place,
+  type PlaceDetails,
+} from "../data/places";
+import { pageEventsUrl } from "../data/remoteControl";
+import { links } from "../data/links";
+import { language, t, tRich } from "../i18n";
+import { sameData } from "../same";
+import { subscribeChanges } from "../sse";
+import CopyButton from "./CopyButton";
+import Icon from "./Icon";
+import { ask } from "./Modal";
+import { buttonClass, cardClass, ghostButtonClass, inputClass, Notice, Spinner } from "./PageParts";
+import PlaceMap from "./PlaceMap";
+
+const newPlace = "new";
+
+type Editing = { id: string | null; form: PlaceDetails };
+
+const labelClass = "text-[15px] font-semibold text-ink-2";
+
+export default function MapSettings(props: {
+  session: string;
+  page: string;
+  readOnly: boolean;
+  urls: string[];
+  onSignOut: () => void;
+}) {
+  const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
+  const [editing, setEditing] = createSignal<Editing | null>(null);
+  const [working, setWorking] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const searchId = createUniqueId();
+  const [query, setQuery] = createSignal("");
+  const [found, setFound] = createSignal<Found[] | "failed" | null>(null);
+  const [searching, setSearching] = createSignal(false);
+
+  const refresh = () =>
+    streamerPlaces(props.page)
+      .then(setPlaces)
+      .catch(() => {});
+
+  onSettled(() => {
+    void refresh();
+    return subscribeChanges(pageEventsUrl(props.page), null, { page: () => void refresh() });
+  });
+
+  const change = (changes: Partial<PlaceDetails>) =>
+    setEditing((current) => current && { ...current, form: { ...current.form, ...changes } });
+
+  const start = (latitude: number, longitude: number, name = "") => {
+    setError(null);
+    setEditing({ id: null, form: { latitude, longitude, name, links: [] } });
+  };
+
+  const open = (id: string) => {
+    const place = places()?.find((place) => place.id === id);
+    if (place && editing()?.id !== id) {
+      const { id: _, ...form } = place;
+      setError(null);
+      setEditing({ id, form });
+    }
+  };
+
+  const pick = (latitude: number, longitude: number) => {
+    const current = editing();
+    if (props.readOnly || working()) {
+      return;
+    }
+    if (!current) {
+      start(latitude, longitude);
+    } else if (current.id === null) {
+      change({ latitude, longitude });
+    }
+  };
+
+  const search = async () => {
+    const text = query().trim();
+    if (text === "" || searching()) {
+      return;
+    }
+    setSearching(true);
+    setFound(null);
+    try {
+      setFound(await searchPlaces(text, language));
+    } catch {
+      setFound("failed");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const pickFound = ({ name, latitude, longitude }: Found) => {
+    setQuery("");
+    setFound(null);
+    const current = editing();
+    if (current && current.id === null) {
+      change({ latitude, longitude, name: current.form.name.trim() || name });
+    } else {
+      start(latitude, longitude, name);
+    }
+  };
+
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null);
+    setWorking(true);
+    try {
+      await action();
+      setEditing(null);
+      await refresh();
+    } catch (error) {
+      if (isSignedOut(error)) {
+        props.onSignOut();
+      }
+      setError(
+        error instanceof BackendError && [403, 404, 409, 422, 503].includes(error.status)
+          ? error.message
+          : t("Something went wrong. Try again."),
+      );
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const save = (current: Editing) => {
+    const form = {
+      ...current.form,
+      date: current.form.date || undefined,
+      text: current.form.text?.trim() || undefined,
+      links: current.form.links.map((link) => link.trim()).filter((link) => link !== ""),
+    };
+    return run(() =>
+      current.id === null
+        ? addPlace(props.session, props.page, form)
+        : updatePlace(props.session, props.page, current.id, form),
+    );
+  };
+
+  const remove = async (id: string, name: string) => {
+    if (await ask(t("Remove {name} from the map?", { name }), t("Remove"))) {
+      await run(() => removePlace(props.session, props.page, id));
+    }
+  };
+
+  const selected = () => {
+    const current = editing();
+    return current && (current.id ?? newPlace);
+  };
+
+  const pins = () => {
+    const current = editing();
+    const saved = (places() ?? []).map((place) =>
+      current?.id === place.id ? { ...place, ...current.form } : place,
+    );
+    return current && current.id === null
+      ? [...saved, { id: newPlace, ...current.form, name: current.form.name || t("New place") }]
+      : saved;
+  };
+
+  return (
+    <div class={cardClass}>
+      <div class="flex flex-col gap-2">
+        <h2 class="text-[23px] font-semibold">{t("Map")}</h2>
+        <p class="text-ink-2">
+          {t(
+            "Show your viewers where you have been. Add a place by clicking the map or searching for it, then give it a date, a text and links to videos and images.",
+          )}
+        </p>
+        <For each={props.urls}>
+          {(url) => (
+            <span class="flex min-w-0 items-center gap-1 text-[15px]">
+              <a href={url} class="truncate font-semibold text-leaf hover:underline">
+                {url.replace(/^https?:\/\//, "")}
+              </a>
+              <CopyButton text={url} />
+            </span>
+          )}
+        </For>
+      </div>
+      <fieldset disabled={props.readOnly} class="contents">
+        <form
+          class="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void search();
+          }}
+        >
+          <label for={searchId} class={labelClass}>
+            {t("Search for a place")}
+          </label>
+          <div class="flex gap-3">
+            <input
+              id={searchId}
+              type="search"
+              value={query()}
+              onInput={(event) => setQuery(event.currentTarget.value)}
+              placeholder={t("A city, an address or a landmark")}
+              autocomplete="off"
+              maxlength={200}
+              class={inputClass}
+            />
+            <button type="submit" class={ghostButtonClass} disabled={searching()}>
+              <Icon name="search" class="size-5" />
+              <span aria-live="polite">{searching() ? t("Searching…") : t("Search")}</span>
+            </button>
+          </div>
+          <Show when={found()}>
+            {(answer) => (
+              <Show
+                when={answer() !== "failed" && (answer() as Found[])}
+                fallback={
+                  <p class="text-[15px] text-muted">
+                    {t("The search is unavailable right now. Click the map instead.")}
+                  </p>
+                }
+              >
+                {(list) => (
+                  <Show
+                    when={list().length > 0}
+                    fallback={<p class="text-[15px] text-muted">{t("No places found.")}</p>}
+                  >
+                    <ul class="flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-line bg-well">
+                      <For each={list()}>
+                        {(place) => (
+                          <li>
+                            <button
+                              type="button"
+                              class="flex w-full flex-col px-4 py-2.5 text-left hover:bg-ghost"
+                              onClick={() => pickFound(place)}
+                            >
+                              <span class="font-semibold">{place.name}</span>
+                              <span class="truncate text-[15px] text-muted">{place.detail}</span>
+                            </button>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                    <p class="text-sm text-muted">
+                      {tRich("Search results from {link}.", {
+                        link: (
+                          <a
+                            href={links.osmCopyright}
+                            target="_blank"
+                            rel="noopener"
+                            class="underline hover:text-ink"
+                          >
+                            © OpenStreetMap
+                          </a>
+                        ),
+                      })}
+                    </p>
+                  </Show>
+                )}
+              </Show>
+            )}
+          </Show>
+        </form>
+        <PlaceMap
+          places={pins()}
+          selected={selected()}
+          onSelect={(id) => {
+            if (id !== newPlace && !working()) {
+              open(id);
+            }
+          }}
+          onPick={pick}
+          onMove={(_, latitude, longitude) => change({ latitude, longitude })}
+          movable={!props.readOnly}
+          label={t("Map")}
+          class="h-[420px] overflow-hidden rounded-2xl border-[1.5px] border-line"
+        />
+        <Show when={error()}>
+          {(text) => (
+            <Notice status onClose={() => setError(null)}>
+              {text()}
+            </Notice>
+          )}
+        </Show>
+        <Show
+          when={editing()}
+          fallback={
+            <Show when={places()} fallback={<Spinner />}>
+              {(list) => (
+                <Show
+                  when={list().length > 0}
+                  fallback={<p class="text-muted">{t("No places yet.")}</p>}
+                >
+                  <ul class="flex flex-col divide-y-[1.5px] divide-line">
+                    <For each={list()}>
+                      {(place) => (
+                        <li class="flex items-center gap-2 py-2">
+                          <button
+                            type="button"
+                            class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
+                            onClick={() => open(place.id)}
+                          >
+                            <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
+                            <span class="flex min-w-0 flex-col">
+                              <span class="truncate font-semibold">{place.name}</span>
+                              <Show when={place.date}>
+                                {(date) => (
+                                  <span class="text-[15px] text-muted">
+                                    {dateText(date(), language)}
+                                  </span>
+                                )}
+                              </Show>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
+                            aria-label={t("Remove {name}", { name: place.name })}
+                            disabled={working()}
+                            onClick={() => void remove(place.id, place.name)}
+                          >
+                            <Icon name="trash" class="size-5" />
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              )}
+            </Show>
+          }
+        >
+          {(current) => (
+            <form
+              class="flex flex-col gap-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save(current());
+              }}
+            >
+              <p class="text-[15px] text-muted">
+                {current().id === null
+                  ? t("Click the map or drag the pin to move the place.")
+                  : t("Drag the pin to move the place.")}
+              </p>
+              <label class="flex flex-col gap-2">
+                <span class={labelClass}>{t("Name")}</span>
+                <input
+                  type="text"
+                  required
+                  maxlength={100}
+                  value={current().form.name}
+                  onInput={(event) => change({ name: event.currentTarget.value })}
+                  class={inputClass}
+                />
+              </label>
+              <label class="flex flex-col gap-2">
+                <span class={labelClass}>{t("Date (optional)")}</span>
+                <input
+                  type="date"
+                  min="1900-01-01"
+                  max="9999-12-31"
+                  value={current().form.date ?? ""}
+                  onInput={(event) => change({ date: event.currentTarget.value })}
+                  class={[inputClass, "sm:w-60"]}
+                />
+              </label>
+              <label class="flex flex-col gap-2">
+                <span class={labelClass}>{t("Text (optional)")}</span>
+                <textarea
+                  maxlength={1000}
+                  rows={4}
+                  value={current().form.text ?? ""}
+                  onInput={(event) => change({ text: event.currentTarget.value })}
+                  class={[inputClass, "h-auto resize-y py-3"]}
+                />
+              </label>
+              <fieldset class="flex flex-col gap-3">
+                <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
+                <span class="text-sm text-muted">
+                  {t(
+                    "YouTube videos and Twitch clips are played on the map, links to images show the image, and anything else is shown as a link.",
+                  )}
+                </span>
+                <For keyed={false} each={current().form.links}>
+                  {(link, index) => (
+                    <div class="flex items-center gap-3">
+                      <input
+                        type="url"
+                        required
+                        pattern="https://.+"
+                        maxlength={500}
+                        value={link()}
+                        onInput={(event) =>
+                          change({
+                            links: current().form.links.map((old, at) =>
+                              at === index ? event.currentTarget.value : old,
+                            ),
+                          })
+                        }
+                        placeholder="https://"
+                        aria-label={t("Link {number}", { number: index + 1 })}
+                        class={inputClass}
+                      />
+                      <button
+                        type="button"
+                        class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
+                        aria-label={t("Remove link {number}", { number: index + 1 })}
+                        onClick={() =>
+                          change({ links: current().form.links.filter((_, at) => at !== index) })
+                        }
+                      >
+                        <Icon name="close" class="size-5" />
+                      </button>
+                    </div>
+                  )}
+                </For>
+                <div>
+                  <button
+                    type="button"
+                    class={ghostButtonClass}
+                    disabled={current().form.links.length >= 10}
+                    onClick={() => change({ links: [...current().form.links, ""] })}
+                  >
+                    {t("Add link")}
+                  </button>
+                </div>
+              </fieldset>
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class={buttonClass} disabled={working()}>
+                  <span aria-live="polite">{working() ? t("Saving…") : t("Save")}</span>
+                </button>
+                <button
+                  type="button"
+                  class={ghostButtonClass}
+                  disabled={working()}
+                  onClick={() => {
+                    setError(null);
+                    setEditing(null);
+                  }}
+                >
+                  {t("Cancel")}
+                </button>
+                <Show when={current().id}>
+                  {(id) => (
+                    <button
+                      type="button"
+                      class={ghostButtonClass}
+                      disabled={working()}
+                      onClick={() => void remove(id(), current().form.name)}
+                    >
+                      {t("Remove")}
+                    </button>
+                  )}
+                </Show>
+              </div>
+            </form>
+          )}
+        </Show>
+      </fieldset>
+    </div>
+  );
+}

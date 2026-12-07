@@ -67,6 +67,27 @@ it. The name is not escaped, so a `"` or `\` in it blanks every page. Put a name
 with `#` or `$` in single quotes. A copy set up before these options existed has
 to fetch `docker-compose.yml` again with the command above.
 
+## Map
+
+Each streamer's map shows OpenStreetMap's streets, fetched as map tiles from
+https://tile.openstreetmap.org. Every viewer's browser fetches them from that
+server, which sees their IP address. Those servers are free but only for modest
+traffic, see https://operations.osmfoundation.org/policies/tiles/, so a busy copy
+should set `MAP_TILES_URL` to the address of a tile provider or its own tile
+server, with `{z}`, `{x}` and `{y}` where the zoom and tile numbers go:
+
+```dotenv
+MAP_TILES_URL=https://tiles.example.com/{z}/{x}/{y}.png
+```
+
+The map credits “© OpenStreetMap contributors” unless `MAP_TILES_ATTRIBUTION` says
+what to show instead, as plain text. Run `docker compose up -d frontend` after
+changing them.
+
+The search for a place in the dashboard's Map section always asks OpenStreetMap's
+search at https://nominatim.openstreetmap.org from the streamer's browser, whatever
+the tiles are. Viewers' browsers never do.
+
 ## Integrations
 
 Everything is optional, but nobody can sign in without Twitch or Kick.

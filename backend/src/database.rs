@@ -149,6 +149,17 @@ impl Database {
                      PRIMARY KEY (account, page)
                  );
                  CREATE INDEX IF NOT EXISTS monitor_layouts_page ON monitor_layouts (page);
+                 CREATE TABLE IF NOT EXISTS places (
+                     id TEXT PRIMARY KEY,
+                     page TEXT NOT NULL,
+                     latitude REAL NOT NULL,
+                     longitude REAL NOT NULL,
+                     name TEXT NOT NULL,
+                     date TEXT,
+                     text TEXT,
+                     links TEXT NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS assistant_activity (
                      account TEXT NOT NULL,
                      page TEXT NOT NULL,

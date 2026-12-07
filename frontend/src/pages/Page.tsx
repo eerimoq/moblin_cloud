@@ -30,13 +30,12 @@ import {
   Notice,
   TermsLink,
 } from "../components/PageParts";
-import { pages } from "../data/links";
+import { mapPath, pages } from "../data/links";
+import { Avatar, ChannelLink, type Streamer } from "../components/StreamerParts";
 import {
   accentAttributes,
   amountText,
   captureOrder,
-  channelText,
-  channelUrl,
   formatPrice,
   fetchAllowance,
   hundredths,
@@ -67,7 +66,6 @@ import {
   type Allowance,
   type EffectOption,
   type Perk,
-  type Identity,
   type MediaOffer,
   type Order,
   type PayPalConfig,
@@ -1542,37 +1540,6 @@ function SoundInfo(props: {
   );
 }
 
-type Streamer = Identity & { platform: Platform };
-
-function Avatar(props: { streamer: Streamer; class: string; cutout?: boolean }) {
-  const ring = () =>
-    props.cutout ? "ring-4 ring-page" : "ring-2 ring-moss ring-offset-4 ring-offset-page";
-  return (
-    <Show
-      when={props.streamer.avatar}
-      fallback={
-        <span
-          class={[
-            "flex shrink-0 items-center justify-center rounded-full bg-moss font-display font-semibold text-white",
-            ring(),
-            props.class,
-          ]}
-        >
-          {props.streamer.name.slice(0, 1).toUpperCase()}
-        </span>
-      }
-    >
-      {(avatar) => (
-        <img
-          src={avatar()}
-          alt=""
-          class={["shrink-0 rounded-full bg-ghost object-cover", ring(), props.class]}
-        />
-      )}
-    </Show>
-  );
-}
-
 function MoblinIcon(props: { icon: string | null; class: string }) {
   return (
     <Show when={props.icon}>
@@ -1583,19 +1550,14 @@ function MoblinIcon(props: { icon: string | null; class: string }) {
   );
 }
 
-function ChannelLink(props: { streamer: Streamer }) {
+function MapLink(props: { streamer: Streamer }) {
   return (
     <a
-      href={channelUrl(props.streamer.platform, props.streamer.login)}
-      target="_blank"
-      rel="noopener"
+      href={mapPath(props.streamer.platform, props.streamer.login)}
       class="inline-flex max-w-full min-w-0 items-center gap-1.5 text-[17px] font-semibold text-ink-2 transition-colors hover:text-ink"
     >
-      <Icon
-        name={props.streamer.platform}
-        class={`size-5 shrink-0 ${props.streamer.platform === "twitch" ? "text-twitch" : "text-kick"}`}
-      />
-      <span class="truncate">{channelText(props.streamer.platform, props.streamer.login)}</span>
+      <Icon name="map" class="size-5 shrink-0 text-leaf" />
+      <span class="truncate">{t("Where I have been")}</span>
     </a>
   );
 }
@@ -1708,6 +1670,9 @@ function StreamerHeader(props: {
                 <>
                   <Avatar streamer={current().streamer} class="size-29 text-5xl sm:size-33" />
                   <ChannelLink streamer={current().streamer} />
+                  <Show when={current().profile.map}>
+                    <MapLink streamer={current().streamer} />
+                  </Show>
                   <MoblinIcon icon={current().profile.icon} class="h-8" />
                   <Greeting profile={current().profile} />
                 </>
@@ -1735,8 +1700,11 @@ function StreamerHeader(props: {
                   class="relative -mt-3.5 ml-3 h-7 cutout sm:-mt-4 sm:h-8"
                 />
               </div>
-              <div class="mt-3 min-w-0">
+              <div class="mt-3 flex min-w-0 flex-col items-end gap-1">
                 <ChannelLink streamer={banner().streamer} />
+                <Show when={banner().profile.map}>
+                  <MapLink streamer={banner().streamer} />
+                </Show>
               </div>
             </div>
             <Show when={banner().profile.message}>

@@ -31,6 +31,7 @@ pub(super) struct ProfileResponse {
     font: Option<String>,
     image: Option<String>,
     icon: Option<String>,
+    map: bool,
 }
 
 #[derive(Serialize)]
@@ -78,6 +79,7 @@ pub(super) async fn handle_page(
         font: look.settings.font,
         image: look.image,
         icon: look.icon,
+        map: api.places.any(&page_id),
     }))
 }
 

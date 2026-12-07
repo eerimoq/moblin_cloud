@@ -19,6 +19,7 @@ use crate::deliveries::Deliveries;
 use crate::pages::Pages;
 use crate::payments::{DEADLINE, Orders};
 use crate::paypal::PayPal;
+use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
 use crate::stripe::Stripe;
@@ -82,6 +83,7 @@ pub(crate) fn build_api(
         require_attested_moblin: false,
         remote_control: Streamers::new(linger),
         pages,
+        places: Places::new(database.clone()),
         paypal,
         stripe,
         youtube: YouTube::new(reqwest::Client::new(), "http://127.0.0.1:9".to_string()),

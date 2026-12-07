@@ -269,6 +269,7 @@ export type Profile = Page & {
   kick: Identity | null;
   image: string | null;
   icon: string | null;
+  map: boolean;
 };
 
 export const identityOf = (

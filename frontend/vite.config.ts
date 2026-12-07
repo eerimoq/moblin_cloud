@@ -6,7 +6,12 @@ import tailwindcss from "@tailwindcss/vite";
 // On a custom domain (public/CNAME present) the site lives at the root.
 // Until then GitHub Pages serves it from https://eerimoq.github.io/moblin_cloud/.
 const base = existsSync("public/CNAME") ? "/" : "/moblin_cloud/";
-const { LANDING_PAGE: landingPage, INSTANCE_NAME: instanceName } = process.env;
+const {
+  LANDING_PAGE: landingPage,
+  INSTANCE_NAME: instanceName,
+  MAP_TILES_URL: mapTilesUrl,
+  MAP_TILES_ATTRIBUTION: mapTilesAttribution,
+} = process.env;
 
 export default defineConfig({
   base,
@@ -37,8 +42,14 @@ export default defineConfig({
       name: "twitch-pages",
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (req.url === `${base}config.js` && (landingPage || instanceName)) {
-            const config = { backendUrl: "/api", landingPage, instanceName };
+          if (req.url === `${base}config.js` && (landingPage || instanceName || mapTilesUrl)) {
+            const config = {
+              backendUrl: "/api",
+              landingPage,
+              instanceName,
+              mapTilesUrl,
+              mapTilesAttribution,
+            };
             res.writeHead(200, { "content-type": "text/javascript" });
             res.end(`window.config = ${JSON.stringify(config)};`);
             return;
@@ -56,7 +67,7 @@ export default defineConfig({
           if (
             req.url &&
             new RegExp(
-              `^${base}((dashboard/twitch|twitch|kick)/[^/?.]+|device/[^/?]+(/[^/?]+)?|monitor/[^/?]+)/?(\\?.*)?$`,
+              `^${base}((dashboard/twitch|twitch|kick)/[^/?.]+|(twitch|kick)/[^/?.]+/map|device/[^/?]+(/[^/?]+)?|monitor/[^/?]+)/?(\\?.*)?$`,
             ).test(req.url)
           ) {
             req.url = `${base}404.html`;

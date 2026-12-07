@@ -1,0 +1,227 @@
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::accounts::{Permission, Platform};
+use crate::api::test_utils::*;
+
+async fn post(
+    address: &str,
+    session: Option<&str>,
+    path: &str,
+    body: &Value,
+) -> (StatusCode, Value) {
+    let mut request = reqwest::Client::new()
+        .post(format!("http://{address}/account/pages/{path}"))
+        .json(body);
+    if let Some(session) = session {
+        request = request.bearer_auth(session);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status();
+    let text = response.text().await.unwrap();
+    (
+        status,
+        serde_json::from_str(&text).unwrap_or(Value::String(text)),
+    )
+}
+
+async fn places(address: &str, page_id: &str) -> Value {
+    let (status, body) = get_json(address, &format!("/pages/{page_id}/places")).await;
+    assert_eq!(status, StatusCode::OK);
+    body["places"].clone()
+}
+
+fn stockholm() -> Value {
+    json!({
+        "latitude": 59.33,
+        "longitude": 18.07,
+        "name": "Stockholm",
+        "date": "2025-06-01",
+        "text": "Midsummer",
+        "links": ["https://youtu.be/dQw4w9WgXcQ"]
+    })
+}
+
+#[tokio::test]
+async fn places_are_added_updated_and_removed() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
+    assert_eq!(profile["map"], false);
+    let mut events = Events::open(
+        &reqwest::Client::new(),
+        &format!("http://{address}/pages/{page_id}/events"),
+        &session,
+    )
+    .await;
+    let (status, added) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &stockholm(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(events.next().await.0, "page");
+    let id = added["id"].as_str().unwrap().to_string();
+    let mut expected = stockholm();
+    expected["id"] = json!(id);
+    assert_eq!(added, expected);
+    assert_eq!(places(&address, &page_id).await, json!([expected]));
+    let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
+    assert_eq!(profile["map"], true);
+    let oslo = json!({"latitude": 59.91, "longitude": 10.75, "name": " Oslo "});
+    let (status, updated) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{id}"),
+        &oslo,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(events.next().await.0, "page");
+    assert_eq!(
+        updated,
+        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "links": []})
+    );
+    assert_eq!(places(&address, &page_id).await, json!([updated]));
+    let (status, _) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{id}/remove"),
+        &json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(events.next().await.0, "page");
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{id}/remove"),
+        &json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(text, "This place is no longer on the map.");
+    let (status, _) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{id}"),
+        &oslo,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn invalid_places_are_refused() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places");
+    let mut unnamed = stockholm();
+    unnamed["name"] = json!("  ");
+    let mut plain = stockholm();
+    plain["links"] = json!(["http://example.com/a.jpg"]);
+    let mut far = stockholm();
+    far["latitude"] = json!(91);
+    for body in [unnamed, plain, far] {
+        let (status, text) = post(&address, Some(&session), &path, &body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            text,
+            "A place needs a name of at most 100 characters, and its links must start with https://."
+        );
+    }
+    let mut large = stockholm();
+    large["text"] = json!("x".repeat(20_000));
+    assert_eq!(
+        post(&address, Some(&session), &path, &large).await.0,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    assert_eq!(
+        get_json(&address, "/pages/nobody/places").await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn only_the_streamer_and_editing_assistants_change_places() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "2", "Other", "other");
+    let other = api.auth.session("2", 0);
+    let path = format!("{page_id}/places");
+    assert_eq!(
+        post(&address, None, &path, &stockholm()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        post(&address, Some(&other), &path, &stockholm()).await.0,
+        StatusCode::FORBIDDEN
+    );
+    api.accounts
+        .add_assistant(
+            Platform::Twitch,
+            "1",
+            &twitch_assistant("2", "other", "Other"),
+        )
+        .unwrap();
+    let (status, text) = post(&address, Some(&other), &path, &stockholm()).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(text, "The streamer has not let you edit tips.");
+    let (_, added) = post(&address, Some(&session), &path, &stockholm()).await;
+    let id = added["id"].as_str().unwrap();
+    for rest in [format!("{path}/{id}"), format!("{path}/{id}/remove")] {
+        assert_eq!(
+            post(&address, Some(&other), &rest, &stockholm()).await.0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    api.accounts
+        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::EditTips, true)
+        .unwrap();
+    assert_eq!(
+        post(&address, Some(&other), &path, &stockholm()).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        post(
+            &address,
+            Some(&other),
+            &format!("{path}/{id}/remove"),
+            &json!({})
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        places(&address, &page_id).await.as_array().unwrap().len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn places_are_deleted_with_the_account() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &stockholm(),
+    )
+    .await;
+    assert!(api.places.any(&page_id));
+    let response = reqwest::Client::new()
+        .post(format!("http://{address}/account/delete"))
+        .bearer_auth(&session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert!(!api.places.any(&page_id));
+}
