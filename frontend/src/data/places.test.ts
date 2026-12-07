@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { attachment, dateText, foundPlaces, tilesIn, twitchVideoEmbedUrl } from "./places";
+import {
+  attachment,
+  dateText,
+  foundPlaces,
+  tilesIn,
+  twitchVideoEmbedUrl,
+  youTubeEmbedUrl,
+} from "./places";
 
 describe("attachment", () => {
   it.each([
@@ -29,6 +36,20 @@ describe("attachment", () => {
       expect(attachment(link)).toBeNull();
     },
   );
+});
+
+describe("youTubeEmbedUrl", () => {
+  it("shows the video from where the link starts", () => {
+    expect(youTubeEmbedUrl("dQw4w9WgXcQ", null)).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    );
+    expect(youTubeEmbedUrl("dQw4w9WgXcQ", 0)).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    );
+    expect(youTubeEmbedUrl("dQw4w9WgXcQ", 3723)).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=3723",
+    );
+  });
 });
 
 describe("twitchVideoEmbedUrl", () => {

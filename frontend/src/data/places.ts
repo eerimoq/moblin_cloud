@@ -110,8 +110,8 @@ export function attachment(link: string): Attachment | null {
   return { kind: "link", link: url.href, host: url.hostname.replace(/^www\./, "") };
 }
 
-export const youTubeEmbedUrl = (video: string) =>
-  `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}?autoplay=1&playsinline=1`;
+export const youTubeEmbedUrl = (video: string, start: number | null) =>
+  `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}${start ? `?start=${start}` : ""}`;
 
 export const twitchClipEmbedUrl = (clip: string, parent: string) =>
   `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clip)}&parent=${encodeURIComponent(parent)}&autoplay=false`;

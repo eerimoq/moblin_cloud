@@ -9,7 +9,7 @@ import {
   type Attachment,
   type PlaceDetails,
 } from "../data/places";
-import { youTubeThumbnail } from "../data/youtube";
+import { youTubeStart } from "../data/youtube";
 import { language, t } from "../i18n";
 import Icon from "./Icon";
 
@@ -17,40 +17,16 @@ const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:un
 
 const playerClass = "aspect-video w-full rounded-2xl bg-black";
 
-function YouTubePlayer(props: { video: string; description?: string }) {
-  const [playing, setPlaying] = createSignal(false);
-
+function YouTubePlayer(props: { video: string; link: string; description?: string }) {
   return (
-    <Show
-      when={playing()}
-      fallback={
-        <button
-          type="button"
-          aria-label={props.description ?? t("Play video")}
-          class="group relative grid aspect-video w-full place-items-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well"
-          onClick={() => setPlaying(true)}
-        >
-          <img
-            src={youTubeThumbnail(props.video)}
-            alt=""
-            loading="lazy"
-            referrerpolicy="no-referrer"
-            class="absolute inset-0 size-full object-cover"
-          />
-          <span class="relative grid size-14 place-items-center rounded-full bg-black/70 text-white transition-transform group-hover:scale-110">
-            <Icon name="play" class="size-6" />
-          </span>
-        </button>
-      }
-    >
-      <iframe
-        src={youTubeEmbedUrl(props.video)}
-        title={props.description ?? t("Video")}
-        class={playerClass}
-        allow="autoplay; fullscreen"
-        referrerpolicy="strict-origin-when-cross-origin"
-      />
-    </Show>
+    <iframe
+      src={youTubeEmbedUrl(props.video, youTubeStart(props.link))}
+      title={props.description ?? t("Video")}
+      loading="lazy"
+      class={playerClass}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+      referrerpolicy="strict-origin-when-cross-origin"
+    />
   );
 }
 
@@ -153,6 +129,7 @@ export default function PlaceCard(props: {
                 <Match when={found.kind === "youtube"}>
                   <YouTubePlayer
                     video={(found as Attachment & { kind: "youtube" }).id}
+                    link={found.link}
                     description={description}
                   />
                 </Match>
