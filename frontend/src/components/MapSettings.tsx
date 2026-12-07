@@ -382,7 +382,7 @@ export default function MapSettings(props: {
                 <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
                 <span class="text-sm text-muted">
                   {t(
-                    "YouTube videos and Twitch clips are played on the map, links to images show the image, and anything else is shown as a link.",
+                    "YouTube videos and Twitch videos and clips are played on the map, links to images show the image, and anything else is shown as a link.",
                   )}
                 </span>
                 <For keyed={false} each={current().form.links}>

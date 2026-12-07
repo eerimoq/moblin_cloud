@@ -30,6 +30,7 @@ export const removePlace = (session: string, page: string, id: string) =>
 
 export type Attachment =
   | { kind: "youtube" | "twitch"; id: string; link: string }
+  | { kind: "twitchVideo"; id: string; start?: string; link: string }
   | { kind: "image"; link: string }
   | { kind: "link"; link: string; host: string };
 
@@ -47,6 +48,16 @@ export function attachment(link: string): Attachment | null {
   if (media) {
     return { kind: media.platform, id: media.id, link: url.href };
   }
+  const video = /^\/videos\/(\d{1,20})\/?$/.exec(url.pathname);
+  if (video && /^(www\.|m\.)?twitch\.tv$/.test(url.hostname)) {
+    const start = url.searchParams.get("t") ?? "";
+    return {
+      kind: "twitchVideo",
+      id: video[1],
+      start: /^(\d+h)?(\d+m)?(\d+s)?$/.test(start) && start !== "" ? start : undefined,
+      link: url.href,
+    };
+  }
   if (/\.(jpe?g|png|webp|gif|avif)$/i.test(url.pathname)) {
     return { kind: "image", link: url.href };
   }
@@ -57,7 +68,10 @@ export const youTubeEmbedUrl = (video: string) =>
   `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}?autoplay=1&playsinline=1`;
 
 export const twitchClipEmbedUrl = (clip: string, parent: string) =>
-  `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clip)}&parent=${encodeURIComponent(parent)}&autoplay=true`;
+  `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clip)}&parent=${encodeURIComponent(parent)}&autoplay=false`;
+
+export const twitchVideoEmbedUrl = (video: string, start: string | undefined, parent: string) =>
+  `https://player.twitch.tv/?video=${encodeURIComponent(video)}&parent=${encodeURIComponent(parent)}&autoplay=false${start ? `&time=${start}` : ""}`;
 
 export function dateText(date: string, language: string): string {
   const time = Date.parse(`${date}T00:00:00Z`);

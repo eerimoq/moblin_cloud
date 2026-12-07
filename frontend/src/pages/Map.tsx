@@ -9,6 +9,7 @@ import {
   dateText,
   streamerPlaces,
   twitchClipEmbedUrl,
+  twitchVideoEmbedUrl,
   youTubeEmbedUrl,
   type Attachment,
   type Place,
@@ -30,9 +31,10 @@ import { subscribeChanges } from "../sse";
 
 const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:underline";
 
-function Player(props: { attachment: Attachment & { kind: "youtube" | "twitch" } }) {
+const playerClass = "aspect-video w-full rounded-2xl bg-black";
+
+function YouTubePlayer(props: { video: string }) {
   const [playing, setPlaying] = createSignal(false);
-  const youTube = () => props.attachment.kind === "youtube";
 
   return (
     <Show
@@ -40,37 +42,51 @@ function Player(props: { attachment: Attachment & { kind: "youtube" | "twitch" }
       fallback={
         <button
           type="button"
-          aria-label={youTube() ? t("Play video") : t("Play clip")}
+          aria-label={t("Play video")}
           class="group relative grid aspect-video w-full place-items-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well"
           onClick={() => setPlaying(true)}
         >
-          <Show when={youTube()}>
-            <img
-              src={youTubeThumbnail(props.attachment.id)}
-              alt=""
-              loading="lazy"
-              referrerpolicy="no-referrer"
-              class="absolute inset-0 size-full object-cover"
-            />
-          </Show>
+          <img
+            src={youTubeThumbnail(props.video)}
+            alt=""
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            class="absolute inset-0 size-full object-cover"
+          />
           <span class="relative grid size-14 place-items-center rounded-full bg-black/70 text-white transition-transform group-hover:scale-110">
-            <Icon name={youTube() ? "play" : "twitch"} class="size-6" />
+            <Icon name="play" class="size-6" />
           </span>
         </button>
       }
     >
       <iframe
-        src={
-          youTube()
-            ? youTubeEmbedUrl(props.attachment.id)
-            : twitchClipEmbedUrl(props.attachment.id, location.hostname)
-        }
-        title={youTube() ? t("Video") : t("Clip")}
-        class="aspect-video w-full rounded-2xl bg-black"
+        src={youTubeEmbedUrl(props.video)}
+        title={t("Video")}
+        class={playerClass}
         allow="autoplay; fullscreen"
         referrerpolicy="strict-origin-when-cross-origin"
       />
     </Show>
+  );
+}
+
+function TwitchPlayer(props: { attachment: Attachment & { kind: "twitch" | "twitchVideo" } }) {
+  const source = () => {
+    const found = props.attachment;
+    return found.kind === "twitch"
+      ? twitchClipEmbedUrl(found.id, location.hostname)
+      : twitchVideoEmbedUrl(found.id, found.start, location.hostname);
+  };
+
+  return (
+    <iframe
+      src={source()}
+      title={props.attachment.kind === "twitch" ? t("Clip") : t("Video")}
+      loading="lazy"
+      class={playerClass}
+      allow="autoplay; fullscreen"
+      referrerpolicy="strict-origin-when-cross-origin"
+    />
   );
 }
 
@@ -133,8 +149,11 @@ function PlaceCard(props: { place: Place; onBack: () => void }) {
       <For each={attachments()}>
         {(found) => (
           <Switch>
-            <Match when={found.kind === "youtube" || found.kind === "twitch"}>
-              <Player attachment={found as Attachment & { kind: "youtube" | "twitch" }} />
+            <Match when={found.kind === "youtube"}>
+              <YouTubePlayer video={(found as Attachment & { kind: "youtube" }).id} />
+            </Match>
+            <Match when={found.kind === "twitch" || found.kind === "twitchVideo"}>
+              <TwitchPlayer attachment={found as Attachment & { kind: "twitch" | "twitchVideo" }} />
             </Match>
             <Match when={found.kind === "image"}>
               <Picture link={found.link} />

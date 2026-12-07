@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachment, dateText, foundPlaces } from "./places";
+import { attachment, dateText, foundPlaces, twitchVideoEmbedUrl } from "./places";
 
 describe("attachment", () => {
   it.each([
@@ -7,6 +7,14 @@ describe("attachment", () => {
     ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=4", { kind: "youtube", id: "dQw4w9WgXcQ" }],
     ["https://clips.twitch.tv/FunnyClip-abc_123", { kind: "twitch", id: "FunnyClip-abc_123" }],
     ["https://www.twitch.tv/erik/clip/FunnyClip", { kind: "twitch", id: "FunnyClip" }],
+    ["https://www.twitch.tv/videos/2928720616", { kind: "twitchVideo", id: "2928720616" }],
+    [
+      "https://m.twitch.tv/videos/2928720616/?t=1h2m3s",
+      { kind: "twitchVideo", id: "2928720616", start: "1h2m3s" },
+    ],
+    ["https://www.twitch.tv/videos/2928720616?t=soon", { kind: "twitchVideo", start: undefined }],
+    ["https://www.twitch.tv/videos/abc", { kind: "link", host: "twitch.tv" }],
+    ["https://twitch.tv.evil.example/videos/123", { kind: "link" }],
     ["https://example.com/photos/Beach.JPG?size=large", { kind: "image" }],
     ["https://example.com/a.webp", { kind: "image" }],
     ["https://www.example.com/blog/tokyo", { kind: "link", host: "example.com" }],
@@ -21,6 +29,17 @@ describe("attachment", () => {
       expect(attachment(link)).toBeNull();
     },
   );
+});
+
+describe("twitchVideoEmbedUrl", () => {
+  it("shows the video from where the link starts", () => {
+    expect(twitchVideoEmbedUrl("123", undefined, "cloud.moblin.app")).toBe(
+      "https://player.twitch.tv/?video=123&parent=cloud.moblin.app&autoplay=false",
+    );
+    expect(twitchVideoEmbedUrl("123", "1h2m3s", "localhost")).toBe(
+      "https://player.twitch.tv/?video=123&parent=localhost&autoplay=false&time=1h2m3s",
+    );
+  });
 });
 
 describe("dateText", () => {
