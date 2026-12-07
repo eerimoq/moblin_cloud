@@ -1,5 +1,6 @@
 import { call, post } from "./backend";
 import { links } from "./links";
+import type { Identity } from "./remoteControl";
 import { mediaLink } from "./youtube";
 
 export type PlaceDetails = {
@@ -20,6 +21,49 @@ const placesPath = (page: string, rest = "") =>
 
 export const streamerPlaces = async (id: string) =>
   (await call<{ places: Place[] }>(`/pages/${encodeURIComponent(id)}/places`)).places;
+
+export type SharedPlace = {
+  id: string;
+  page: string;
+  latitude: number;
+  longitude: number;
+  name: string;
+  date?: string;
+};
+
+export type TileEntry = SharedPlace | { latitude: number; longitude: number; count: number };
+
+export type Tile = { z: number; x: number; y: number };
+
+export type View = { west: number; south: number; east: number; north: number };
+
+export const placeTile = async ({ z, x, y }: Tile) =>
+  (await call<{ places: TileEntry[] }>(`/places/tiles/${z}/${x}/${y}`)).places;
+
+export const latestPlaces = () =>
+  call<{
+    places: SharedPlace[];
+    streamers: Record<string, { twitch: Identity | null; kick: Identity | null }>;
+  }>("/places/latest");
+
+export function tilesIn(view: View, zoom: number): Tile[] {
+  const z = Math.max(0, Math.min(18, Math.floor(zoom) - 1));
+  const size = 2 ** z;
+  const column = (longitude: number) =>
+    Math.max(0, Math.min(size - 1, Math.floor(((longitude + 180) / 360) * size)));
+  const row = (latitude: number) => {
+    const angle = (Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI) / 180;
+    const y = (1 - Math.log(Math.tan(angle) + 1 / Math.cos(angle)) / Math.PI) / 2;
+    return Math.max(0, Math.min(size - 1, Math.floor(y * size)));
+  };
+  const tiles: Tile[] = [];
+  for (let x = column(view.west); x <= column(view.east); x++) {
+    for (let y = row(view.north); y <= row(view.south); y++) {
+      tiles.push({ z, x, y });
+    }
+  }
+  return tiles;
+}
 
 export const addPlace = (session: string, page: string, place: PlaceDetails) =>
   call<Place>(placesPath(page), session, post(place));

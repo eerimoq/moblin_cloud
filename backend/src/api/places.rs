@@ -2,9 +2,12 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, State};
+use axum::http::header::CACHE_CONTROL;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
+use crate::accounts::Platform;
 use crate::places::{NewPlace, Place, PlaceError};
 
 use super::*;
@@ -42,6 +45,42 @@ pub(super) async fn handle_places(
         .of_page(&page_id)
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(json!({ "places": api.places.list(&page_id) })))
+}
+
+pub(super) async fn handle_place_tile(
+    State(api): State<Arc<Api>>,
+    Path((z, x, y)): Path<(u8, u32, u32)>,
+) -> Result<Response, StatusCode> {
+    let entries = api.places.tile(z, x, y).ok_or(StatusCode::NOT_FOUND)?;
+    Ok((
+        [(CACHE_CONTROL, "public, max-age=600")],
+        Json(json!({ "places": *entries })),
+    )
+        .into_response())
+}
+
+pub(super) async fn handle_latest_places(State(api): State<Arc<Api>>) -> Response {
+    let places = api.places.latest();
+    let mut pages: Vec<&str> = places.iter().map(|place| place.page.as_str()).collect();
+    pages.sort_unstable();
+    pages.dedup();
+    let streamers: HashMap<String, Value> = api
+        .accounts
+        .of_pages(&pages)
+        .into_iter()
+        .map(|(page, account)| {
+            let streamer = json!({
+                "twitch": public_identity(&account, Platform::Twitch),
+                "kick": public_identity(&account, Platform::Kick),
+            });
+            (page, streamer)
+        })
+        .collect();
+    (
+        [(CACHE_CONTROL, "public, max-age=600")],
+        Json(json!({ "places": *places, "streamers": streamers })),
+    )
+        .into_response()
 }
 
 pub(super) async fn handle_place_add(

@@ -1,7 +1,10 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::f64::consts::PI;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use log::warn;
-use rusqlite::params;
+use rusqlite::{Row, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -33,6 +36,35 @@ pub struct Link {
     pub url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Pin {
+    pub id: String,
+    pub page: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum TileEntry {
+    Place(Pin),
+    Cluster {
+        latitude: f64,
+        longitude: f64,
+        count: u32,
+    },
+}
+
+pub fn mercator(latitude: f64, longitude: f64) -> (f64, f64) {
+    let latitude = latitude.clamp(-85.0511, 85.0511).to_radians();
+    let x = (longitude + 180.0) / 360.0;
+    let y = (1.0 - (latitude.tan() + 1.0 / latitude.cos()).ln() / PI) / 2.0;
+    (x.clamp(0.0, 0.999_999_999), y.clamp(0.0, 0.999_999_999))
 }
 
 #[derive(Debug, PartialEq)]
@@ -124,13 +156,114 @@ impl NewPlace {
     }
 }
 
+fn pin(row: &Row) -> rusqlite::Result<Pin> {
+    Ok(Pin {
+        id: row.get(0)?,
+        page: row.get(1)?,
+        latitude: row.get(2)?,
+        longitude: row.get(3)?,
+        name: row.get(4)?,
+        date: None,
+    })
+}
+
+type Kept<T> = (Instant, Arc<Vec<T>>);
+
 pub struct Places {
     database: Arc<Database>,
+    kept: Duration,
+    tiles: Mutex<HashMap<(u8, u32, u32), Kept<TileEntry>>>,
+    latest: Mutex<Option<Kept<Pin>>>,
 }
 
 impl Places {
     pub fn new(database: Arc<Database>) -> Self {
-        Self { database }
+        Self {
+            database,
+            kept: Duration::from_secs(60),
+            tiles: Mutex::new(HashMap::new()),
+            latest: Mutex::new(None),
+        }
+    }
+
+    pub fn tile(&self, z: u8, x: u32, y: u32) -> Option<Arc<Vec<TileEntry>>> {
+        if z > 18 || x >= 1 << z || y >= 1 << z {
+            return None;
+        }
+        let mut tiles = self.tiles.lock().unwrap();
+        if let Some((at, entries)) = tiles.get(&(z, x, y))
+            && at.elapsed() < self.kept
+        {
+            return Some(entries.clone());
+        }
+        let size = f64::from(1u32 << z);
+        let bounds = [
+            f64::from(x) / size,
+            f64::from(x + 1) / size,
+            f64::from(y) / size,
+            f64::from(y + 1) / size,
+        ];
+        let entries: Vec<TileEntry> = if z == 18 {
+            query_all(
+                &self.database.lock(),
+                "SELECT id, page, latitude, longitude, name FROM places
+                 WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4 LIMIT 100",
+                bounds,
+                |row| Ok(TileEntry::Place(pin(row)?)),
+                "read places",
+            )
+        } else {
+            query_all(
+                &self.database.lock(),
+                "SELECT id, page, avg(latitude), avg(longitude), name, count(*) FROM places
+                 WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
+                 GROUP BY CAST(x * ?5 AS INTEGER), CAST(y * ?5 AS INTEGER)",
+                params![bounds[0], bounds[1], bounds[2], bounds[3], size * 8.0],
+                |row| {
+                    let count: u32 = row.get(5)?;
+                    Ok(if count == 1 {
+                        TileEntry::Place(pin(row)?)
+                    } else {
+                        TileEntry::Cluster {
+                            latitude: row.get(2)?,
+                            longitude: row.get(3)?,
+                            count,
+                        }
+                    })
+                },
+                "read places",
+            )
+        };
+        let entries = Arc::new(entries);
+        if tiles.len() >= 10000 {
+            tiles.clear();
+        }
+        tiles.insert((z, x, y), (Instant::now(), entries.clone()));
+        Some(entries)
+    }
+
+    pub fn latest(&self) -> Arc<Vec<Pin>> {
+        let mut latest = self.latest.lock().unwrap();
+        if let Some((at, pins)) = latest.as_ref()
+            && at.elapsed() < self.kept
+        {
+            return pins.clone();
+        }
+        let pins: Arc<Vec<Pin>> = Arc::new(query_all(
+            &self.database.lock(),
+            "SELECT id, page, latitude, longitude, name, date FROM places
+             ORDER BY date DESC, rowid DESC LIMIT 50",
+            [],
+            |row| {
+                Ok(Pin {
+                    date: row.get(5)?,
+                    ..pin(row)?
+                })
+            },
+            "read places",
+        ));
+        *latest = Some((Instant::now(), pins.clone()));
+        pins
     }
 
     pub fn list(&self, page: &str) -> Vec<Place> {
@@ -172,6 +305,7 @@ impl Places {
 
     pub fn add(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
+        let (x, y) = mercator(details.latitude, details.longitude);
         let id = Uuid::new_v4().to_string();
         let database = self.database.lock();
         let full = database
@@ -186,8 +320,8 @@ impl Places {
         }
         database
             .execute(
-                "INSERT INTO places (id, page, latitude, longitude, name, date, text, links)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO places (id, page, latitude, longitude, name, date, text, links, x, y)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     id,
                     page,
@@ -196,7 +330,9 @@ impl Places {
                     details.name,
                     details.date,
                     details.text,
-                    serde_json::to_string(&details.links).unwrap()
+                    serde_json::to_string(&details.links).unwrap(),
+                    x,
+                    y
                 ],
             )
             .map_err(not_saved)?;
@@ -205,12 +341,13 @@ impl Places {
 
     pub fn update(&self, page: &str, id: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
+        let (x, y) = mercator(details.latitude, details.longitude);
         let changed = self
             .database
             .lock()
             .execute(
                 "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
-                 links = ?8 WHERE page = ?1 AND id = ?2",
+                 links = ?8, x = ?9, y = ?10 WHERE page = ?1 AND id = ?2",
                 params![
                     page,
                     id,
@@ -219,7 +356,9 @@ impl Places {
                     details.name,
                     details.date,
                     details.text,
-                    serde_json::to_string(&details.links).unwrap()
+                    serde_json::to_string(&details.links).unwrap(),
+                    x,
+                    y
                 ],
             )
             .map_err(not_saved)?;

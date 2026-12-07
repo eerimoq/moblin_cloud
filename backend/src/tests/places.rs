@@ -11,6 +11,43 @@ fn place(name: &str, date: Option<&str>) -> NewPlace {
     }
 }
 
+fn at(name: &str, latitude: f64, longitude: f64) -> NewPlace {
+    NewPlace {
+        latitude,
+        longitude,
+        ..place(name, None)
+    }
+}
+
+fn tile_of(latitude: f64, longitude: f64, z: u8) -> (u32, u32) {
+    let (x, y) = mercator(latitude, longitude);
+    let size = f64::from(1u32 << z);
+    ((x * size) as u32, (y * size) as u32)
+}
+
+fn names(places: &Places, z: u8, x: u32, y: u32) -> Vec<String> {
+    let mut names: Vec<String> = places
+        .tile(z, x, y)
+        .unwrap()
+        .iter()
+        .map(|entry| match entry {
+            TileEntry::Place(pin) => pin.name.clone(),
+            TileEntry::Cluster { count, .. } => count.to_string(),
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+impl Places {
+    fn unkept(database: Arc<Database>) -> Self {
+        Self {
+            kept: Duration::ZERO,
+            ..Self::new(database)
+        }
+    }
+}
+
 fn link(url: &str) -> Link {
     Link {
         url: url.to_string(),
@@ -202,4 +239,131 @@ fn a_page_has_at_most_500_places() {
         Err(PlaceError::Full)
     );
     assert!(places.add("other", place("Elsewhere", None)).is_ok());
+}
+
+#[test]
+fn positions_are_web_mercator() {
+    assert_eq!(mercator(0.0, 0.0), (0.5, 0.5));
+    let (x, y) = mercator(59.33, 18.07);
+    assert!((x - 0.550_194).abs() < 1e-6);
+    assert!((y - 0.294_06).abs() < 1e-4);
+    let (x, y) = mercator(90.0, -180.0);
+    assert_eq!(x, 0.0);
+    assert!(y < 1e-6);
+    let (x, y) = mercator(-90.0, 180.0);
+    assert!(x < 1.0 && x > 0.999);
+    assert!(y < 1.0 && y > 0.999);
+}
+
+#[test]
+fn a_tile_clusters_the_places_that_share_a_cell() {
+    let places = Places::unkept(Database::memory());
+    places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    places.add("anna", at("Solna", 59.36, 18.0)).unwrap();
+    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    assert_eq!(names(&places, 0, 0, 0), ["2", "Sydney"]);
+    let TileEntry::Cluster {
+        latitude,
+        longitude,
+        ..
+    } = places
+        .tile(0, 0, 0)
+        .unwrap()
+        .iter()
+        .find(|entry| matches!(entry, TileEntry::Cluster { .. }))
+        .cloned()
+        .unwrap()
+    else {
+        unreachable!()
+    };
+    assert!((latitude - 59.345).abs() < 1e-9);
+    assert!((longitude - 18.035).abs() < 1e-9);
+    assert_eq!(names(&places, 1, 1, 0), ["2"]);
+    assert_eq!(names(&places, 1, 1, 1), ["Sydney"]);
+    assert!(names(&places, 1, 0, 0).is_empty());
+    let (x, y) = tile_of(59.33, 18.07, 8);
+    assert_eq!(names(&places, 8, x, y), ["Solna", "Stockholm"]);
+    let (x, y) = tile_of(59.33, 18.07, 14);
+    assert_eq!(names(&places, 14, x, y), ["Stockholm"]);
+    let stockholm = places.tile(14, x, y).unwrap();
+    let TileEntry::Place(pin) = &stockholm[0] else {
+        unreachable!()
+    };
+    assert_eq!(
+        (pin.page.as_str(), pin.latitude, pin.longitude, &pin.date),
+        ("erik", 59.33, 18.07, &None)
+    );
+}
+
+#[test]
+fn the_deepest_tiles_have_every_place() {
+    let places = Places::unkept(Database::memory());
+    places.add("erik", place("Here", None)).unwrap();
+    places.add("anna", place("Here too", None)).unwrap();
+    let (x, y) = tile_of(59.33, 18.07, 17);
+    assert_eq!(names(&places, 17, x, y), ["2"]);
+    let (x, y) = tile_of(59.33, 18.07, 18);
+    assert_eq!(names(&places, 18, x, y), ["Here", "Here too"]);
+    assert!(places.tile(19, 0, 0).is_none());
+    assert!(places.tile(2, 4, 0).is_none());
+    assert!(places.tile(2, 0, 4).is_none());
+    assert!(places.tile(2, 3, 3).is_some());
+}
+
+#[test]
+fn a_moved_place_changes_tile() {
+    let places = Places::unkept(Database::memory());
+    let added = places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
+    places
+        .update("erik", &added.id, at("Sydney", -33.87, 151.21))
+        .unwrap();
+    assert!(names(&places, 1, 1, 0).is_empty());
+    assert_eq!(names(&places, 1, 1, 1), ["Sydney"]);
+    places.remove("erik", &added.id).unwrap();
+    assert!(names(&places, 1, 1, 1).is_empty());
+}
+
+#[test]
+fn tiles_and_the_latest_places_are_kept_a_while() {
+    let places = Places::new(Database::memory());
+    assert!(names(&places, 0, 0, 0).is_empty());
+    assert!(places.latest().is_empty());
+    places.add("erik", place("Stockholm", None)).unwrap();
+    assert!(names(&places, 0, 0, 0).is_empty());
+    assert!(places.latest().is_empty());
+    assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
+}
+
+#[test]
+fn the_latest_places_are_newest_first_from_every_page() {
+    let places = Places::unkept(Database::memory());
+    places.add("erik", place("Undated", None)).unwrap();
+    places
+        .add("erik", place("Old", Some("2020-05-01")))
+        .unwrap();
+    places
+        .add("anna", place("New", Some("2025-01-15")))
+        .unwrap();
+    let latest = places.latest();
+    let found: Vec<(&str, &str, Option<&str>)> = latest
+        .iter()
+        .map(|pin| (pin.page.as_str(), pin.name.as_str(), pin.date.as_deref()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("anna", "New", Some("2025-01-15")),
+            ("erik", "Old", Some("2020-05-01")),
+            ("erik", "Undated", None)
+        ]
+    );
+    for index in 0..60 {
+        places
+            .add("many", place(&format!("Place {index}"), Some("2026-01-01")))
+            .unwrap();
+    }
+    let latest = places.latest();
+    assert_eq!(latest.len(), 50);
+    assert_eq!(latest[0].name, "Place 59");
 }

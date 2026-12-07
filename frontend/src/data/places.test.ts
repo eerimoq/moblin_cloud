@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachment, dateText, foundPlaces, twitchVideoEmbedUrl } from "./places";
+import { attachment, dateText, foundPlaces, tilesIn, twitchVideoEmbedUrl } from "./places";
 
 describe("attachment", () => {
   it.each([
@@ -94,5 +94,37 @@ describe("foundPlaces", () => {
 
   it("keeps names within what a place may have", () => {
     expect(foundPlaces([{ name: "x".repeat(150), lat: "1", lon: "2" }])[0].name).toHaveLength(100);
+  });
+});
+
+describe("tilesIn", () => {
+  const world = { west: -180, south: -85, east: 180, north: 85 };
+  const stockholm = { west: 18, south: 59.25, east: 18.2, north: 59.33 };
+
+  it("is the one tile of the world when zoomed out", () => {
+    expect(tilesIn(world, 0)).toEqual([{ z: 0, x: 0, y: 0 }]);
+    expect(tilesIn(world, 1.9)).toEqual([{ z: 0, x: 0, y: 0 }]);
+    expect(tilesIn({ west: -400, south: -90, east: 400, north: 90 }, 2.5)).toEqual([
+      { z: 1, x: 0, y: 0 },
+      { z: 1, x: 0, y: 1 },
+      { z: 1, x: 1, y: 0 },
+      { z: 1, x: 1, y: 1 },
+    ]);
+  });
+
+  it("is a level above the map's zoom", () => {
+    expect(tilesIn(stockholm, 11.7)).toEqual([{ z: 10, x: 563, y: 301 }]);
+    expect(tilesIn(stockholm, 12)).toEqual([
+      { z: 11, x: 1126, y: 602 },
+      { z: 11, x: 1126, y: 603 },
+      { z: 11, x: 1127, y: 602 },
+      { z: 11, x: 1127, y: 603 },
+    ]);
+  });
+
+  it("stops at the deepest tiles", () => {
+    const here = { west: 18.07, south: 59.33, east: 18.07, north: 59.33 };
+    expect(tilesIn(here, 19)).toEqual(tilesIn(here, 25));
+    expect(tilesIn(here, 19)[0].z).toBe(18);
   });
 });

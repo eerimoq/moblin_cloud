@@ -1,4 +1,5 @@
 import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import {
   addPlace,
@@ -13,7 +14,7 @@ import {
   type PlaceLink,
 } from "../data/places";
 import { pageEventsUrl } from "../data/remoteControl";
-import { links } from "../data/links";
+import { links, pages } from "../data/links";
 import { language, t, tRich } from "../i18n";
 import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
@@ -212,6 +213,20 @@ export default function MapSettings(props: {
             </div>
           )}
         </For>
+        <p class="text-sm text-muted">
+          {tRich("Your places are also on {link}.", {
+            link: (
+              <a
+                href={asset(pages.map)}
+                target="_blank"
+                rel="noopener"
+                class="underline hover:text-ink"
+              >
+                {t("the map of all streamers")}
+              </a>
+            ),
+          })}
+        </p>
       </div>
       <fieldset disabled={props.readOnly} class="contents">
         <form

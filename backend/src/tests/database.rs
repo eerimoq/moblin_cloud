@@ -129,6 +129,31 @@ fn place_links_get_their_own_objects() {
 }
 
 #[test]
+fn places_get_their_positions() {
+    let path = temporary_path("place-positions");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Null Island', NULL, NULL, '[]');
+             INSERT INTO places VALUES ('2', 'p', 59.33, 18.07, 'Stockholm', NULL, NULL, '[]');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(Some(&path)).unwrap();
+        let positions: Vec<(f64, f64)> = query_all(
+            &database.lock(),
+            "SELECT x, y FROM places ORDER BY id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read positions",
+        );
+        assert_eq!(positions, [(0.5, 0.5), mercator(59.33, 18.07)]);
+    }
+    remove(&path);
+}
+
+#[test]
 fn assistants_get_the_secrets_column() {
     let path = temporary_path("secrets");
     Connection::open(&path)

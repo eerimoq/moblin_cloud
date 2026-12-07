@@ -101,6 +101,7 @@ export default defineConfig({
         "admin/index.html",
         "terms/index.html",
         "versions/index.html",
+        "map/index.html",
         "404.html",
       ],
     },

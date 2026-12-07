@@ -5,7 +5,9 @@ use std::fmt::Display;
 
 use anyhow::{Context, Result};
 use log::warn;
-use rusqlite::{Connection, OptionalExtension, Params, Row};
+use rusqlite::{Connection, OptionalExtension, Params, Row, params};
+
+use crate::places::mercator;
 
 pub struct Database {
     connection: Mutex<Connection>,
@@ -74,6 +76,34 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          )
          WHERE EXISTS (SELECT 1 FROM json_each(places.links) WHERE type = 'text')",
         [],
+    )?;
+    let position = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'x'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if position.is_none() {
+        connection.execute_batch(
+            "ALTER TABLE places ADD COLUMN x REAL;
+             ALTER TABLE places ADD COLUMN y REAL;",
+        )?;
+    }
+    let unplaced: Vec<(String, f64, f64)> = connection
+        .prepare("SELECT id, latitude, longitude FROM places WHERE x IS NULL")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (id, latitude, longitude) in unplaced {
+        let (x, y) = mercator(latitude, longitude);
+        connection.execute(
+            "UPDATE places SET x = ?2, y = ?3 WHERE id = ?1",
+            params![id, x, y],
+        )?;
+    }
+    connection.execute_batch(
+        "CREATE INDEX IF NOT EXISTS places_x_y ON places (x, y);
+         CREATE INDEX IF NOT EXISTS places_date ON places (date);",
     )?;
     Ok(())
 }
@@ -168,7 +198,9 @@ impl Database {
                      name TEXT NOT NULL,
                      date TEXT,
                      text TEXT,
-                     links TEXT NOT NULL
+                     links TEXT NOT NULL,
+                     x REAL,
+                     y REAL
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS assistant_activity (

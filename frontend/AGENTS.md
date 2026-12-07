@@ -52,7 +52,9 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - The dashboard's place search asks OpenStreetMap's Nominatim from the streamer's browser, never a viewer's. Its usage policy forbids searching while typing and more than a request a second, so it only searches when the form is sent and never while a search is running, and the results credit OpenStreetMap.
 - Besides the tiles, a viewer's browser only reaches the hosts the streamer linked: YouTube's thumbnail, the hosts of linked images and Twitch's player when a place is opened, and the YouTube player once clicked. Twitch's player is loaded at once, not playing, since it is the only thing that shows a Twitch video's or clip's picture without a lookup: its address can't be made from the link like YouTube's.
 - With tiles a zoom scales the loaded tiles through Leaflet's own `_moveStart`, `_move` and `_moveEnd`, like its touch pinch does, and only loads tiles once it rests. Telling Leaflet the zoom changed on every frame instead drops the tiles and flashes the background. The zoom is left where the streamer or viewer put it, between whole levels too, since snapping back felt wrong.
-- Leaflet is only loaded by the map page and the dashboard's Map section, which is why both are lazy.
+- Leaflet is only loaded by the map pages and the dashboard's Map section, which is why they are lazy.
+- The shared map at `/map/` never loads every place: it asks the backend for clustered tiles of what is on screen, a level above the map's zoom, when the map comes to rest, and keeps them for the visit. It only shows new pins once every tile in view has answered, so the pins do not blink while zooming.
+- Neither map page follows changes: both load once and a reload shows what is new. Only the dashboard's Map section listens for them.
 - `PlaceMap` creates the map in `onSettled`, where Solid forbids creating memos, and the compiler makes one for a ternary in a JSX prop. So it only reads its props in its effect's compute, never in `onSettled`.
 
 ## Monitor

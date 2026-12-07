@@ -567,6 +567,23 @@ impl Accounts {
         )
     }
 
+    pub fn of_pages(&self, pages: &[&str]) -> HashMap<String, Account> {
+        let pages = serde_json::to_string(pages).unwrap_or_default();
+        query_all(
+            &self.database.lock(),
+            &format!(
+                "SELECT {COLUMNS}, {IDENTITIES} FROM accounts
+                 WHERE page_id IN (SELECT value FROM json_each(?1))"
+            ),
+            [pages],
+            |row| {
+                let account = account(row)?;
+                Ok((account.page_id.clone(), account))
+            },
+            "read accounts",
+        )
+    }
+
     pub fn page_of_moblin_cloud_key(&self, moblin_cloud_key: &str) -> Option<String> {
         self.database
             .lock()

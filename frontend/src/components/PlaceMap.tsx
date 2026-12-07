@@ -2,8 +2,24 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
+import type { View } from "../data/places";
 
-export type Pin = { id: string; latitude: number; longitude: number; name: string };
+export type Pin = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  name: string;
+  count?: number;
+};
+
+const clusterIcon = (count: number) => {
+  const size = count < 10 ? 32 : count < 100 ? 38 : count < 1000 ? 44 : 52;
+  return L.divIcon({
+    className: "place-cluster",
+    html: `<span>${count < 10000 ? count : `${Math.floor(count / 1000)}k`}</span>`,
+    iconSize: [size, size],
+  });
+};
 
 const pinIcon = (selected: boolean) => {
   const width = selected ? 30 : 24;
@@ -22,6 +38,7 @@ export default function PlaceMap(props: {
   onSelect: (id: string) => void;
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
+  onView?: (view: View, zoom: number) => void;
   movable?: boolean;
   label: string;
   class?: string;
@@ -31,7 +48,12 @@ export default function PlaceMap(props: {
   let pins: L.LayerGroup | undefined;
   let placed = false;
   let shown: string | null = null;
-  let latest: readonly [Pin[], string | null, boolean] = [[], null, false];
+  let latest: readonly [
+    Pin[],
+    string | null,
+    boolean,
+    ((view: View, zoom: number) => void) | undefined,
+  ] = [[], null, false, undefined];
 
   const at = (point: L.LatLng): [number, number] => [
     Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
@@ -39,12 +61,26 @@ export default function PlaceMap(props: {
   ];
 
   const draw = () => {
-    const [places, selected, movable] = latest;
+    const [places, selected, movable, onView] = latest;
     if (!map || !pins) {
       return;
     }
     pins.clearLayers();
     for (const place of places) {
+      if (place.count !== undefined) {
+        const cluster = L.marker([place.latitude, place.longitude], {
+          icon: clusterIcon(place.count),
+          title: place.name,
+          alt: place.name,
+        });
+        cluster.on("click", () =>
+          map?.flyTo(cluster.getLatLng(), Math.min(map.getMaxZoom(), map.getZoom() + 2), {
+            duration: 0.5,
+          }),
+        );
+        pins.addLayer(cluster);
+        continue;
+      }
       const picked = place.id === selected;
       const marker = L.marker([place.latitude, place.longitude], {
         icon: pinIcon(picked),
@@ -61,7 +97,7 @@ export default function PlaceMap(props: {
     const key = target ? `${target.id} ${target.latitude} ${target.longitude}` : null;
     if (target && shown !== key) {
       const point = L.latLng(target.latitude, target.longitude);
-      if (!placed) {
+      if (!placed && map.getZoom() < 5) {
         map.setView(point, 6);
       } else if (map.getZoom() < 5) {
         map.flyTo(point, 5);
@@ -69,7 +105,7 @@ export default function PlaceMap(props: {
         map.panTo(point);
       }
       placed = true;
-    } else if (!placed && places.length > 0) {
+    } else if (!placed && !onView && places.length > 0) {
       map.fitBounds(
         L.latLngBounds(places.map((place) => [place.latitude, place.longitude])).pad(0.3),
         { maxZoom: 6 },
@@ -80,7 +116,7 @@ export default function PlaceMap(props: {
   };
 
   createEffect(
-    () => [props.places, props.selected, props.movable === true] as const,
+    () => [props.places, props.selected, props.movable === true, props.onView] as const,
     (current) => {
       latest = current;
       draw();
@@ -204,6 +240,21 @@ export default function PlaceMap(props: {
     observer.observe(container);
 
     draw();
+
+    const view = () => {
+      const bounds = created.getBounds();
+      latest[3]?.(
+        {
+          west: bounds.getWest(),
+          south: bounds.getSouth(),
+          east: bounds.getEast(),
+          north: bounds.getNorth(),
+        },
+        created.getZoom(),
+      );
+    };
+    created.on("moveend", view);
+    view();
 
     return () => {
       container.removeEventListener("wheel", wheel);

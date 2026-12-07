@@ -1,3 +1,5 @@
+import math
+
 import requests
 
 from ..utils.context import Context
@@ -30,6 +32,16 @@ class PlacesTestCase(TestCase):
         response.raise_for_status()
         has_map: bool = response.json()["map"]
         return has_map
+
+    def tile(self, zoom: int, latitude: float, longitude: float) -> list:
+        size = 2**zoom
+        x = int((longitude + 180) / 360 * size)
+        y = int((1 - math.asinh(math.tan(math.radians(latitude))) / math.pi) / 2 * size)
+        response = requests.get(f"{self.backend.url}/places/tiles/{zoom}/{x}/{y}", timeout=10)
+        response.raise_for_status()
+        self.assert_equal(response.headers["cache-control"], "public, max-age=600")
+        places: list = response.json()["places"]
+        return places
 
 
 class PlacesMap(PlacesTestCase):
@@ -119,5 +131,57 @@ class PlacesAssistants(PlacesTestCase):
         )
 
 
+class PlacesShared(PlacesTestCase):
+    """Show every streamer's places to anyone as tiles, clustered where they are close, and the newest of them with their streamers."""
+
+    def run(self):
+        first = self.sign_in("mapshared")
+        second = self.sign_in("mapsharedtoo")
+        reykjavik = first.add_place(
+            first.page_id(),
+            {**STOCKHOLM, "latitude": 64.15, "longitude": -21.94, "name": "Reykjavik", "date": "2031-02-01"},
+        )
+        second.add_place(
+            second.page_id(),
+            {"latitude": 64.07, "longitude": -21.95, "name": "Hafnarfjordur", "date": "2031-01-01"},
+        )
+        [cluster] = self.tile(4, 64.15, -21.94)
+        self.assert_equal(
+            [round(cluster["latitude"], 3), round(cluster["longitude"], 3), cluster["count"]],
+            [64.11, -21.945, 2],
+        )
+        self.assert_equal(
+            self.tile(12, 64.15, -21.94),
+            [
+                {
+                    "id": reykjavik["id"],
+                    "page": first.page_id(),
+                    "latitude": 64.15,
+                    "longitude": -21.94,
+                    "name": "Reykjavik",
+                }
+            ],
+        )
+        self.assert_equal(self.tile(12, 0, 0), [])
+        response = requests.get(f"{self.backend.url}/places/tiles/19/0/0", timeout=10)
+        self.assert_equal(response.status_code, 404)
+        response = requests.get(f"{self.backend.url}/places/latest", timeout=10)
+        response.raise_for_status()
+        self.assert_equal(response.headers["cache-control"], "public, max-age=600")
+        latest = response.json()
+        self.assert_equal(
+            [[place["name"], place["page"], place["date"]] for place in latest["places"][:2]],
+            [
+                ["Reykjavik", first.page_id(), "2031-02-01"],
+                ["Hafnarfjordur", second.page_id(), "2031-01-01"],
+            ],
+        )
+        self.assert_true("text" not in latest["places"][0])
+        self.assert_equal(
+            [latest["streamers"][user.page_id()]["twitch"]["login"] for user in [first, second]],
+            ["mapshared", "mapsharedtoo"],
+        )
+
+
 def tests(context: Context):
-    return [PlacesMap(context), PlacesInvalid(context), PlacesAssistants(context)]
+    return [PlacesMap(context), PlacesInvalid(context), PlacesAssistants(context), PlacesShared(context)]

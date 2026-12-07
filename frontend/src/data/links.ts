@@ -49,6 +49,7 @@ export const pages = {
   connect: "/connect/",
   device: "/device/",
   monitor: "/monitor/",
+  map: "/map/",
   admin: "/admin/",
   terms: "/terms/",
   versions: "/versions/",

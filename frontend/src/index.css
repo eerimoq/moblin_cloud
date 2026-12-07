@@ -366,3 +366,14 @@
 .place-pin-selected {
   color: var(--color-leaf-bright);
 }
+.place-map .place-cluster {
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 9999px;
+  background: var(--color-moss);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
