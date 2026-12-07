@@ -16,10 +16,17 @@ import { links } from "../data/links";
 import { language, t, tRich } from "../i18n";
 import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
-import CopyButton from "./CopyButton";
 import Icon from "./Icon";
 import { ask } from "./Modal";
-import { buttonClass, cardClass, ghostButtonClass, inputClass, Notice, Spinner } from "./PageParts";
+import {
+  buttonClass,
+  cardClass,
+  ghostButtonClass,
+  inputClass,
+  Notice,
+  Spinner,
+  Value,
+} from "./PageParts";
 import PlaceMap from "./PlaceMap";
 
 const newPlace = "new";
@@ -32,7 +39,7 @@ export default function MapSettings(props: {
   session: string;
   page: string;
   readOnly: boolean;
-  urls: string[];
+  addresses: { label: string; url: string }[];
   onSignOut: () => void;
 }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
@@ -175,14 +182,21 @@ export default function MapSettings(props: {
             "Show your viewers where you have been. Add a place by clicking the map or searching for it, then give it a date, a text and links to videos and images.",
           )}
         </p>
-        <For each={props.urls}>
-          {(url) => (
-            <span class="flex min-w-0 items-center gap-1 text-[15px]">
-              <a href={url} class="truncate font-semibold text-leaf hover:underline">
-                {url.replace(/^https?:\/\//, "")}
+        <For each={props.addresses}>
+          {(address) => (
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div class="min-w-0 flex-1">
+                <Value label={address.label} text={address.url} href={address.url} />
+              </div>
+              <a
+                href={address.url}
+                target="_blank"
+                rel="noopener"
+                class={[ghostButtonClass, "shrink-0"]}
+              >
+                {t("Open map")}
               </a>
-              <CopyButton text={url} />
-            </span>
+            </div>
           )}
         </For>
       </div>

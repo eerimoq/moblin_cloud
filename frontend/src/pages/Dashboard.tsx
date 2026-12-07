@@ -181,10 +181,18 @@ const pageUrl = (platform: Platform, login: string) =>
   new URL(asset(`/${platform}/${encodeURIComponent(login)}`), location.origin).href;
 
 const pageUrls = (account: Account) =>
-  platforms.flatMap((platform) => {
-    const identity = account[platform];
-    return identity ? [{ platform, url: pageUrl(platform, identity.login) }] : [];
-  });
+  platforms
+    .flatMap((platform) => {
+      const identity = account[platform];
+      return identity ? [{ platform, url: pageUrl(platform, identity.login) }] : [];
+    })
+    .map(({ platform, url }, _, all) => ({
+      url,
+      label:
+        all.length > 1
+          ? t("Address for {platform} viewers", { platform: platformNames[platform] })
+          : t("Address"),
+    }));
 
 function paymentErrorText(error: unknown, invalid: string) {
   if (error instanceof BackendError) {
@@ -901,17 +909,7 @@ function YourPage(props: {
         {(address) => (
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div class="min-w-0 flex-1">
-              <Value
-                label={
-                  pageUrls(props.account).length > 1
-                    ? t("Address for {platform} viewers", {
-                        platform: platformNames[address.platform],
-                      })
-                    : t("Address")
-                }
-                text={address.url}
-                href={address.url}
-              />
+              <Value label={address.label} text={address.url} href={address.url} />
             </div>
             <a
               href={address.url}
@@ -2417,7 +2415,10 @@ function Admin(props: {
               session={props.session}
               page={page()}
               readOnly={!account().editTips}
-              urls={pageUrls(account()).map(({ url }) => `${url}/map`)}
+              addresses={pageUrls(account()).map(({ label, url }) => ({
+                label,
+                url: `${url}/map`,
+              }))}
               onSignOut={props.onSignOut}
             />
           </Loading>
