@@ -83,7 +83,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
         label={t("Map")}
         class="h-[45dvh] shrink-0 lg:h-auto lg:flex-1"
       />
-      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[420px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px]">
+      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[480px] xl:w-[560px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px]">
         <header class="flex flex-col gap-4 px-5 pt-5 sm:px-6">
           <div class="flex items-center gap-4">
             <Show when={streamer()}>

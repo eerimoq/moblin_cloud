@@ -174,7 +174,7 @@ export default function SharedMap() {
         label={t("Map")}
         class="h-[45dvh] shrink-0 lg:h-auto lg:flex-1"
       />
-      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[420px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px]">
+      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[480px] xl:w-[560px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px]">
         <Show
           when={opened()}
           fallback={
