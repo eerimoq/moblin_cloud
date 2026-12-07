@@ -25,7 +25,14 @@ pub struct NewPlace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(default)]
-    pub links: Vec<String>,
+    pub links: Vec<Link>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Link {
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -88,16 +95,21 @@ impl NewPlace {
         if date.as_deref().is_some_and(|date| !is_date(date)) {
             return Err(PlaceError::Invalid);
         }
-        let links: Vec<String> = self
+        let links = self
             .links
-            .iter()
-            .map(|link| link.trim().to_string())
-            .filter(|link| !link.is_empty())
-            .collect();
+            .into_iter()
+            .map(|link| {
+                Ok(Link {
+                    url: link.url.trim().to_string(),
+                    description: text(link.description, 100)?,
+                })
+            })
+            .filter(|link| link.as_ref().map_or(true, |link| !link.url.is_empty()))
+            .collect::<Result<Vec<Link>, PlaceError>>()?;
         if links.len() > 10
             || links
                 .iter()
-                .any(|link| link.chars().count() > 500 || !is_https(link))
+                .any(|link| link.url.chars().count() > 500 || !is_https(&link.url))
         {
             return Err(PlaceError::Invalid);
         }

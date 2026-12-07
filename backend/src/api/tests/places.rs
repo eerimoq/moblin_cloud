@@ -38,7 +38,10 @@ fn stockholm() -> Value {
         "name": "Stockholm",
         "date": "2025-06-01",
         "text": "Midsummer",
-        "links": ["https://youtu.be/dQw4w9WgXcQ"]
+        "links": [
+            {"url": "https://youtu.be/dQw4w9WgXcQ"},
+            {"url": "https://example.com/harbour.jpg", "description": "The harbour"}
+        ]
     })
 }
 
@@ -123,7 +126,7 @@ async fn invalid_places_are_refused() {
     let mut unnamed = stockholm();
     unnamed["name"] = json!("  ");
     let mut plain = stockholm();
-    plain["links"] = json!(["http://example.com/a.jpg"]);
+    plain["links"] = json!([{"url": "http://example.com/a.jpg"}]);
     let mut far = stockholm();
     far["latitude"] = json!(91);
     for body in [unnamed, plain, far] {

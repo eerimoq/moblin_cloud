@@ -96,6 +96,39 @@ fn accounts_get_the_premium_column() {
 }
 
 #[test]
+fn place_links_get_their_own_objects() {
+    let path = temporary_path("place-links");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            r#"CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL);
+               INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '["https://example.com/a.jpg","https://youtu.be/dQw4w9WgXcQ"]');
+               INSERT INTO places VALUES ('2', 'p', 0, 0, 'None', NULL, NULL, '[]');
+               INSERT INTO places VALUES ('3', 'p', 0, 0, 'New', NULL, NULL, '[{"url":"https://example.com","description":"The \"ferry\""}]');"#,
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(Some(&path)).unwrap();
+        let links: Vec<String> = query_all(
+            &database.lock(),
+            "SELECT links FROM places ORDER BY id",
+            [],
+            |row| row.get(0),
+            "read links",
+        );
+        assert_eq!(
+            links,
+            [
+                r#"[{"url":"https://example.com/a.jpg"},{"url":"https://youtu.be/dQw4w9WgXcQ"}]"#,
+                "[]",
+                r#"[{"url":"https://example.com","description":"The \"ferry\""}]"#,
+            ]
+        );
+    }
+    remove(&path);
+}
+
+#[test]
 fn assistants_get_the_secrets_column() {
     let path = temporary_path("secrets");
     Connection::open(&path)

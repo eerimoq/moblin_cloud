@@ -10,6 +10,7 @@ import {
   type Found,
   type Place,
   type PlaceDetails,
+  type PlaceLink,
 } from "../data/places";
 import { pageEventsUrl } from "../data/remoteControl";
 import { links } from "../data/links";
@@ -63,6 +64,13 @@ export default function MapSettings(props: {
 
   const change = (changes: Partial<PlaceDetails>) =>
     setEditing((current) => current && { ...current, form: { ...current.form, ...changes } });
+
+  const changeLink = (index: number, changes: Partial<PlaceLink>) =>
+    change({
+      links: (editing()?.form.links ?? []).map((link, at) =>
+        at === index ? { ...link, ...changes } : link,
+      ),
+    });
 
   const start = (latitude: number, longitude: number, name = "") => {
     setError(null);
@@ -143,7 +151,12 @@ export default function MapSettings(props: {
       ...current.form,
       date: current.form.date || undefined,
       text: current.form.text?.trim() || undefined,
-      links: current.form.links.map((link) => link.trim()).filter((link) => link !== ""),
+      links: current.form.links
+        .map((link) => ({
+          url: link.url.trim(),
+          description: link.description?.trim() || undefined,
+        }))
+        .filter((link) => link.url !== ""),
     };
     return run(() =>
       current.id === null
@@ -396,29 +409,36 @@ export default function MapSettings(props: {
                 <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
                 <span class="text-sm text-muted">
                   {t(
-                    "YouTube videos and Twitch videos and clips are played on the map, links to images show the image, and anything else is shown as a link.",
+                    "YouTube videos and Twitch videos and clips are played on the map, links to images show the image, and anything else is shown as a link. A description is shown with each.",
                   )}
                 </span>
                 <For keyed={false} each={current().form.links}>
                   {(link, index) => (
-                    <div class="flex items-center gap-3">
-                      <input
-                        type="url"
-                        required
-                        pattern="https://.+"
-                        maxlength={500}
-                        value={link()}
-                        onInput={(event) =>
-                          change({
-                            links: current().form.links.map((old, at) =>
-                              at === index ? event.currentTarget.value : old,
-                            ),
-                          })
-                        }
-                        placeholder="https://"
-                        aria-label={t("Link {number}", { number: index + 1 })}
-                        class={inputClass}
-                      />
+                    <div class="flex items-start gap-3">
+                      <div class="flex min-w-0 flex-1 flex-col gap-2">
+                        <input
+                          type="url"
+                          required
+                          pattern="https://.+"
+                          maxlength={500}
+                          value={link().url}
+                          onInput={(event) => changeLink(index, { url: event.currentTarget.value })}
+                          placeholder="https://"
+                          aria-label={t("Link {number}", { number: index + 1 })}
+                          class={inputClass}
+                        />
+                        <input
+                          type="text"
+                          maxlength={100}
+                          value={link().description ?? ""}
+                          onInput={(event) =>
+                            changeLink(index, { description: event.currentTarget.value })
+                          }
+                          placeholder={t("Description (optional)")}
+                          aria-label={t("Description of link {number}", { number: index + 1 })}
+                          class={inputClass}
+                        />
+                      </div>
                       <button
                         type="button"
                         class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
@@ -437,7 +457,7 @@ export default function MapSettings(props: {
                     type="button"
                     class={ghostButtonClass}
                     disabled={current().form.links.length >= 10}
-                    onClick={() => change({ links: [...current().form.links, ""] })}
+                    onClick={() => change({ links: [...current().form.links, { url: "" }] })}
                   >
                     {t("Add link")}
                   </button>

@@ -8,8 +8,10 @@ export type PlaceDetails = {
   name: string;
   date?: string;
   text?: string;
-  links: string[];
+  links: PlaceLink[];
 };
+
+export type PlaceLink = { url: string; description?: string };
 
 export type Place = PlaceDetails & { id: string };
 

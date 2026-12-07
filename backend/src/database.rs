@@ -64,6 +64,17 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             )?;
         }
     }
+    connection.execute(
+        "UPDATE places SET links = (
+             SELECT json_group_array(
+                 CASE link.type WHEN 'text' THEN json_object('url', link.value)
+                 ELSE json(link.value) END
+             )
+             FROM json_each(places.links) AS link
+         )
+         WHERE EXISTS (SELECT 1 FROM json_each(places.links) WHERE type = 'text')",
+        [],
+    )?;
     Ok(())
 }
 

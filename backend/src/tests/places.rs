@@ -11,13 +11,33 @@ fn place(name: &str, date: Option<&str>) -> NewPlace {
     }
 }
 
+fn link(url: &str) -> Link {
+    Link {
+        url: url.to_string(),
+        description: None,
+    }
+}
+
 #[test]
 fn places_are_trimmed_and_checked() {
     let normalized = NewPlace {
         name: "  Stockholm ".to_string(),
         date: Some(" 2024-02-29 ".to_string()),
         text: Some("   ".to_string()),
-        links: vec![" https://youtu.be/dQw4w9WgXcQ ".to_string(), String::new()],
+        links: vec![
+            Link {
+                url: " https://youtu.be/dQw4w9WgXcQ ".to_string(),
+                description: Some("  The harbour ".to_string()),
+            },
+            Link {
+                url: String::new(),
+                description: Some("Nowhere".to_string()),
+            },
+            Link {
+                url: "https://example.com".to_string(),
+                description: Some("  ".to_string()),
+            },
+        ],
         ..place("", None)
     }
     .normalize()
@@ -25,7 +45,16 @@ fn places_are_trimmed_and_checked() {
     assert_eq!(normalized.name, "Stockholm");
     assert_eq!(normalized.date.as_deref(), Some("2024-02-29"));
     assert_eq!(normalized.text, None);
-    assert_eq!(normalized.links, ["https://youtu.be/dQw4w9WgXcQ"]);
+    assert_eq!(
+        normalized.links,
+        [
+            Link {
+                url: "https://youtu.be/dQw4w9WgXcQ".to_string(),
+                description: Some("The harbour".to_string()),
+            },
+            link("https://example.com"),
+        ]
+    );
     let invalid = [
         place("", None),
         place(&"x".repeat(101), None),
@@ -51,19 +80,26 @@ fn places_are_trimmed_and_checked() {
             ..place("Stockholm", None)
         },
         NewPlace {
-            links: vec!["http://example.com/a.jpg".to_string()],
+            links: vec![link("http://example.com/a.jpg")],
             ..place("Stockholm", None)
         },
         NewPlace {
-            links: vec!["javascript:alert(1)".to_string()],
+            links: vec![link("javascript:alert(1)")],
             ..place("Stockholm", None)
         },
         NewPlace {
-            links: vec![format!("https://example.com/{}", "x".repeat(500))],
+            links: vec![link(&format!("https://example.com/{}", "x".repeat(500)))],
             ..place("Stockholm", None)
         },
         NewPlace {
-            links: vec!["https://example.com".to_string(); 11],
+            links: vec![link("https://example.com"); 11],
+            ..place("Stockholm", None)
+        },
+        NewPlace {
+            links: vec![Link {
+                url: "https://example.com".to_string(),
+                description: Some("x".repeat(101)),
+            }],
             ..place("Stockholm", None)
         },
     ];
@@ -77,7 +113,13 @@ fn places_are_trimmed_and_checked() {
     assert!(place(&"å".repeat(100), None).normalize().is_ok());
     assert!(
         NewPlace {
-            links: vec!["https://example.com".to_string(); 10],
+            links: vec![
+                Link {
+                    url: "https://example.com".to_string(),
+                    description: Some("å".repeat(100)),
+                };
+                10
+            ],
             text: Some("x".repeat(1000)),
             latitude: -90.0,
             longitude: 180.0,
@@ -129,7 +171,13 @@ fn places_are_updated_and_removed_only_on_their_page() {
             &added.id,
             NewPlace {
                 text: Some("Rainy".to_string()),
-                links: vec!["https://example.com/a.jpg".to_string()],
+                links: vec![
+                    link("https://example.com/a.jpg"),
+                    Link {
+                        url: "https://youtu.be/dQw4w9WgXcQ".to_string(),
+                        description: Some("The ferry".to_string()),
+                    },
+                ],
                 ..place("Oslo", Some("2024-06-01"))
             },
         )

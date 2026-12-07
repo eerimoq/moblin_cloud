@@ -10,7 +10,10 @@ STOCKHOLM = {
     "name": "Stockholm",
     "date": "2025-06-21",
     "text": "Midsummer",
-    "links": ["https://youtu.be/dQw4w9WgXcQ", "https://example.com/harbour.jpg"],
+    "links": [
+        {"url": "https://youtu.be/dQw4w9WgXcQ"},
+        {"url": "https://example.com/harbour.jpg", "description": "The harbour"},
+    ],
 }
 INVALID = "A place needs a name of at most 100 characters, and its links must start with https://."
 
@@ -30,7 +33,7 @@ class PlacesTestCase(TestCase):
 
 
 class PlacesMap(PlacesTestCase):
-    """Keep the places a streamer has been, with their dates, texts and links, show them to anyone newest first, and remove them with the account."""
+    """Keep the places a streamer has been, with their dates, texts and described links, show them to anyone newest first, and remove them with the account."""
 
     def run(self):
         streamer = self.sign_in("mapstreamer")
@@ -75,9 +78,11 @@ class PlacesInvalid(PlacesTestCase):
             {"date": "2025-02-30"},
             {"date": "last summer"},
             {"text": "x" * 1001},
-            {"links": ["http://example.com/a.jpg"]},
-            {"links": ["javascript:alert(1)"]},
-            {"links": ["https://example.com"] * 11},
+            {"links": [{"url": "http://example.com/a.jpg"}]},
+            {"links": [{"url": "javascript:alert(1)"}]},
+            {"links": [{"url": "https://example.com"}] * 11},
+            {"links": [{"url": "https://example.com", "description": "x" * 101}]},
+            {"links": [{"url": "http://example.com", "description": "Plain"}]},
         ]:
             self.assert_backend_error(
                 422, lambda changes=changes: streamer.add_place(page_id, {**STOCKHOLM, **changes}), INVALID
