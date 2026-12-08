@@ -6,7 +6,7 @@ import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
-import { Avatar, type Streamer } from "../components/StreamerParts";
+import { Avatar, ChannelLink, type Streamer } from "../components/StreamerParts";
 import { mapPath } from "../data/links";
 import {
   dateText,
@@ -20,12 +20,24 @@ import {
   type TileEntry,
   type View,
 } from "../data/places";
-import { identityOf, streamerProfile } from "../data/remoteControl";
+import {
+  accentAttributes,
+  identityOf,
+  loadFonts,
+  pageImageUrl,
+  streamerProfile,
+} from "../data/remoteControl";
 import { language, t } from "../i18n";
 
 type Opened = { page: string; id: string };
 
-type StreamerMap = { places: Place[]; streamer: Streamer | null };
+type StreamerMap = {
+  places: Place[];
+  streamer: Streamer | null;
+  banner: string | null;
+  accent: string | null;
+  font: string | null;
+};
 
 function openedOf(hash: string): Opened | null {
   const [page, id] = hash.slice(1).split("/");
@@ -66,12 +78,19 @@ export default function SharedMap() {
       return;
     }
     Promise.all([streamerPlaces(page), streamerProfile(page).catch(() => null)])
-      .then(([places, profile]) =>
+      .then(([places, profile]) => {
+        loadFonts(profile?.font ? [profile.font] : []);
         setMaps((known) => ({
           ...known,
-          [page]: { places, streamer: profile && identityOf(profile, null) },
-        })),
-      )
+          [page]: {
+            places,
+            streamer: profile && identityOf(profile, null),
+            banner: profile?.image ? pageImageUrl(page, profile.image) : null,
+            accent: profile?.accent ?? null,
+            font: profile?.font ?? null,
+          },
+        }));
+      })
       .catch(() => setMaps((known) => ({ ...known, [page]: null })));
   };
 
@@ -180,21 +199,34 @@ export default function SharedMap() {
   return (
     <MapSplit
       map={
-        <PlaceMap
-          places={shown()}
-          selected={current()?.id ?? null}
-          onSelect={(id) => {
-            const page = owners.get(id);
-            if (page) {
-              select({ page, id });
-            }
-          }}
-          onPick={() => select(null)}
-          onView={view}
-          fit={false}
-          label={t("Map")}
-          class="size-full"
-        />
+        <div class="relative size-full">
+          <PlaceMap
+            places={shown()}
+            selected={current()?.id ?? null}
+            onSelect={(id) => {
+              const page = owners.get(id);
+              if (page) {
+                select({ page, id });
+              }
+            }}
+            onPick={() => select(null)}
+            onView={view}
+            fit={false}
+            label={t("Map")}
+            class="size-full"
+          />
+          <Show when={current() && openedMap()?.streamer}>
+            {(streamer) => (
+              <a
+                href={`${mapPath(streamer().platform, streamer().login)}#${opened()?.id ?? ""}`}
+                class="absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover"
+              >
+                <Icon name="map" class="size-4 shrink-0 text-leaf" />
+                <span class="truncate">{t("Show only {name}", { name: streamer().name })}</span>
+              </a>
+            )}
+          </Show>
+        </div>
       }
     >
       <Show
@@ -249,7 +281,11 @@ export default function SharedMap() {
           </>
         }
       >
-        <div class="pt-5">
+        <div
+          {...accentAttributes(openedMap()?.accent)}
+          data-font={openedMap()?.font ?? undefined}
+          class="pt-5"
+        >
           <Show when={openedMap() !== undefined} fallback={<Spinner />}>
             <Show
               when={current()}
@@ -271,18 +307,37 @@ export default function SharedMap() {
                 <PlaceCard place={place()} onBack={() => select(null)}>
                   <Show when={openedMap()?.streamer}>
                     {(streamer) => (
-                      <a
-                        href={`${mapPath(streamer().platform, streamer().login)}#${place().id}`}
-                        class="group flex items-center gap-3"
-                      >
-                        <Avatar streamer={streamer()} class="m-1.5 size-10 text-lg" />
-                        <span class="flex min-w-0 flex-col">
-                          <span class="truncate text-[17px] font-semibold">{streamer().name}</span>
-                          <span class="truncate text-[15px] text-ink-2 transition-colors group-hover:text-ink">
-                            {t("Where {name} has been", { name: streamer().name })}
-                          </span>
-                        </span>
-                      </a>
+                      <div class="flex flex-col">
+                        <Show when={openedMap()?.banner}>
+                          {(src) => (
+                            <img
+                              src={src()}
+                              alt=""
+                              class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover"
+                            />
+                          )}
+                        </Show>
+                        <div
+                          class={
+                            openedMap()?.banner
+                              ? "flex items-start justify-between gap-4 px-4 sm:px-6"
+                              : "flex items-center gap-4"
+                          }
+                        >
+                          <Avatar
+                            streamer={streamer()}
+                            cutout={!!openedMap()?.banner}
+                            class={
+                              openedMap()?.banner
+                                ? "relative -mt-10 size-20 text-3xl sm:-mt-12 sm:size-24 sm:text-4xl"
+                                : "m-1.5 size-14 text-2xl"
+                            }
+                          />
+                          <div class={`flex min-w-0 ${openedMap()?.banner ? "mt-3" : ""}`}>
+                            <ChannelLink streamer={streamer()} />
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </Show>
                 </PlaceCard>
