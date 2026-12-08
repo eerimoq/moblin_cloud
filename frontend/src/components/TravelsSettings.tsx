@@ -34,7 +34,24 @@ import PlaceMap from "./PlaceMap";
 
 const newPlace = "new";
 
-type Editing = { id: string | null; form: PlaceDetails };
+type Editing = { id: string | null; form: PlaceDetails; saved: PlaceDetails | null };
+
+const cleaned = (form: PlaceDetails): PlaceDetails => ({
+  latitude: form.latitude,
+  longitude: form.longitude,
+  name: form.name,
+  date: form.date || undefined,
+  text: form.text?.trim() || undefined,
+  links: form.links
+    .map((link) => ({
+      url: link.url.trim(),
+      description: link.description?.trim() || undefined,
+    }))
+    .filter((link) => link.url !== ""),
+});
+
+const changed = (current: Editing) =>
+  current.saved === null || !sameData(cleaned(current.form), cleaned(current.saved));
 
 const labelClass = "text-[15px] font-semibold text-ink-2";
 
@@ -99,7 +116,7 @@ export default function TravelsSettings(props: {
 
   const start = (latitude: number, longitude: number, name = "") => {
     setError(null);
-    setEditing({ id: null, form: { latitude, longitude, name, links: [] } });
+    setEditing({ id: null, form: { latitude, longitude, name, links: [] }, saved: null });
   };
 
   const open = (id: string) => {
@@ -107,7 +124,7 @@ export default function TravelsSettings(props: {
     if (place && editing()?.id !== id) {
       const { id: _, ...form } = place;
       setError(null);
-      setEditing({ id, form });
+      setEditing({ id, form, saved: form });
     }
   };
 
@@ -172,17 +189,7 @@ export default function TravelsSettings(props: {
   };
 
   const save = (current: Editing) => {
-    const form = {
-      ...current.form,
-      date: current.form.date || undefined,
-      text: current.form.text?.trim() || undefined,
-      links: current.form.links
-        .map((link) => ({
-          url: link.url.trim(),
-          description: link.description?.trim() || undefined,
-        }))
-        .filter((link) => link.url !== ""),
-    };
+    const form = cleaned(current.form);
     return run(() =>
       current.id === null
         ? addPlace(props.session, props.page, form)
@@ -583,7 +590,11 @@ export default function TravelsSettings(props: {
                 </div>
               </fieldset>
               <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" class={buttonClass} disabled={working()}>
+                <button
+                  type="submit"
+                  class={buttonClass}
+                  disabled={working() || !changed(current())}
+                >
                   <span aria-live="polite">{working() ? t("Saving…") : t("Save")}</span>
                 </button>
                 <button
