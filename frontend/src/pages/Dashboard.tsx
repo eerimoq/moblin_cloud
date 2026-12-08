@@ -805,7 +805,9 @@ function BannerImage(props: {
         )}
       </Show>
       <span class="text-sm text-muted">
-        {t("Shown at the top of your tip page and your travels. Wide images work best, about 3:1.")}
+        {t(
+          "Shown at the top of your tip page and your travel page. Wide images work best, about 3:1.",
+        )}
       </span>
       <div class="flex flex-wrap items-center gap-3">
         <label
@@ -956,7 +958,9 @@ function Appearance(props: {
   return (
     <form class={cardClass} onSubmit={save.submit}>
       <h2 class="text-[23px] font-semibold">{t("Appearance")}</h2>
-      <p class="text-ink-2">{t("The banner, color and font of your tip page and your travels.")}</p>
+      <p class="text-ink-2">
+        {t("The banner, color and font of your tip page and your travel page.")}
+      </p>
       <Show when={props.account.premium}>
         <BannerImage settings={props.page} busy={props.busy} onImage={props.onImage} />
       </Show>
@@ -3051,7 +3055,7 @@ function GoPremium(props: { ref: (dialog: HTMLDialogElement) => void }) {
           <h2 class="font-display text-2xl font-bold">{t("Go premium")}</h2>
           <p class="text-[17px] text-ink-2">
             {t(
-              "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travels.",
+              "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page.",
             )}
           </p>
           <p class="text-[17px] text-ink-2">

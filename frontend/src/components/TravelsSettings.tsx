@@ -452,7 +452,7 @@ export default function TravelsSettings(props: {
                 <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
                 <span class="text-sm text-muted">
                   {t(
-                    "YouTube videos and Twitch videos and clips are played on your travels page, links to images show the image, and anything else is shown as a link. A description is shown with each.",
+                    "YouTube videos and Twitch videos and clips are played on your travel page, links to images show the image, and anything else is shown as a link. A description is shown with each.",
                   )}
                 </span>
                 <For keyed={false} each={current().form.links}>
