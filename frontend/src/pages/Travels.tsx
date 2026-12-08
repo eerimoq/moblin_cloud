@@ -341,7 +341,7 @@ export default function Travels() {
       data-font={shownMap()?.profile?.font ?? undefined}
       class="contents"
     >
-      <header class="flex flex-col gap-4 px-5 pt-5 sm:px-6">
+      <header class="flex flex-col gap-3 px-5 pt-4 sm:px-6 lg:gap-4 lg:pt-5">
         <Show
           when={shownMap()?.banner}
           fallback={
@@ -354,30 +354,35 @@ export default function Travels() {
           }
         >
           {(src) => (
-            <div class="flex flex-col">
+            <div class="relative flex flex-col">
               <img
                 src={src()}
                 alt=""
                 class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover"
               />
-              <div class="flex items-start justify-between gap-4 px-4 sm:px-6">
+              <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 lg:static lg:items-start lg:px-6">
                 <Show when={streamer()}>
                   {(found) => (
-                    <Avatar
-                      streamer={found()}
-                      cutout
-                      class="relative -mt-10 size-20 shrink-0 text-3xl sm:-mt-12 sm:size-24 sm:text-4xl"
-                    />
+                    <>
+                      <div class="absolute bottom-0 left-0 size-7 bg-page lg:hidden" />
+                      <Avatar
+                        streamer={found()}
+                        cutout
+                        class="relative size-14 shrink-0 text-2xl lg:-mt-12 lg:size-24 lg:text-4xl"
+                      />
+                    </>
                   )}
                 </Show>
-                <div class="mt-3 flex min-w-0 justify-end">{links()}</div>
+                <div class="flex min-w-0 rounded-lg bg-page px-1.5 empty:hidden lg:mt-3 lg:justify-end lg:rounded-none lg:bg-transparent lg:p-0">
+                  {links()}
+                </div>
               </div>
             </div>
           )}
         </Show>
         <Show when={route() && !current()}>
           <div class="flex items-start justify-between gap-3">
-            <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
+            <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
               {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
             </h1>
             <Show when={pictured()}>
