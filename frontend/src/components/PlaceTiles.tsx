@@ -8,8 +8,7 @@ export type PlacesLayout = "list" | "grid";
 
 const [chosen, setChosen] = createSignal(readStored("mapPlaces"));
 
-export const placesLayout = (pictured: boolean): PlacesLayout =>
-  pictured && chosen() !== "list" ? "grid" : "list";
+export const placesLayout = (): PlacesLayout => (chosen() === "list" ? "list" : "grid");
 
 export function LayoutSwitch(props: { layout: PlacesLayout }) {
   return (

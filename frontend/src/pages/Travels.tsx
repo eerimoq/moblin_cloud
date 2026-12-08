@@ -136,9 +136,6 @@ export default function Travels() {
     return profile ? identityOf(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
-  const pictured = createMemo(
-    () => own()?.places.some((place) => placePicture(place) !== null) ?? false,
-  );
   const tagged = createMemo(() => {
     const places = own()?.places ?? [];
     const wanted = picked();
@@ -181,10 +178,6 @@ export default function Travels() {
       ? [...pins(), { ...place, accent: openedMap()?.profile?.accent ?? undefined }]
       : pins();
   });
-  const layout = () =>
-    placesLayout(
-      route() ? pictured() : (latest()?.some((place) => place.picture !== undefined) ?? false),
-    );
 
   const load = (page: string) => {
     if (loaded.has(page)) {
@@ -500,8 +493,8 @@ export default function Travels() {
             <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
               {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
             </h1>
-            <Show when={pictured()}>
-              <LayoutSwitch layout={layout()} />
+            <Show when={own()?.places.length}>
+              <LayoutSwitch layout={placesLayout()} />
             </Show>
           </div>
           {tagRow()}
@@ -555,7 +548,7 @@ export default function Travels() {
           >
             <PlaceList
               places={listed()}
-              layout={layout()}
+              layout={placesLayout()}
               onSelect={(place) => select({ page: only() ?? "", id: place.id })}
             />
           </Show>
@@ -609,11 +602,9 @@ export default function Travels() {
             <section class="flex flex-col gap-1">
               <div class="flex items-center justify-between gap-3 px-5 sm:px-6">
                 <h2 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
-                <Show when={found().some((place) => place.picture !== undefined)}>
-                  <LayoutSwitch layout={layout()} />
-                </Show>
+                <LayoutSwitch layout={placesLayout()} />
               </div>
-              <div class={{ "pt-2": layout() === "grid" }}>
+              <div class={{ "pt-2": placesLayout() === "grid" }}>
                 <PlaceList
                   places={found().map((place) => ({
                     ...place,
@@ -621,7 +612,7 @@ export default function Travels() {
                     picture: place.picture ?? null,
                     accent: streamers[place.page]?.accent,
                   }))}
-                  layout={layout()}
+                  layout={placesLayout()}
                   onSelect={(place) => select({ page: place.page, id: place.id })}
                 />
               </div>
