@@ -32,7 +32,7 @@ export default function MapSplit(props: {
         aria-valuemax={80}
         aria-valuenow={Math.round(share() * 100)}
         tabindex={0}
-        class="relative z-10 -my-3.5 flex h-7 w-24 shrink-0 cursor-row-resize touch-none items-center justify-center self-center lg:hidden"
+        class="relative z-10 -my-2 flex h-4 shrink-0 cursor-row-resize touch-none items-center justify-center lg:hidden"
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           const box = event.currentTarget.getBoundingClientRect();
@@ -53,6 +53,7 @@ export default function MapSplit(props: {
           }
         }}
       >
+        <span class="absolute h-7 w-24" />
         <span class="h-1 w-9 translate-y-[9px] rounded-full bg-ink-2/40" />
       </div>
       <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[480px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px] xl:w-[560px]">
