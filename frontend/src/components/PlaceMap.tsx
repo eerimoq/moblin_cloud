@@ -23,6 +23,7 @@ export default function PlaceMap(props: {
   let pins: L.LayerGroup | undefined;
   let placed = false;
   let shown: string | null = null;
+  let clicked: string | null = null;
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
   let latest: {
     places: Pin[];
@@ -59,7 +60,10 @@ export default function PlaceMap(props: {
         marker = clusterMarker(map, place, place.count);
       } else {
         marker = placeMarker(map, place, picked, picked && movable);
-        marker.on("click", () => props.onSelect(place.id));
+        marker.on("click", () => {
+          clicked = place.id;
+          props.onSelect(place.id);
+        });
         marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       }
       pins.addLayer(marker);
@@ -75,7 +79,9 @@ export default function PlaceMap(props: {
     const key = target ? `${target.id} ${target.latitude} ${target.longitude}` : null;
     if (target && shown !== key) {
       const point = L.latLng(target.latitude, target.longitude);
-      if (!placed && map.getZoom() < 5) {
+      if (clicked === target.id) {
+        clicked = null;
+      } else if (!placed && map.getZoom() < 5) {
         map.setView(point, 6);
       } else if (map.getZoom() < 5) {
         map.flyTo(point, 5);
