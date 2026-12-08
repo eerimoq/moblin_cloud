@@ -24,10 +24,7 @@ render(
   () => (
     <Loading>
       {streamer?.[3] ? (
-        <TravelsPage
-          platform={streamer[1] as "twitch" | "kick"}
-          login={decodeURIComponent(streamer[2])}
-        />
+        <TravelsPage />
       ) : streamer ? (
         <Page platform={streamer[1] as "twitch" | "kick"} login={decodeURIComponent(streamer[2])} />
       ) : dashboard ? (

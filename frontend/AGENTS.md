@@ -55,6 +55,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - Leaflet is only loaded by the map pages and the dashboard's Travels section, which is why they are lazy.
 - The shared map at `/travels/` never loads every place: it asks the backend for clustered tiles of what is on screen, a level above the map's zoom, when the map comes to rest, and keeps them for the visit. It only shows new pins once every tile in view has answered, so the pins do not blink while zooming.
 - Neither map page follows changes: both load once and a reload shows what is new. Only the dashboard's Travels section listens for them.
+- The shared map and a streamer's map are one page (`pages/Travels.tsx`), mounted by both `travels/index.html` and `404.html` and switched in place with `history.pushState`, so the map, its view and the loaded tiles stay when a viewer goes between them. A place's address differs: `#<page id>/<place id>` on the shared map and `#<place id>` on a streamer's.
 - `PlaceMap` creates the map in `onSettled`, where Solid forbids creating memos, and the compiler makes one for a ternary in a JSX prop. So it only reads its props in its effect's compute, never in `onSettled`.
 
 ## Monitor
