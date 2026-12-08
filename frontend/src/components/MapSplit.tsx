@@ -56,7 +56,7 @@ export default function MapSplit(props: {
         <span class="absolute h-7 w-24" />
         <span class="h-1 w-9 translate-y-[9px] rounded-full bg-ink-2/40" />
       </div>
-      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[480px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px] xl:w-[560px]">
+      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto [scrollbar-gutter:stable] border-t-[1.5px] border-line bg-page lg:order-first lg:w-[480px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px] xl:w-[560px]">
         {props.children}
       </aside>
     </div>
