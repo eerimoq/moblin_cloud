@@ -1,10 +1,11 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
 import { Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
-import PlaceMap, { type Pin } from "../components/PlaceMap";
-import { LayoutSwitch, PlaceTile, placesLayout, tilesClass } from "../components/PlaceTiles";
+import PlaceMap from "../components/PlaceMap";
+import type { Pin } from "../components/placePins";
+import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, type Streamer } from "../components/StreamerParts";
 import { mapPath } from "../data/links";
 import {
@@ -230,47 +231,17 @@ export default function SharedMap() {
                         <LayoutSwitch layout={layout()} />
                       </Show>
                     </div>
-                    <Show
-                      when={layout() === "list"}
-                      fallback={
-                        <ul class={[tilesClass, "pt-2"]}>
-                          <For each={found()} keyed={(place) => place.id}>
-                            {(place) => (
-                              <PlaceTile
-                                name={place().name}
-                                detail={detailOf(place())}
-                                picture={place().picture ?? null}
-                                onSelect={() => select({ page: place().page, id: place().id })}
-                              />
-                            )}
-                          </For>
-                        </ul>
-                      }
-                    >
-                      <ul class="flex flex-col px-2 pb-8 sm:px-3">
-                        <For each={found()} keyed={(place) => place.id}>
-                          {(place) => (
-                            <li>
-                              <button
-                                type="button"
-                                class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
-                                onClick={() => select({ page: place().page, id: place().id })}
-                              >
-                                <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                                <span class="flex min-w-0 flex-col">
-                                  <span class="truncate text-[17px] font-semibold">
-                                    {place().name}
-                                  </span>
-                                  <span class="truncate text-[15px] text-muted">
-                                    {detailOf(place())}
-                                  </span>
-                                </span>
-                              </button>
-                            </li>
-                          )}
-                        </For>
-                      </ul>
-                    </Show>
+                    <div class={{ "pt-2": layout() === "grid" }}>
+                      <PlaceList
+                        places={found().map((place) => ({
+                          ...place,
+                          detail: detailOf(place),
+                          picture: place.picture ?? null,
+                        }))}
+                        layout={layout()}
+                        onSelect={(place) => select({ page: place.page, id: place.id })}
+                      />
+                    </div>
                   </section>
                 </Show>
               )}

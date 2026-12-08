@@ -33,10 +33,57 @@ export function LayoutSwitch(props: { layout: PlacesLayout }) {
   );
 }
 
-export const tilesClass =
-  "grid auto-rows-[4px] grid-cols-2 gap-x-3 px-5 pb-3 sm:grid-cols-3 sm:px-6 lg:grid-cols-2";
+export type ListedPlace = { id: string; name: string; detail?: string; picture: string | null };
 
-export function PlaceTile(props: {
+export function PlaceList<T extends ListedPlace>(props: {
+  places: T[];
+  layout: PlacesLayout;
+  onSelect: (place: T) => void;
+}) {
+  return (
+    <Show
+      when={props.layout === "list"}
+      fallback={
+        <ul class="grid auto-rows-[4px] grid-cols-2 gap-x-3 px-5 pb-3 sm:grid-cols-3 sm:px-6 lg:grid-cols-2">
+          <For each={props.places} keyed={(place) => place.id}>
+            {(place) => (
+              <PlaceTile
+                name={place().name}
+                detail={place().detail}
+                picture={place().picture}
+                onSelect={() => props.onSelect(place())}
+              />
+            )}
+          </For>
+        </ul>
+      }
+    >
+      <ul class="flex flex-col px-2 pb-8 sm:px-3">
+        <For each={props.places} keyed={(place) => place.id}>
+          {(place) => (
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
+                onClick={() => props.onSelect(place())}
+              >
+                <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate text-[17px] font-semibold">{place().name}</span>
+                  <Show when={place().detail}>
+                    <span class="truncate text-[15px] text-muted">{place().detail}</span>
+                  </Show>
+                </span>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  );
+}
+
+function PlaceTile(props: {
   name: string;
   detail?: string;
   picture: string | null;

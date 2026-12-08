@@ -245,16 +245,19 @@ impl Places {
                 "read places",
             )
         } else {
-            let mut entries: Vec<TileEntry> = query_all(
+            query_all(
                 &database,
-                "SELECT id, page, avg(latitude), avg(longitude), name, count(*) FROM places
+                "SELECT id, page, avg(latitude), avg(longitude), name, count(*), links FROM places
                  WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
                  GROUP BY CAST(x * ?5 AS INTEGER), CAST(y * ?5 AS INTEGER)",
                 params![bounds[0], bounds[1], bounds[2], bounds[3], size * 8.0],
                 |row| {
                     let count: u32 = row.get(5)?;
                     Ok(if count == 1 {
-                        TileEntry::Place(pin(row)?)
+                        TileEntry::Place(Pin {
+                            picture: picture(&links(row, 6)?),
+                            ..pin(row)?
+                        })
                     } else {
                         TileEntry::Cluster {
                             latitude: row.get(2)?,
@@ -264,27 +267,7 @@ impl Places {
                     })
                 },
                 "read places",
-            );
-            let ids: Vec<&str> = entries
-                .iter()
-                .filter_map(|entry| match entry {
-                    TileEntry::Place(pin) => Some(pin.id.as_str()),
-                    TileEntry::Cluster { .. } => None,
-                })
-                .collect();
-            let pictures: HashMap<String, Option<String>> = query_all(
-                &database,
-                "SELECT id, links FROM places WHERE id IN (SELECT value FROM json_each(?1))",
-                [serde_json::to_string(&ids).unwrap_or_default()],
-                |row| Ok((row.get(0)?, picture(&links(row, 1)?))),
-                "read places",
-            );
-            for entry in &mut entries {
-                if let TileEntry::Place(pin) = entry {
-                    pin.picture = pictures.get(&pin.id).cloned().flatten();
-                }
-            }
-            entries
+            )
         };
         let latest = query_all(
             &database,

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import { Spinner } from "../components/PageParts";
@@ -6,7 +6,7 @@ import MapSplit from "../components/MapSplit";
 import { Avatar, ChannelLink } from "../components/StreamerParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
-import { LayoutSwitch, PlaceTile, placesLayout, tilesClass } from "../components/PlaceTiles";
+import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { pages } from "../data/links";
 import {
   dateText,
@@ -43,6 +43,14 @@ export default function MapPage(props: { platform: Platform; login: string }) {
     const bounds = view();
     return bounds ? placesIn(bounds, places() ?? []) : (places() ?? []);
   });
+  const listed = createMemo(() =>
+    seen().map((place) => ({
+      id: place.id,
+      name: place.name,
+      detail: place.date && dateText(place.date, language),
+      picture: placePicture(place),
+    })),
+  );
   const layout = () => placesLayout(pictured());
   const streamer = () => {
     const found = profile();
@@ -156,49 +164,11 @@ export default function MapPage(props: { platform: Platform; login: string }) {
                     </p>
                   }
                 >
-                  <Show
-                    when={layout() === "list"}
-                    fallback={
-                      <ul class={tilesClass}>
-                        <For each={seen()}>
-                          {(place) => (
-                            <PlaceTile
-                              name={place.name}
-                              detail={place.date && dateText(place.date, language)}
-                              picture={placePicture(place)}
-                              onSelect={() => select(place.id)}
-                            />
-                          )}
-                        </For>
-                      </ul>
-                    }
-                  >
-                    <ul class="flex flex-col px-2 pb-8 sm:px-3">
-                      <For each={seen()}>
-                        {(place) => (
-                          <li>
-                            <button
-                              type="button"
-                              class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
-                              onClick={() => select(place.id)}
-                            >
-                              <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                              <span class="flex min-w-0 flex-col">
-                                <span class="truncate text-[17px] font-semibold">{place.name}</span>
-                                <Show when={place.date}>
-                                  {(date) => (
-                                    <span class="text-[15px] text-muted">
-                                      {dateText(date(), language)}
-                                    </span>
-                                  )}
-                                </Show>
-                              </span>
-                            </button>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </Show>
+                  <PlaceList
+                    places={listed()}
+                    layout={layout()}
+                    onSelect={(place) => select(place.id)}
+                  />
                 </Show>
               }
             >
