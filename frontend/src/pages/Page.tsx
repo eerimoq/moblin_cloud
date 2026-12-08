@@ -30,7 +30,7 @@ import {
   Notice,
   TermsLink,
 } from "../components/PageParts";
-import { travelsPath, pages } from "../data/links";
+import { pages } from "../data/links";
 import { Avatar, ChannelLink, type Streamer } from "../components/StreamerParts";
 import {
   accentAttributes,
@@ -1550,18 +1550,6 @@ function MoblinIcon(props: { icon: string | null; class: string }) {
   );
 }
 
-function TravelsLink(props: { streamer: Streamer }) {
-  return (
-    <a
-      href={travelsPath(props.streamer.platform, props.streamer.login)}
-      class="inline-flex max-w-full min-w-0 items-center gap-1.5 text-[17px] font-semibold text-ink-2 transition-colors hover:text-ink"
-    >
-      <Icon name="map" class="size-5 shrink-0 text-leaf" />
-      <span class="truncate">{t("My travels")}</span>
-    </a>
-  );
-}
-
 function Greeting(props: { profile: Profile }) {
   return (
     <Show when={props.profile.message}>
@@ -1670,9 +1658,6 @@ function StreamerHeader(props: {
                 <>
                   <Avatar streamer={current().streamer} class="size-29 text-5xl sm:size-33" />
                   <ChannelLink streamer={current().streamer} />
-                  <Show when={current().profile.map}>
-                    <TravelsLink streamer={current().streamer} />
-                  </Show>
                   <MoblinIcon icon={current().profile.icon} class="h-8" />
                   <Greeting profile={current().profile} />
                 </>
@@ -1702,9 +1687,6 @@ function StreamerHeader(props: {
               </div>
               <div class="mt-3 flex min-w-0 flex-col items-end gap-1">
                 <ChannelLink streamer={banner().streamer} />
-                <Show when={banner().profile.map}>
-                  <TravelsLink streamer={banner().streamer} />
-                </Show>
               </div>
             </div>
             <Show when={banner().profile.message}>
