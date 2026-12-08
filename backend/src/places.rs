@@ -286,7 +286,7 @@ impl Places {
         drop(database);
         let tile = Arc::new(Tile { places, latest });
         let mut tiles = self.tiles.lock().unwrap();
-        if tiles.len() >= 10000 {
+        if tiles.len() >= 2000 {
             tiles.clear();
         }
         tiles.insert((z, x, y), (Instant::now(), tile.clone()));
