@@ -42,6 +42,7 @@ export default function PlaceMap(props: {
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number) => void;
+  fit?: boolean;
   movable?: boolean;
   label: string;
   class?: string;
@@ -56,7 +57,8 @@ export default function PlaceMap(props: {
     string | null,
     boolean,
     ((view: View, zoom: number) => void) | undefined,
-  ] = [[], null, false, undefined];
+    boolean,
+  ] = [[], null, false, undefined, true];
 
   const at = (point: L.LatLng): [number, number] => [
     Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
@@ -64,7 +66,7 @@ export default function PlaceMap(props: {
   ];
 
   const draw = () => {
-    const [places, selected, movable, onView] = latest;
+    const [places, selected, movable, , fitted] = latest;
     if (!map || !pins) {
       return;
     }
@@ -155,7 +157,7 @@ export default function PlaceMap(props: {
         map.panTo(point);
       }
       placed = true;
-    } else if (!placed && !onView && places.length > 0) {
+    } else if (!placed && fitted && places.length > 0) {
       map.fitBounds(
         L.latLngBounds(places.map((place) => [place.latitude, place.longitude])).pad(0.3),
         { maxZoom: 6 },
@@ -166,7 +168,14 @@ export default function PlaceMap(props: {
   };
 
   createEffect(
-    () => [props.places, props.selected, props.movable === true, props.onView] as const,
+    () =>
+      [
+        props.places,
+        props.selected,
+        props.movable === true,
+        props.onView,
+        props.fit !== false,
+      ] as const,
     (current) => {
       latest = current;
       draw();

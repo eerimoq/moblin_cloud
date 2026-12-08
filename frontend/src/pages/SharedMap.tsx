@@ -190,6 +190,7 @@ export default function SharedMap() {
           }}
           onPick={() => select(null)}
           onView={view}
+          fit={false}
           label={t("Map")}
           class="size-full"
         />

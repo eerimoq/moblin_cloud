@@ -4,6 +4,7 @@ import {
   dateText,
   foundPlaces,
   latestIn,
+  placesIn,
   placePicture,
   tilesIn,
   twitchVideoEmbedUrl,
@@ -180,6 +181,14 @@ describe("latestIn", () => {
       "Solna",
       "Undated",
     ]);
+  });
+
+  it("keeps the order of places that are not sorted", () => {
+    const places = [place("Solna", 59.36, 18), place("Sydney", -33.87, 151.21)];
+    expect(names(placesIn({ west: 150, south: -40, east: 160, north: -30 }, places))).toEqual([
+      "Sydney",
+    ]);
+    expect(placesIn({ west: 0, south: 0, east: 1, north: 1 }, places)).toEqual([]);
   });
 
   it("is at most 50 places", () => {

@@ -8,7 +8,14 @@ import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
 import { LayoutSwitch, PlaceTile, placesLayout, tilesClass } from "../components/PlaceTiles";
 import { pages } from "../data/links";
-import { dateText, placePicture, streamerPlaces, type Place } from "../data/places";
+import {
+  dateText,
+  placePicture,
+  placesIn,
+  streamerPlaces,
+  type Place,
+  type View,
+} from "../data/places";
 import {
   identityOf,
   idOfLogin,
@@ -31,6 +38,11 @@ export default function MapPage(props: { platform: Platform; login: string }) {
   const pins = createMemo(() =>
     (places() ?? []).map((place) => ({ ...place, picture: placePicture(place) ?? undefined })),
   );
+  const [view, setView] = createSignal<View | null>(null);
+  const seen = createMemo(() => {
+    const bounds = view();
+    return bounds ? placesIn(bounds, places() ?? []) : (places() ?? []);
+  });
   const layout = () => placesLayout(pictured());
   const streamer = () => {
     const found = profile();
@@ -87,6 +99,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
           selected={current()?.id ?? null}
           onSelect={select}
           onPick={() => select(null)}
+          onView={setView}
           label={t("Map")}
           class="size-full"
         />
@@ -136,14 +149,18 @@ export default function MapPage(props: { platform: Platform; login: string }) {
               when={current()}
               fallback={
                 <Show
-                  when={list().length > 0}
-                  fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
+                  when={seen().length > 0}
+                  fallback={
+                    <p class="px-5 text-ink-2 sm:px-6">
+                      {list().length > 0 ? t("No places here.") : t("No places yet.")}
+                    </p>
+                  }
                 >
                   <Show
                     when={layout() === "list"}
                     fallback={
                       <ul class={tilesClass}>
-                        <For each={list()}>
+                        <For each={seen()}>
                           {(place) => (
                             <PlaceTile
                               name={place.name}
@@ -157,7 +174,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
                     }
                   >
                     <ul class="flex flex-col px-2 pb-8 sm:px-3">
-                      <For each={list()}>
+                      <For each={seen()}>
                         {(place) => (
                           <li>
                             <button

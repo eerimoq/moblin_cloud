@@ -45,15 +45,20 @@ export const placeTile = ({ z, x, y }: Tile) =>
     `/places/tiles/${z}/${x}/${y}`,
   );
 
+export const placesIn = <T extends { latitude: number; longitude: number }>(
+  view: View,
+  places: T[],
+) =>
+  places.filter(
+    (place) =>
+      place.longitude >= view.west &&
+      place.longitude <= view.east &&
+      place.latitude >= view.south &&
+      place.latitude <= view.north,
+  );
+
 export const latestIn = (view: View, places: SharedPlace[]) =>
-  places
-    .filter(
-      (place) =>
-        place.longitude >= view.west &&
-        place.longitude <= view.east &&
-        place.latitude >= view.south &&
-        place.latitude <= view.north,
-    )
+  placesIn(view, places)
     .sort((first, second) => (second.date ?? "").localeCompare(first.date ?? ""))
     .slice(0, 50);
 
