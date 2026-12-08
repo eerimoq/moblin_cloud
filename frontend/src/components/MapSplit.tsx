@@ -2,6 +2,9 @@ import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
+import { readStored, store } from "../storage";
+
+const clamp = (share: number) => Math.max(0.15, Math.min(0.8, share));
 
 export default function MapSplit(props: {
   map: JSX.Element;
@@ -9,11 +12,16 @@ export default function MapSplit(props: {
   font?: string | null;
   children: JSX.Element;
 }) {
-  const [share, setShare] = createSignal(0.45);
+  const stored = parseFloat(readStored("mapSplit") ?? "");
+  const [share, setShare] = createSignal(Number.isFinite(stored) ? clamp(stored) : 0.45);
   let root!: HTMLDivElement;
   let grabbed: number | null = null;
 
-  const resize = (wanted: number) => setShare(Math.max(0.15, Math.min(0.8, wanted)));
+  const resize = (wanted: number) => {
+    const next = clamp(wanted);
+    setShare(next);
+    store("mapSplit", String(next));
+  };
 
   return (
     <div
