@@ -805,7 +805,7 @@ function BannerImage(props: {
         )}
       </Show>
       <span class="text-sm text-muted">
-        {t("Shown at the top of your tip page. Wide images work best, about 3:1.")}
+        {t("Shown at the top of your tip page and your travels. Wide images work best, about 3:1.")}
       </span>
       <div class="flex flex-wrap items-center gap-3">
         <label
@@ -872,28 +872,14 @@ function YourPage(props: {
   page: Settings;
   busy: boolean;
   assisting: boolean;
-  onSave: (changes: Page) => Promise<void>;
-  onImage: (image: File | null) => Promise<void>;
+  onSave: (changes: Pick<Page, "message">) => Promise<void>;
 }) {
-  const initial = (): Page => ({
-    message: props.page.message ?? "",
-    accent: props.page.accent ?? accents[0],
-    font: props.page.font ?? fonts[0],
-  });
-  const [message, setMessage] = createSignal(initial().message!);
-  const [accent, setAccent] = createSignal(initial().accent!);
-  const [color, setColor] = createSignal(
-    isColor(props.page.accent) ? props.page.accent! : "#22b33a",
-  );
-  const [font, setFont] = createSignal(initial().font!);
-  const current = (): Page => ({ message: message(), accent: accent(), font: font() });
-  onSettled(() => {
-    loadFonts(fonts);
-  });
+  const initial = () => props.page.message ?? "";
+  const [message, setMessage] = createSignal(initial());
   const save = createSave(
     () => props.busy,
-    () => !sameData(current(), initial()),
-    () => props.onSave(current()),
+    () => message() !== initial(),
+    () => props.onSave({ message: message() }),
     () => t("Something went wrong. Try again."),
   );
 
@@ -922,9 +908,6 @@ function YourPage(props: {
           </div>
         )}
       </For>
-      <Show when={props.account.premium}>
-        <BannerImage settings={props.page} busy={props.busy} onImage={props.onImage} />
-      </Show>
       <label class="flex flex-col gap-2">
         <span class="text-[15px] font-semibold text-ink-2">
           {t("Message to your viewers (optional)")}
@@ -938,6 +921,45 @@ function YourPage(props: {
           class={[inputClass, "h-auto resize-y py-3"]}
         />
       </label>
+      <SaveFooter save={save} />
+    </form>
+  );
+}
+
+function Appearance(props: {
+  account: Account;
+  page: Settings;
+  busy: boolean;
+  onSave: (changes: Pick<Page, "accent" | "font">) => Promise<void>;
+  onImage: (image: File | null) => Promise<void>;
+}) {
+  const initial = () => ({
+    accent: props.page.accent ?? accents[0]!,
+    font: props.page.font ?? fonts[0]!,
+  });
+  const [accent, setAccent] = createSignal(initial().accent);
+  const [color, setColor] = createSignal(
+    isColor(props.page.accent) ? props.page.accent! : "#22b33a",
+  );
+  const [font, setFont] = createSignal(initial().font);
+  const current = () => ({ accent: accent(), font: font() });
+  onSettled(() => {
+    loadFonts(fonts);
+  });
+  const save = createSave(
+    () => props.busy,
+    () => !sameData(current(), initial()),
+    () => props.onSave(current()),
+    () => t("Something went wrong. Try again."),
+  );
+
+  return (
+    <form class={cardClass} onSubmit={save.submit}>
+      <h2 class="text-[23px] font-semibold">{t("Appearance")}</h2>
+      <p class="text-ink-2">{t("The banner, color and font of your tip page and your travels.")}</p>
+      <Show when={props.account.premium}>
+        <BannerImage settings={props.page} busy={props.busy} onImage={props.onImage} />
+      </Show>
       <fieldset class="flex flex-col gap-2">
         <legend class="mb-2 text-[15px] font-semibold text-ink-2">{t("Color")}</legend>
         <div class="flex flex-wrap gap-3">
@@ -2167,6 +2189,13 @@ function Admin(props: {
       status: () => null,
     },
     {
+      id: "appearance",
+      label: t("Appearance"),
+      icon: "image",
+      shown: () => true,
+      status: () => null,
+    },
+    {
       id: "assistants",
       label: t("Assistants"),
       icon: "users",
@@ -2209,7 +2238,9 @@ function Admin(props: {
         <Show
           when={
             !account().editSettings &&
-            ["page", "tips", "wheel", "effects", "media", "travels"].includes(active())
+            ["page", "tips", "wheel", "effects", "media", "travels", "appearance"].includes(
+              active(),
+            )
           }
         >
           <div class="mb-6">
@@ -2224,7 +2255,6 @@ function Admin(props: {
               busy={busy()}
               assisting={assisting()}
               onSave={save}
-              onImage={changeImage}
             />
           </Editable>
         </div>
@@ -2428,6 +2458,17 @@ function Admin(props: {
             />
           </Loading>
         </Show>
+        <div hidden={active() !== "appearance"} class="flex flex-col gap-6">
+          <Editable readOnly={!account().editSettings}>
+            <Appearance
+              account={account()}
+              page={settings()}
+              busy={busy()}
+              onSave={save}
+              onImage={changeImage}
+            />
+          </Editable>
+        </div>
         <Show when={payments()}>
           <div hidden={active() !== "payments"} class="flex flex-col gap-6">
             <Show when={settings().paypal}>
@@ -3004,7 +3045,7 @@ function GoPremium(props: { ref: (dialog: HTMLDialogElement) => void }) {
           <h2 class="font-display text-2xl font-bold">{t("Go premium")}</h2>
           <p class="text-[17px] text-ink-2">
             {t(
-              "With a premium account you can add a banner image, pick any color and choose a font for your tip page.",
+              "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travels.",
             )}
           </p>
           <p class="text-[17px] text-ink-2">
