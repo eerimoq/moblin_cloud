@@ -5,21 +5,30 @@ import MapSplit from "../components/MapSplit";
 import { Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
+import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLink } from "../components/StreamerParts";
 import { pages, travelsPath } from "../data/links";
 import {
+  commonTags,
+  findTags,
   dateText,
   latestIn,
   placePicture,
   placesIn,
   placeTile,
   streamerPlaces,
+  pickedTags,
+  tagKey,
+  tagSearch,
+  tagsOf as usedTags,
+  tagsStarting,
   tilesIn,
   type Place,
   type SharedPlace,
   type Streamers,
+  type TagCount,
   type TileEntry,
   type View,
 } from "../data/places";
@@ -34,6 +43,7 @@ import {
   type Profile,
 } from "../data/remoteControl";
 import { language, t } from "../i18n";
+import { sameData } from "../same";
 
 type Opened = { page: string; id: string };
 
@@ -43,6 +53,8 @@ const whereOf = () =>
   location.pathname
     .slice(import.meta.env.BASE_URL.length)
     .match(/^((twitch|kick)\/[^/]+)\/travels\/?$/)?.[1] ?? null;
+
+const tagsOf = () => pickedTags(location.search);
 
 const markOf = (own: boolean, place: Opened | null) =>
   !place
@@ -63,7 +75,12 @@ export default function Travels() {
   const [failed, setFailed] = createSignal(false);
   const [pins, setPins] = createSignal<Pin[]>([]);
   const [bounds, setBounds] = createSignal<View | null>(null);
-  const tiles = new Map<string, { places: TileEntry[]; latest: SharedPlace[] }>();
+  const [picked, setPicked] = createSignal<string[]>(tagsOf(), { equals: sameData });
+  const [used, setUsed] = createSignal<string[]>([]);
+  const [query, setQuery] = createSignal("");
+  const [matches, setMatches] = createSignal<string[]>([]);
+  const [searched, setSearched] = createSignal("");
+  const tiles = new Map<string, { places: TileEntry[]; latest: SharedPlace[]; tags: TagCount[] }>();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
   const streamers: Streamers = {};
@@ -122,8 +139,25 @@ export default function Travels() {
   const pictured = createMemo(
     () => own()?.places.some((place) => placePicture(place) !== null) ?? false,
   );
-  const seen = createMemo(() => {
+  const tagged = createMemo(() => {
     const places = own()?.places ?? [];
+    const wanted = picked();
+    return places.filter((place) => wanted.every((tag) => place.tags.includes(tag)));
+  });
+  const every = createMemo(() => usedTags(own()?.places ?? []));
+  const typed = createMemo(() => tagKey(query()));
+  const tags = createMemo(() => {
+    const start = typed();
+    if (start !== "") {
+      return route() ? tagsStarting(every(), start).slice(0, 20) : tagsStarting(matches(), start);
+    }
+    const found = route() ? every().slice(0, 20) : used();
+    return [...picked().filter((tag) => !found.includes(tag)), ...found];
+  });
+  const searchable = () =>
+    query() !== "" || (route() ? every().length > 20 : used().length > 0 || picked().length > 0);
+  const seen = createMemo(() => {
+    const places = tagged();
     const view = bounds();
     return view ? placesIn(view, places) : places;
   });
@@ -137,7 +171,7 @@ export default function Travels() {
   );
   const shown = createMemo((): Pin[] => {
     if (route()) {
-      return (own()?.places ?? []).map((place) => ({
+      return tagged().map((place) => ({
         ...place,
         picture: placePicture(place) ?? undefined,
       }));
@@ -182,10 +216,59 @@ export default function Travels() {
     const at = whereOf();
     setWhere(at);
     setMark(location.hash.slice(1));
+    setPicked(tagsOf());
     if (at === null) {
       ask();
     }
   };
+
+  const filter = (wanted: string[]) => {
+    setPicked(wanted);
+    history.replaceState(null, "", location.pathname + tagSearch(wanted) + location.hash);
+    if (whereOf() === null) {
+      ask();
+    }
+  };
+
+  const tagRow = () => (
+    <>
+      <Show when={searchable()}>
+        <label class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf">
+          <Icon name="search" class="size-4 shrink-0" />
+          <input
+            type="search"
+            value={query()}
+            onInput={(event) => setQuery(event.currentTarget.value)}
+            placeholder={t("Search tags")}
+            aria-label={t("Search tags")}
+            autocomplete="off"
+            maxlength={30}
+            class="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
+          />
+        </label>
+      </Show>
+      <Show
+        when={tags().length > 0}
+        fallback={
+          <Show when={typed() !== "" && (route() || searched() === typed())}>
+            <p class="text-[15px] text-muted">{t("No tags found.")}</p>
+          </Show>
+        }
+      >
+        <PlaceTags
+          tags={tags()}
+          selected={picked()}
+          onPick={(tag) => {
+            const now = tagsOf();
+            setQuery("");
+            filter(
+              now.includes(tag) ? now.filter((other) => other !== tag) : [...now, tag].slice(-5),
+            );
+          }}
+        />
+      </Show>
+    </>
+  );
 
   const go = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -208,6 +291,7 @@ export default function Travels() {
     }
     owners.clear();
     setFailed(false);
+    setUsed(commonTags(needed.flatMap((key) => tiles.get(key)?.tags ?? [])).slice(0, 20));
     setLatest(
       latestIn(
         rest.view,
@@ -243,17 +327,22 @@ export default function Travels() {
       return;
     }
     const wanted = tilesIn(rest.view, rest.zoom);
-    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}`);
+    const only = tagsOf();
+    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${tagSearch(only)}`);
     for (const [index, tile] of wanted.entries()) {
       const key = needed[index];
       if (tiles.has(key) || asked.has(key)) {
         continue;
       }
       asked.add(key);
-      placeTile(tile)
+      placeTile(tile, only)
         .then((answer) => {
           Object.assign(streamers, answer.streamers);
-          tiles.set(key, { places: answer.places, latest: answer.latest ?? [] });
+          tiles.set(key, {
+            places: answer.places,
+            latest: answer.latest ?? [],
+            tags: answer.tags ?? [],
+          });
           draw();
         })
         .catch(() => {
@@ -284,6 +373,32 @@ export default function Travels() {
       idOfLogin(found.platform, found.login)
         .then((id) => setIds((known) => ({ ...known, [at]: id })))
         .catch(() => setIds((known) => ({ ...known, [at]: null })));
+    },
+  );
+
+  createEffect(
+    () => (route() ? "" : typed()),
+    (start) => {
+      if (start === "") {
+        return;
+      }
+      let current = true;
+      const timer = setTimeout(
+        () =>
+          void findTags(start)
+            .catch(() => [])
+            .then((found) => {
+              if (current) {
+                setMatches(found);
+                setSearched(start);
+              }
+            }),
+        250,
+      );
+      return () => {
+        current = false;
+        clearTimeout(timer);
+      };
     },
   );
 
@@ -389,6 +504,7 @@ export default function Travels() {
               <LayoutSwitch layout={layout()} />
             </Show>
           </div>
+          {tagRow()}
         </Show>
       </header>
       <Show
@@ -399,7 +515,16 @@ export default function Travels() {
           </Show>
         }
       >
-        {(place) => <PlaceCard place={place()} onBack={() => select(null)} />}
+        {(place) => (
+          <PlaceCard
+            place={place()}
+            onBack={() => select(null)}
+            onTag={(tag) => {
+              select(null);
+              filter([tag]);
+            }}
+          />
+        )}
       </Show>
     </div>
   );
@@ -464,6 +589,7 @@ export default function Travels() {
         <p class="text-ink-2">
           {t("The places streamers have travelled to, with their videos and images.")}
         </p>
+        {tagRow()}
       </header>
       <Show
         when={latest()}
@@ -533,7 +659,7 @@ export default function Travels() {
               <Show when={current() && streamer()}>
                 {(found) => (
                   <a
-                    href={`${travelsPath(found().platform, found().login)}${markOf(true, opened())}`}
+                    href={`${travelsPath(found().platform, found().login)}${tagSearch(picked())}${markOf(true, opened())}`}
                     class={linkClass}
                     onClick={go}
                   >
@@ -545,7 +671,7 @@ export default function Travels() {
             }
           >
             <a
-              href={`${asset(pages.travels)}${markOf(false, current() && opened())}`}
+              href={`${asset(pages.travels)}${tagSearch(picked())}${markOf(false, current() && opened())}`}
               class={linkClass}
               onClick={go}
             >

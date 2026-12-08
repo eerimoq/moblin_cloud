@@ -41,7 +41,8 @@ fn stockholm() -> Value {
         "links": [
             {"url": "https://youtu.be/dQw4w9WgXcQ"},
             {"url": "https://example.com/harbour.jpg", "description": "The harbour"}
-        ]
+        ],
+        "tags": ["midsummer", "old town"]
     })
 }
 
@@ -86,7 +87,7 @@ async fn places_are_added_updated_and_removed() {
     assert_eq!(events.next().await.0, "page");
     assert_eq!(
         updated,
-        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "links": []})
+        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "links": [], "tags": []})
     );
     assert_eq!(places(&address, &page_id).await, json!([updated]));
     let (status, _) = post(
@@ -134,7 +135,7 @@ async fn invalid_places_are_refused() {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             text,
-            "A place needs a name of at most 100 characters, and its links must start with https://."
+            "A place needs a name of at most 100 characters, its links must start with https:// and it takes at most 10 tags of at most 30 characters."
         );
     }
     let mut large = stockholm();
@@ -227,6 +228,8 @@ async fn places_are_deleted_with_the_account() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     assert!(!api.places.any(&page_id));
+    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    assert_eq!(world["tags"], json!([]));
 }
 
 #[tokio::test]
@@ -281,7 +284,10 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "name": "Stockholm",
             "date": "2025-06-01",
             "picture": "https://example.com/harbour.jpg"
-        }], "streamers": {
+        }], "tags": [
+            {"tag": "midsummer", "count": 1},
+            {"tag": "old town", "count": 1}
+        ], "streamers": {
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
@@ -344,4 +350,92 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             }
         })
     );
+}
+
+#[tokio::test]
+async fn tiles_are_filtered_by_tag() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places");
+    let (_, stockholm) = post(&address, Some(&session), &path, &stockholm()).await;
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.36, "longitude": 18.0, "name": "Solna", "tags": ["Midsummer"]}),
+    )
+    .await;
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.4, "longitude": 18.1, "name": "Untagged"}),
+    )
+    .await;
+    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    assert_eq!(world["places"][0]["count"], 3);
+    assert_eq!(
+        world["tags"],
+        json!([{"tag": "midsummer", "count": 2}, {"tag": "old town", "count": 1}])
+    );
+    let response = reqwest::get(format!(
+        "http://{address}/places/tiles/0/0/0?tag=Old%20Town"
+    ))
+    .await
+    .unwrap();
+    assert_eq!(response.headers()["cache-control"], "public, max-age=600");
+    let tile: Value = response.json().await.unwrap();
+    assert_eq!(tile["places"][0]["id"], stockholm["id"]);
+    assert_eq!(tile["places"].as_array().unwrap().len(), 1);
+    assert_eq!(tile["latest"].as_array().unwrap().len(), 1);
+    assert_eq!(tile["tags"], world["tags"]);
+    assert_eq!(tile["streamers"].as_object().unwrap().len(), 1);
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?tag=midsummer").await;
+    assert_eq!(tile["places"][0]["count"], 2);
+    let response = reqwest::get(format!("http://{address}/places/tags?prefix=%23MID"))
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["cache-control"], "public, max-age=600");
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"tags": [{"tag": "midsummer", "count": 2}]})
+    );
+    let (_, found) = get_json(&address, "/places/tags").await;
+    assert_eq!(found["tags"], world["tags"]);
+    let (_, found) = get_json(&address, "/places/tags?prefix=town").await;
+    assert_eq!(found["tags"], json!([]));
+    let (_, tile) = get_json(
+        &address,
+        "/places/tiles/0/0/0?tag=midsummer&tag=Old%20Town&other=1",
+    )
+    .await;
+    assert_eq!(tile["places"][0]["id"], stockholm["id"]);
+    assert_eq!(tile["places"].as_array().unwrap().len(), 1);
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?tag=midsummer&tag=trains").await;
+    assert_eq!(tile["places"], json!([]));
+    let (status, tile) = get_json(&address, "/places/tiles/0/0/0?tag=trains").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(tile["places"], json!([]));
+    assert_eq!(tile["streamers"], json!({}));
+    for tags in [
+        json!(["x".repeat(31)]),
+        json!(vec!["a"; 0]),
+        json!((0..11).map(|index| index.to_string()).collect::<Vec<_>>()),
+    ] {
+        let (status, _) = post(
+            &address,
+            Some(&session),
+            &path,
+            &json!({"latitude": 0, "longitude": 0, "name": "Null Island", "tags": tags}),
+        )
+        .await;
+        assert_eq!(
+            status,
+            if tags.as_array().unwrap().is_empty() {
+                StatusCode::OK
+            } else {
+                StatusCode::UNPROCESSABLE_ENTITY
+            }
+        );
+    }
 }

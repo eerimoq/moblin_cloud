@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   attachment,
+  cleanTags,
+  commonTags,
+  countryTag,
   dateText,
   foundPlaces,
   latestIn,
+  pickedTags,
   placesIn,
   placePicture,
+  tagKey,
+  tagSearch,
+  tagsOf,
+  tagsStarting,
   tilesIn,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
@@ -47,6 +55,7 @@ describe("placePicture", () => {
     longitude: 2,
     name: "Tokyo",
     links: urls.map((url) => ({ url })),
+    tags: [],
   });
 
   it("is the first linked image", () => {
@@ -106,6 +115,24 @@ describe("dateText", () => {
   });
 });
 
+describe("countryTag", () => {
+  it("is the English name of the country code, whatever language the answer is in", () => {
+    expect(countryTag({ address: { country: "Sverige", country_code: "se" } })).toBe("sweden");
+    expect(countryTag({ address: { country_code: "US" } })).toBe("united states");
+  });
+
+  it.each([
+    null,
+    {},
+    { error: "Unable to geocode" },
+    { address: {} },
+    { address: { country_code: 7 } },
+    { address: { country_code: "sweden" } },
+  ])("is nothing for %j", (answer) => {
+    expect(countryTag(answer)).toBeNull();
+  });
+});
+
 describe("foundPlaces", () => {
   it("reads the name, the rest of the address and the position", () => {
     expect(
@@ -115,6 +142,7 @@ describe("foundPlaces", () => {
           display_name: "Tour Eiffel, 5, Avenue Anatole France, Paris, France",
           lat: "48.8582599",
           lon: "2.2945006",
+          address: { country: "Frankrike", country_code: "fr" },
         },
         { name: "", display_name: "Köpenhamn, Danmark", lat: "55.6867243", lon: "12.5700724" },
         { name: "Nowhere", display_name: "Somewhere else", lat: "1", lon: "2" },
@@ -125,6 +153,7 @@ describe("foundPlaces", () => {
         detail: "5, Avenue Anatole France, Paris, France",
         latitude: 48.85826,
         longitude: 2.2945,
+        country: "france",
       },
       { name: "Köpenhamn", detail: "Danmark", latitude: 55.68672, longitude: 12.57007 },
       { name: "Nowhere", detail: "Somewhere else", latitude: 1, longitude: 2 },
@@ -226,5 +255,59 @@ describe("tilesIn", () => {
     const here = { west: 18.07, south: 59.33, east: 18.07, north: 59.33 };
     expect(tilesIn(here, 19)).toEqual(tilesIn(here, 25));
     expect(tilesIn(here, 19)[0].z).toBe(18);
+  });
+});
+
+describe("tags", () => {
+  it("are lowercased, without their # and extra spaces", () => {
+    expect(tagKey("  #Old   Town ")).toBe("old town");
+    expect(tagKey("##ÅKER")).toBe("åker");
+    expect(tagKey(" # ")).toBe("");
+  });
+
+  it("are only kept once, in the order they were given", () => {
+    expect(cleanTags([" Food ", "#hiking", "food", " ", "Hiking", "boats"])).toEqual([
+      "food",
+      "hiking",
+      "boats",
+    ]);
+  });
+
+  it("are listed most used first, then by name", () => {
+    expect(
+      tagsOf([{ tags: ["food", "boats"] }, { tags: ["hiking", "food"] }, { tags: [] }]),
+    ).toEqual(["food", "boats", "hiking"]);
+    expect(
+      commonTags([
+        { tag: "boats", count: 2 },
+        { tag: "food", count: 3 },
+        { tag: "boats", count: 2 },
+      ]),
+    ).toEqual(["boats", "food"]);
+    const many = Array.from({ length: 25 }, (_, index) => ({ tag: `tag ${index}`, count: 1 }));
+    expect(commonTags([...many, { tag: "tag 24", count: 1 }])).toHaveLength(25);
+    expect(commonTags([...many, { tag: "tag 24", count: 1 }])[0]).toBe("tag 24");
+  });
+
+  it("are found by how they start", () => {
+    expect(tagsStarting(["food", "fjords", "seafood"], "f")).toEqual(["food", "fjords"]);
+    expect(tagsStarting(["food"], "")).toEqual(["food"]);
+  });
+
+  it("are a part of the address", () => {
+    expect(tagSearch([])).toBe("");
+    expect(tagSearch(["old town & more", "food"])).toBe("?tag=old%20town%20%26%20more&tag=food");
+    expect(pickedTags("?tag=Old+Town&other=1&tag=%23food&tag=food&tag=")).toEqual([
+      "old town",
+      "food",
+    ]);
+    expect(pickedTags("")).toEqual([]);
+    expect(pickedTags(tagSearch(["a", "b", "c", "d", "e", "f"]))).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
   });
 });

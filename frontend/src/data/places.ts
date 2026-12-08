@@ -10,6 +10,7 @@ export type PlaceDetails = {
   date?: string;
   text?: string;
   links: PlaceLink[];
+  tags: string[];
 };
 
 export type PlaceLink = { url: string; description?: string };
@@ -19,8 +20,48 @@ export type Place = PlaceDetails & { id: string };
 const placesPath = (page: string, rest = "") =>
   `/account/pages/${encodeURIComponent(page)}/places${rest}`;
 
-export const streamerPlaces = async (id: string) =>
-  (await call<{ places: Place[] }>(`/pages/${encodeURIComponent(id)}/places`)).places;
+export const streamerPlaces = async (id: string): Promise<Place[]> =>
+  (
+    await call<{ places: (Omit<Place, "tags"> & { tags?: string[] })[] }>(
+      `/pages/${encodeURIComponent(id)}/places`,
+    )
+  ).places.map((place) => ({ ...place, tags: place.tags ?? [] }));
+
+export type TagCount = { tag: string; count: number };
+
+export const tagKey = (tag: string) =>
+  tag.trim().replace(/^#+/, "").split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+
+export const cleanTags = (tags: string[]) => [
+  ...new Set(tags.map(tagKey).filter((tag) => tag !== "")),
+];
+
+export function commonTags(counts: TagCount[]): string[] {
+  const sums = new Map<string, number>();
+  for (const { tag, count } of counts) {
+    sums.set(tag, (sums.get(tag) ?? 0) + count);
+  }
+  return [...sums]
+    .sort((first, second) => second[1] - first[1] || first[0].localeCompare(second[0]))
+    .map(([tag]) => tag);
+}
+
+export const tagsOf = (places: { tags: string[] }[]) =>
+  commonTags(places.flatMap((place) => place.tags.map((tag) => ({ tag, count: 1 }))));
+
+export const tagsStarting = (tags: string[], start: string) =>
+  tags.filter((tag) => tag.startsWith(start));
+
+export const findTags = async (start: string) =>
+  (await call<{ tags: TagCount[] }>(`/places/tags?prefix=${encodeURIComponent(start)}`)).tags.map(
+    ({ tag }) => tag,
+  );
+
+export const pickedTags = (search: string) =>
+  cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, 5);
+
+export const tagSearch = (tags: string[]) =>
+  tags.length > 0 ? `?${tags.map((tag) => `tag=${encodeURIComponent(tag)}`).join("&")}` : "";
 
 export type SharedPlace = {
   id: string;
@@ -43,10 +84,13 @@ export type Streamers = Record<
   { twitch: Identity | null; kick: Identity | null; accent?: string | null }
 >;
 
-export const placeTile = ({ z, x, y }: Tile) =>
-  call<{ places: TileEntry[]; latest?: SharedPlace[]; streamers?: Streamers }>(
-    `/places/tiles/${z}/${x}/${y}`,
-  );
+export const placeTile = ({ z, x, y }: Tile, tags: string[]) =>
+  call<{
+    places: TileEntry[];
+    latest?: SharedPlace[];
+    tags?: TagCount[];
+    streamers?: Streamers;
+  }>(`/places/tiles/${z}/${x}/${y}${tagSearch(tags)}`);
 
 export const placesIn = <T extends { latitude: number; longitude: number }>(
   view: View,
@@ -155,7 +199,39 @@ export function dateText(date: string, language: string): string {
     : new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(time);
 }
 
-export type Found = { name: string; detail: string; latitude: number; longitude: number };
+export type Found = {
+  name: string;
+  detail: string;
+  latitude: number;
+  longitude: number;
+  country?: string;
+};
+
+export function countryTag(answer: unknown): string | null {
+  const code = (answer as { address?: { country_code?: unknown } } | null)?.address?.country_code;
+  if (typeof code !== "string" || !/^[a-z]{2}$/i.test(code)) {
+    return null;
+  }
+  const name = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(
+    code.toUpperCase(),
+  );
+  return name ? tagKey(name).slice(0, 30) : null;
+}
+
+export async function placeCountry(latitude: number, longitude: number): Promise<string | null> {
+  const url = new URL(links.placeCountry);
+  url.search = new URLSearchParams({
+    lat: String(latitude),
+    lon: String(longitude),
+    format: "jsonv2",
+    zoom: "3",
+  }).toString();
+  const response = await fetch(url, { referrerPolicy: "strict-origin-when-cross-origin" });
+  if (!response.ok) {
+    throw new Error(`place country: ${response.status}`);
+  }
+  return countryTag(await response.json());
+}
 
 export function foundPlaces(answer: unknown): Found[] {
   if (!Array.isArray(answer)) {
@@ -175,6 +251,7 @@ export function foundPlaces(answer: unknown): Found[] {
         detail: (parts[0] === name ? parts.slice(1) : parts).join(", "),
         latitude: Math.round(latitude * 1e5) / 1e5,
         longitude: Math.round(longitude * 1e5) / 1e5,
+        country: countryTag(item) ?? undefined,
       },
     ];
   });
@@ -186,6 +263,7 @@ export async function searchPlaces(query: string, language: string): Promise<Fou
     q: query,
     format: "jsonv2",
     limit: "8",
+    addressdetails: "1",
     "accept-language": language,
   }).toString();
   const response = await fetch(url, { referrerPolicy: "strict-origin-when-cross-origin" });

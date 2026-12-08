@@ -8,6 +8,7 @@ fn place(name: &str, date: Option<&str>) -> NewPlace {
         date: date.map(str::to_string),
         text: None,
         links: Vec::new(),
+        tags: Vec::new(),
     }
 }
 
@@ -27,7 +28,7 @@ fn tile_of(latitude: f64, longitude: f64, z: u8) -> (u32, u32) {
 
 fn names(places: &Places, z: u8, x: u32, y: u32) -> Vec<String> {
     let mut names: Vec<String> = places
-        .tile(z, x, y)
+        .tile(z, x, y, &[])
         .unwrap()
         .places
         .iter()
@@ -268,7 +269,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
         longitude,
         ..
     } = places
-        .tile(0, 0, 0)
+        .tile(0, 0, 0, &[])
         .unwrap()
         .places
         .iter()
@@ -287,7 +288,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
     assert_eq!(names(&places, 8, x, y), ["Solna", "Stockholm"]);
     let (x, y) = tile_of(59.33, 18.07, 14);
     assert_eq!(names(&places, 14, x, y), ["Stockholm"]);
-    let stockholm = places.tile(14, x, y).unwrap();
+    let stockholm = places.tile(14, x, y, &[]).unwrap();
     let TileEntry::Place(pin) = &stockholm.places[0] else {
         unreachable!()
     };
@@ -306,10 +307,10 @@ fn the_deepest_tiles_have_every_place() {
     assert_eq!(names(&places, 17, x, y), ["2"]);
     let (x, y) = tile_of(59.33, 18.07, 18);
     assert_eq!(names(&places, 18, x, y), ["Here", "Here too"]);
-    assert!(places.tile(19, 0, 0).is_none());
-    assert!(places.tile(2, 4, 0).is_none());
-    assert!(places.tile(2, 0, 4).is_none());
-    assert!(places.tile(2, 3, 3).is_some());
+    assert!(places.tile(19, 0, 0, &[]).is_none());
+    assert!(places.tile(2, 4, 0, &[]).is_none());
+    assert!(places.tile(2, 0, 4, &[]).is_none());
+    assert!(places.tile(2, 3, 3, &[]).is_some());
 }
 
 #[test]
@@ -330,10 +331,10 @@ fn a_moved_place_changes_tile() {
 fn tiles_are_kept_a_while() {
     let places = Places::new(Database::memory());
     assert!(names(&places, 0, 0, 0).is_empty());
-    assert!(places.tile(0, 0, 0).unwrap().latest.is_empty());
+    assert!(places.tile(0, 0, 0, &[]).unwrap().latest.is_empty());
     places.add("erik", place("Stockholm", None)).unwrap();
     assert!(names(&places, 0, 0, 0).is_empty());
-    assert!(places.tile(0, 0, 0).unwrap().latest.is_empty());
+    assert!(places.tile(0, 0, 0, &[]).unwrap().latest.is_empty());
     assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
 }
 
@@ -348,7 +349,7 @@ fn a_tiles_latest_places_are_newest_first_from_every_page() {
         .add("anna", place("New", Some("2025-01-15")))
         .unwrap();
     places.add("erik", at("Elsewhere", -33.87, 151.21)).unwrap();
-    let tile = places.tile(1, 1, 0).unwrap();
+    let tile = places.tile(1, 1, 0, &[]).unwrap();
     let found: Vec<(&str, &str, Option<&str>)> = tile
         .latest
         .iter()
@@ -367,7 +368,7 @@ fn a_tiles_latest_places_are_newest_first_from_every_page() {
             .add("many", place(&format!("Place {index}"), Some("2026-01-01")))
             .unwrap();
     }
-    let tile = places.tile(1, 1, 0).unwrap();
+    let tile = places.tile(1, 1, 0, &[]).unwrap();
     assert_eq!(tile.latest.len(), 50);
     assert_eq!(tile.latest[0].name, "Place 59");
 }
@@ -443,11 +444,11 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
         ("Sydney".to_string(), None),
     ];
     assert_eq!(
-        pictures(places.tile(0, 0, 0).unwrap().latest.clone()),
+        pictures(places.tile(0, 0, 0, &[]).unwrap().latest.clone()),
         expected
     );
     let shallow = places
-        .tile(0, 0, 0)
+        .tile(0, 0, 0, &[])
         .unwrap()
         .places
         .iter()
@@ -458,8 +459,244 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
         .collect();
     assert_eq!(pictures(shallow), expected);
     let (x, y) = tile_of(59.33, 18.07, 18);
-    let TileEntry::Place(pin) = &places.tile(18, x, y).unwrap().places[0] else {
+    let TileEntry::Place(pin) = &places.tile(18, x, y, &[]).unwrap().places[0] else {
         unreachable!()
     };
     assert_eq!(pin.picture.as_deref(), Some("https://example.com/a.webp"));
+}
+
+fn tagged(name: &str, tags: &[&str]) -> NewPlace {
+    NewPlace {
+        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        ..place(name, None)
+    }
+}
+
+#[test]
+fn tags_are_lowercased_and_only_kept_once() {
+    let normalized = tagged(
+        "Stockholm",
+        &[" Food ", "#hiking", "food", "  ", "Old   Town", "ÅKER", "#"],
+    )
+    .normalize()
+    .unwrap();
+    assert_eq!(normalized.tags, ["food", "hiking", "old town", "åker"]);
+    let ten: Vec<String> = (0..10).map(|index| format!("tag {index}")).collect();
+    let ten: Vec<&str> = ten.iter().map(String::as_str).collect();
+    assert!(tagged("Stockholm", &ten).normalize().is_ok());
+    assert!(
+        tagged("Stockholm", &[&"å".repeat(30), "Food", "food"])
+            .normalize()
+            .is_ok()
+    );
+    assert_eq!(
+        tagged("Stockholm", &[&"x".repeat(31)]).normalize(),
+        Err(PlaceError::Invalid)
+    );
+    assert_eq!(
+        tagged("Stockholm", &[&ten[..], &["one more"]].concat()).normalize(),
+        Err(PlaceError::Invalid)
+    );
+}
+
+#[test]
+fn tags_are_kept_in_order_and_replaced_and_removed_with_their_place() {
+    let database = Database::memory();
+    let places = Places::unkept(database.clone());
+    let added = places
+        .add("erik", tagged("Stockholm", &["Hiking", "food"]))
+        .unwrap();
+    places.add("erik", place("Untagged", None)).unwrap();
+    let tags = |places: &Places| -> Vec<Vec<String>> {
+        places
+            .list("erik")
+            .into_iter()
+            .map(|place| place.details.tags)
+            .collect()
+    };
+    assert_eq!(added.details.tags, ["hiking", "food"]);
+    assert_eq!(
+        tags(&places),
+        [vec![], vec!["hiking".to_string(), "food".to_string()]]
+    );
+    places
+        .update("erik", &added.id, tagged("Stockholm", &["food", "boats"]))
+        .unwrap();
+    assert_eq!(
+        tags(&places),
+        [vec![], vec!["food".to_string(), "boats".to_string()]]
+    );
+    assert_eq!(
+        places.update("other", &added.id, tagged("Stockholm", &["stolen"])),
+        Err(PlaceError::Unknown)
+    );
+    assert_eq!(places.list("erik")[1].details.tags, ["food", "boats"]);
+    places.remove("erik", &added.id).unwrap();
+    let left: u32 = database
+        .lock()
+        .query_row("SELECT count(*) FROM place_tags", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[test]
+fn a_tile_only_has_the_places_with_the_tag_asked_for() {
+    let places = Places::unkept(Database::memory());
+    places
+        .add("erik", tagged("Stockholm", &["food", "boats"]))
+        .unwrap();
+    places.add("anna", tagged("Solna", &["food"])).unwrap();
+    places.add("anna", place("Untagged", None)).unwrap();
+    places
+        .add(
+            "erik",
+            NewPlace {
+                tags: vec!["boats".to_string()],
+                ..at("Sydney", -33.87, 151.21)
+            },
+        )
+        .unwrap();
+    let named = |z: u8, x: u32, y: u32, tags: &str| -> Vec<String> {
+        let tags: Vec<String> = tags.split(',').map(str::to_string).collect();
+        let mut names: Vec<String> = places
+            .tile(z, x, y, &tags)
+            .unwrap()
+            .places
+            .iter()
+            .map(|entry| match entry {
+                TileEntry::Place(pin) => pin.name.clone(),
+                TileEntry::Cluster { count, .. } => count.to_string(),
+            })
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(names(&places, 0, 0, 0), ["3", "Sydney"]);
+    assert_eq!(named(0, 0, 0, "food"), ["2"]);
+    assert_eq!(named(0, 0, 0, " #Boats "), ["Stockholm", "Sydney"]);
+    assert!(named(0, 0, 0, "trains").is_empty());
+    assert_eq!(named(0, 0, 0, " "), ["3", "Sydney"]);
+    assert_eq!(named(0, 0, 0, "food,boats"), ["Stockholm"]);
+    assert_eq!(named(0, 0, 0, "Boats, ,#food,boats"), ["Stockholm"]);
+    assert!(named(0, 0, 0, "food,boats,trains").is_empty());
+    assert_eq!(
+        named(0, 0, 0, "boats,boats,boats,boats,boats,boats"),
+        ["Stockholm", "Sydney"]
+    );
+    let (x, y) = tile_of(59.33, 18.07, 18);
+    assert_eq!(named(18, x, y, "boats"), ["Stockholm"]);
+    let tile = places.tile(1, 1, 0, &["boats".to_string()]).unwrap();
+    let latest: Vec<&str> = tile.latest.iter().map(|pin| pin.name.as_str()).collect();
+    assert_eq!(latest, ["Stockholm"]);
+    let counts: Vec<(&str, u32)> = tile
+        .tags
+        .iter()
+        .map(|tag| (tag.tag.as_str(), tag.count))
+        .collect();
+    assert_eq!(counts, [("food", 2), ("boats", 1)]);
+    let world = places.tile(0, 0, 0, &[]).unwrap();
+    assert_eq!(world.tags[0].count + world.tags[1].count, 4);
+}
+
+#[test]
+fn a_tile_names_its_20_most_used_tags() {
+    let places = Places::unkept(Database::memory());
+    for index in 0..25 {
+        places
+            .add("erik", tagged("Place", &[&format!("tag {index:02}")]))
+            .unwrap();
+    }
+    places.add("anna", tagged("Place", &["tag 24"])).unwrap();
+    let tile = places.tile(0, 0, 0, &[]).unwrap();
+    assert_eq!(tile.tags.len(), 20);
+    assert_eq!(
+        (tile.tags[0].tag.as_str(), tile.tags[0].count),
+        ("tag 24", 2)
+    );
+    assert_eq!(tile.tags[1].tag, "tag 00");
+}
+
+#[test]
+fn only_filtered_tiles_with_places_are_kept() {
+    let places = Places::new(Database::memory());
+    assert!(
+        places
+            .tile(0, 0, 0, &["food".to_string()])
+            .unwrap()
+            .places
+            .is_empty()
+    );
+    places.add("erik", tagged("Stockholm", &["food"])).unwrap();
+    assert_eq!(
+        places
+            .tile(0, 0, 0, &["food".to_string()])
+            .unwrap()
+            .places
+            .len(),
+        1
+    );
+    places.add("anna", tagged("Solna", &["food"])).unwrap();
+    assert_eq!(
+        places
+            .tile(0, 0, 0, &["Food".to_string()])
+            .unwrap()
+            .places
+            .len(),
+        1
+    );
+    let both = ["boats".to_string(), "food".to_string()];
+    let swapped = ["Food".to_string(), "boats".to_string()];
+    places
+        .add("erik", tagged("Stockholm", &["food", "boats"]))
+        .unwrap();
+    assert_eq!(places.tile(0, 0, 0, &both).unwrap().places.len(), 1);
+    places
+        .add("anna", tagged("Solna", &["food", "boats"]))
+        .unwrap();
+    assert_eq!(places.tile(0, 0, 0, &swapped).unwrap().places.len(), 1);
+    assert_eq!(places.tiles.lock().unwrap().len(), 2);
+    let six: Vec<String> = (0..6).map(|index| format!("tag {index}")).collect();
+    places
+        .add(
+            "erik",
+            tagged("Five", &["tag 0", "tag 1", "tag 2", "tag 3", "tag 4"]),
+        )
+        .unwrap();
+    assert_eq!(places.tile(0, 0, 0, &six).unwrap().places.len(), 1);
+}
+
+#[test]
+fn tags_are_found_by_how_they_start_most_used_first() {
+    let places = Places::new(Database::memory());
+    places
+        .add("erik", tagged("Stockholm", &["food", "fjords", "åker"]))
+        .unwrap();
+    places
+        .add("anna", tagged("Solna", &["food", "football", "old town"]))
+        .unwrap();
+    let found = |prefix: &str| -> Vec<(String, u32)> {
+        places
+            .tags(prefix)
+            .into_iter()
+            .map(|tag| (tag.tag, tag.count))
+            .collect()
+    };
+    let tag = |tag: &str, count: u32| (tag.to_string(), count);
+    assert_eq!(
+        found("f"),
+        [tag("food", 2), tag("fjords", 1), tag("football", 1)]
+    );
+    assert_eq!(found(" #FOO "), [tag("food", 2), tag("football", 1)]);
+    assert_eq!(found("Å"), [tag("åker", 1)]);
+    assert_eq!(found("old t"), [tag("old town", 1)]);
+    assert!(found("town").is_empty());
+    assert!(found("food%").is_empty());
+    assert_eq!(found("").len(), 5);
+    assert_eq!(found("")[0], tag("food", 2));
+    for index in 0..25 {
+        places
+            .add("many", tagged("Place", &[&format!("trip {index:02}")]))
+            .unwrap();
+    }
+    assert_eq!(found("trip").len(), 20);
 }

@@ -1190,6 +1190,10 @@ impl Accounts {
             ("DELETE FROM pages WHERE id = ?1", page_id),
             ("DELETE FROM page_images WHERE id = ?1", page_id),
             ("DELETE FROM page_icons WHERE id = ?1", page_id),
+            (
+                "DELETE FROM place_tags WHERE place IN (SELECT id FROM places WHERE page = ?1)",
+                page_id,
+            ),
             ("DELETE FROM places WHERE page = ?1", page_id),
             ("DELETE FROM orders WHERE streamer = ?1", page_id),
             ("DELETE FROM deliveries WHERE streamer = ?1", page_id),

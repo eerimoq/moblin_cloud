@@ -12,6 +12,7 @@ import {
 import { youTubeStart } from "../data/youtube";
 import { language, t } from "../i18n";
 import Icon from "./Icon";
+import PlaceTags from "./PlaceTags";
 
 const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:underline";
 
@@ -131,6 +132,7 @@ export function PlaceAttachment(props: { link: string; description?: string }) {
 export default function PlaceCard(props: {
   place: PlaceDetails;
   onBack: () => void;
+  onTag: (tag: string) => void;
   children?: JSX.Element;
 }) {
   return (
@@ -160,6 +162,9 @@ export default function PlaceCard(props: {
       <For each={props.place.links}>
         {(link) => <PlaceAttachment link={link.url} description={link.description} />}
       </For>
+      <Show when={props.place.tags.length > 0}>
+        <PlaceTags tags={props.place.tags} onPick={(tag) => props.onTag(tag)} />
+      </Show>
     </article>
   );
 }

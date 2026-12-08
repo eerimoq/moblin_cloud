@@ -216,6 +216,13 @@ impl Database {
                      y REAL
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
+                 CREATE TABLE IF NOT EXISTS place_tags (
+                     place TEXT NOT NULL,
+                     tag TEXT NOT NULL,
+                     position INTEGER NOT NULL,
+                     PRIMARY KEY (place, tag)
+                 );
+                 CREATE INDEX IF NOT EXISTS place_tags_tag ON place_tags (tag);
                  CREATE TABLE IF NOT EXISTS assistant_activity (
                      account TEXT NOT NULL,
                      page TEXT NOT NULL,

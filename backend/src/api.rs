@@ -298,6 +298,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/pages/{id}/events", get(handle_public_page_events))
         .route("/pages/{id}/places", get(handle_places))
         .route("/places/tiles/{z}/{x}/{y}", get(handle_place_tile))
+        .route("/places/tags", get(handle_place_tags))
         .route(
             "/pages/{id}/spin/subscriber",
             get(handle_subscriber_spin_allowance).post(handle_subscriber_spin),

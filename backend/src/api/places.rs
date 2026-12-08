@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::header::CACHE_CONTROL;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::accounts::Platform;
@@ -17,7 +18,7 @@ fn place_error(error: PlaceError) -> Failure {
         PlaceError::Invalid => failure(
             "invalid-place",
             StatusCode::UNPROCESSABLE_ENTITY,
-            "A place needs a name of at most 100 characters, and its links must start with https://.",
+            "A place needs a name of at most 100 characters, its links must start with https:// and it takes at most 10 tags of at most 30 characters.",
         ),
         PlaceError::Full => failure(
             "too-many-places",
@@ -47,11 +48,38 @@ pub(super) async fn handle_places(
     Ok(Json(json!({ "places": api.places.list(&page_id) })))
 }
 
+#[derive(Deserialize)]
+pub(super) struct TagSearch {
+    prefix: Option<String>,
+}
+
+pub(super) async fn handle_place_tags(
+    State(api): State<Arc<Api>>,
+    Query(search): Query<TagSearch>,
+) -> Response {
+    let tags = api
+        .places
+        .tags(search.prefix.as_deref().unwrap_or_default());
+    (
+        [(CACHE_CONTROL, "public, max-age=600")],
+        Json(json!({ "tags": tags })),
+    )
+        .into_response()
+}
+
 pub(super) async fn handle_place_tile(
     State(api): State<Arc<Api>>,
     Path((z, x, y)): Path<(u8, u32, u32)>,
+    Query(filter): Query<Vec<(String, String)>>,
 ) -> Result<Response, StatusCode> {
-    let tile = api.places.tile(z, x, y).ok_or(StatusCode::NOT_FOUND)?;
+    let tags: Vec<String> = filter
+        .into_iter()
+        .filter_map(|(name, tag)| (name == "tag").then_some(tag))
+        .collect();
+    let tile = api
+        .places
+        .tile(z, x, y, &tags)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let pages = tile
         .places
         .iter()
@@ -65,7 +93,12 @@ pub(super) async fn handle_place_tile(
     let streamers = streamers(&api, pages);
     Ok((
         [(CACHE_CONTROL, "public, max-age=600")],
-        Json(json!({ "places": tile.places, "latest": tile.latest, "streamers": streamers })),
+        Json(json!({
+            "places": tile.places,
+            "latest": tile.latest,
+            "tags": tile.tags,
+            "streamers": streamers
+        })),
     )
         .into_response())
 }

@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use log::warn;
 use reqwest::Url;
-use rusqlite::{Row, params};
+use rusqlite::types::Value;
+use rusqlite::{Connection, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -30,6 +31,8 @@ pub struct NewPlace {
     pub text: Option<String>,
     #[serde(default)]
     pub links: Vec<Link>,
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -91,6 +94,33 @@ fn text(text: Option<String>, max: usize) -> Result<Option<String>, PlaceError> 
         Some(text) if text.chars().count() > max => Err(PlaceError::Invalid),
         text => Ok(text),
     }
+}
+
+pub fn tag_key(tag: &str) -> String {
+    tag.trim()
+        .trim_start_matches('#')
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+fn tags(tags: Vec<String>) -> Result<Vec<String>, PlaceError> {
+    let mut cleaned: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag = tag_key(&tag);
+        if tag.is_empty() || cleaned.contains(&tag) {
+            continue;
+        }
+        if tag.chars().count() > 30 {
+            return Err(PlaceError::Invalid);
+        }
+        cleaned.push(tag);
+    }
+    if cleaned.len() > 10 {
+        return Err(PlaceError::Invalid);
+    }
+    Ok(cleaned)
 }
 
 fn is_date(date: &str) -> bool {
@@ -155,6 +185,7 @@ impl NewPlace {
             date,
             text: text(self.text, 1000)?,
             links,
+            tags: tags(self.tags)?,
         })
     }
 }
@@ -189,18 +220,36 @@ fn pin(row: &Row) -> rusqlite::Result<Pin> {
     })
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TagCount {
+    pub tag: String,
+    pub count: u32,
+}
+
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Tile {
     pub places: Vec<TileEntry>,
     pub latest: Vec<Pin>,
+    pub tags: Vec<TagCount>,
 }
 
-type Kept = (Instant, Arc<Tile>);
+type Kept = HashMap<(u8, u32, u32, Vec<String>), (Instant, Arc<Tile>)>;
+
+fn set_tags(database: &Connection, id: &str, tags: &[String]) -> rusqlite::Result<()> {
+    database.execute("DELETE FROM place_tags WHERE place = ?1", [id])?;
+    for (position, tag) in tags.iter().enumerate() {
+        database.execute(
+            "INSERT INTO place_tags (place, tag, position) VALUES (?1, ?2, ?3)",
+            params![id, tag, position],
+        )?;
+    }
+    Ok(())
+}
 
 pub struct Places {
     database: Arc<Database>,
     kept: Duration,
-    tiles: Mutex<HashMap<(u8, u32, u32), Kept>>,
+    tiles: Mutex<Kept>,
 }
 
 impl Places {
@@ -212,11 +261,20 @@ impl Places {
         }
     }
 
-    pub fn tile(&self, z: u8, x: u32, y: u32) -> Option<Arc<Tile>> {
+    pub fn tile(&self, z: u8, x: u32, y: u32, tags: &[String]) -> Option<Arc<Tile>> {
         if z > 18 || x >= 1 << z || y >= 1 << z {
             return None;
         }
-        if let Some((at, tile)) = self.tiles.lock().unwrap().get(&(z, x, y))
+        let mut tags: Vec<String> = tags
+            .iter()
+            .map(|tag| tag_key(tag))
+            .filter(|tag| !tag.is_empty())
+            .collect();
+        tags.sort_unstable();
+        tags.dedup();
+        tags.truncate(5);
+        let key = (z, x, y, tags);
+        if let Some((at, tile)) = self.tiles.lock().unwrap().get(&key)
             && at.elapsed() < self.kept
         {
             return Some(tile.clone());
@@ -228,13 +286,32 @@ impl Places {
             f64::from(y) / size,
             f64::from(y + 1) / size,
         ];
+        let tagged: String = (0..key.3.len())
+            .map(|index| {
+                format!(
+                    " AND id IN (SELECT place FROM place_tags WHERE tag = ?{})",
+                    index + 5
+                )
+            })
+            .collect();
+        let filtered = || {
+            params_from_iter(
+                bounds
+                    .into_iter()
+                    .map(Value::from)
+                    .chain(key.3.iter().cloned().map(Value::from)),
+            )
+        };
         let database = self.database.lock();
         let places: Vec<TileEntry> = if z == 18 {
             query_all(
                 &database,
-                "SELECT id, page, latitude, longitude, name, links FROM places
-                 WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4 LIMIT 100",
-                bounds,
+                &format!(
+                    "SELECT id, page, latitude, longitude, name, links FROM places
+                     WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4{tagged}
+                     LIMIT 100"
+                ),
+                filtered(),
                 |row| {
                     Ok(TileEntry::Place(Pin {
                         picture: picture(&links(row, 5)?),
@@ -246,10 +323,13 @@ impl Places {
         } else {
             query_all(
                 &database,
-                "SELECT id, page, avg(latitude), avg(longitude), name, count(*), links FROM places
-                 WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
-                 GROUP BY CAST(x * ?5 AS INTEGER), CAST(y * ?5 AS INTEGER)",
-                params![bounds[0], bounds[1], bounds[2], bounds[3], size * 8.0],
+                &format!(
+                    "SELECT id, page, avg(latitude), avg(longitude), name, count(*), links FROM places
+                     WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4{tagged}
+                     GROUP BY CAST(x * {cells} AS INTEGER), CAST(y * {cells} AS INTEGER)",
+                    cells = 1u32 << (z + 3)
+                ),
+                filtered(),
                 |row| {
                     let count: u32 = row.get(5)?;
                     Ok(if count == 1 {
@@ -270,10 +350,12 @@ impl Places {
         };
         let latest = query_all(
             &database,
-            "SELECT id, page, latitude, longitude, name, links, date FROM places
-             WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
-             ORDER BY date DESC, rowid DESC LIMIT 50",
-            bounds,
+            &format!(
+                "SELECT id, page, latitude, longitude, name, links, date FROM places
+                 WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4{tagged}
+                 ORDER BY date DESC, rowid DESC LIMIT 50"
+            ),
+            filtered(),
             |row| {
                 Ok(Pin {
                     date: row.get(6)?,
@@ -283,20 +365,62 @@ impl Places {
             },
             "read places",
         );
+        let tags = query_all(
+            &database,
+            "SELECT tag, count(*) FROM places JOIN place_tags ON place = id
+             WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
+             GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20",
+            bounds,
+            |row| {
+                Ok(TagCount {
+                    tag: row.get(0)?,
+                    count: row.get(1)?,
+                })
+            },
+            "read tags",
+        );
         drop(database);
-        let tile = Arc::new(Tile { places, latest });
+        let tile = Arc::new(Tile {
+            places,
+            latest,
+            tags,
+        });
+        if !key.3.is_empty() && tile.places.is_empty() {
+            return Some(tile);
+        }
         let mut tiles = self.tiles.lock().unwrap();
         if tiles.len() >= 2000 {
             tiles.clear();
         }
-        tiles.insert((z, x, y), (Instant::now(), tile.clone()));
+        tiles.insert(key, (Instant::now(), tile.clone()));
         Some(tile)
+    }
+
+    pub fn tags(&self, prefix: &str) -> Vec<TagCount> {
+        let prefix = tag_key(prefix);
+        query_all(
+            &self.database.lock(),
+            "SELECT tag, count(*) FROM place_tags WHERE tag >= ?1 AND tag < ?2
+             GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20",
+            [&prefix, &format!("{prefix}\u{10FFFF}")],
+            |row| {
+                Ok(TagCount {
+                    tag: row.get(0)?,
+                    count: row.get(1)?,
+                })
+            },
+            "read tags",
+        )
     }
 
     pub fn list(&self, page: &str) -> Vec<Place> {
         query_all(
             &self.database.lock(),
-            "SELECT id, latitude, longitude, name, date, text, links FROM places
+            "SELECT id, latitude, longitude, name, date, text, links, (
+                 SELECT json_group_array(tag) FROM (
+                     SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
+                 )
+             ) FROM places
              WHERE page = ?1 ORDER BY date IS NULL, date DESC, rowid DESC",
             [page],
             |row| {
@@ -309,6 +433,7 @@ impl Places {
                         date: row.get(4)?,
                         text: row.get(5)?,
                         links: links(row, 6)?,
+                        tags: serde_json::from_str(&row.get::<_, String>(7)?).unwrap_or_default(),
                     },
                 })
             },
@@ -334,7 +459,7 @@ impl Places {
         let details = place.normalize()?;
         let (x, y) = mercator(details.latitude, details.longitude);
         let id = Uuid::new_v4().to_string();
-        let database = self.database.lock();
+        let mut database = self.database.lock();
         let full = database
             .query_row(
                 "SELECT count(*) >= 500 FROM places WHERE page = ?1",
@@ -345,7 +470,8 @@ impl Places {
         if full {
             return Err(PlaceError::Full);
         }
-        database
+        let transaction = database.transaction().map_err(not_saved)?;
+        transaction
             .execute(
                 "INSERT INTO places (id, page, latitude, longitude, name, date, text, links, x, y)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -363,15 +489,17 @@ impl Places {
                 ],
             )
             .map_err(not_saved)?;
+        set_tags(&transaction, &id, &details.tags).map_err(not_saved)?;
+        transaction.commit().map_err(not_saved)?;
         Ok(Place { id, details })
     }
 
     pub fn update(&self, page: &str, id: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
         let (x, y) = mercator(details.latitude, details.longitude);
-        let changed = self
-            .database
-            .lock()
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let changed = transaction
             .execute(
                 "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
                  links = ?8, x = ?9, y = ?10 WHERE page = ?1 AND id = ?2",
@@ -392,6 +520,8 @@ impl Places {
         if changed == 0 {
             return Err(PlaceError::Unknown);
         }
+        set_tags(&transaction, id, &details.tags).map_err(not_saved)?;
+        transaction.commit().map_err(not_saved)?;
         Ok(Place {
             id: id.to_string(),
             details,
@@ -399,15 +529,16 @@ impl Places {
     }
 
     pub fn remove(&self, page: &str, id: &str) -> Result<(), PlaceError> {
-        let removed = self
-            .database
-            .lock()
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let removed = transaction
             .execute("DELETE FROM places WHERE page = ?1 AND id = ?2", [page, id])
             .map_err(not_saved)?;
         if removed == 0 {
             return Err(PlaceError::Unknown);
         }
-        Ok(())
+        set_tags(&transaction, id, &[]).map_err(not_saved)?;
+        transaction.commit().map_err(not_saved)
     }
 }
 

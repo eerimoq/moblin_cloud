@@ -36,6 +36,7 @@ export const links = {
   cloudGithub: "https://github.com/eerimoq/moblin_cloud",
   privacyPolicy: "https://eerimoq.github.io/moblin/privacy-policy/en.html",
   placeSearch: "https://nominatim.openstreetmap.org/search",
+  placeCountry: "https://nominatim.openstreetmap.org/reverse",
   osmCopyright: "https://www.openstreetmap.org/copyright",
   rickRoll: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   rickRollEmbed: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1",

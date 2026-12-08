@@ -16,8 +16,9 @@ STOCKHOLM = {
         {"url": "https://youtu.be/dQw4w9WgXcQ"},
         {"url": "https://example.com/harbour.jpg", "description": "The harbour"},
     ],
+    "tags": ["midsummer", "old town"],
 }
-INVALID = "A place needs a name of at most 100 characters, and its links must start with https://."
+INVALID = "A place needs a name of at most 100 characters, its links must start with https:// and it takes at most 10 tags of at most 30 characters."
 
 
 class PlacesTestCase(TestCase):
@@ -33,15 +34,25 @@ class PlacesTestCase(TestCase):
         has_map: bool = response.json()["map"]
         return has_map
 
-    def read_tile(self, zoom: int, latitude: float, longitude: float) -> dict:
+    def read_tile(self, zoom: int, latitude: float, longitude: float, *tags: str) -> dict:
         size = 2**zoom
         x = int((longitude + 180) / 360 * size)
         y = int((1 - math.asinh(math.tan(math.radians(latitude))) / math.pi) / 2 * size)
-        response = requests.get(f"{self.backend.url}/places/tiles/{zoom}/{x}/{y}", timeout=10)
+        response = requests.get(
+            f"{self.backend.url}/places/tiles/{zoom}/{x}/{y}",
+            params={"tag": tags},
+            timeout=10,
+        )
         response.raise_for_status()
         self.assert_equal(response.headers["cache-control"], "public, max-age=600")
         tile: dict = response.json()
         return tile
+
+    def find_tags(self, prefix: str) -> list:
+        response = requests.get(f"{self.backend.url}/places/tags", params={"prefix": prefix}, timeout=10)
+        response.raise_for_status()
+        tags: list = response.json()["tags"]
+        return tags
 
     def tile(self, zoom: int, latitude: float, longitude: float) -> list:
         places: list = self.read_tile(zoom, latitude, longitude)["places"]
@@ -85,7 +96,7 @@ class PlacesMap(PlacesTestCase):
 
 
 class PlacesInvalid(PlacesTestCase):
-    """Refuse places without a name, off the map, with dates that do not exist or links that are not https."""
+    """Refuse places without a name, off the map, with dates that do not exist, links that are not https or too many or too long tags."""
 
     def run(self):
         streamer = self.sign_in("mapinvalid")
@@ -103,6 +114,8 @@ class PlacesInvalid(PlacesTestCase):
             {"links": [{"url": "https://example.com"}] * 11},
             {"links": [{"url": "https://example.com", "description": "x" * 101}]},
             {"links": [{"url": "http://example.com", "description": "Plain"}]},
+            {"tags": ["x" * 31]},
+            {"tags": [str(number) for number in range(11)]},
         ]:
             self.assert_backend_error(
                 422, lambda changes=changes: streamer.add_place(page_id, {**STOCKHOLM, **changes}), INVALID
@@ -199,5 +212,52 @@ class PlacesShared(PlacesTestCase):
         )
 
 
+class PlacesTags(PlacesTestCase):
+    """Keep a place's tags lowercased and once each, show only the places with every tag asked for in a tile, with the tags used in each tile, and find the tags by how they start."""
+
+    def run(self):
+        first = self.sign_in("maptags")
+        second = self.sign_in("maptagstoo")
+        nuuk = first.add_place(
+            first.page_id(),
+            {"latitude": 64.18, "longitude": -51.72, "name": "Nuuk", "tags": [" Ice ", "#Boats", "ice", " "]},
+        )
+        self.assert_equal(nuuk["tags"], ["ice", "boats"])
+        second.add_place(
+            second.page_id(), {"latitude": 64.2, "longitude": -51.7, "name": "Nuussuaq", "tags": ["ice"]}
+        )
+        second.add_place(second.page_id(), {"latitude": 64.19, "longitude": -51.71, "name": "Untagged"})
+        self.backend.restart()
+        self.assert_equal(self.places(first.page_id())[0]["tags"], ["ice", "boats"])
+        self.assert_equal(self.places(second.page_id())[0]["tags"], [])
+        everything = self.read_tile(4, 64.18, -51.72)
+        self.assert_equal(everything["places"][0]["count"], 3)
+        self.assert_equal(everything["tags"], [{"tag": "ice", "count": 2}, {"tag": "boats", "count": 1}])
+        boats = self.read_tile(4, 64.18, -51.72, "Boats")
+        self.assert_equal([place["name"] for place in boats["places"]], ["Nuuk"])
+        self.assert_equal([place["name"] for place in boats["latest"]], ["Nuuk"])
+        self.assert_equal(list(boats["streamers"]), [first.page_id()])
+        self.assert_equal(boats["tags"], everything["tags"])
+        self.assert_equal(self.read_tile(4, 64.18, -51.72, "ice")["places"][0]["count"], 2)
+        self.assert_equal(self.read_tile(4, 64.18, -51.72, "trains")["places"], [])
+        both = self.read_tile(4, 64.18, -51.72, "ice", "Boats")
+        self.assert_equal([place["name"] for place in both["places"]], ["Nuuk"])
+        self.assert_equal(self.read_tile(4, 64.18, -51.72, "ice", "trains")["places"], [])
+        self.assert_equal(self.find_tags("#B"), [{"tag": "boats", "count": 1}])
+        self.assert_equal(self.find_tags("i"), [{"tag": "ice", "count": 2}])
+        self.assert_equal(self.find_tags("oats"), [])
+        first.update_place(first.page_id(), nuuk["id"], {**nuuk, "tags": ["ice"]})
+        self.assert_equal(self.find_tags("b"), [])
+        self.assert_equal(self.read_tile(5, 64.18, -51.72, "boats")["places"], [])
+        first.delete_account()
+        self.assert_equal(self.read_tile(6, 64.18, -51.72)["tags"], [{"tag": "ice", "count": 1}])
+
+
 def tests(context: Context):
-    return [PlacesMap(context), PlacesInvalid(context), PlacesAssistants(context), PlacesShared(context)]
+    return [
+        PlacesMap(context),
+        PlacesInvalid(context),
+        PlacesAssistants(context),
+        PlacesShared(context),
+        PlacesTags(context),
+    ]

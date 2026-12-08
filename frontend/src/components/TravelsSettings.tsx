@@ -3,10 +3,13 @@ import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import {
   addPlace,
+  cleanTags,
   dateText,
+  placeCountry,
   removePlace,
   searchPlaces,
   streamerPlaces,
+  tagsOf,
   updatePlace,
   type Found,
   type Place,
@@ -34,7 +37,26 @@ import PlaceMap from "./PlaceMap";
 
 const newPlace = "new";
 
-type Editing = { id: string | null; form: PlaceDetails; saved: PlaceDetails | null };
+type Editing = {
+  id: string | null;
+  form: PlaceDetails;
+  tag: string;
+  country: string | null;
+  saved: PlaceDetails | null;
+};
+
+function inCountry(current: Editing, country: string | null): Editing {
+  const kept = current.country === null || current.form.tags.includes(current.country);
+  const tags = current.form.tags.filter((tag) => tag !== current.country);
+  return {
+    ...current,
+    country,
+    form: {
+      ...current.form,
+      tags: kept && country ? cleanTags([...tags, country]).slice(0, 10) : tags,
+    },
+  };
+}
 
 const cleaned = (form: PlaceDetails): PlaceDetails => ({
   latitude: form.latitude,
@@ -48,10 +70,14 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
       description: link.description?.trim() || undefined,
     }))
     .filter((link) => link.url !== ""),
+  tags: cleanTags(form.tags).slice(0, 10),
 });
 
+const formOf = (current: Editing) =>
+  cleaned({ ...current.form, tags: [...current.form.tags, current.tag] });
+
 const changed = (current: Editing) =>
-  current.saved === null || !sameData(cleaned(current.form), cleaned(current.saved));
+  current.saved === null || !sameData(formOf(current), cleaned(current.saved));
 
 const labelClass = "text-[15px] font-semibold text-ink-2";
 
@@ -84,6 +110,8 @@ export default function TravelsSettings(props: {
   const [working, setWorking] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const searchId = createUniqueId();
+  const tagId = createUniqueId();
+  const tagsId = createUniqueId();
   const [query, setQuery] = createSignal("");
   const [found, setFound] = createSignal<Found[] | "failed" | null>(null);
   const [searching, setSearching] = createSignal(false);
@@ -108,15 +136,66 @@ export default function TravelsSettings(props: {
       ),
     });
 
+  const addTags = (texts: string[], rest: string) =>
+    setEditing(
+      (current) =>
+        current && {
+          ...current,
+          tag: rest,
+          form: { ...current.form, tags: cleanTags([...current.form.tags, ...texts]).slice(0, 10) },
+        },
+    );
+
+  const suggested = () => {
+    const taken = editing()?.form.tags ?? [];
+    return tagsOf(places() ?? []).filter((tag) => !taken.includes(tag));
+  };
+
   const moveLink = (from: number, to: number) => {
     const moved = [...(editing()?.form.links ?? [])];
     moved.splice(to, 0, ...moved.splice(from, 1));
     change({ links: moved });
   };
 
-  const start = (latitude: number, longitude: number, name = "") => {
+  let countryTimer: ReturnType<typeof setTimeout> | undefined;
+  let countryAsked = 0;
+  let countryLookup = 0;
+
+  const forgetCountry = () => {
+    countryLookup++;
+    clearTimeout(countryTimer);
+  };
+
+  const findCountry = (latitude: number, longitude: number) => {
+    forgetCountry();
+    const lookup = countryLookup;
+    countryTimer = setTimeout(
+      () => {
+        countryAsked = Date.now();
+        placeCountry(latitude, longitude)
+          .then((country) => {
+            if (lookup === countryLookup) {
+              setEditing(
+                (current) =>
+                  current && (current.id === null ? inCountry(current, country) : current),
+              );
+            }
+          })
+          .catch(() => {});
+      },
+      Math.max(0, countryAsked + 1100 - Date.now()),
+    );
+  };
+
+  const start = (latitude: number, longitude: number, name = "", country: string | null = null) => {
     setError(null);
-    setEditing({ id: null, form: { latitude, longitude, name, links: [] }, saved: null });
+    setEditing({
+      id: null,
+      form: { latitude, longitude, name, links: [], tags: country ? [country] : [] },
+      tag: "",
+      country,
+      saved: null,
+    });
   };
 
   const open = (id: string) => {
@@ -124,7 +203,8 @@ export default function TravelsSettings(props: {
     if (place && editing()?.id !== id) {
       const { id: _, ...form } = place;
       setError(null);
-      setEditing({ id, form, saved: form });
+      forgetCountry();
+      setEditing({ id, form, tag: "", country: null, saved: form });
     }
   };
 
@@ -135,8 +215,10 @@ export default function TravelsSettings(props: {
     }
     if (!current) {
       start(latitude, longitude);
+      findCountry(latitude, longitude);
     } else if (current.id === null) {
       change({ latitude, longitude });
+      findCountry(latitude, longitude);
     }
   };
 
@@ -156,14 +238,28 @@ export default function TravelsSettings(props: {
     }
   };
 
-  const pickFound = ({ name, latitude, longitude }: Found) => {
+  const pickFound = ({ name, latitude, longitude, country }: Found) => {
     setQuery("");
     setFound(null);
+    forgetCountry();
     const current = editing();
     if (current && current.id === null) {
-      change({ latitude, longitude, name: current.form.name.trim() || name });
+      setEditing(
+        inCountry(
+          {
+            ...current,
+            form: {
+              ...current.form,
+              latitude,
+              longitude,
+              name: current.form.name.trim() || name,
+            },
+          },
+          country ?? null,
+        ),
+      );
     } else {
-      start(latitude, longitude, name);
+      start(latitude, longitude, name, country ?? null);
     }
   };
 
@@ -172,6 +268,7 @@ export default function TravelsSettings(props: {
     setWorking(true);
     try {
       await action();
+      forgetCountry();
       setEditing(null);
       await refresh();
     } catch (error) {
@@ -189,7 +286,7 @@ export default function TravelsSettings(props: {
   };
 
   const save = (current: Editing) => {
-    const form = cleaned(current.form);
+    const form = formOf(current);
     return run(() =>
       current.id === null
         ? addPlace(props.session, props.page, form)
@@ -228,7 +325,7 @@ export default function TravelsSettings(props: {
         </h2>
         <p class="text-ink-2">
           {t(
-            "Share your travels with your viewers. Add a place by clicking the map or searching for it, then give it a date, a text and links to videos and images.",
+            "Share your travels with your viewers. Add a place by clicking the map or searching for it, then give it a date, a text, links to videos and images and tags.",
           )}
         </p>
         <For each={props.addresses}>
@@ -350,7 +447,12 @@ export default function TravelsSettings(props: {
             }
           }}
           onPick={pick}
-          onMove={(_, latitude, longitude) => change({ latitude, longitude })}
+          onMove={(_, latitude, longitude) => {
+            change({ latitude, longitude });
+            if (editing()?.id === null) {
+              findCountry(latitude, longitude);
+            }
+          }}
           movable={!props.readOnly}
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border-[1.5px] border-line"
@@ -589,6 +691,62 @@ export default function TravelsSettings(props: {
                   </button>
                 </div>
               </fieldset>
+              <div class="flex flex-col gap-2">
+                <label for={tagId} class={labelClass}>
+                  {t("Tags (optional)")}
+                </label>
+                <span class="text-sm text-muted">
+                  {t(
+                    "Viewers can filter the places by tag on your travel page and on all streamers' travels. Press Enter after each tag. A new place is tagged with its country.",
+                  )}
+                </span>
+                <Show when={current().form.tags.length > 0}>
+                  <ul class="flex flex-wrap gap-1.5">
+                    <For each={current().form.tags}>
+                      {(tag) => (
+                        <li class="inline-flex min-w-0 items-center gap-1 rounded-full border-[1.5px] border-line py-1 pr-1 pl-3 text-[15px] font-semibold">
+                          <span class="truncate">{tag}</span>
+                          <button
+                            type="button"
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ghost hover:text-ink"
+                            aria-label={t("Remove tag {name}", { name: tag })}
+                            onClick={() =>
+                              change({
+                                tags: current().form.tags.filter((other) => other !== tag),
+                              })
+                            }
+                          >
+                            <Icon name="close" class="size-4" />
+                          </button>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+                <input
+                  id={tagId}
+                  type="text"
+                  list={tagsId}
+                  maxlength={30}
+                  autocomplete="off"
+                  value={current().tag}
+                  disabled={current().form.tags.length >= 10}
+                  onInput={(event) => {
+                    const parts = event.currentTarget.value.split(",");
+                    addTags(parts.slice(0, -1), parts[parts.length - 1]);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addTags([event.currentTarget.value], "");
+                    }
+                  }}
+                  class={[inputClass, "sm:w-60"]}
+                />
+                <datalist id={tagsId}>
+                  <For each={suggested()}>{(tag) => <option value={tag} />}</For>
+                </datalist>
+              </div>
               <div class="flex flex-wrap items-center gap-3">
                 <button
                   type="submit"
@@ -603,6 +761,7 @@ export default function TravelsSettings(props: {
                   disabled={working()}
                   onClick={() => {
                     setError(null);
+                    forgetCountry();
                     setEditing(null);
                   }}
                 >
