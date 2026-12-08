@@ -8,6 +8,7 @@ import {
   foundPlaces,
   latestIn,
   pickedTags,
+  pinTilts,
   placesIn,
   placePicture,
   tagKey,
@@ -309,5 +310,46 @@ describe("tags", () => {
       "d",
       "e",
     ]);
+  });
+});
+
+describe("pinTilts", () => {
+  const pin = (id: string, latitude: number, longitude: number, count?: number) => ({
+    id,
+    latitude,
+    longitude,
+    count,
+  });
+
+  it("fans out the pins with the same coordinates and leaves the others upright", () => {
+    expect([
+      ...pinTilts([
+        pin("a", 59.33, 18.07),
+        pin("b", 57.7, 11.97),
+        pin("c", 59.33, 18.07),
+        pin("d", 57.7, 11.97),
+        pin("e", 59.33, 18.07),
+        pin("f", 55.6, 13),
+        pin("g", 55.6, 13.00001),
+      ]),
+    ]).toEqual([
+      ["a", -40],
+      ["c", 0],
+      ["e", 40],
+      ["b", -20],
+      ["d", 20],
+      ["f", 0],
+      ["g", 0],
+    ]);
+  });
+
+  it("spreads many pins around the whole circle", () => {
+    const tilts = pinTilts(Array.from({ length: 12 }, (_, index) => pin(String(index), 1, 2)));
+    expect(tilts.get("0")).toBe(-165);
+    expect(tilts.get("11")).toBe(165);
+  });
+
+  it("leaves groups of places alone", () => {
+    expect(pinTilts([pin("a", 1, 2, 3), pin("b", 1, 2)])).toEqual(new Map([["b", 0]]));
   });
 });

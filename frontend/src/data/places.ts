@@ -109,6 +109,26 @@ export const latestIn = (view: View, places: SharedPlace[]) =>
     .sort((first, second) => (second.date ?? "").localeCompare(first.date ?? ""))
     .slice(0, 50);
 
+export function pinTilts(
+  places: { id: string; latitude: number; longitude: number; count?: number }[],
+): Map<string, number> {
+  const spots = new Map<string, string[]>();
+  for (const place of places) {
+    if (place.count === undefined) {
+      const spot = `${place.latitude} ${place.longitude}`;
+      spots.set(spot, [...(spots.get(spot) ?? []), place.id]);
+    }
+  }
+  const tilts = new Map<string, number>();
+  for (const ids of spots.values()) {
+    const step = Math.min(40, 360 / ids.length);
+    for (const [index, id] of ids.entries()) {
+      tilts.set(id, (index - (ids.length - 1) / 2) * step);
+    }
+  }
+  return tilts;
+}
+
 export function tilesIn(view: View, zoom: number): Tile[] {
   const z = Math.max(0, Math.min(18, Math.floor(zoom) - 1));
   const size = 2 ** z;

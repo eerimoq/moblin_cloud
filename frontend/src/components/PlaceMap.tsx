@@ -2,7 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
-import type { View } from "../data/places";
+import { pinTilts, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
@@ -44,9 +44,11 @@ export default function PlaceMap(props: {
       return;
     }
     const kept = new Set<string>();
+    const tilts = pinTilts(places);
     for (const place of places) {
       const picked = place.id === selected;
-      const drawn = JSON.stringify([place, picked, picked && movable]);
+      const tilt = tilts.get(place.id) ?? 0;
+      const drawn = JSON.stringify([place, picked, picked && movable, tilt]);
       const known = markers.get(place.id);
       kept.add(place.id);
       if (known?.drawn === drawn) {
@@ -59,7 +61,7 @@ export default function PlaceMap(props: {
       if (place.count !== undefined) {
         marker = clusterMarker(place, place.count);
       } else {
-        marker = placeMarker(map, place, picked, picked && movable);
+        marker = placeMarker(map, place, picked, picked && movable, tilt);
         marker.on("click", () => {
           clicked = place.id;
           props.onSelect(place.id);

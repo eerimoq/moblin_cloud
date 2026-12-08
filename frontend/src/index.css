@@ -366,6 +366,15 @@
 .place-pin-selected {
   color: var(--color-leaf-bright);
 }
+.place-pin svg {
+  transform-origin: 50% 100%;
+}
+.place-map .leaflet-marker-icon.place-pin {
+  pointer-events: none;
+}
+.place-map .place-pin svg > * {
+  pointer-events: auto;
+}
 .place-map .place-preview {
   max-width: 204px;
   padding: 5px;
