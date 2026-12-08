@@ -33,15 +33,23 @@ class PlacesTestCase(TestCase):
         has_map: bool = response.json()["map"]
         return has_map
 
-    def tile(self, zoom: int, latitude: float, longitude: float) -> list:
+    def read_tile(self, zoom: int, latitude: float, longitude: float) -> dict:
         size = 2**zoom
         x = int((longitude + 180) / 360 * size)
         y = int((1 - math.asinh(math.tan(math.radians(latitude))) / math.pi) / 2 * size)
         response = requests.get(f"{self.backend.url}/places/tiles/{zoom}/{x}/{y}", timeout=10)
         response.raise_for_status()
         self.assert_equal(response.headers["cache-control"], "public, max-age=600")
-        places: list = response.json()["places"]
+        tile: dict = response.json()
+        return tile
+
+    def tile(self, zoom: int, latitude: float, longitude: float) -> list:
+        places: list = self.read_tile(zoom, latitude, longitude)["places"]
         return places
+
+    def tile_streamers(self, zoom: int, latitude: float, longitude: float) -> dict:
+        streamers: dict = self.read_tile(zoom, latitude, longitude)["streamers"]
+        return streamers
 
 
 class PlacesMap(PlacesTestCase):
@@ -164,6 +172,15 @@ class PlacesShared(PlacesTestCase):
             ],
         )
         self.assert_equal(self.tile(12, 0, 0), [])
+        self.assert_equal(
+            self.tile_streamers(12, 64.15, -21.94),
+            {
+                first.page_id(): {
+                    "twitch": {"login": "mapshared", "name": "mapshared", "avatar": None},
+                    "kick": None,
+                }
+            },
+        )
         response = requests.get(f"{self.backend.url}/places/tiles/19/0/0", timeout=10)
         self.assert_equal(response.status_code, 404)
         response = requests.get(f"{self.backend.url}/places/latest", timeout=10)

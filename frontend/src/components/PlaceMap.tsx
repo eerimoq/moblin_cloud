@@ -11,6 +11,7 @@ export type Pin = {
   name: string;
   count?: number;
   picture?: string;
+  detail?: string;
 };
 
 const clusterIcon = (count: number) => {
@@ -101,7 +102,7 @@ export default function PlaceMap(props: {
         const point = map.latLngToContainerPoint(marker.getLatLng());
         const size = map.getSize();
         const height = picked ? 40 : 32;
-        const above = point.y - height >= (link ? 200 : 50) || point.y - height > size.y - point.y;
+        const above = point.y - height >= (link ? 220 : 70) || point.y - height > size.y - point.y;
         preview.options.direction = above ? "top" : "bottom";
         preview.options.offset = L.point(
           Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
@@ -122,6 +123,11 @@ export default function PlaceMap(props: {
           const name = document.createElement("span");
           name.textContent = place.name;
           preview.append(name);
+          if (place.detail) {
+            const detail = document.createElement("span");
+            detail.textContent = place.detail;
+            preview.append(detail);
+          }
           return preview;
         },
         { direction: "top", className: "place-preview", opacity: 1 },

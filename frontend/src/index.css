@@ -397,6 +397,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.place-map .place-preview span + span {
+  padding-top: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
 .place-map .place-cluster {
   display: grid;
   place-items: center;

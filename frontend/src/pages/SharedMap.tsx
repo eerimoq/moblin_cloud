@@ -15,18 +15,16 @@ import {
   tilesIn,
   type Place,
   type SharedPlace,
+  type Streamers,
   type TileEntry,
   type View,
 } from "../data/places";
-import { identityOf, streamerProfile, type Identity } from "../data/remoteControl";
+import { identityOf, streamerProfile } from "../data/remoteControl";
 import { language, t } from "../i18n";
 
 type Opened = { page: string; id: string };
 
-type Latest = {
-  places: SharedPlace[];
-  streamers: Record<string, { twitch: Identity | null; kick: Identity | null }>;
-};
+type Latest = { places: SharedPlace[]; streamers: Streamers };
 
 type StreamerMap = { places: Place[]; streamer: Streamer | null };
 
@@ -48,6 +46,7 @@ export default function SharedMap() {
   const tiles = new Map<string, TileEntry[]>();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
+  const streamers: Streamers = {};
   let needed: string[] = [];
 
   const openedMap = () => {
@@ -112,7 +111,8 @@ export default function SharedMap() {
             };
           }
           owners.set(entry.id, entry.page);
-          return entry;
+          const streamer = streamers[entry.page];
+          return { ...entry, detail: streamer && identityOf(streamer, null)?.name };
         }),
       ),
     );
@@ -128,8 +128,9 @@ export default function SharedMap() {
       }
       asked.add(key);
       placeTile(tile)
-        .then((entries) => {
-          tiles.set(key, entries);
+        .then((answer) => {
+          Object.assign(streamers, answer.streamers);
+          tiles.set(key, answer.places);
           draw();
         })
         .catch(() => {})

@@ -38,14 +38,13 @@ export type Tile = { z: number; x: number; y: number };
 
 export type View = { west: number; south: number; east: number; north: number };
 
-export const placeTile = async ({ z, x, y }: Tile) =>
-  (await call<{ places: TileEntry[] }>(`/places/tiles/${z}/${x}/${y}`)).places;
+export type Streamers = Record<string, { twitch: Identity | null; kick: Identity | null }>;
+
+export const placeTile = ({ z, x, y }: Tile) =>
+  call<{ places: TileEntry[]; streamers?: Streamers }>(`/places/tiles/${z}/${x}/${y}`);
 
 export const latestPlaces = () =>
-  call<{
-    places: SharedPlace[];
-    streamers: Record<string, { twitch: Identity | null; kick: Identity | null }>;
-  }>("/places/latest");
+  call<{ places: SharedPlace[]; streamers: Streamers }>("/places/latest");
 
 export function tilesIn(view: View, zoom: number): Tile[] {
   const z = Math.max(0, Math.min(18, Math.floor(zoom) - 1));

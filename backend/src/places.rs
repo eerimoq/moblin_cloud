@@ -173,8 +173,11 @@ pub fn picture(links: &[Link]) -> Option<String> {
         .map(String::from)
 }
 
+fn links(row: &Row, column: usize) -> rusqlite::Result<Vec<Link>> {
+    Ok(serde_json::from_str(&row.get::<_, String>(column)?).unwrap_or_default())
+}
+
 fn pin(row: &Row) -> rusqlite::Result<Pin> {
-    let links: Vec<Link> = serde_json::from_str(&row.get::<_, String>(5)?).unwrap_or_default();
     Ok(Pin {
         id: row.get(0)?,
         page: row.get(1)?,
@@ -182,7 +185,7 @@ fn pin(row: &Row) -> rusqlite::Result<Pin> {
         longitude: row.get(3)?,
         name: row.get(4)?,
         date: None,
-        picture: picture(&links),
+        picture: None,
     })
 }
 
@@ -228,18 +231,24 @@ impl Places {
                 "SELECT id, page, latitude, longitude, name, links FROM places
                  WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4 LIMIT 100",
                 bounds,
-                |row| Ok(TileEntry::Place(pin(row)?)),
+                |row| {
+                    Ok(TileEntry::Place(Pin {
+                        picture: picture(&links(row, 5)?),
+                        ..pin(row)?
+                    }))
+                },
                 "read places",
             )
         } else {
-            query_all(
-                &self.database.lock(),
-                "SELECT id, page, avg(latitude), avg(longitude), name, links, count(*) FROM places
+            let database = self.database.lock();
+            let mut entries: Vec<TileEntry> = query_all(
+                &database,
+                "SELECT id, page, avg(latitude), avg(longitude), name, count(*) FROM places
                  WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
                  GROUP BY CAST(x * ?5 AS INTEGER), CAST(y * ?5 AS INTEGER)",
                 params![bounds[0], bounds[1], bounds[2], bounds[3], size * 8.0],
                 |row| {
-                    let count: u32 = row.get(6)?;
+                    let count: u32 = row.get(5)?;
                     Ok(if count == 1 {
                         TileEntry::Place(pin(row)?)
                     } else {
@@ -251,7 +260,27 @@ impl Places {
                     })
                 },
                 "read places",
-            )
+            );
+            let ids: Vec<&str> = entries
+                .iter()
+                .filter_map(|entry| match entry {
+                    TileEntry::Place(pin) => Some(pin.id.as_str()),
+                    TileEntry::Cluster { .. } => None,
+                })
+                .collect();
+            let pictures: HashMap<String, Option<String>> = query_all(
+                &database,
+                "SELECT id, links FROM places WHERE id IN (SELECT value FROM json_each(?1))",
+                [serde_json::to_string(&ids).unwrap_or_default()],
+                |row| Ok((row.get(0)?, picture(&links(row, 1)?))),
+                "read places",
+            );
+            for entry in &mut entries {
+                if let TileEntry::Place(pin) = entry {
+                    pin.picture = pictures.get(&pin.id).cloned().flatten();
+                }
+            }
+            entries
         };
         let entries = Arc::new(entries);
         if tiles.len() >= 10000 {
@@ -276,6 +305,7 @@ impl Places {
             |row| {
                 Ok(Pin {
                     date: row.get(6)?,
+                    picture: picture(&links(row, 5)?),
                     ..pin(row)?
                 })
             },
@@ -300,7 +330,7 @@ impl Places {
                         name: row.get(3)?,
                         date: row.get(4)?,
                         text: row.get(5)?,
-                        links: serde_json::from_str(&row.get::<_, String>(6)?).unwrap_or_default(),
+                        links: links(row, 6)?,
                     },
                 })
             },

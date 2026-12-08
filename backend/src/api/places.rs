@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
 use crate::accounts::Platform;
-use crate::places::{NewPlace, Place, PlaceError};
+use crate::places::{NewPlace, Place, PlaceError, TileEntry};
 
 use super::*;
 
@@ -52,20 +52,24 @@ pub(super) async fn handle_place_tile(
     Path((z, x, y)): Path<(u8, u32, u32)>,
 ) -> Result<Response, StatusCode> {
     let entries = api.places.tile(z, x, y).ok_or(StatusCode::NOT_FOUND)?;
+    let pages = entries
+        .iter()
+        .filter_map(|entry| match entry {
+            TileEntry::Place(pin) => Some(pin.page.as_str()),
+            TileEntry::Cluster { .. } => None,
+        })
+        .collect();
     Ok((
         [(CACHE_CONTROL, "public, max-age=600")],
-        Json(json!({ "places": *entries })),
+        Json(json!({ "places": *entries, "streamers": streamers(&api, pages) })),
     )
         .into_response())
 }
 
-pub(super) async fn handle_latest_places(State(api): State<Arc<Api>>) -> Response {
-    let places = api.places.latest();
-    let mut pages: Vec<&str> = places.iter().map(|place| place.page.as_str()).collect();
+fn streamers(api: &Api, mut pages: Vec<&str>) -> HashMap<String, Value> {
     pages.sort_unstable();
     pages.dedup();
-    let streamers: HashMap<String, Value> = api
-        .accounts
+    api.accounts
         .of_pages(&pages)
         .into_iter()
         .map(|(page, account)| {
@@ -75,7 +79,15 @@ pub(super) async fn handle_latest_places(State(api): State<Arc<Api>>) -> Respons
             });
             (page, streamer)
         })
-        .collect();
+        .collect()
+}
+
+pub(super) async fn handle_latest_places(State(api): State<Arc<Api>>) -> Response {
+    let places = api.places.latest();
+    let streamers = streamers(
+        &api,
+        places.iter().map(|place| place.page.as_str()).collect(),
+    );
     (
         [(CACHE_CONTROL, "public, max-age=600")],
         Json(json!({ "places": *places, "streamers": streamers })),

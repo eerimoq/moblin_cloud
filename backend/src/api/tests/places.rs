@@ -262,7 +262,12 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest() {
             "longitude": 18.07,
             "name": "Stockholm",
             "picture": "https://example.com/harbour.jpg"
-        }]})
+        }], "streamers": {
+            page_id.clone(): {
+                "twitch": {"login": "erik", "name": "Erik", "avatar": null},
+                "kick": null
+            }
+        }})
     );
     let (_, tile) = get_json(&address, "/places/tiles/1/1/1").await;
     assert_eq!(tile["places"][0]["id"], sydney["id"]);
@@ -277,7 +282,10 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest() {
     let (_, tile) = get_json(&address, "/places/tiles/3/4/2").await;
     assert_eq!(
         tile,
-        json!({"places": [{"latitude": 59.345, "longitude": 18.035, "count": 2}]})
+        json!({
+            "places": [{"latitude": 59.345, "longitude": 18.035, "count": 2}],
+            "streamers": {}
+        })
     );
     for path in ["19/0/0", "1/2/0", "1/0/x", "1/0"] {
         let (status, _) = get_json(&address, &format!("/places/tiles/{path}")).await;
