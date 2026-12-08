@@ -385,10 +385,10 @@
   display: block;
   width: 191px;
   max-width: none;
-  aspect-ratio: 4 / 3;
+  max-height: 255px;
   border-radius: 11px;
   background: var(--color-well);
-  object-fit: contain;
+  object-fit: cover;
 }
 .place-map .place-preview span {
   display: block;

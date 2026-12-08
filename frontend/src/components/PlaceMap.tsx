@@ -94,7 +94,8 @@ export default function PlaceMap(props: {
       marker.on("click", () => props.onSelect(place.id));
       marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       const link = place.picture;
-      marker.on("mouseover", () => {
+      let pictureHeight = 143;
+      const position = () => {
         const preview = marker.getTooltip();
         if (!map || !preview) {
           return;
@@ -102,13 +103,16 @@ export default function PlaceMap(props: {
         const point = map.latLngToContainerPoint(marker.getLatLng());
         const size = map.getSize();
         const height = picked ? 40 : 32;
-        const above = point.y - height >= (link ? 220 : 70) || point.y - height > size.y - point.y;
+        const above =
+          point.y - height >= (link ? 77 + pictureHeight : 70) ||
+          point.y - height > size.y - point.y;
         preview.options.direction = above ? "top" : "bottom";
         preview.options.offset = L.point(
           Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
           above ? 0 : height,
         );
-      });
+      };
+      marker.on("mouseover", position);
       marker.bindTooltip(
         () => {
           const preview = document.createElement("div");
@@ -117,6 +121,11 @@ export default function PlaceMap(props: {
             picture.alt = "";
             picture.referrerPolicy = "no-referrer";
             picture.onerror = () => picture.remove();
+            picture.onload = () => {
+              pictureHeight = Math.min(255, (191 * picture.naturalHeight) / picture.naturalWidth);
+              position();
+              marker.getTooltip()?.update();
+            };
             picture.src = link;
             preview.append(picture);
           }
