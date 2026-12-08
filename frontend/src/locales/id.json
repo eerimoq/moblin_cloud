@@ -1331,7 +1331,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "Nama scene utamamu di OBS. Moblin akan secara berkala mencoba beralih dari scene BRB ke scene ini jika stream kemungkinan berjalan baik.",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Konsumsi energi keseluruhan akan lebih tinggi dan kualitas gambar live stream lebih buruk saat penggantian diaktifkan, baik kamu merekam maupun tidak.",
   "The places are unavailable right now. Try again later.": "Tempat-tempat sedang tidak tersedia. Coba lagi nanti.",
-  "The places from every streamer's map. Click a pin to see what happened there.": "Tempat-tempat dari peta setiap streamer. Klik pin untuk melihat apa yang terjadi di sana.",
+  "The places from every streamer's map.": "Tempat-tempat dari peta setiap streamer.",
   "The replacement must be more than one word.": "Pengganti harus lebih dari satu kata.",
   "The replacement must not be empty.": "Pengganti tidak boleh kosong.",
   "The replacement must start with !moblin.": "Pengganti harus diawali dengan !moblin.",

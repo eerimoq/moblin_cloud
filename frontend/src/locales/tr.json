@@ -1331,7 +1331,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "OBS'teki ana sahnenin adı. Yayın büyük olasılıkla çalışıyorsa Moblin, BRB sahnenden bu sahneye düzenli olarak geçmeyi dener.",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Geçersiz kılma açıkken, kayıt yapsan da yapmasan da toplam enerji tüketimi artar ve canlı yayın görüntü kalitesi düşer.",
   "The places are unavailable right now. Try again later.": "Yerlere şu anda ulaşılamıyor. Daha sonra tekrar dene.",
-  "The places from every streamer's map. Click a pin to see what happened there.": "Her yayıncının haritasındaki yerler. Orada neler olduğunu görmek için bir iğneye tıkla.",
+  "The places from every streamer's map.": "Her yayıncının haritasındaki yerler.",
   "The replacement must be more than one word.": "Yerine geçecek metin birden fazla kelime olmalı.",
   "The replacement must not be empty.": "Yerine geçecek metin boş olamaz.",
   "The replacement must start with !moblin.": "Yerine geçecek metin !moblin ile başlamalı.",

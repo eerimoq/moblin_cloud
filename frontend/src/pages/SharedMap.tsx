@@ -244,7 +244,7 @@ export default function SharedMap() {
                 {t("Where streamers have been")}
               </h1>
               <p class="text-ink-2">
-                {t("The places from every streamer's map. Click a pin to see what happened there.")}
+                {t("The places from every streamer's map.")}
               </p>
             </header>
             <Show

@@ -1331,7 +1331,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "OBS:n pääkohtauksesi nimi. Moblin yrittää ajoittain vaihtaa BRB-kohtauksestasi tähän kohtaukseen, jos striimi todennäköisesti toimii.",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Kokonaisenergiankulutus on suurempi ja livelähetyksen kuvanlaatu huonompi, kun ohitus on käytössä, nauhoitatpa tai et.",
   "The places are unavailable right now. Try again later.": "Paikat eivät ole juuri nyt saatavilla. Yritä myöhemmin uudelleen.",
-  "The places from every streamer's map. Click a pin to see what happened there.": "Paikat jokaisen striimaajan kartalta. Klikkaa nastaa nähdäksesi, mitä siellä tapahtui.",
+  "The places from every streamer's map.": "Paikat jokaisen striimaajan kartalta.",
   "The replacement must be more than one word.": "Korvauksen täytyy olla useampi kuin yksi sana.",
   "The replacement must not be empty.": "Korvaus ei saa olla tyhjä.",
   "The replacement must start with !moblin.": "Korvauksen täytyy alkaa sanalla !moblin.",

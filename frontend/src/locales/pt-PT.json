@@ -1331,7 +1331,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "O nome da sua cena principal no OBS. O Moblin tentará periodicamente mudar da sua cena BRB para esta cena se a stream provavelmente estiver a funcionar.",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "O consumo geral de energia será maior e a qualidade de imagem da transmissão em direto será pior com a substituição ativada, estejas ou não a gravar.",
   "The places are unavailable right now. Try again later.": "Os locais estão indisponíveis de momento. Tenta novamente mais tarde.",
-  "The places from every streamer's map. Click a pin to see what happened there.": "Os locais do mapa de cada streamer. Clica num pin para veres o que aconteceu lá.",
+  "The places from every streamer's map.": "Os locais do mapa de cada streamer.",
   "The replacement must be more than one word.": "A substituição tem de ter mais do que uma palavra.",
   "The replacement must not be empty.": "A substituição não pode estar vazia.",
   "The replacement must start with !moblin.": "A substituição tem de começar com !moblin.",
