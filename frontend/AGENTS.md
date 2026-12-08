@@ -11,7 +11,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 
 - Multi-page, no router. Adding a page takes three things: the HTML file, its `src/*.tsx` entry and the `rollupOptions.input` line in `vite.config.ts`. The HTML also needs `<script src="/config.js"></script>` before its module.
 - Sub pages live in a directory so GitHub Pages serves clean URLs like `/account/`.
-- `404.html` is what GitHub Pages serves for unknown paths, so it renders the addresses with a variable part: `/twitch/<login>`, `/kick/<login>`, their `/map`, `/dashboard/<platform>/<login>`, `/device/<page id>/<device id>` and `/monitor/<page id>`. The dev server has the same rewrite in `vite.config.ts`.
+- `404.html` is what GitHub Pages serves for unknown paths, so it renders the addresses with a variable part: `/twitch/<login>`, `/kick/<login>`, their `/travels`, `/dashboard/<platform>/<login>`, `/device/<page id>/<device id>` and `/monitor/<page id>`. The dev server has the same rewrite in `vite.config.ts`.
 - The dashboard is at `/`. `dashboard/index.html` stays for the backend's sign in, PayPal and Stripe redirects and old links. An assisted streamer's dashboard stays under `/dashboard/<platform>/<login>`, since `/<platform>/<login>` is their tip page.
 - Dashboard, Monitor, Admin, Account, Connect and the devices are one page (`SignedIn` in `pages/Dashboard.tsx`) switched in place with `history.pushState`. Sentinels like `monitorPage` and `adminPage` are values no `streamerId` can be.
 - A link token is only posted with the session stored on that browser, so a link always lands on the account signed in there.
@@ -46,15 +46,15 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - The preview stream is only opened while it is shown, to save the device's traffic.
 - The YouTube shorts in `data/featureVideos.ts` are Moblin's `FeatureVideos.swift`, shown where Moblin's views show them, and their thumbnails are Moblin's bundled ones, copied into `public/feature-videos/`, so a new short needs both. A short on a Moblin settings page the replica does not have is only in Help and support.
 
-## Map
+## Travels
 
 - The map is OpenStreetMap's: its tiles from its own servers unless `mapTilesUrl` names other tiles, drawn by Leaflet. Nothing of the map is bundled, so without those servers there is no map.
 - The dashboard's place search asks OpenStreetMap's Nominatim from the streamer's browser, never a viewer's. Its usage policy forbids searching while typing and more than a request a second, so it only searches when the form is sent and never while a search is running, and the results credit OpenStreetMap.
 - Besides the tiles, a viewer's browser only reaches the hosts the streamer linked, when a place is opened: YouTube's and Twitch's players and the hosts of linked images. The one exception is a map showing places as pictures, which loads each place's first linked image as it scrolls into view, and over a pin that is hovered. On the shared map those are the latest places of every streamer in the tiles in view, so a viewer reaches hosts any streamer linked. A streamer's map finds the picture with `placePicture` and the shared map gets it from the backend's `picture`, which must pick the same link. Only a linked image is a place's picture, never a video's, since that would have to be built from the link. The players are embedded the way YouTube and Twitch document, loaded at once and not playing, so each shows its own picture and play button: no picture is looked up or built from the link, and only documented embed options are used. YouTube's is its privacy-enhanced `youtube-nocookie.com`, since it is loaded before the viewer chooses to play.
 - With tiles a zoom scales the loaded tiles through Leaflet's own `_moveStart`, `_move` and `_moveEnd`, like its touch pinch does, and only loads tiles once it rests. Telling Leaflet the zoom changed on every frame instead drops the tiles and flashes the background. The zoom is left where the streamer or viewer put it, between whole levels too, since snapping back felt wrong.
-- Leaflet is only loaded by the map pages and the dashboard's Map section, which is why they are lazy.
-- The shared map at `/map/` never loads every place: it asks the backend for clustered tiles of what is on screen, a level above the map's zoom, when the map comes to rest, and keeps them for the visit. It only shows new pins once every tile in view has answered, so the pins do not blink while zooming.
-- Neither map page follows changes: both load once and a reload shows what is new. Only the dashboard's Map section listens for them.
+- Leaflet is only loaded by the map pages and the dashboard's Travels section, which is why they are lazy.
+- The shared map at `/travels/` never loads every place: it asks the backend for clustered tiles of what is on screen, a level above the map's zoom, when the map comes to rest, and keeps them for the visit. It only shows new pins once every tile in view has answered, so the pins do not blink while zooming.
+- Neither map page follows changes: both load once and a reload shows what is new. Only the dashboard's Travels section listens for them.
 - `PlaceMap` creates the map in `onSettled`, where Solid forbids creating memos, and the compiler makes one for a ternary in a JSX prop. So it only reads its props in its effect's compute, never in `onSettled`.
 
 ## Monitor

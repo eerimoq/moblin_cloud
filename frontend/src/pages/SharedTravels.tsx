@@ -7,7 +7,7 @@ import PlaceMap from "../components/PlaceMap";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLink, type Streamer } from "../components/StreamerParts";
-import { mapPath } from "../data/links";
+import { travelsPath } from "../data/links";
 import {
   dateText,
   latestIn,
@@ -48,7 +48,7 @@ function openedOf(hash: string): Opened | null {
   }
 }
 
-export default function SharedMap() {
+export default function SharedTravels() {
   const [latest, setLatest] = createSignal<SharedPlace[] | null>(null);
   const [failed, setFailed] = createSignal(false);
   const [opened, setOpened] = createSignal<Opened | null>(openedOf(location.hash));
@@ -224,7 +224,7 @@ export default function SharedMap() {
           <Show when={current() && openedMap()?.streamer}>
             {(streamer) => (
               <a
-                href={`${mapPath(streamer().platform, streamer().login)}#${opened()?.id ?? ""}`}
+                href={`${travelsPath(streamer().platform, streamer().login)}#${opened()?.id ?? ""}`}
                 class="absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover"
               >
                 <Icon name="map" class="size-4 shrink-0 text-leaf" />
@@ -241,9 +241,13 @@ export default function SharedMap() {
           <>
             <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
               <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-                {t("Where streamers have been")}
+                {t("Streamers' travels")}
               </h1>
-              <p class="text-ink-2">{t("The places from every streamer's map.")}</p>
+              <p class="text-ink-2">
+                {t(
+                  "The places streamers have travelled to, with their videos and images. Find your next trip.",
+                )}
+              </p>
             </header>
             <Show
               when={latest()}

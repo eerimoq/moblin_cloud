@@ -144,7 +144,7 @@ const Monitor = lazy(() => import("./Monitor"));
 const AdminView = lazy(() => import("./Admin"));
 const AccountView = lazy(() => import("./Account"));
 const ConnectView = lazy(() => import("./Connect"));
-const MapSettings = lazy(() => import("../components/MapSettings"));
+const TravelsSettings = lazy(() => import("../components/TravelsSettings"));
 
 export const [fullWindow, setFullWindow] = createSignal(false);
 
@@ -2155,8 +2155,8 @@ function Admin(props: {
       status: () => onOff(isOn(settings().media) || isOn(settings().subMedia)),
     },
     {
-      id: "map",
-      label: t("Map"),
+      id: "travels",
+      label: t("Travels"),
       icon: "map",
       shown: () => true,
       status: () => null,
@@ -2204,7 +2204,7 @@ function Admin(props: {
         <Show
           when={
             !account().editTips &&
-            ["page", "tips", "wheel", "effects", "media", "map"].includes(active())
+            ["page", "tips", "wheel", "effects", "media", "travels"].includes(active())
           }
         >
           <div class="mb-6">
@@ -2409,15 +2409,15 @@ function Admin(props: {
             onResend={resend}
           />
         </div>
-        <Show when={active() === "map"}>
+        <Show when={active() === "travels"}>
           <Loading fallback={<Spinner />}>
-            <MapSettings
+            <TravelsSettings
               session={props.session}
               page={page()}
               readOnly={!account().editTips}
               addresses={pageUrls(account()).map(({ label, url }) => ({
                 label,
-                url: `${url}/map`,
+                url: `${url}/travels`,
               }))}
               onSignOut={props.onSignOut}
             />

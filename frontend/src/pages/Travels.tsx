@@ -27,7 +27,7 @@ import {
 } from "../data/remoteControl";
 import { language, t } from "../i18n";
 
-export default function MapPage(props: { platform: Platform; login: string }) {
+export default function TravelsPage(props: { platform: Platform; login: string }) {
   const [unknown, setUnknown] = createSignal(false);
   const [profile, setProfile] = createSignal<Profile | null>(null);
   const [places, setPlaces] = createSignal<Place[] | null>(null);
@@ -89,7 +89,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
           setProfile(found);
           setBanner(found.image ? pageImageUrl(id, found.image) : null);
           loadFonts(found.font ? [found.font] : []);
-          document.title = `${t("Where {name} has been", { name: name() })} – Moblin`;
+          document.title = `${t("{name}'s travels", { name: name() })} – Moblin`;
         })
         .catch(() => {});
     })();
@@ -120,7 +120,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
             class="size-full"
           />
           <a
-            href={asset(pages.map)}
+            href={asset(pages.travels)}
             class="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover"
           >
             <Icon name="globe" class="size-4 shrink-0 text-leaf" />
@@ -166,7 +166,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
         <Show when={!current()}>
           <div class="flex items-start justify-between gap-3">
             <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-              {unknown() ? t("Page not found.") : t("Where {name} has been", { name: name() })}
+              {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
             </h1>
             <Show when={pictured()}>
               <LayoutSwitch layout={layout()} />

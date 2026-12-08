@@ -52,7 +52,7 @@ function LinkPreview(props: { link: string }) {
   return <PlaceAttachment link={shown()} />;
 }
 
-export default function MapSettings(props: {
+export default function TravelsSettings(props: {
   session: string;
   page: string;
   readOnly: boolean;
@@ -213,10 +213,10 @@ export default function MapSettings(props: {
   return (
     <div class={cardClass}>
       <div class="flex flex-col gap-2">
-        <h2 class="text-[23px] font-semibold">{t("Map")}</h2>
+        <h2 class="text-[23px] font-semibold">{t("Travels")}</h2>
         <p class="text-ink-2">
           {t(
-            "Show your viewers where you have been. Add a place by clicking the map or searching for it, then give it a date, a text and links to videos and images.",
+            "Share your travels with your viewers. Add a place by clicking the map or searching for it, then give it a date, a text and links to videos and images.",
           )}
         </p>
         <For each={props.addresses}>
@@ -231,21 +231,21 @@ export default function MapSettings(props: {
                 rel="noopener"
                 class={[ghostButtonClass, "shrink-0"]}
               >
-                {t("Open map")}
+                {t("Open travels")}
               </a>
             </div>
           )}
         </For>
         <p class="text-sm text-muted">
-          {tRich("Your places are also on {link}.", {
+          {tRich("Your places are also part of {link}.", {
             link: (
               <a
-                href={asset(pages.map)}
+                href={asset(pages.travels)}
                 target="_blank"
                 rel="noopener"
                 class="underline hover:text-ink"
               >
-                {t("the map of all streamers")}
+                {t("all streamers' travels")}
               </a>
             ),
           })}
@@ -447,7 +447,7 @@ export default function MapSettings(props: {
                 <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
                 <span class="text-sm text-muted">
                   {t(
-                    "YouTube videos and Twitch videos and clips are played on the map, links to images show the image, and anything else is shown as a link. A description is shown with each.",
+                    "YouTube videos and Twitch videos and clips are played on your travels page, links to images show the image, and anything else is shown as a link. A description is shown with each.",
                   )}
                 </span>
                 <For keyed={false} each={current().form.links}>

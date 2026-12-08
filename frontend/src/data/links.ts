@@ -49,7 +49,7 @@ export const pages = {
   connect: "/connect/",
   device: "/device/",
   monitor: "/monitor/",
-  map: "/map/",
+  travels: "/travels/",
   admin: "/admin/",
   terms: "/terms/",
   versions: "/versions/",
@@ -58,7 +58,7 @@ export const pages = {
 export const deviceUrl = (page: string, device: string) =>
   `${asset(pages.device)}${encodeURIComponent(page)}/${encodeURIComponent(device)}`;
 
-export const mapPath = (platform: string, login: string) =>
-  asset(`/${platform}/${encodeURIComponent(login)}/map`);
+export const travelsPath = (platform: string, login: string) =>
+  asset(`/${platform}/${encodeURIComponent(login)}/travels`);
 
 export const monitorUrl = (page: string) => `${asset(pages.monitor)}${encodeURIComponent(page)}`;

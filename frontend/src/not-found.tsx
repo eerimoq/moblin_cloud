@@ -7,10 +7,10 @@ import NotFound from "./pages/NotFound";
 
 const Page = lazy(() => import("./pages/Page"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
-const MapPage = lazy(() => import("./pages/Map"));
+const TravelsPage = lazy(() => import("./pages/Travels"));
 
 const path = location.pathname.slice(import.meta.env.BASE_URL.length);
-const streamer = path.match(/^(twitch|kick)\/([^/]+)(\/map)?\/?$/);
+const streamer = path.match(/^(twitch|kick)\/([^/]+)(\/travels)?\/?$/);
 const dashboard =
   /^(dashboard\/(twitch|kick)\/[^/]+|device\/[^/]+(\/[^/]+)?|monitor\/[^/]+)\/?$/.test(path);
 
@@ -24,7 +24,7 @@ render(
   () => (
     <Loading>
       {streamer?.[3] ? (
-        <MapPage
+        <TravelsPage
           platform={streamer[1] as "twitch" | "kick"}
           login={decodeURIComponent(streamer[2])}
         />

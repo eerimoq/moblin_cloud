@@ -22,7 +22,7 @@ fn place_error(error: PlaceError) -> Failure {
         PlaceError::Full => failure(
             "too-many-places",
             StatusCode::CONFLICT,
-            "A map has at most 500 places.",
+            "At most 500 places can be added.",
         ),
         PlaceError::Unknown => failure(
             "no-place",
