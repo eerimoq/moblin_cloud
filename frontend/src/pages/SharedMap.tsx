@@ -9,7 +9,7 @@ import { Avatar, type Streamer } from "../components/StreamerParts";
 import { mapPath } from "../data/links";
 import {
   dateText,
-  latestPlaces,
+  latestIn,
   placeTile,
   streamerPlaces,
   tilesIn,
@@ -24,8 +24,6 @@ import { language, t } from "../i18n";
 
 type Opened = { page: string; id: string };
 
-type Latest = { places: SharedPlace[]; streamers: Streamers };
-
 type StreamerMap = { places: Place[]; streamer: Streamer | null };
 
 function openedOf(hash: string): Opened | null {
@@ -38,16 +36,17 @@ function openedOf(hash: string): Opened | null {
 }
 
 export default function SharedMap() {
-  const [latest, setLatest] = createSignal<Latest | null>(null);
+  const [latest, setLatest] = createSignal<SharedPlace[] | null>(null);
   const [failed, setFailed] = createSignal(false);
   const [opened, setOpened] = createSignal<Opened | null>(openedOf(location.hash));
   const [maps, setMaps] = createSignal<Record<string, StreamerMap | null>>({});
   const [pins, setPins] = createSignal<Pin[]>([]);
-  const tiles = new Map<string, TileEntry[]>();
+  const tiles = new Map<string, { places: TileEntry[]; latest: SharedPlace[] }>();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
   const streamers: Streamers = {};
   let needed: string[] = [];
+  let seen: View = { west: -180, south: -90, east: 180, north: 90 };
 
   const openedMap = () => {
     const wanted = opened();
@@ -98,9 +97,16 @@ export default function SharedMap() {
       return;
     }
     owners.clear();
+    setFailed(false);
+    setLatest(
+      latestIn(
+        seen,
+        needed.flatMap((key) => tiles.get(key)?.latest ?? []),
+      ),
+    );
     setPins(
       needed.flatMap((key) =>
-        (tiles.get(key) ?? []).map((entry, index): Pin => {
+        (tiles.get(key)?.places ?? []).map((entry, index): Pin => {
           if ("count" in entry) {
             return {
               id: `${key}/${index}`,
@@ -120,6 +126,7 @@ export default function SharedMap() {
 
   const view = (bounds: View, zoom: number) => {
     const wanted = tilesIn(bounds, zoom);
+    seen = bounds;
     needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}`);
     for (const [index, tile] of wanted.entries()) {
       const key = needed[index];
@@ -130,10 +137,14 @@ export default function SharedMap() {
       placeTile(tile)
         .then((answer) => {
           Object.assign(streamers, answer.streamers);
-          tiles.set(key, answer.places);
+          tiles.set(key, { places: answer.places, latest: answer.latest ?? [] });
           draw();
         })
-        .catch(() => {})
+        .catch(() => {
+          if (needed.includes(key)) {
+            setFailed(true);
+          }
+        })
         .finally(() => asked.delete(key));
     }
     draw();
@@ -147,9 +158,6 @@ export default function SharedMap() {
     if (start) {
       load(start.page);
     }
-    latestPlaces()
-      .then(setLatest)
-      .catch(() => setFailed(true));
     return () => {
       document.documentElement.style.scrollbarGutter = "";
       removeEventListener("hashchange", followHash);
@@ -157,14 +165,14 @@ export default function SharedMap() {
   });
 
   const layout = () =>
-    placesLayout(latest()?.places.some((place) => place.picture !== undefined) ?? false);
+    placesLayout(latest()?.some((place) => place.picture !== undefined) ?? false);
   const detailOf = (place: SharedPlace) =>
     [streamerOf(place.page)?.name, place.date && dateText(place.date, language)]
       .filter(Boolean)
       .join(" · ");
 
   const streamerOf = (page: string) => {
-    const found = latest()?.streamers[page];
+    const found = streamers[page];
     return found ? identityOf(found, null) : null;
   };
 
@@ -211,13 +219,13 @@ export default function SharedMap() {
             >
               {(found) => (
                 <Show
-                  when={found().places.length > 0}
-                  fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
+                  when={found().length > 0}
+                  fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>}
                 >
                   <section class="flex flex-col gap-1">
                     <div class="flex items-center justify-between gap-3 px-5 sm:px-6">
                       <h2 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
-                      <Show when={found().places.some((place) => place.picture !== undefined)}>
+                      <Show when={found().some((place) => place.picture !== undefined)}>
                         <LayoutSwitch layout={layout()} />
                       </Show>
                     </div>
@@ -225,13 +233,13 @@ export default function SharedMap() {
                       when={layout() === "list"}
                       fallback={
                         <ul class={[tilesClass, "pt-2"]}>
-                          <For each={found().places}>
+                          <For each={found()} keyed={(place) => place.id}>
                             {(place) => (
                               <PlaceTile
-                                name={place.name}
-                                detail={detailOf(place)}
-                                picture={place.picture ?? null}
-                                onSelect={() => select({ page: place.page, id: place.id })}
+                                name={place().name}
+                                detail={detailOf(place())}
+                                picture={place().picture ?? null}
+                                onSelect={() => select({ page: place().page, id: place().id })}
                               />
                             )}
                           </For>
@@ -239,21 +247,21 @@ export default function SharedMap() {
                       }
                     >
                       <ul class="flex flex-col px-2 pb-8 sm:px-3">
-                        <For each={found().places}>
+                        <For each={found()} keyed={(place) => place.id}>
                           {(place) => (
                             <li>
                               <button
                                 type="button"
                                 class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
-                                onClick={() => select({ page: place.page, id: place.id })}
+                                onClick={() => select({ page: place().page, id: place().id })}
                               >
                                 <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
                                 <span class="flex min-w-0 flex-col">
                                   <span class="truncate text-[17px] font-semibold">
-                                    {place.name}
+                                    {place().name}
                                   </span>
                                   <span class="truncate text-[15px] text-muted">
-                                    {detailOf(place)}
+                                    {detailOf(place())}
                                   </span>
                                 </span>
                               </button>

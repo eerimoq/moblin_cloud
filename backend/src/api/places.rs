@@ -51,17 +51,21 @@ pub(super) async fn handle_place_tile(
     State(api): State<Arc<Api>>,
     Path((z, x, y)): Path<(u8, u32, u32)>,
 ) -> Result<Response, StatusCode> {
-    let entries = api.places.tile(z, x, y).ok_or(StatusCode::NOT_FOUND)?;
-    let pages = entries
+    let tile = api.places.tile(z, x, y).ok_or(StatusCode::NOT_FOUND)?;
+    let pages = tile
+        .places
         .iter()
         .filter_map(|entry| match entry {
-            TileEntry::Place(pin) => Some(pin.page.as_str()),
+            TileEntry::Place(pin) => Some(pin),
             TileEntry::Cluster { .. } => None,
         })
+        .chain(&tile.latest)
+        .map(|pin| pin.page.as_str())
         .collect();
+    let streamers = streamers(&api, pages);
     Ok((
         [(CACHE_CONTROL, "public, max-age=600")],
-        Json(json!({ "places": *entries, "streamers": streamers(&api, pages) })),
+        Json(json!({ "places": tile.places, "latest": tile.latest, "streamers": streamers })),
     )
         .into_response())
 }
@@ -80,19 +84,6 @@ fn streamers(api: &Api, mut pages: Vec<&str>) -> HashMap<String, Value> {
             (page, streamer)
         })
         .collect()
-}
-
-pub(super) async fn handle_latest_places(State(api): State<Arc<Api>>) -> Response {
-    let places = api.places.latest();
-    let streamers = streamers(
-        &api,
-        places.iter().map(|place| place.page.as_str()).collect(),
-    );
-    (
-        [(CACHE_CONTROL, "public, max-age=600")],
-        Json(json!({ "places": *places, "streamers": streamers })),
-    )
-        .into_response()
 }
 
 pub(super) async fn handle_place_add(

@@ -140,7 +140,7 @@ class PlacesAssistants(PlacesTestCase):
 
 
 class PlacesShared(PlacesTestCase):
-    """Show every streamer's places to anyone as tiles, clustered where they are close, and the newest of them with their streamers."""
+    """Show every streamer's places to anyone as tiles, clustered where they are close, and each tile's newest with their streamers."""
 
     def run(self):
         first = self.sign_in("mapshared")
@@ -183,18 +183,15 @@ class PlacesShared(PlacesTestCase):
         )
         response = requests.get(f"{self.backend.url}/places/tiles/19/0/0", timeout=10)
         self.assert_equal(response.status_code, 404)
-        response = requests.get(f"{self.backend.url}/places/latest", timeout=10)
-        response.raise_for_status()
-        self.assert_equal(response.headers["cache-control"], "public, max-age=600")
-        latest = response.json()
+        latest = self.read_tile(4, 64.15, -21.94)
         self.assert_equal(
-            [[place["name"], place["page"], place["date"]] for place in latest["places"][:2]],
+            [[place["name"], place["page"], place["date"]] for place in latest["latest"]],
             [
                 ["Reykjavik", first.page_id(), "2031-02-01"],
                 ["Hafnarfjordur", second.page_id(), "2031-01-01"],
             ],
         )
-        self.assert_true("text" not in latest["places"][0])
+        self.assert_true("text" not in latest["latest"][0])
         self.assert_equal(
             [latest["streamers"][user.page_id()]["twitch"]["login"] for user in [first, second]],
             ["mapshared", "mapsharedtoo"],

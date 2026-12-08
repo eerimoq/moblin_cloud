@@ -29,6 +29,7 @@ fn names(places: &Places, z: u8, x: u32, y: u32) -> Vec<String> {
     let mut names: Vec<String> = places
         .tile(z, x, y)
         .unwrap()
+        .places
         .iter()
         .map(|entry| match entry {
             TileEntry::Place(pin) => pin.name.clone(),
@@ -269,6 +270,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
     } = places
         .tile(0, 0, 0)
         .unwrap()
+        .places
         .iter()
         .find(|entry| matches!(entry, TileEntry::Cluster { .. }))
         .cloned()
@@ -286,7 +288,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
     let (x, y) = tile_of(59.33, 18.07, 14);
     assert_eq!(names(&places, 14, x, y), ["Stockholm"]);
     let stockholm = places.tile(14, x, y).unwrap();
-    let TileEntry::Place(pin) = &stockholm[0] else {
+    let TileEntry::Place(pin) = &stockholm.places[0] else {
         unreachable!()
     };
     assert_eq!(
@@ -325,18 +327,18 @@ fn a_moved_place_changes_tile() {
 }
 
 #[test]
-fn tiles_and_the_latest_places_are_kept_a_while() {
+fn tiles_are_kept_a_while() {
     let places = Places::new(Database::memory());
     assert!(names(&places, 0, 0, 0).is_empty());
-    assert!(places.latest().is_empty());
+    assert!(places.tile(0, 0, 0).unwrap().latest.is_empty());
     places.add("erik", place("Stockholm", None)).unwrap();
     assert!(names(&places, 0, 0, 0).is_empty());
-    assert!(places.latest().is_empty());
+    assert!(places.tile(0, 0, 0).unwrap().latest.is_empty());
     assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
 }
 
 #[test]
-fn the_latest_places_are_newest_first_from_every_page() {
+fn a_tiles_latest_places_are_newest_first_from_every_page() {
     let places = Places::unkept(Database::memory());
     places.add("erik", place("Undated", None)).unwrap();
     places
@@ -345,8 +347,10 @@ fn the_latest_places_are_newest_first_from_every_page() {
     places
         .add("anna", place("New", Some("2025-01-15")))
         .unwrap();
-    let latest = places.latest();
-    let found: Vec<(&str, &str, Option<&str>)> = latest
+    places.add("erik", at("Elsewhere", -33.87, 151.21)).unwrap();
+    let tile = places.tile(1, 1, 0).unwrap();
+    let found: Vec<(&str, &str, Option<&str>)> = tile
+        .latest
         .iter()
         .map(|pin| (pin.page.as_str(), pin.name.as_str(), pin.date.as_deref()))
         .collect();
@@ -363,9 +367,9 @@ fn the_latest_places_are_newest_first_from_every_page() {
             .add("many", place(&format!("Place {index}"), Some("2026-01-01")))
             .unwrap();
     }
-    let latest = places.latest();
-    assert_eq!(latest.len(), 50);
-    assert_eq!(latest[0].name, "Place 59");
+    let tile = places.tile(1, 1, 0).unwrap();
+    assert_eq!(tile.latest.len(), 50);
+    assert_eq!(tile.latest[0].name, "Place 59");
 }
 
 fn linked(name: &str, urls: &[&str]) -> NewPlace {
@@ -411,7 +415,7 @@ fn a_picture_is_the_first_linked_image() {
 }
 
 #[test]
-fn tiles_and_the_latest_places_have_their_picture() {
+fn a_tiles_places_and_latest_places_have_their_picture() {
     let places = Places::unkept(Database::memory());
     places
         .add(
@@ -438,10 +442,14 @@ fn tiles_and_the_latest_places_have_their_picture() {
         ),
         ("Sydney".to_string(), None),
     ];
-    assert_eq!(pictures(places.latest().to_vec()), expected);
+    assert_eq!(
+        pictures(places.tile(0, 0, 0).unwrap().latest.clone()),
+        expected
+    );
     let shallow = places
         .tile(0, 0, 0)
         .unwrap()
+        .places
         .iter()
         .map(|entry| match entry {
             TileEntry::Place(pin) => pin.clone(),
@@ -450,7 +458,7 @@ fn tiles_and_the_latest_places_have_their_picture() {
         .collect();
     assert_eq!(pictures(shallow), expected);
     let (x, y) = tile_of(59.33, 18.07, 18);
-    let TileEntry::Place(pin) = &places.tile(18, x, y).unwrap()[0] else {
+    let TileEntry::Place(pin) = &places.tile(18, x, y).unwrap().places[0] else {
         unreachable!()
     };
     assert_eq!(pin.picture.as_deref(), Some("https://example.com/a.webp"));

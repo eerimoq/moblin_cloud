@@ -189,13 +189,18 @@ fn pin(row: &Row) -> rusqlite::Result<Pin> {
     })
 }
 
-type Kept<T> = (Instant, Arc<Vec<T>>);
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Tile {
+    pub places: Vec<TileEntry>,
+    pub latest: Vec<Pin>,
+}
+
+type Kept = (Instant, Arc<Tile>);
 
 pub struct Places {
     database: Arc<Database>,
     kept: Duration,
-    tiles: Mutex<HashMap<(u8, u32, u32), Kept<TileEntry>>>,
-    latest: Mutex<Option<Kept<Pin>>>,
+    tiles: Mutex<HashMap<(u8, u32, u32), Kept>>,
 }
 
 impl Places {
@@ -204,19 +209,18 @@ impl Places {
             database,
             kept: Duration::from_secs(60),
             tiles: Mutex::new(HashMap::new()),
-            latest: Mutex::new(None),
         }
     }
 
-    pub fn tile(&self, z: u8, x: u32, y: u32) -> Option<Arc<Vec<TileEntry>>> {
+    pub fn tile(&self, z: u8, x: u32, y: u32) -> Option<Arc<Tile>> {
         if z > 18 || x >= 1 << z || y >= 1 << z {
             return None;
         }
         let mut tiles = self.tiles.lock().unwrap();
-        if let Some((at, entries)) = tiles.get(&(z, x, y))
+        if let Some((at, tile)) = tiles.get(&(z, x, y))
             && at.elapsed() < self.kept
         {
-            return Some(entries.clone());
+            return Some(tile.clone());
         }
         let size = f64::from(1u32 << z);
         let bounds = [
@@ -225,9 +229,10 @@ impl Places {
             f64::from(y) / size,
             f64::from(y + 1) / size,
         ];
-        let entries: Vec<TileEntry> = if z == 18 {
+        let database = self.database.lock();
+        let places: Vec<TileEntry> = if z == 18 {
             query_all(
-                &self.database.lock(),
+                &database,
                 "SELECT id, page, latitude, longitude, name, links FROM places
                  WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4 LIMIT 100",
                 bounds,
@@ -240,7 +245,6 @@ impl Places {
                 "read places",
             )
         } else {
-            let database = self.database.lock();
             let mut entries: Vec<TileEntry> = query_all(
                 &database,
                 "SELECT id, page, avg(latitude), avg(longitude), name, count(*) FROM places
@@ -282,26 +286,12 @@ impl Places {
             }
             entries
         };
-        let entries = Arc::new(entries);
-        if tiles.len() >= 10000 {
-            tiles.clear();
-        }
-        tiles.insert((z, x, y), (Instant::now(), entries.clone()));
-        Some(entries)
-    }
-
-    pub fn latest(&self) -> Arc<Vec<Pin>> {
-        let mut latest = self.latest.lock().unwrap();
-        if let Some((at, pins)) = latest.as_ref()
-            && at.elapsed() < self.kept
-        {
-            return pins.clone();
-        }
-        let pins: Arc<Vec<Pin>> = Arc::new(query_all(
-            &self.database.lock(),
+        let latest = query_all(
+            &database,
             "SELECT id, page, latitude, longitude, name, links, date FROM places
+             WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
              ORDER BY date DESC, rowid DESC LIMIT 50",
-            [],
+            bounds,
             |row| {
                 Ok(Pin {
                     date: row.get(6)?,
@@ -310,9 +300,14 @@ impl Places {
                 })
             },
             "read places",
-        ));
-        *latest = Some((Instant::now(), pins.clone()));
-        pins
+        );
+        drop(database);
+        let tile = Arc::new(Tile { places, latest });
+        if tiles.len() >= 10000 {
+            tiles.clear();
+        }
+        tiles.insert((z, x, y), (Instant::now(), tile.clone()));
+        Some(tile)
     }
 
     pub fn list(&self, page: &str) -> Vec<Place> {

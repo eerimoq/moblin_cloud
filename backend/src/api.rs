@@ -297,7 +297,6 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/pages/{id}/image", get(handle_page_image))
         .route("/pages/{id}/events", get(handle_public_page_events))
         .route("/pages/{id}/places", get(handle_places))
-        .route("/places/latest", get(handle_latest_places))
         .route("/places/tiles/{z}/{x}/{y}", get(handle_place_tile))
         .route(
             "/pages/{id}/spin/subscriber",

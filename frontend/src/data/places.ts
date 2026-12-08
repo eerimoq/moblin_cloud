@@ -41,10 +41,21 @@ export type View = { west: number; south: number; east: number; north: number };
 export type Streamers = Record<string, { twitch: Identity | null; kick: Identity | null }>;
 
 export const placeTile = ({ z, x, y }: Tile) =>
-  call<{ places: TileEntry[]; streamers?: Streamers }>(`/places/tiles/${z}/${x}/${y}`);
+  call<{ places: TileEntry[]; latest?: SharedPlace[]; streamers?: Streamers }>(
+    `/places/tiles/${z}/${x}/${y}`,
+  );
 
-export const latestPlaces = () =>
-  call<{ places: SharedPlace[]; streamers: Streamers }>("/places/latest");
+export const latestIn = (view: View, places: SharedPlace[]) =>
+  places
+    .filter(
+      (place) =>
+        place.longitude >= view.west &&
+        place.longitude <= view.east &&
+        place.latitude >= view.south &&
+        place.latitude <= view.north,
+    )
+    .sort((first, second) => (second.date ?? "").localeCompare(first.date ?? ""))
+    .slice(0, 50);
 
 export function tilesIn(view: View, zoom: number): Tile[] {
   const z = Math.max(0, Math.min(18, Math.floor(zoom) - 1));

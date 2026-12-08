@@ -3,6 +3,7 @@ import {
   attachment,
   dateText,
   foundPlaces,
+  latestIn,
   placePicture,
   tilesIn,
   twitchVideoEmbedUrl,
@@ -145,6 +146,45 @@ describe("foundPlaces", () => {
 
   it("keeps names within what a place may have", () => {
     expect(foundPlaces([{ name: "x".repeat(150), lat: "1", lon: "2" }])[0].name).toHaveLength(100);
+  });
+});
+
+describe("latestIn", () => {
+  const place = (name: string, latitude: number, longitude: number, date?: string) => ({
+    id: name,
+    page: "erik",
+    latitude,
+    longitude,
+    name,
+    date,
+  });
+  const names = (places: { name: string }[]) => places.map((found) => found.name);
+
+  it("is the places in view, newest first and undated last", () => {
+    const places = [
+      place("Solna", 59.36, 18, "2024-03-01"),
+      place("Undated", 59.3, 18.1),
+      place("Sydney", -33.87, 151.21, "2026-01-01"),
+      place("Stockholm", 59.33, 18.07, "2025-06-01"),
+      place("Uppsala", 59.86, 17.64, "2025-07-01"),
+    ];
+    expect(names(latestIn({ west: 17.9, south: 59.2, east: 18.2, north: 59.4 }, places))).toEqual([
+      "Stockholm",
+      "Solna",
+      "Undated",
+    ]);
+    expect(names(latestIn({ west: -180, south: -85, east: 180, north: 85 }, places))).toEqual([
+      "Sydney",
+      "Uppsala",
+      "Stockholm",
+      "Solna",
+      "Undated",
+    ]);
+  });
+
+  it("is at most 50 places", () => {
+    const places = Array.from({ length: 60 }, (_, index) => place(`Place ${index}`, 0, 0));
+    expect(latestIn({ west: -1, south: -1, east: 1, north: 1 }, places)).toHaveLength(50);
   });
 });
 

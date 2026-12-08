@@ -230,7 +230,7 @@ async fn places_are_deleted_with_the_account() {
 }
 
 #[tokio::test]
-async fn every_streamers_places_are_in_the_tiles_and_the_latest() {
+async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     let other = create_account(&api, "2", "Anna", "anna");
@@ -262,6 +262,14 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest() {
             "longitude": 18.07,
             "name": "Stockholm",
             "picture": "https://example.com/harbour.jpg"
+        }], "latest": [{
+            "id": stockholm["id"],
+            "page": page_id,
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "name": "Stockholm",
+            "date": "2025-06-01",
+            "picture": "https://example.com/harbour.jpg"
         }], "streamers": {
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
@@ -281,32 +289,35 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest() {
     .await;
     let (_, tile) = get_json(&address, "/places/tiles/3/4/2").await;
     assert_eq!(
-        tile,
+        tile["places"],
+        json!([{"latitude": 59.345, "longitude": 18.035, "count": 2}])
+    );
+    assert_eq!(tile["latest"][1]["name"], "Solna");
+    assert_eq!(
+        tile["streamers"],
         json!({
-            "places": [{"latitude": 59.345, "longitude": 18.035, "count": 2}],
-            "streamers": {}
+            page_id.clone(): {
+                "twitch": {"login": "erik", "name": "Erik", "avatar": null},
+                "kick": null
+            }
         })
     );
     for path in ["19/0/0", "1/2/0", "1/0/x", "1/0"] {
         let (status, _) = get_json(&address, &format!("/places/tiles/{path}")).await;
         assert!(status.is_client_error(), "{path}");
     }
-    let response = reqwest::get(format!("http://{address}/places/latest"))
-        .await
-        .unwrap();
-    assert_eq!(response.headers()["cache-control"], "public, max-age=600");
-    let latest: Value = response.json().await.unwrap();
-    let names: Vec<&str> = latest["places"]
+    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    let names: Vec<&str> = world["latest"]
         .as_array()
         .unwrap()
         .iter()
         .map(|place| place["name"].as_str().unwrap())
         .collect();
     assert_eq!(names, ["Stockholm", "Solna", "Sydney"]);
-    assert_eq!(latest["places"][0]["date"], "2025-06-01");
-    assert_eq!(latest["places"][0]["text"], Value::Null);
+    assert_eq!(world["latest"][0]["date"], "2025-06-01");
+    assert_eq!(world["latest"][0]["text"], Value::Null);
     assert_eq!(
-        latest["streamers"],
+        world["streamers"],
         json!({
             page_id: {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
