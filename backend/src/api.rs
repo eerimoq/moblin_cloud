@@ -202,8 +202,8 @@ pub fn router(api: Arc<Api>) -> Router {
             assistant_permission(Permission::GoLive),
         )
         .route(
-            "/account/assistants/{platform}/{assistant}/edit-tips",
-            assistant_permission(Permission::EditTips),
+            "/account/assistants/{platform}/{assistant}/edit-settings",
+            assistant_permission(Permission::EditSettings),
         )
         .route(
             "/account/assistants/{platform}/{assistant}/secrets",
@@ -558,11 +558,11 @@ pub(super) fn previewer(api: &Api, headers: &HeaderMap, id: &str) -> Result<Page
 
 pub(super) fn editor(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUser, Failure> {
     let user = assistant(api, headers, id)?;
-    if !user.rights.permits(Permission::EditTips) {
+    if !user.rights.permits(Permission::EditSettings) {
         return Err(failure(
-            "no-edit-tips",
+            "no-edit-settings",
             StatusCode::FORBIDDEN,
-            "The streamer has not let you edit tips.",
+            "The streamer has not let you edit the settings.",
         ));
     }
     Ok(user)

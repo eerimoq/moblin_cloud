@@ -182,6 +182,37 @@ fn assistants_get_the_secrets_column() {
     remove(&path);
 }
 
+#[test]
+fn assistants_keep_who_may_edit_the_settings() {
+    let path = temporary_path("edit-settings");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE twitch_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
+             CREATE TABLE kick_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
+             INSERT INTO twitch_assistants (broadcaster, assistant, login, name, edit_tips) VALUES ('1', '2', 'bob', 'Bob', 1), ('1', '3', 'eve', 'Eve', 0);
+             INSERT INTO kick_assistants (broadcaster, assistant, login, name, edit_tips) VALUES ('1', '2', 'bob', 'Bob', 1), ('1', '3', 'eve', 'Eve', 0);",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(Some(&path)).unwrap();
+        for table in ["twitch_assistants", "kick_assistants"] {
+            let editors: Vec<bool> = database
+                .lock()
+                .prepare(&format!(
+                    "SELECT edit_settings FROM {table} ORDER BY assistant"
+                ))
+                .unwrap()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            assert_eq!(editors, [true, false]);
+        }
+    }
+    remove(&path);
+}
+
 impl Database {
     pub fn memory() -> Arc<Self> {
         Self::open(None).unwrap()

@@ -38,7 +38,7 @@ export type Account = {
   premium: boolean;
   preview: boolean;
   goLive: boolean;
-  editTips: boolean;
+  editSettings: boolean;
   remoteControl: Access;
   secrets: boolean;
   assisting: Assisting[];
@@ -55,7 +55,7 @@ export type Assistant = {
   avatar: string | null;
   preview: boolean;
   goLive: boolean;
-  editTips: boolean;
+  editSettings: boolean;
   remoteControl: Access;
   secrets: boolean;
   lastActive: number | null;
@@ -636,12 +636,12 @@ export const setAssistantGoLive = (
   on: boolean,
 ) => assistantCall(session, platform, assistant, "go-live", { on });
 
-export const setAssistantEditTips = (
+export const setAssistantEditSettings = (
   session: string,
   platform: Platform,
   assistant: string,
   on: boolean,
-) => assistantCall(session, platform, assistant, "edit-tips", { on });
+) => assistantCall(session, platform, assistant, "edit-settings", { on });
 
 export const setAssistantSecrets = (
   session: string,

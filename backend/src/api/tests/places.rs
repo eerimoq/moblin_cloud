@@ -174,7 +174,7 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
         .unwrap();
     let (status, text) = post(&address, Some(&other), &path, &stockholm()).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(text, "The streamer has not let you edit tips.");
+    assert_eq!(text, "The streamer has not let you edit the settings.");
     let (_, added) = post(&address, Some(&session), &path, &stockholm()).await;
     let id = added["id"].as_str().unwrap();
     for rest in [format!("{path}/{id}"), format!("{path}/{id}/remove")] {
@@ -184,7 +184,7 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
         );
     }
     api.accounts
-        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::EditTips, true)
+        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::EditSettings, true)
         .unwrap();
     assert_eq!(
         post(&address, Some(&other), &path, &stockholm()).await.0,

@@ -437,8 +437,10 @@ class Dashboard(Client):
             f"/account/assistants/{platform}/{quote(assistant, safe='')}/remote-control", {"access": access}
         )
 
-    def set_assistant_edit_tips(self, platform: str, assistant: str, on: bool) -> dict:
-        return self.post(f"/account/assistants/{platform}/{quote(assistant, safe='')}/edit-tips", {"on": on})
+    def set_assistant_edit_settings(self, platform: str, assistant: str, on: bool) -> dict:
+        return self.post(
+            f"/account/assistants/{platform}/{quote(assistant, safe='')}/edit-settings", {"on": on}
+        )
 
     def set_assistant_secrets(self, platform: str, assistant: str, on: bool) -> dict:
         return self.post(f"/account/assistants/{platform}/{quote(assistant, safe='')}/secrets", {"on": on})

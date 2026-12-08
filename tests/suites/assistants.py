@@ -5,7 +5,7 @@ from ..utils.moblin import Moblin
 from ..utils.test_case import TestCase
 
 NOT_ASSISTANT = "Only the streamer and the assistants they turned on can do this."
-NO_EDIT_TIPS = "The streamer has not let you edit tips."
+NO_EDIT_SETTINGS = "The streamer has not let you edit the settings."
 
 
 class AssistantsTestCase(TestCase):
@@ -94,7 +94,7 @@ class AssistantsAdded(AssistantsTestCase):
                     "avatar": None,
                     "preview": False,
                     "goLive": False,
-                    "editTips": False,
+                    "editSettings": False,
                     "remoteControl": "none",
                     "secrets": False,
                     "lastActive": None,
@@ -136,7 +136,7 @@ class AssistantsAdded(AssistantsTestCase):
 
 
 class AssistantsUseTheStreamersDashboard(AssistantsTestCase):
-    """Show an assistant the streamer's dashboard without payments, letting them change the rest only once the streamer lets them edit tips.
+    """Show an assistant the streamer's dashboard without payments, letting them change the rest only once the streamer lets them edit the settings.
 
     The streamer has no PayPal or Stripe, so the paid features can't be turned on by anyone.
     """
@@ -184,16 +184,16 @@ class AssistantsUseTheStreamersDashboard(AssistantsTestCase):
             [False, None, False, False, None, False],
         )
         self.assert_equal(settings["payable"], False)
-        self.assert_equal(account["editTips"], False)
+        self.assert_equal(account["editSettings"], False)
         for call in [
             lambda: self.assistant.update_settings(page_id=self.page_id, message="Theirs"),
             lambda: self.assistant.remove_image(page_id=self.page_id),
         ]:
-            self.assert_backend_error(403, call, NO_EDIT_TIPS)
+            self.assert_backend_error(403, call, NO_EDIT_SETTINGS)
         self.assert_equal(self.dashboard.account()["settings"]["message"], "Mine")
-        account = self.dashboard.set_assistant_edit_tips("twitch", self.assistant_id, True)
-        self.assert_equal([entry["editTips"] for entry in account["twitchAssistants"]], [True])
-        self.assert_equal(self.assistant.assisted_account(self.page_id)["editTips"], True)
+        account = self.dashboard.set_assistant_edit_settings("twitch", self.assistant_id, True)
+        self.assert_equal([entry["editSettings"] for entry in account["twitchAssistants"]], [True])
+        self.assert_equal(self.assistant.assisted_account(self.page_id)["editSettings"], True)
         for paid in [
             {"tips": {"amounts": [100]}},
             {"spin": {"options": [{"spins": 1, "price": 100}]}},
@@ -258,7 +258,7 @@ class AssistantsChangePaidFeatures(AssistantsTestCase):
 
     def run(self):
         self.add_assistant()
-        self.dashboard.set_assistant_edit_tips("twitch", self.assistant_id, True)
+        self.dashboard.set_assistant_edit_settings("twitch", self.assistant_id, True)
         settings = self.assistant.assisted_account(self.page_id)["settings"]
         self.assert_equal(
             [settings["payable"], settings["merchantId"], settings["paypal"]], [True, None, False]

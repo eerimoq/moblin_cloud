@@ -8,7 +8,7 @@ from ..utils.events import EventStream
 from ..utils.fake_twitch import user_id_of
 from ..utils.test_case import TestCase
 
-NO_EDIT_TIPS = "The streamer has not let you edit tips."
+NO_EDIT_SETTINGS = "The streamer has not let you edit the settings."
 
 
 def image(width: int, height: int, format_: str = "PNG", color: tuple = (200, 40, 40)) -> bytes:
@@ -102,17 +102,19 @@ class ImagesRefused(ImagesTestCase):
 
 
 class ImagesByAssistants(ImagesTestCase):
-    """Let an assistant the streamer lets edit tips change the banner of a premium streamer, but not of others."""
+    """Let an assistant the streamer lets edit the settings change the banner of a premium streamer, but not of others."""
 
     def run(self):
         assistant = self.sign_in("imagemod")
         self.premium.add_assistant("twitch", "imagemod")
         try:
             self.assert_backend_error(
-                403, lambda: assistant.upload_image(image(1500, 500), self.page_id), NO_EDIT_TIPS
+                403, lambda: assistant.upload_image(image(1500, 500), self.page_id), NO_EDIT_SETTINGS
             )
-            self.assert_backend_error(403, lambda: assistant.remove_image(page_id=self.page_id), NO_EDIT_TIPS)
-            self.premium.set_assistant_edit_tips("twitch", user_id_of("imagemod"), True)
+            self.assert_backend_error(
+                403, lambda: assistant.remove_image(page_id=self.page_id), NO_EDIT_SETTINGS
+            )
+            self.premium.set_assistant_edit_settings("twitch", user_id_of("imagemod"), True)
             settings = assistant.upload_image(image(1500, 500), self.page_id)
             self.assert_equal(self.viewer.profile()["image"], settings["image"])
             self.assert_equal(assistant.remove_image(page_id=self.page_id)["image"], None)
@@ -121,7 +123,7 @@ class ImagesByAssistants(ImagesTestCase):
         self.assert_backend_error(403, lambda: assistant.upload_image(image(1500, 500), self.page_id))
         normal = self.sign_in("imagenormal")
         normal.add_assistant("twitch", "imagemod")
-        normal.set_assistant_edit_tips("twitch", user_id_of("imagemod"), True)
+        normal.set_assistant_edit_settings("twitch", user_id_of("imagemod"), True)
         self.assert_backend_error(403, lambda: assistant.upload_image(image(1500, 500), normal.page_id()))
         normal.remove_assistant("twitch", user_id_of("imagemod"))
 

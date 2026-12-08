@@ -238,7 +238,7 @@ class KickAssistants(KickTestCase):
                     "avatar": None,
                     "preview": False,
                     "goLive": False,
-                    "editTips": False,
+                    "editSettings": False,
                     "remoteControl": "none",
                     "secrets": False,
                     "lastActive": None,

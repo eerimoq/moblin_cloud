@@ -69,7 +69,7 @@ import {
   type Assistant,
   removeAssistant,
   signInPlatforms,
-  setAssistantEditTips,
+  setAssistantEditSettings,
   setAssistantSecrets,
   setAssistantGoLive,
   setAssistantPreview,
@@ -1397,15 +1397,20 @@ function AssistantList(props: {
                   </div>
                   <PermissionRow title={t("Dashboard")}>
                     <PermissionBox
-                      checked={assistant().editTips}
-                      text={t("Edit tips")}
+                      checked={assistant().editSettings}
+                      text={t("Edit settings")}
                       label={t("Let {name} edit your settings", { name: assistant().name })}
                       help={t(
-                        "Change the tip page, message, wheel of luck, effect and media share settings.",
+                        "Change the page, tip, wheel of luck, effect, media share and travels settings.",
                       )}
                       onChange={(on) =>
                         call(() =>
-                          setAssistantEditTips(props.session, props.platform, assistant().id, on),
+                          setAssistantEditSettings(
+                            props.session,
+                            props.platform,
+                            assistant().id,
+                            on,
+                          ),
                         )
                       }
                     />
@@ -2203,16 +2208,16 @@ function Admin(props: {
       <div class="min-w-0">
         <Show
           when={
-            !account().editTips &&
+            !account().editSettings &&
             ["page", "tips", "wheel", "effects", "media", "travels"].includes(active())
           }
         >
           <div class="mb-6">
-            <Notice>{t("The streamer has not let you edit tips.")}</Notice>
+            <Notice>{t("The streamer has not let you edit the settings.")}</Notice>
           </div>
         </Show>
         <div hidden={active() !== "page"} class="flex flex-col gap-6">
-          <Editable readOnly={!account().editTips}>
+          <Editable readOnly={!account().editSettings}>
             <YourPage
               account={account()}
               page={settings()}
@@ -2235,7 +2240,7 @@ function Admin(props: {
               />
             }
           >
-            <Editable readOnly={!account().editTips}>
+            <Editable readOnly={!account().editSettings}>
               <TipSettings
                 tips={settings().tips}
                 currency={settings().currency}
@@ -2284,7 +2289,7 @@ function Admin(props: {
               />
             }
           >
-            <Editable readOnly={!account().editTips}>
+            <Editable readOnly={!account().editSettings}>
               <SpinSettings
                 spin={settings().spin}
                 currency={settings().currency}
@@ -2294,7 +2299,7 @@ function Admin(props: {
             </Editable>
           </Show>
           <Show when={subscriberSignIn("twitch") || subscriberSignIn("kick")}>
-            <Editable readOnly={!account().editTips}>
+            <Editable readOnly={!account().editSettings}>
               <SubscriberSettings
                 perk="spin"
                 tiers={settings().subSpins}
@@ -2325,7 +2330,7 @@ function Admin(props: {
               />
             }
           >
-            <Editable readOnly={!account().editTips}>
+            <Editable readOnly={!account().editSettings}>
               <EffectSettings
                 effects={settings().effects}
                 currency={settings().currency}
@@ -2335,7 +2340,7 @@ function Admin(props: {
             </Editable>
           </Show>
           <Show when={subscriberSignIn("twitch") || subscriberSignIn("kick")}>
-            <Editable readOnly={!account().editTips}>
+            <Editable readOnly={!account().editSettings}>
               <SubscriberSettings
                 perk="effect"
                 tiers={settings().subEffects}
@@ -2375,7 +2380,7 @@ function Admin(props: {
               onConnect={() => select("payments")}
             />
           </Show>
-          <Editable readOnly={!account().editTips}>
+          <Editable readOnly={!account().editSettings}>
             <MediaSettings
               media={settings().media}
               currency={settings().currency}
@@ -2385,7 +2390,7 @@ function Admin(props: {
             />
           </Editable>
           <Show when={subscriberSignIn("twitch") || subscriberSignIn("kick")}>
-            <Editable readOnly={!account().editTips}>
+            <Editable readOnly={!account().editSettings}>
               <SubscriberSettings
                 perk="media"
                 tiers={settings().subMedia}
@@ -2414,7 +2419,7 @@ function Admin(props: {
             <TravelsSettings
               session={props.session}
               page={page()}
-              readOnly={!account().editTips}
+              readOnly={!account().editSettings}
               addresses={pageUrls(account()).map(({ label, url }) => ({
                 label,
                 url: `${url}/travels`,

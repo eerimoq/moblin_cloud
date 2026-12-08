@@ -8,7 +8,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - Pick the check that matches the route: `assistant()`, `watcher()`, `previewer()` or `editor()`.
 - Assistants are an allow list kept by hand; Moblin Cloud never asks Twitch or Kick who moderates a channel.
 - The assistant tables hold platform user ids on both sides, never account ids, so a rename changes nothing and a channel's list survives unlinking and relinking it.
-- `editTips` covers the settings, banner and map place routes; test sends and Send again are always allowed.
+- `editSettings` covers the settings, banner and place routes; test sends and Send again are always allowed.
 - `goLive` only limits going live: ending the stream is always allowed.
 - Controls need `remoteControl: control`, except `sendMessage` and the requests that only read Moblin's settings (`Control::reads_only`), which `view` is enough for.
 - Moblin decides what a secret is. The requests that carry stream, chat or widget settings (`getStream`, `createStream`, `updateStream`, `getChat`, `updateChat`, `getWidgets`, `createWidget`, `updateWidget`) have a `secrets` flag the backend always sets from the caller's `secrets` right, whatever the page sent: without secrets Moblin leaves them out of its answers, keeps its own values on updates and uses its defaults on creates. Moblin requires the flag, so a backend that sends it must be deployed before a Moblin that requires it is released. Moblins from before the flag ignore it and send everything, which is accepted since hardly anyone used their scene editor requests.

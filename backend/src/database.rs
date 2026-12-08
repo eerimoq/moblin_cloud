@@ -52,6 +52,19 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         connection.execute("ALTER TABLE deliveries ADD COLUMN outcome TEXT", [])?;
     }
     for table in ["twitch_assistants", "kick_assistants"] {
+        let edit_tips = connection
+            .query_row(
+                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'edit_tips'"),
+                [],
+                |_| Ok(()),
+            )
+            .optional()?;
+        if edit_tips.is_some() {
+            connection.execute(
+                &format!("ALTER TABLE {table} RENAME COLUMN edit_tips TO edit_settings"),
+                [],
+            )?;
+        }
         let secrets = connection
             .query_row(
                 &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'secrets'"),
@@ -163,7 +176,7 @@ impl Database {
                      name TEXT NOT NULL,
                      preview INTEGER NOT NULL DEFAULT 0,
                      go_live INTEGER NOT NULL DEFAULT 0,
-                     edit_tips INTEGER NOT NULL DEFAULT 0,
+                     edit_settings INTEGER NOT NULL DEFAULT 0,
                      remote_control INTEGER NOT NULL DEFAULT 0,
                      secrets INTEGER NOT NULL DEFAULT 0,
                      PRIMARY KEY (broadcaster, assistant)
@@ -270,7 +283,7 @@ impl Database {
                      name TEXT NOT NULL,
                      preview INTEGER NOT NULL DEFAULT 0,
                      go_live INTEGER NOT NULL DEFAULT 0,
-                     edit_tips INTEGER NOT NULL DEFAULT 0,
+                     edit_settings INTEGER NOT NULL DEFAULT 0,
                      remote_control INTEGER NOT NULL DEFAULT 0,
                      secrets INTEGER NOT NULL DEFAULT 0,
                      PRIMARY KEY (broadcaster, assistant)

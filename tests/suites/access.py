@@ -22,7 +22,7 @@ NO_PREVIEW = "The streamer has not let you see the stream preview."
 NO_GO_LIVE = "The streamer has not let you go live."
 NO_REMOTE_CONTROL = "The streamer has not let you use the remote control."
 NO_CONTROL = "The streamer has not let you control Moblin."
-NO_EDIT_TIPS = "The streamer has not let you edit tips."
+NO_EDIT_SETTINGS = "The streamer has not let you edit the settings."
 
 
 def unpadded(data: bytes) -> str:
@@ -202,17 +202,17 @@ class AccessRightsOnBothPlatforms(TestCase):
 
         def rights() -> dict:
             account = assistant.assisted_account(page_id)
-            return {key: account[key] for key in ["preview", "goLive", "editTips", "remoteControl"]}
+            return {key: account[key] for key in ["preview", "goLive", "editSettings", "remoteControl"]}
 
         self.assert_equal(
-            rights(), {"preview": False, "goLive": False, "editTips": False, "remoteControl": "none"}
+            rights(), {"preview": False, "goLive": False, "editSettings": False, "remoteControl": "none"}
         )
         streamer.set_assistant_preview("twitch", twitch_id, True)
         streamer.set_assistant_remote_control("twitch", twitch_id, "view")
-        streamer.set_assistant_edit_tips("kick", kick_id, True)
+        streamer.set_assistant_edit_settings("kick", kick_id, True)
         streamer.set_assistant_remote_control("kick", kick_id, "control")
         self.assert_equal(
-            rights(), {"preview": True, "goLive": False, "editTips": True, "remoteControl": "control"}
+            rights(), {"preview": True, "goLive": False, "editSettings": True, "remoteControl": "control"}
         )
         with RecordingMoblin(self.backend.url, streamer.moblin_cloud_key(), "BP1") as device:
             device.start()
@@ -226,13 +226,13 @@ class AccessRightsOnBothPlatforms(TestCase):
             self.assert_equal(assistant.update_settings(page_id=page_id, message="Both")["message"], "Both")
             streamer.remove_assistant("kick", kick_id)
             self.assert_equal(
-                rights(), {"preview": True, "goLive": False, "editTips": False, "remoteControl": "view"}
+                rights(), {"preview": True, "goLive": False, "editSettings": False, "remoteControl": "view"}
             )
             self.assert_backend_error(
                 403, lambda: assistant.control_device(page_id, "BP1", {"setTorch": {"on": False}}), NO_CONTROL
             )
             self.assert_backend_error(
-                403, lambda: assistant.update_settings(page_id=page_id, message="Mine"), NO_EDIT_TIPS
+                403, lambda: assistant.update_settings(page_id=page_id, message="Mine"), NO_EDIT_SETTINGS
             )
             with EventStream(assistant, f"/account/pages/{page_id}/devices/BP1/events") as events:
                 self.assert_equal(events.next()[0], "snapshot")
@@ -289,7 +289,7 @@ class AccessAssistantLimits(TestCase):
         page_id = streamer.page_id()
         assistant = self.sign_in("limitedmod")
         streamer.add_assistant("twitch", "limitedmod")
-        streamer.set_assistant_edit_tips("twitch", user_id_of("limitedmod"), True)
+        streamer.set_assistant_edit_settings("twitch", user_id_of("limitedmod"), True)
         streamer.set_assistant_remote_control("twitch", user_id_of("limitedmod"), "control")
         other = self.sign_in("limitedother")
         with RecordingMoblin(self.backend.url, other.moblin_cloud_key(), "LO1") as device:

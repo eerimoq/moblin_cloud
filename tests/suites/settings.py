@@ -74,7 +74,7 @@ class SettingsAssistantKeepsCurrency(SettingsTestCase):
     def run(self):
         assistant = self.sign_in("settingsmod")
         self.dashboard.add_assistant("twitch", "settingsmod")
-        self.dashboard.set_assistant_edit_tips("twitch", user_id_of("settingsmod"), True)
+        self.dashboard.set_assistant_edit_settings("twitch", user_id_of("settingsmod"), True)
         try:
             settings = assistant.post(
                 f"/account/pages/{self.page_id}/settings",

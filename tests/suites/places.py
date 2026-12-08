@@ -112,7 +112,7 @@ class PlacesInvalid(PlacesTestCase):
 
 
 class PlacesAssistants(PlacesTestCase):
-    """Let only the streamer and the assistants who may edit tips change the places."""
+    """Let only the streamer and the assistants who may edit the settings change the places."""
 
     def run(self):
         streamer = self.sign_in("mapowner")
@@ -121,13 +121,13 @@ class PlacesAssistants(PlacesTestCase):
         place = streamer.add_place(page_id, STOCKHOLM)
         self.assert_backend_error(403, lambda: assistant.add_place(page_id, STOCKHOLM))
         streamer.add_assistant("twitch", "mapmod")
-        refused = "The streamer has not let you edit tips."
+        refused = "The streamer has not let you edit the settings."
         self.assert_backend_error(403, lambda: assistant.add_place(page_id, STOCKHOLM), refused)
         self.assert_backend_error(
             403, lambda: assistant.update_place(page_id, place["id"], STOCKHOLM), refused
         )
         self.assert_backend_error(403, lambda: assistant.remove_place(page_id, place["id"]), refused)
-        streamer.set_assistant_edit_tips("twitch", user_id_of("mapmod"), True)
+        streamer.set_assistant_edit_settings("twitch", user_id_of("mapmod"), True)
         renamed = assistant.update_place(page_id, place["id"], {**STOCKHOLM, "name": "Gamla stan"})
         self.assert_equal(self.places(page_id), [renamed])
         assistant.remove_place(page_id, place["id"])

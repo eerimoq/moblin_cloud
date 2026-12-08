@@ -89,7 +89,7 @@ async fn kick_assistants_are_an_allow_list() {
     let account: Value = response.json().await.unwrap();
     assert_eq!(
         account["kickAssistants"],
-        json!([{"id": "9", "login": "bob", "name": "bob", "avatar": null, "preview": false, "goLive": false, "editTips": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
+        json!([{"id": "9", "login": "bob", "name": "bob", "avatar": null, "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
     );
     let token = fake.tokens.lock().unwrap().last().unwrap().clone();
     assert_eq!(token["grant_type"], "client_credentials");
@@ -128,7 +128,7 @@ async fn kick_assistants_are_an_allow_list() {
     );
     assert_eq!(
         account_of(&address, &session).await["kickAssistants"],
-        json!([{"id": "9", "login": "robert", "name": "Robert", "avatar": "https://files.kick.com/robert.png", "preview": false, "goLive": false, "editTips": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
+        json!([{"id": "9", "login": "robert", "name": "Robert", "avatar": "https://files.kick.com/robert.png", "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
     );
     let response = dashboard(&assistant).await;
     assert_eq!(response.status(), StatusCode::OK);
@@ -158,7 +158,7 @@ async fn kick_assistants_are_an_allow_list() {
     assert_eq!(save().await.status(), StatusCode::FORBIDDEN);
     let response = client
         .post(format!(
-            "http://{address}/account/assistants/kick/9/edit-tips"
+            "http://{address}/account/assistants/kick/9/edit-settings"
         ))
         .bearer_auth(&session)
         .json(&json!({"on": true}))
@@ -231,7 +231,7 @@ async fn twitch_assistants_are_added_by_username() {
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
         response.json::<Value>().await.unwrap()["twitchAssistants"],
-        json!([{"id": "9", "login": "bob", "name": "Bob", "avatar": null, "preview": false, "goLive": false, "editTips": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
+        json!([{"id": "9", "login": "bob", "name": "Bob", "avatar": null, "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
     );
     assert!(api.accounts.assists(Platform::Twitch, "9", "1"));
     create_account(&api, "9", "Robert", "robert");
@@ -241,7 +241,7 @@ async fn twitch_assistants_are_added_by_username() {
     assert_eq!(account["assisting"][0]["platform"], "twitch");
     assert_eq!(
         account_of(&address, &session).await["twitchAssistants"],
-        json!([{"id": "9", "login": "robert", "name": "Robert", "avatar": null, "preview": false, "goLive": false, "editTips": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
+        json!([{"id": "9", "login": "robert", "name": "Robert", "avatar": null, "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
     );
     let response = client
         .get(format!("http://{address}/account/pages/{page_id}"))
@@ -345,7 +345,7 @@ async fn assistants_have_access_while_listed() {
         assert_eq!(
             response.json::<Value>().await.unwrap()["twitchAssistants"],
             if enabled {
-                json!([{"id": "21", "login": "mod21", "name": "Mod 21", "avatar": null, "preview": false, "goLive": false, "editTips": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
+                json!([{"id": "21", "login": "mod21", "name": "Mod 21", "avatar": null, "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
             } else {
                 json!([])
             }
@@ -492,7 +492,7 @@ async fn assistants_use_the_streamers_dashboard() {
     assert_eq!(account["premium"], false);
     assert_eq!(account["assisting"], json!([]));
     assert_eq!(account["twitchAssistants"], json!([]));
-    assert_eq!(account["editTips"], false);
+    assert_eq!(account["editSettings"], false);
     let settings = &account["settings"];
     assert_eq!(settings["id"], page_id);
     assert_eq!(settings["currency"], "SEK");
@@ -513,7 +513,7 @@ async fn assistants_use_the_streamers_dashboard() {
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         assert_eq!(
             response.text().await.unwrap(),
-            "The streamer has not let you edit tips."
+            "The streamer has not let you edit the settings."
         );
     }
     let response = client
@@ -528,7 +528,7 @@ async fn assistants_use_the_streamers_dashboard() {
     assert_eq!(api.pages.get(&page_id).message, None);
     let response = client
         .post(format!(
-            "http://{address}/account/assistants/twitch/21/edit-tips"
+            "http://{address}/account/assistants/twitch/21/edit-settings"
         ))
         .bearer_auth(&session)
         .json(&json!({"on": true}))
@@ -537,11 +537,11 @@ async fn assistants_use_the_streamers_dashboard() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
-        response.json::<Value>().await.unwrap()["twitchAssistants"][0]["editTips"],
+        response.json::<Value>().await.unwrap()["twitchAssistants"][0]["editSettings"],
         true
     );
     assert_eq!(
-        get(&mod1, "").await.json::<Value>().await.unwrap()["editTips"],
+        get(&mod1, "").await.json::<Value>().await.unwrap()["editSettings"],
         true
     );
     let response = post(

@@ -168,7 +168,7 @@ pub struct Assistant {
     pub avatar: Option<String>,
     pub preview: bool,
     pub go_live: bool,
-    pub edit_tips: bool,
+    pub edit_settings: bool,
     pub remote_control: Access,
     pub secrets: bool,
     pub last_active: Option<u64>,
@@ -184,7 +184,7 @@ impl Assistant {
             avatar: None,
             preview: false,
             go_live: false,
-            edit_tips: false,
+            edit_settings: false,
             remote_control: Access::None,
             secrets: false,
             last_active: None,
@@ -197,7 +197,7 @@ impl Assistant {
 pub enum Permission {
     Preview,
     GoLive,
-    EditTips,
+    EditSettings,
     Secrets,
 }
 
@@ -206,7 +206,7 @@ impl Permission {
         match self {
             Self::Preview => "preview",
             Self::GoLive => "go_live",
-            Self::EditTips => "edit_tips",
+            Self::EditSettings => "edit_settings",
             Self::Secrets => "secrets",
         }
     }
@@ -235,7 +235,7 @@ impl Access {
 pub struct Rights {
     pub preview: bool,
     pub go_live: bool,
-    pub edit_tips: bool,
+    pub edit_settings: bool,
     pub remote_control: Access,
     pub secrets: bool,
 }
@@ -245,7 +245,7 @@ impl Rights {
         Self {
             preview: true,
             go_live: true,
-            edit_tips: true,
+            edit_settings: true,
             remote_control: Access::Control,
             secrets: true,
         }
@@ -255,7 +255,7 @@ impl Rights {
         match permission {
             Permission::Preview => self.preview,
             Permission::GoLive => self.go_live,
-            Permission::EditTips => self.edit_tips,
+            Permission::EditSettings => self.edit_settings,
             Permission::Secrets => self.secrets,
         }
     }
@@ -264,7 +264,7 @@ impl Rights {
         Self {
             preview: self.preview || other.preview,
             go_live: self.go_live || other.go_live,
-            edit_tips: self.edit_tips || other.edit_tips,
+            edit_settings: self.edit_settings || other.edit_settings,
             remote_control: self.remote_control.max(other.remote_control),
             secrets: self.secrets || other.secrets,
         }
@@ -1016,7 +1016,7 @@ impl Accounts {
             let table = assistants_table(platform);
             let name = platform.name();
             format!(
-                "SELECT '{name}' AS platform, assistant, coalesce(identities.login, {table}.login), coalesce(identities.name, {table}.name) AS name, identities.avatar, preview, go_live, edit_tips, remote_control, secrets, assistant_activity.at, assistant_activity.remote_control_at
+                "SELECT '{name}' AS platform, assistant, coalesce(identities.login, {table}.login), coalesce(identities.name, {table}.name) AS name, identities.avatar, preview, go_live, edit_settings, remote_control, secrets, assistant_activity.at, assistant_activity.remote_control_at
                  FROM {table}
                  LEFT JOIN identities ON identities.platform = '{name}' AND identities.user_id = assistant
                  LEFT JOIN assistant_activity ON assistant_activity.account = identities.account
@@ -1046,7 +1046,7 @@ impl Accounts {
                         avatar: row.get(4)?,
                         preview: row.get(5)?,
                         go_live: row.get(6)?,
-                        edit_tips: row.get(7)?,
+                        edit_settings: row.get(7)?,
                         remote_control: Access::of(row.get(8)?),
                         secrets: row.get(9)?,
                         last_active: row.get(10)?,
@@ -1074,14 +1074,14 @@ impl Accounts {
             .lock()
             .query_row(
                 &format!(
-                    "SELECT preview, go_live, edit_tips, remote_control, secrets FROM {table} WHERE assistant = ?1 AND broadcaster = ?2"
+                    "SELECT preview, go_live, edit_settings, remote_control, secrets FROM {table} WHERE assistant = ?1 AND broadcaster = ?2"
                 ),
                 [assistant, broadcaster],
                 |row| {
                     Ok(Rights {
                         preview: row.get(0)?,
                         go_live: row.get(1)?,
-                        edit_tips: row.get(2)?,
+                        edit_settings: row.get(2)?,
                         remote_control: Access::of(row.get(3)?),
                         secrets: row.get(4)?,
                     })

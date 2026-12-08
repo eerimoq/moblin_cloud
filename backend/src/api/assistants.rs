@@ -218,7 +218,7 @@ pub(super) async fn handle_assistant_account(
         premium: account.premium,
         preview: user.rights.preview,
         go_live: user.rights.go_live,
-        edit_tips: user.rights.edit_tips,
+        edit_settings: user.rights.edit_settings,
         remote_control: user.rights.remote_control,
         secrets: user.rights.secrets,
         twitch_assistants: Vec::new(),
