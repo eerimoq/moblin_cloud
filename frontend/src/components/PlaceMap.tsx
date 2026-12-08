@@ -57,7 +57,7 @@ export default function PlaceMap(props: {
       }
       let marker: L.Marker;
       if (place.count !== undefined) {
-        marker = clusterMarker(map, place, place.count);
+        marker = clusterMarker(place, place.count);
       } else {
         marker = placeMarker(map, place, picked, picked && movable);
         marker.on("click", () => {

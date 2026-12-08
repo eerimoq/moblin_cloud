@@ -33,18 +33,12 @@ const pinIcon = (selected: boolean, picture: boolean) => {
   });
 };
 
-export function clusterMarker(map: L.Map, place: Pin, count: number) {
-  const cluster = L.marker([place.latitude, place.longitude], {
+export function clusterMarker(place: Pin, count: number) {
+  return L.marker([place.latitude, place.longitude], {
     icon: clusterIcon(count),
     title: place.name,
     alt: place.name,
   });
-  cluster.on("click", () =>
-    map.flyTo(cluster.getLatLng(), Math.min(map.getMaxZoom(), map.getZoom() + 2), {
-      duration: 0.5,
-    }),
-  );
-  return cluster;
 }
 
 export function placeMarker(map: L.Map, place: Pin, picked: boolean, draggable: boolean) {
