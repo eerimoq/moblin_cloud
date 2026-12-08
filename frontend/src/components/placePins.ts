@@ -21,12 +21,12 @@ const clusterIcon = (count: number) => {
   });
 };
 
-const pinIcon = (selected: boolean) => {
+const pinIcon = (selected: boolean, picture: boolean) => {
   const width = selected ? 30 : 24;
   const height = selected ? 40 : 32;
   return L.divIcon({
     className: selected ? "place-pin place-pin-selected" : "place-pin",
-    html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" stroke="white" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="white"/></svg>`,
+    html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
     tooltipAnchor: [0, -height],
@@ -49,7 +49,7 @@ export function clusterMarker(map: L.Map, place: Pin, count: number) {
 
 export function placeMarker(map: L.Map, place: Pin, picked: boolean, draggable: boolean) {
   const marker = L.marker([place.latitude, place.longitude], {
-    icon: pinIcon(picked),
+    icon: pinIcon(picked, Boolean(place.picture)),
     alt: place.name,
     draggable,
     zIndexOffset: picked ? 1000 : 0,
