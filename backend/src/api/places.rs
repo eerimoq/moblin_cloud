@@ -76,10 +76,11 @@ fn streamers(api: &Api, mut pages: Vec<&str>) -> HashMap<String, Value> {
     api.accounts
         .of_pages(&pages)
         .into_iter()
-        .map(|(page, account)| {
+        .map(|(page, (account, accent))| {
             let streamer = json!({
                 "twitch": public_identity(&account, Platform::Twitch),
                 "kick": public_identity(&account, Platform::Kick),
+                "accent": accent,
             });
             (page, streamer)
         })

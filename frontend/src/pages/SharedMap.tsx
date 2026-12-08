@@ -70,7 +70,9 @@ export default function SharedMap() {
   );
   const shown = createMemo(() => {
     const place = current();
-    return place && !pins().some((pin) => pin.id === place.id) ? [...pins(), place] : pins();
+    return place && !pins().some((pin) => pin.id === place.id)
+      ? [...pins(), { ...place, accent: openedMap()?.accent ?? undefined }]
+      : pins();
   });
 
   const load = (page: string) => {
@@ -138,7 +140,11 @@ export default function SharedMap() {
           }
           owners.set(entry.id, entry.page);
           const streamer = streamers[entry.page];
-          return { ...entry, detail: streamer && identityOf(streamer, null)?.name };
+          return {
+            ...entry,
+            detail: streamer && identityOf(streamer, null)?.name,
+            accent: streamer?.accent ?? undefined,
+          };
         }),
       ),
     );
@@ -269,6 +275,7 @@ export default function SharedMap() {
                           ...place,
                           detail: detailOf(place),
                           picture: place.picture ?? null,
+                          accent: streamers[place.page]?.accent,
                         }))}
                         layout={layout()}
                         onSelect={(place) => select({ page: place.page, id: place.id })}

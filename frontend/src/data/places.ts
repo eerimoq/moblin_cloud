@@ -38,7 +38,10 @@ export type Tile = { z: number; x: number; y: number };
 
 export type View = { west: number; south: number; east: number; north: number };
 
-export type Streamers = Record<string, { twitch: Identity | null; kick: Identity | null }>;
+export type Streamers = Record<
+  string,
+  { twitch: Identity | null; kick: Identity | null; accent?: string | null }
+>;
 
 export const placeTile = ({ z, x, y }: Tile) =>
   call<{ places: TileEntry[]; latest?: SharedPlace[]; streamers?: Streamers }>(

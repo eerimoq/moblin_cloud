@@ -248,6 +248,17 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         &json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}),
     )
     .await;
+    let response = reqwest::Client::new()
+        .post(format!(
+            "http://{address}/account/pages/{}/settings",
+            other.page_id
+        ))
+        .bearer_auth(api.auth.session("2", 0))
+        .json(&json!({"accent": "pink"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
     let response = reqwest::get(format!("http://{address}/places/tiles/1/1/0"))
         .await
         .unwrap();
@@ -273,7 +284,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         }], "streamers": {
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
-                "kick": null
+                "kick": null,
+                "accent": null
             }
         }})
     );
@@ -298,7 +310,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         json!({
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
-                "kick": null
+                "kick": null,
+                "accent": null
             }
         })
     );
@@ -321,11 +334,13 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         json!({
             page_id: {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
-                "kick": null
+                "kick": null,
+                "accent": null
             },
             other.page_id: {
                 "twitch": {"login": "anna", "name": "Anna", "avatar": null},
-                "kick": null
+                "kick": null,
+                "accent": "pink"
             }
         })
     );

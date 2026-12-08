@@ -1,4 +1,5 @@
 import L from "leaflet";
+import { isColor } from "../data/remoteControl";
 
 export type Pin = {
   id: string;
@@ -8,6 +9,7 @@ export type Pin = {
   count?: number;
   picture?: string;
   detail?: string;
+  accent?: string;
 };
 
 const clusterIcon = (count: number) => {
@@ -52,6 +54,18 @@ export function placeMarker(map: L.Map, place: Pin, picked: boolean, draggable: 
     draggable,
     zIndexOffset: picked ? 1000 : 0,
   });
+  if (place.accent) {
+    const accent = place.accent;
+    marker.on("add", () => {
+      const element = marker.getElement();
+      if (element) {
+        element.dataset.accent = isColor(accent) ? "custom" : accent;
+        if (isColor(accent)) {
+          element.style.setProperty("--accent", accent);
+        }
+      }
+    });
+  }
   const pin = picked ? 40 : 32;
   let needed = place.picture ? 220 : 70;
   const position = () => {

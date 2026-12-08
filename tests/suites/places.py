@@ -178,6 +178,7 @@ class PlacesShared(PlacesTestCase):
                 first.page_id(): {
                     "twitch": {"login": "mapshared", "name": "mapshared", "avatar": None},
                     "kick": None,
+                    "accent": None,
                 }
             },
         )

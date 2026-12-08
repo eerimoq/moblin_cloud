@@ -1,4 +1,5 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
 import Icon from "./Icon";
@@ -33,7 +34,13 @@ export function LayoutSwitch(props: { layout: PlacesLayout }) {
   );
 }
 
-export type ListedPlace = { id: string; name: string; detail?: string; picture: string | null };
+export type ListedPlace = {
+  id: string;
+  name: string;
+  detail?: string;
+  picture: string | null;
+  accent?: string | null;
+};
 
 export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
@@ -51,6 +58,7 @@ export function PlaceList<T extends ListedPlace>(props: {
                 name={place().name}
                 detail={place().detail}
                 picture={place().picture}
+                accent={place().accent}
                 onSelect={() => props.onSelect(place())}
               />
             )}
@@ -61,7 +69,7 @@ export function PlaceList<T extends ListedPlace>(props: {
       <ul class="flex flex-col px-2 pb-8 sm:px-3">
         <For each={props.places} keyed={(place) => place.id}>
           {(place) => (
-            <li>
+            <li {...accentAttributes(place().accent)}>
               <button
                 type="button"
                 class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
@@ -87,6 +95,7 @@ function PlaceTile(props: {
   name: string;
   detail?: string;
   picture: string | null;
+  accent?: string | null;
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal(false);
@@ -109,6 +118,7 @@ function PlaceTile(props: {
   return (
     <li class="min-w-0" style={{ "grid-row-end": `span ${rows()}` }}>
       <button
+        {...accentAttributes(props.accent)}
         ref={(element) => (button = element)}
         type="button"
         class="group flex w-full flex-col gap-2 text-left"

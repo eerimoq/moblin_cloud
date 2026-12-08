@@ -567,18 +567,20 @@ impl Accounts {
         )
     }
 
-    pub fn of_pages(&self, pages: &[&str]) -> HashMap<String, Account> {
+    pub fn of_pages(&self, pages: &[&str]) -> HashMap<String, (Account, Option<String>)> {
         let pages = serde_json::to_string(pages).unwrap_or_default();
         query_all(
             &self.database.lock(),
             &format!(
-                "SELECT {COLUMNS}, {IDENTITIES} FROM accounts
-                 WHERE page_id IN (SELECT value FROM json_each(?1))"
+                "SELECT {COLUMNS}, {IDENTITIES},
+                        (SELECT json_extract(settings, '$.accent') FROM pages
+                         WHERE id = accounts.page_id)
+                 FROM accounts WHERE page_id IN (SELECT value FROM json_each(?1))"
             ),
             [pages],
             |row| {
                 let account = account(row)?;
-                Ok((account.page_id.clone(), account))
+                Ok((account.page_id.clone(), (account, row.get(10)?)))
             },
             "read accounts",
         )
