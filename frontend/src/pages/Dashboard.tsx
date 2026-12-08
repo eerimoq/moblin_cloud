@@ -2148,13 +2148,14 @@ function Admin(props: {
   const sections: (Section & { shown: () => boolean })[] = [
     {
       id: "page",
-      label: t("Tip page"),
+      label: t("Tips"),
       icon: "tip-jar",
       shown: () => true,
       status: () => null,
     },
     {
       id: "tips",
+      sub: true,
       label: t("Message"),
       icon: kindIcons.tip,
       shown: () => assisting() || payments() || isOn(settings().tips),
@@ -2162,6 +2163,7 @@ function Admin(props: {
     },
     {
       id: "wheel",
+      sub: true,
       label: t("Wheel of luck"),
       icon: kindIcons.spin,
       shown: () => true,
@@ -2169,6 +2171,7 @@ function Admin(props: {
     },
     {
       id: "effects",
+      sub: true,
       label: t("Effect"),
       icon: kindIcons.effect,
       shown: () => true,
@@ -2176,10 +2179,19 @@ function Admin(props: {
     },
     {
       id: "media",
+      sub: true,
       label: t("Media share"),
       icon: kindIcons.media,
       shown: () => true,
       status: () => onOff(isOn(settings().media) || isOn(settings().subMedia)),
+    },
+    {
+      id: "payments",
+      sub: true,
+      label: t("Payments"),
+      icon: "wallet",
+      shown: payments,
+      status: () => connectedOrNot(settings().payable),
     },
     {
       id: "travels",
@@ -2201,13 +2213,6 @@ function Admin(props: {
       icon: "users",
       shown: () => !assisting() && (account().twitch !== null || account().kick !== null),
       status: () => null,
-    },
-    {
-      id: "payments",
-      label: t("Payments"),
-      icon: "wallet",
-      shown: payments,
-      status: () => connectedOrNot(settings().payable),
     },
     {
       id: "moblin",
