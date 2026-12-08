@@ -106,6 +106,7 @@ export default function Travels() {
     const page = only();
     return page ? maps()[page] : undefined;
   };
+  const shownMap = () => (route() ? own() : openedMap());
   const openedMap = () => {
     const wanted = opened();
     return wanted ? maps()[wanted.page] : undefined;
@@ -114,7 +115,7 @@ export default function Travels() {
     () => openedMap()?.places.find((place) => place.id === opened()?.id) ?? null,
   );
   const streamer = () => {
-    const profile = (route() ? own() : openedMap())?.profile;
+    const profile = shownMap()?.profile;
     return profile ? identityOf(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
@@ -334,11 +335,15 @@ export default function Travels() {
     <Show when={streamer()}>{(found) => <ChannelLink streamer={found()} />}</Show>
   );
 
-  const ownSide = () => (
-    <>
+  const side = () => (
+    <div
+      {...accentAttributes(shownMap()?.profile?.accent)}
+      data-font={shownMap()?.profile?.font ?? undefined}
+      class="contents"
+    >
       <header class="flex flex-col gap-4 px-5 pt-5 sm:px-6">
         <Show
-          when={own()?.banner}
+          when={shownMap()?.banner}
           fallback={
             <div class="flex items-center gap-4">
               <Show when={streamer()}>
@@ -370,7 +375,7 @@ export default function Travels() {
             </div>
           )}
         </Show>
-        <Show when={!current()}>
+        <Show when={route() && !current()}>
           <div class="flex items-start justify-between gap-3">
             <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
               {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
@@ -382,166 +387,118 @@ export default function Travels() {
         </Show>
       </header>
       <Show
-        when={!unknown()}
-        fallback={<p class="px-5 text-ink-2 sm:px-6">{t("There is no page with this name.")}</p>}
+        when={current()}
+        fallback={
+          <Show when={route()} fallback={missing()}>
+            {places()}
+          </Show>
+        }
       >
-        <Show
-          when={own()}
-          fallback={
-            <Show when={own() === null} fallback={<Spinner />}>
-              <p class="px-5 text-ink-2 sm:px-6">
-                {t("The places are unavailable right now. Try again later.")}
-              </p>
-            </Show>
-          }
-        >
-          {(found) => (
-            <Show
-              when={current()}
-              fallback={
-                <Show
-                  when={seen().length > 0}
-                  fallback={
-                    <p class="px-5 text-ink-2 sm:px-6">
-                      {found().places.length > 0 ? t("No places here.") : t("No places yet.")}
-                    </p>
-                  }
-                >
-                  <PlaceList
-                    places={listed()}
-                    layout={layout()}
-                    onSelect={(place) => select({ page: only() ?? "", id: place.id })}
-                  />
-                </Show>
-              }
-            >
-              {(place) => <PlaceCard place={place()} onBack={() => select(null)} />}
-            </Show>
-          )}
-        </Show>
+        {(place) => <PlaceCard place={place()} onBack={() => select(null)} />}
       </Show>
-    </>
+    </div>
   );
 
-  const sharedSide = () => (
+  const places = () => (
     <Show
-      when={opened()}
-      fallback={
-        <>
-          <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
-            <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-              {t("All streamers' travels")}
-            </h1>
-            <p class="text-ink-2">
-              {t("The places streamers have travelled to, with their videos and images.")}
-            </p>
-          </header>
-          <Show
-            when={latest()}
-            fallback={
-              <Show when={failed()} fallback={<Spinner />}>
-                <p class="px-5 text-ink-2 sm:px-6">
-                  {t("The places are unavailable right now. Try again later.")}
-                </p>
-              </Show>
-            }
-          >
-            {(found) => (
-              <Show
-                when={found().length > 0}
-                fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>}
-              >
-                <section class="flex flex-col gap-1">
-                  <div class="flex items-center justify-between gap-3 px-5 sm:px-6">
-                    <h2 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
-                    <Show when={found().some((place) => place.picture !== undefined)}>
-                      <LayoutSwitch layout={layout()} />
-                    </Show>
-                  </div>
-                  <div class={{ "pt-2": layout() === "grid" }}>
-                    <PlaceList
-                      places={found().map((place) => ({
-                        ...place,
-                        detail: detailOf(place),
-                        picture: place.picture ?? null,
-                        accent: streamers[place.page]?.accent,
-                      }))}
-                      layout={layout()}
-                      onSelect={(place) => select({ page: place.page, id: place.id })}
-                    />
-                  </div>
-                </section>
-              </Show>
-            )}
-          </Show>
-        </>
-      }
+      when={!unknown()}
+      fallback={<p class="px-5 text-ink-2 sm:px-6">{t("There is no page with this name.")}</p>}
     >
-      <div
-        {...accentAttributes(openedMap()?.profile?.accent)}
-        data-font={openedMap()?.profile?.font ?? undefined}
-        class="pt-5"
+      <Show
+        when={own()}
+        fallback={
+          <Show when={own() === null} fallback={<Spinner />}>
+            <p class="px-5 text-ink-2 sm:px-6">
+              {t("The places are unavailable right now. Try again later.")}
+            </p>
+          </Show>
+        }
       >
-        <Show when={openedMap() !== undefined} fallback={<Spinner />}>
+        {(found) => (
           <Show
-            when={current()}
+            when={seen().length > 0}
             fallback={
-              <div class="flex flex-col gap-4 px-5 sm:px-6">
-                <button
-                  type="button"
-                  class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
-                  onClick={() => select(null)}
-                >
-                  <Icon name="arrow-left" class="size-4" />
-                  {t("All places")}
-                </button>
-                <p class="text-ink-2">{t("This place is no longer on the map.")}</p>
-              </div>
+              <p class="px-5 text-ink-2 sm:px-6">
+                {found().places.length > 0 ? t("No places here.") : t("No places yet.")}
+              </p>
             }
           >
-            {(place) => (
-              <PlaceCard place={place()} onBack={() => select(null)}>
-                <Show when={streamer()}>
-                  {(found) => (
-                    <div class="flex flex-col">
-                      <Show when={openedMap()?.banner}>
-                        {(src) => (
-                          <img
-                            src={src()}
-                            alt=""
-                            class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover"
-                          />
-                        )}
-                      </Show>
-                      <div
-                        class={
-                          openedMap()?.banner
-                            ? "flex items-start justify-between gap-4 px-4 sm:px-6"
-                            : "flex items-center gap-4"
-                        }
-                      >
-                        <Avatar
-                          streamer={found()}
-                          cutout={!!openedMap()?.banner}
-                          class={
-                            openedMap()?.banner
-                              ? "relative -mt-10 size-20 text-3xl sm:-mt-12 sm:size-24 sm:text-4xl"
-                              : "m-1.5 size-14 text-2xl"
-                          }
-                        />
-                        <div class={`flex min-w-0 ${openedMap()?.banner ? "mt-3" : ""}`}>
-                          <ChannelLink streamer={found()} />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </Show>
-              </PlaceCard>
-            )}
+            <PlaceList
+              places={listed()}
+              layout={layout()}
+              onSelect={(place) => select({ page: only() ?? "", id: place.id })}
+            />
           </Show>
-        </Show>
+        )}
+      </Show>
+    </Show>
+  );
+
+  const missing = () => (
+    <Show when={openedMap() !== undefined} fallback={<Spinner />}>
+      <div class="flex flex-col gap-4 px-5 sm:px-6">
+        <button
+          type="button"
+          class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
+          onClick={() => select(null)}
+        >
+          <Icon name="arrow-left" class="size-4" />
+          {t("All places")}
+        </button>
+        <p class="text-ink-2">{t("This place is no longer on the map.")}</p>
       </div>
     </Show>
+  );
+
+  const latestSide = () => (
+    <>
+      <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
+        <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
+          {t("All streamers' travels")}
+        </h1>
+        <p class="text-ink-2">
+          {t("The places streamers have travelled to, with their videos and images.")}
+        </p>
+      </header>
+      <Show
+        when={latest()}
+        fallback={
+          <Show when={failed()} fallback={<Spinner />}>
+            <p class="px-5 text-ink-2 sm:px-6">
+              {t("The places are unavailable right now. Try again later.")}
+            </p>
+          </Show>
+        }
+      >
+        {(found) => (
+          <Show
+            when={found().length > 0}
+            fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>}
+          >
+            <section class="flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-3 px-5 sm:px-6">
+                <h2 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
+                <Show when={found().some((place) => place.picture !== undefined)}>
+                  <LayoutSwitch layout={layout()} />
+                </Show>
+              </div>
+              <div class={{ "pt-2": layout() === "grid" }}>
+                <PlaceList
+                  places={found().map((place) => ({
+                    ...place,
+                    detail: detailOf(place),
+                    picture: place.picture ?? null,
+                    accent: streamers[place.page]?.accent,
+                  }))}
+                  layout={layout()}
+                  onSelect={(place) => select({ page: place.page, id: place.id })}
+                />
+              </div>
+            </section>
+          </Show>
+        )}
+      </Show>
+    </>
   );
 
   return (
@@ -594,8 +551,8 @@ export default function Travels() {
         </div>
       }
     >
-      <Show when={route()} fallback={sharedSide()}>
-        {ownSide()}
+      <Show when={route() || opened()} fallback={latestSide()}>
+        {side()}
       </Show>
     </MapSplit>
   );
