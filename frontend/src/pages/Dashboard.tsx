@@ -2455,6 +2455,7 @@ function Admin(props: {
               session={props.session}
               page={page()}
               readOnly={!account().editSettings}
+              streamer={assisting() ? account().name : null}
               addresses={pageUrls(account()).map(({ label, url }) => ({
                 label,
                 url: `${url}/travels`,

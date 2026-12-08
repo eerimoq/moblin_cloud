@@ -56,6 +56,7 @@ export default function TravelsSettings(props: {
   session: string;
   page: string;
   readOnly: boolean;
+  streamer: string | null;
   addresses: { label: string; url: string }[];
   onSignOut: () => void;
 }) {
@@ -213,7 +214,11 @@ export default function TravelsSettings(props: {
   return (
     <div class={cardClass}>
       <div class="flex flex-col gap-2">
-        <h2 class="text-[23px] font-semibold">{t("Travels")}</h2>
+        <h2 class="text-[23px] font-semibold">
+          {props.streamer
+            ? t("The travel page of {name}", { name: props.streamer })
+            : t("Your travel page")}
+        </h2>
         <p class="text-ink-2">
           {t(
             "Share your travels with your viewers. Add a place by clicking the map or searching for it, then give it a date, a text and links to videos and images.",
