@@ -47,8 +47,6 @@ export function clusterMarker(map: L.Map, place: Pin, count: number) {
   return cluster;
 }
 
-let peeked: (() => void) | undefined;
-
 export function placeMarker(map: L.Map, place: Pin, picked: boolean, draggable: boolean) {
   const marker = L.marker([place.latitude, place.longitude], {
     icon: pinIcon(picked, Boolean(place.picture)),
@@ -116,30 +114,6 @@ export function placeMarker(map: L.Map, place: Pin, picked: boolean, draggable: 
   if (matchMedia("(hover: hover)").matches) {
     marker.on("mouseover", position);
     marker.bindTooltip(content, options);
-  } else if (!draggable) {
-    const moved = () => {
-      position();
-      marker.getTooltip()?.update();
-    };
-    const close = () => {
-      if (peeked === close) {
-        peeked = undefined;
-      }
-      map.off("preclick", close);
-      map.off("moveend", moved);
-      marker.unbindTooltip();
-    };
-    marker.on("contextmenu", () => {
-      if (!marker.getTooltip()) {
-        peeked?.();
-        peeked = close;
-        marker.bindTooltip(content, { ...options, permanent: true });
-        moved();
-        map.on("preclick", close);
-        map.on("moveend", moved);
-      }
-    });
-    marker.on("remove", close);
   }
   return marker;
 }
