@@ -216,8 +216,7 @@ impl Places {
         if z > 18 || x >= 1 << z || y >= 1 << z {
             return None;
         }
-        let mut tiles = self.tiles.lock().unwrap();
-        if let Some((at, tile)) = tiles.get(&(z, x, y))
+        if let Some((at, tile)) = self.tiles.lock().unwrap().get(&(z, x, y))
             && at.elapsed() < self.kept
         {
             return Some(tile.clone());
@@ -286,6 +285,7 @@ impl Places {
         );
         drop(database);
         let tile = Arc::new(Tile { places, latest });
+        let mut tiles = self.tiles.lock().unwrap();
         if tiles.len() >= 10000 {
             tiles.clear();
         }

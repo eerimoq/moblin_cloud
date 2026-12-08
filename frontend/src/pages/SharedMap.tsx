@@ -243,9 +243,7 @@ export default function SharedMap() {
               <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
                 {t("Where streamers have been")}
               </h1>
-              <p class="text-ink-2">
-                {t("The places from every streamer's map.")}
-              </p>
+              <p class="text-ink-2">{t("The places from every streamer's map.")}</p>
             </header>
             <Show
               when={latest()}
