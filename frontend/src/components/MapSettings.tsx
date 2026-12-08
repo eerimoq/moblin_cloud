@@ -1,4 +1,4 @@
-import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import {
@@ -29,6 +29,7 @@ import {
   Spinner,
   Value,
 } from "./PageParts";
+import { PlaceAttachment } from "./PlaceCard";
 import PlaceMap from "./PlaceMap";
 
 const newPlace = "new";
@@ -36,6 +37,20 @@ const newPlace = "new";
 type Editing = { id: string | null; form: PlaceDetails };
 
 const labelClass = "text-[15px] font-semibold text-ink-2";
+
+function LinkPreview(props: { link: string }) {
+  const [shown, setShown] = createSignal("");
+
+  createEffect(
+    () => props.link,
+    (link) => {
+      const timer = setTimeout(() => setShown(link), shown() === "" ? 0 : 600);
+      return () => clearTimeout(timer);
+    },
+  );
+
+  return <PlaceAttachment link={shown()} />;
+}
 
 export default function MapSettings(props: {
   session: string;
@@ -507,29 +522,36 @@ export default function MapSettings(props: {
                           <Icon name="menu" class="size-5" />
                         </span>
                       </Show>
-                      <div class="flex min-w-0 flex-1 flex-col gap-2">
-                        <input
-                          type="url"
-                          required
-                          pattern="https://.+"
-                          maxlength={500}
-                          value={link().url}
-                          onInput={(event) => changeLink(index, { url: event.currentTarget.value })}
-                          placeholder="https://"
-                          aria-label={t("Link {number}", { number: index + 1 })}
-                          class={inputClass}
-                        />
-                        <input
-                          type="text"
-                          maxlength={100}
-                          value={link().description ?? ""}
-                          onInput={(event) =>
-                            changeLink(index, { description: event.currentTarget.value })
-                          }
-                          placeholder={t("Description (optional)")}
-                          aria-label={t("Description of link {number}", { number: index + 1 })}
-                          class={inputClass}
-                        />
+                      <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-3">
+                        <div class="flex min-w-0 flex-1 flex-col gap-2">
+                          <input
+                            type="url"
+                            required
+                            pattern="https://.+"
+                            maxlength={500}
+                            value={link().url}
+                            onInput={(event) =>
+                              changeLink(index, { url: event.currentTarget.value })
+                            }
+                            placeholder="https://"
+                            aria-label={t("Link {number}", { number: index + 1 })}
+                            class={inputClass}
+                          />
+                          <input
+                            type="text"
+                            maxlength={100}
+                            value={link().description ?? ""}
+                            onInput={(event) =>
+                              changeLink(index, { description: event.currentTarget.value })
+                            }
+                            placeholder={t("Description (optional)")}
+                            aria-label={t("Description of link {number}", { number: index + 1 })}
+                            class={inputClass}
+                          />
+                        </div>
+                        <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_figure]:items-center [&_iframe]:rounded-xl [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
+                          <LinkPreview link={link().url} />
+                        </div>
                       </div>
                       <button
                         type="button"

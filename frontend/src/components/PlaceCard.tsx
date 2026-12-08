@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   attachment,
   dateText,
@@ -54,11 +54,11 @@ function TwitchPlayer(props: {
 }
 
 function Picture(props: { link: string }) {
-  const [broken, setBroken] = createSignal(false);
+  const [broken, setBroken] = createSignal<string | null>(null);
 
   return (
     <Show
-      when={!broken()}
+      when={broken() !== props.link}
       fallback={
         <a href={props.link} target="_blank" rel="noopener noreferrer" class={linkClass}>
           {props.link}
@@ -72,9 +72,58 @@ function Picture(props: { link: string }) {
           loading="lazy"
           referrerpolicy="no-referrer"
           class="w-full rounded-2xl border-[1.5px] border-line bg-well"
-          onError={() => setBroken(true)}
+          onError={() => setBroken(props.link)}
         />
       </a>
+    </Show>
+  );
+}
+
+export function PlaceAttachment(props: { link: string; description?: string }) {
+  const found = createMemo(() => attachment(props.link));
+  const media = () => {
+    const current = found();
+    return current && current.kind !== "link" ? current : null;
+  };
+
+  return (
+    <Show
+      when={media()}
+      fallback={
+        <Show when={found()}>
+          {(current) => (
+            <a href={current().link} target="_blank" rel="noopener noreferrer" class={linkClass}>
+              {props.description ?? (current() as Attachment & { kind: "link" }).host}
+            </a>
+          )}
+        </Show>
+      }
+    >
+      {(current) => (
+        <figure class="flex flex-col gap-2">
+          <Switch>
+            <Match when={current().kind === "youtube"}>
+              <YouTubePlayer
+                video={(current() as Attachment & { kind: "youtube" }).id}
+                link={current().link}
+                description={props.description}
+              />
+            </Match>
+            <Match when={current().kind === "twitch" || current().kind === "twitchVideo"}>
+              <TwitchPlayer
+                attachment={current() as Attachment & { kind: "twitch" | "twitchVideo" }}
+                description={props.description}
+              />
+            </Match>
+            <Match when={current().kind === "image"}>
+              <Picture link={current().link} />
+            </Match>
+          </Switch>
+          <Show when={props.description}>
+            <figcaption class="text-[15px] text-muted">{props.description}</figcaption>
+          </Show>
+        </figure>
+      )}
     </Show>
   );
 }
@@ -84,12 +133,6 @@ export default function PlaceCard(props: {
   onBack: () => void;
   children?: JSX.Element;
 }) {
-  const attachments = () =>
-    props.place.links.flatMap(({ url, description }) => {
-      const found = attachment(url);
-      return found ? [{ found, description }] : [];
-    });
-
   return (
     <article class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
       <button
@@ -114,41 +157,8 @@ export default function PlaceCard(props: {
           <p class="text-[17px] leading-relaxed whitespace-pre-line text-ink-2">{text()}</p>
         )}
       </Show>
-      <For each={attachments()}>
-        {({ found, description }) => (
-          <Show
-            when={found.kind !== "link"}
-            fallback={
-              <a href={found.link} target="_blank" rel="noopener noreferrer" class={linkClass}>
-                {description ?? (found.kind === "link" ? found.host : found.link)}
-              </a>
-            }
-          >
-            <figure class="flex flex-col gap-2">
-              <Switch>
-                <Match when={found.kind === "youtube"}>
-                  <YouTubePlayer
-                    video={(found as Attachment & { kind: "youtube" }).id}
-                    link={found.link}
-                    description={description}
-                  />
-                </Match>
-                <Match when={found.kind === "twitch" || found.kind === "twitchVideo"}>
-                  <TwitchPlayer
-                    attachment={found as Attachment & { kind: "twitch" | "twitchVideo" }}
-                    description={description}
-                  />
-                </Match>
-                <Match when={found.kind === "image"}>
-                  <Picture link={found.link} />
-                </Match>
-              </Switch>
-              <Show when={description}>
-                <figcaption class="text-[15px] text-muted">{description}</figcaption>
-              </Show>
-            </figure>
-          </Show>
-        )}
+      <For each={props.place.links}>
+        {(link) => <PlaceAttachment link={link.url} description={link.description} />}
       </For>
     </article>
   );
