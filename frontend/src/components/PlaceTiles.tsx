@@ -51,19 +51,26 @@ export function PlaceTile(props: {
       class="group flex w-full flex-col gap-2 text-left"
       onClick={() => props.onSelect()}
     >
-      <span class="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well transition-colors group-hover:border-leaf/50">
-        <Show when={picture()} fallback={<Icon name="location" class="size-8 text-leaf" />}>
-          {(link) => (
-            <img
-              src={link()}
-              alt=""
-              loading="lazy"
-              referrerpolicy="no-referrer"
-              class="size-full object-contain"
-              onError={() => setBroken(true)}
-            />
-          )}
-        </Show>
+      <span class="flex aspect-[4/3] w-full justify-center">
+        <span
+          class={[
+            "flex max-w-full items-center justify-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well transition-colors group-hover:border-leaf/50",
+            { "w-full": !picture() },
+          ]}
+        >
+          <Show when={picture()} fallback={<Icon name="location" class="size-8 text-leaf" />}>
+            {(link) => (
+              <img
+                src={link()}
+                alt=""
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                class="h-full w-auto max-w-full object-cover"
+                onError={() => setBroken(true)}
+              />
+            )}
+          </Show>
+        </span>
       </span>
       <span class="flex min-w-0 flex-col px-1">
         <span class="truncate text-[17px] font-semibold">{props.name}</span>
