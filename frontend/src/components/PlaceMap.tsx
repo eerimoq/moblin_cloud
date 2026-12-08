@@ -86,46 +86,46 @@ export default function PlaceMap(props: {
       const picked = place.id === selected;
       const marker = L.marker([place.latitude, place.longitude], {
         icon: pinIcon(picked),
-        title: place.picture ? undefined : place.name,
         alt: place.name,
         draggable: picked && movable,
         zIndexOffset: picked ? 1000 : 0,
       });
       marker.on("click", () => props.onSelect(place.id));
       marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
-      if (place.picture) {
-        const link = place.picture;
-        marker.on("mouseover", () => {
-          const preview = marker.getTooltip();
-          if (!map || !preview) {
-            return;
-          }
-          const point = map.latLngToContainerPoint(marker.getLatLng());
-          const size = map.getSize();
-          const height = picked ? 40 : 32;
-          const above = point.y - height >= 200 || point.y - height > size.y - point.y;
-          preview.options.direction = above ? "top" : "bottom";
-          preview.options.offset = L.point(
-            Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
-            above ? 0 : height,
-          );
-        });
-        marker.bindTooltip(
-          () => {
-            const preview = document.createElement("div");
+      const link = place.picture;
+      marker.on("mouseover", () => {
+        const preview = marker.getTooltip();
+        if (!map || !preview) {
+          return;
+        }
+        const point = map.latLngToContainerPoint(marker.getLatLng());
+        const size = map.getSize();
+        const height = picked ? 40 : 32;
+        const above = point.y - height >= (link ? 200 : 50) || point.y - height > size.y - point.y;
+        preview.options.direction = above ? "top" : "bottom";
+        preview.options.offset = L.point(
+          Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
+          above ? 0 : height,
+        );
+      });
+      marker.bindTooltip(
+        () => {
+          const preview = document.createElement("div");
+          if (link) {
             const picture = document.createElement("img");
             picture.alt = "";
             picture.referrerPolicy = "no-referrer";
             picture.onerror = () => picture.remove();
             picture.src = link;
-            const name = document.createElement("span");
-            name.textContent = place.name;
-            preview.append(picture, name);
-            return preview;
-          },
-          { direction: "top", className: "place-preview", opacity: 1 },
-        );
-      }
+            preview.append(picture);
+          }
+          const name = document.createElement("span");
+          name.textContent = place.name;
+          preview.append(name);
+          return preview;
+        },
+        { direction: "top", className: "place-preview", opacity: 1 },
+      );
       pins.addLayer(marker);
     }
     const target = places.find((place) => place.id === selected);
