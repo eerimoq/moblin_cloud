@@ -46,6 +46,8 @@ export default function MapSettings(props: {
 }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
   const [editing, setEditing] = createSignal<Editing | null>(null);
+  const [dragging, setDragging] = createSignal<number | null>(null);
+  const [dropAt, setDropAt] = createSignal<number | null>(null);
   const [working, setWorking] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const searchId = createUniqueId();
@@ -72,6 +74,12 @@ export default function MapSettings(props: {
         at === index ? { ...link, ...changes } : link,
       ),
     });
+
+  const moveLink = (from: number, to: number) => {
+    const moved = [...(editing()?.form.links ?? [])];
+    moved.splice(to, 0, ...moved.splice(from, 1));
+    change({ links: moved });
+  };
 
   const start = (latitude: number, longitude: number, name = "") => {
     setError(null);
@@ -429,7 +437,76 @@ export default function MapSettings(props: {
                 </span>
                 <For keyed={false} each={current().form.links}>
                   {(link, index) => (
-                    <div class="flex items-start gap-3">
+                    <div
+                      class={[
+                        "relative flex items-start gap-3 rounded-2xl transition-opacity",
+                        {
+                          "opacity-35 outline-2 outline-dashed outline-offset-4 outline-leaf":
+                            dragging() === index,
+                        },
+                      ]}
+                      onDragOver={(event) => {
+                        if (dragging() !== null) {
+                          event.preventDefault();
+                          setDropAt(index);
+                        }
+                      }}
+                      onDragLeave={(event) => {
+                        if (
+                          dropAt() === index &&
+                          !event.currentTarget.contains(event.relatedTarget as Node | null)
+                        ) {
+                          setDropAt(null);
+                        }
+                      }}
+                      onDrop={(event) => {
+                        const from = dragging();
+                        if (from === null) {
+                          return;
+                        }
+                        event.preventDefault();
+                        setDragging(null);
+                        setDropAt(null);
+                        if (from !== index) {
+                          moveLink(from, index);
+                        }
+                      }}
+                    >
+                      <Show
+                        when={dropAt() === index && dragging() !== null && dragging() !== index}
+                      >
+                        <span
+                          class={[
+                            "pointer-events-none absolute inset-x-0 h-1 rounded-full bg-leaf",
+                            (dragging() ?? 0) > index ? "-top-2" : "-bottom-2",
+                          ]}
+                        />
+                      </Show>
+                      <Show when={current().form.links.length > 1}>
+                        <span
+                          class="flex w-6 shrink-0 cursor-grab items-center justify-center self-stretch text-muted hover:text-ink active:cursor-grabbing"
+                          draggable="true"
+                          onDragStart={(event) => {
+                            setDragging(index);
+                            event.dataTransfer?.setData("text/plain", link().url);
+                            const row = event.currentTarget.parentElement;
+                            if (row) {
+                              const box = row.getBoundingClientRect();
+                              event.dataTransfer?.setDragImage(
+                                row,
+                                event.clientX - box.left,
+                                event.clientY - box.top,
+                              );
+                            }
+                          }}
+                          onDragEnd={() => {
+                            setDragging(null);
+                            setDropAt(null);
+                          }}
+                        >
+                          <Icon name="menu" class="size-5" />
+                        </span>
+                      </Show>
                       <div class="flex min-w-0 flex-1 flex-col gap-2">
                         <input
                           type="url"
