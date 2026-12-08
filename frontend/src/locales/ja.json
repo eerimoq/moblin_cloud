@@ -1334,7 +1334,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "OBSのメインシーンの名前。配信が正常に動いていそうなときは、MoblinがBRBシーンからこのシーンへ定期的に切り替えを試みます。",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "上書きを有効にすると、録画中かどうかに関係なく、全体の消費電力が増え、ライブ配信の画質が低下します。",
   "The places are unavailable right now. Try again later.": "現在、場所を表示できません。しばらくしてからもう一度お試しください。",
-  "The places streamers have travelled to, with their videos and images. Find your next trip.": "配信者たちが訪れた場所を、動画や画像と一緒に。次の旅先を見つけよう。",
+  "The places streamers have travelled to, with their videos and images.": "配信者たちが訪れた場所を、動画や画像と一緒に。",
   "The replacement must be more than one word.": "置き換え先は2語以上である必要があります。",
   "The replacement must not be empty.": "置き換え先を空にすることはできません。",
   "The replacement must start with !moblin.": "置き換え先は!moblinで始める必要があります。",

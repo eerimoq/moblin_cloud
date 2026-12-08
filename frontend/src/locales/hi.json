@@ -1334,7 +1334,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "OBS में आपके मुख्य सीन का नाम। अगर स्ट्रीम शायद ठीक चल रही है, तो Moblin समय-समय पर आपके BRB सीन से इस सीन पर स्विच करने की कोशिश करेगा।",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "ओवरराइड चालू होने पर कुल ऊर्जा खपत ज़्यादा होगी और लाइव स्ट्रीम की इमेज क्वालिटी खराब होगी, चाहे आप रिकॉर्ड कर रहे हों या नहीं।",
   "The places are unavailable right now. Try again later.": "जगहें अभी उपलब्ध नहीं हैं। बाद में फिर कोशिश करें।",
-  "The places streamers have travelled to, with their videos and images. Find your next trip.": "वे जगहें जहाँ स्ट्रीमर्स घूमने गए हैं, उनके वीडियो और इमेज के साथ। अपनी अगली ट्रिप खोजें।",
+  "The places streamers have travelled to, with their videos and images.": "वे जगहें जहाँ स्ट्रीमर्स घूमने गए हैं, उनके वीडियो और इमेज के साथ।",
   "The replacement must be more than one word.": "रिप्लेसमेंट एक से ज़्यादा शब्दों का होना चाहिए।",
   "The replacement must not be empty.": "रिप्लेसमेंट खाली नहीं हो सकता।",
   "The replacement must start with !moblin.": "रिप्लेसमेंट !moblin से शुरू होना चाहिए।",

@@ -1334,7 +1334,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "你在 OBS 中主场景的名称。如果直播很可能正常，Moblin 会定期尝试从 BRB 场景切换到此场景。",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "启用覆盖后，无论是否在录制，整体能耗都会更高，直播画质也会更差。",
   "The places are unavailable right now. Try again later.": "地点暂时无法查看。请稍后再试。",
-  "The places streamers have travelled to, with their videos and images. Find your next trip.": "主播们去过的地方，附带他们的视频和图片。找到你的下一趟旅程。",
+  "The places streamers have travelled to, with their videos and images.": "主播们去过的地方，附带他们的视频和图片。",
   "The replacement must be more than one word.": "替换内容必须多于一个词。",
   "The replacement must not be empty.": "替换内容不能为空。",
   "The replacement must start with !moblin.": "替换内容必须以 !moblin 开头。",

@@ -244,9 +244,7 @@ export default function SharedTravels() {
                 {t("Streamers' travels")}
               </h1>
               <p class="text-ink-2">
-                {t(
-                  "The places streamers have travelled to, with their videos and images. Find your next trip.",
-                )}
+                {t("The places streamers have travelled to, with their videos and images.")}
               </p>
             </header>
             <Show

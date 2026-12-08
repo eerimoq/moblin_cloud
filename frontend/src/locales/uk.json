@@ -1334,7 +1334,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "Назва твоєї основної сцени в OBS. Moblin періодично намагатиметься переключитися з BRB-сцени на цю сцену, якщо стрім, імовірно, працює.",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Коли перевизначення ввімкнено, загальне енергоспоживання буде вищим, а якість картинки стріму гіршою, незалежно від того, чи йде запис.",
   "The places are unavailable right now. Try again later.": "Місця зараз недоступні. Спробуй пізніше.",
-  "The places streamers have travelled to, with their videos and images. Find your next trip.": "Місця, де побували стримери, з їхніми відео та зображеннями. Знайди ідею для наступної поїздки.",
+  "The places streamers have travelled to, with their videos and images.": "Місця, де побували стримери, з їхніми відео та зображеннями.",
   "The replacement must be more than one word.": "Заміна має містити більше одного слова.",
   "The replacement must not be empty.": "Заміна не може бути порожньою.",
   "The replacement must start with !moblin.": "Заміна має починатися з !moblin.",

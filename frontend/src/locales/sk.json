@@ -1334,7 +1334,7 @@
   "The name of your main scene in OBS. Moblin will periodically try to switch to this scene from your BRB scene if the stream is likely working.": "Názov tvojej hlavnej scény v OBS. Moblin sa bude pravidelne pokúšať prepnúť z tvojej BRB scény na túto scénu, ak stream pravdepodobne funguje.",
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Pri zapnutom prepisovaní bude celková spotreba energie vyššia a kvalita obrazu živého prenosu horšia, bez ohľadu na to, či nahrávaš.",
   "The places are unavailable right now. Try again later.": "Miesta sú momentálne nedostupné. Skús to znova neskôr.",
-  "The places streamers have travelled to, with their videos and images. Find your next trip.": "Miesta, kam streameri cestovali, s ich videami a obrázkami. Nájdi si ďalší výlet.",
+  "The places streamers have travelled to, with their videos and images.": "Miesta, kam streameri cestovali, s ich videami a obrázkami.",
   "The replacement must be more than one word.": "Náhrada musí mať viac ako jedno slovo.",
   "The replacement must not be empty.": "Náhrada nesmie byť prázdna.",
   "The replacement must start with !moblin.": "Náhrada musí začínať na !moblin.",
