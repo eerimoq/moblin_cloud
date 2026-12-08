@@ -367,3 +367,91 @@ fn the_latest_places_are_newest_first_from_every_page() {
     assert_eq!(latest.len(), 50);
     assert_eq!(latest[0].name, "Place 59");
 }
+
+fn linked(name: &str, urls: &[&str]) -> NewPlace {
+    NewPlace {
+        links: urls
+            .iter()
+            .map(|url| Link {
+                url: url.to_string(),
+                description: None,
+            })
+            .collect(),
+        ..place(name, None)
+    }
+}
+
+#[test]
+fn a_picture_is_the_first_linked_image() {
+    let picture = |urls: &[&str]| picture(&linked("Tokyo", urls).links);
+    assert_eq!(
+        picture(&[
+            "https://youtu.be/dQw4w9WgXcQ",
+            "https://example.com/blog/tokyo",
+            "https://example.com/photos/Beach.JPG?size=large",
+            "https://example.com/b.png"
+        ])
+        .as_deref(),
+        Some("https://example.com/photos/Beach.JPG?size=large")
+    );
+    assert_eq!(
+        picture(&["https://example.com/a.avif#top"]).as_deref(),
+        Some("https://example.com/a.avif#top")
+    );
+    assert_eq!(picture(&[]), None);
+    assert_eq!(
+        picture(&[
+            "http://example.com/a.jpg",
+            "https://example.com/a.jpg/more",
+            "https://example.com/tokyo?file=a.jpg",
+            "not a link"
+        ]),
+        None
+    );
+}
+
+#[test]
+fn tiles_and_the_latest_places_have_their_picture() {
+    let places = Places::unkept(Database::memory());
+    places
+        .add(
+            "erik",
+            linked(
+                "Stockholm",
+                &["https://youtu.be/dQw4w9WgXcQ", "https://example.com/a.webp"],
+            ),
+        )
+        .unwrap();
+    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    let pictures = |pins: Vec<Pin>| -> Vec<(String, Option<String>)> {
+        let mut pictures: Vec<(String, Option<String>)> = pins
+            .into_iter()
+            .map(|pin| (pin.name, pin.picture))
+            .collect();
+        pictures.sort();
+        pictures
+    };
+    let expected = [
+        (
+            "Stockholm".to_string(),
+            Some("https://example.com/a.webp".to_string()),
+        ),
+        ("Sydney".to_string(), None),
+    ];
+    assert_eq!(pictures(places.latest().to_vec()), expected);
+    let shallow = places
+        .tile(0, 0, 0)
+        .unwrap()
+        .iter()
+        .map(|entry| match entry {
+            TileEntry::Place(pin) => pin.clone(),
+            TileEntry::Cluster { .. } => unreachable!(),
+        })
+        .collect();
+    assert_eq!(pictures(shallow), expected);
+    let (x, y) = tile_of(59.33, 18.07, 18);
+    let TileEntry::Place(pin) = &places.tile(18, x, y).unwrap()[0] else {
+        unreachable!()
+    };
+    assert_eq!(pin.picture.as_deref(), Some("https://example.com/a.webp"));
+}

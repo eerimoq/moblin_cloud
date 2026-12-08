@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use log::warn;
+use reqwest::Url;
 use rusqlite::{Row, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -47,6 +48,8 @@ pub struct Pin {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -156,7 +159,22 @@ impl NewPlace {
     }
 }
 
+pub fn picture(links: &[Link]) -> Option<String> {
+    links
+        .iter()
+        .filter_map(|link| Url::parse(&link.url).ok())
+        .find(|url| {
+            let path = url.path().to_ascii_lowercase();
+            url.scheme() == "https"
+                && [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]
+                    .iter()
+                    .any(|end| path.ends_with(end))
+        })
+        .map(String::from)
+}
+
 fn pin(row: &Row) -> rusqlite::Result<Pin> {
+    let links: Vec<Link> = serde_json::from_str(&row.get::<_, String>(5)?).unwrap_or_default();
     Ok(Pin {
         id: row.get(0)?,
         page: row.get(1)?,
@@ -164,6 +182,7 @@ fn pin(row: &Row) -> rusqlite::Result<Pin> {
         longitude: row.get(3)?,
         name: row.get(4)?,
         date: None,
+        picture: picture(&links),
     })
 }
 
@@ -206,7 +225,7 @@ impl Places {
         let entries: Vec<TileEntry> = if z == 18 {
             query_all(
                 &self.database.lock(),
-                "SELECT id, page, latitude, longitude, name FROM places
+                "SELECT id, page, latitude, longitude, name, links FROM places
                  WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4 LIMIT 100",
                 bounds,
                 |row| Ok(TileEntry::Place(pin(row)?)),
@@ -215,12 +234,12 @@ impl Places {
         } else {
             query_all(
                 &self.database.lock(),
-                "SELECT id, page, avg(latitude), avg(longitude), name, count(*) FROM places
+                "SELECT id, page, avg(latitude), avg(longitude), name, links, count(*) FROM places
                  WHERE x >= ?1 AND x < ?2 AND y >= ?3 AND y < ?4
                  GROUP BY CAST(x * ?5 AS INTEGER), CAST(y * ?5 AS INTEGER)",
                 params![bounds[0], bounds[1], bounds[2], bounds[3], size * 8.0],
                 |row| {
-                    let count: u32 = row.get(5)?;
+                    let count: u32 = row.get(6)?;
                     Ok(if count == 1 {
                         TileEntry::Place(pin(row)?)
                     } else {
@@ -251,12 +270,12 @@ impl Places {
         }
         let pins: Arc<Vec<Pin>> = Arc::new(query_all(
             &self.database.lock(),
-            "SELECT id, page, latitude, longitude, name, date FROM places
+            "SELECT id, page, latitude, longitude, name, links, date FROM places
              ORDER BY date DESC, rowid DESC LIMIT 50",
             [],
             |row| {
                 Ok(Pin {
-                    date: row.get(5)?,
+                    date: row.get(6)?,
                     ..pin(row)?
                 })
             },

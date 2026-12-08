@@ -29,6 +29,7 @@ export type SharedPlace = {
   longitude: number;
   name: string;
   date?: string;
+  picture?: string;
 };
 
 export type TileEntry = SharedPlace | { latitude: number; longitude: number; count: number };
@@ -108,6 +109,16 @@ export function attachment(link: string): Attachment | null {
     return { kind: "image", link: url.href };
   }
   return { kind: "link", link: url.href, host: url.hostname.replace(/^www\./, "") };
+}
+
+export function placePicture(place: PlaceDetails): string | null {
+  for (const { url } of place.links) {
+    const found = attachment(url);
+    if (found?.kind === "image") {
+      return found.link;
+    }
+  }
+  return null;
 }
 
 export const youTubeEmbedUrl = (video: string, start: number | null) =>

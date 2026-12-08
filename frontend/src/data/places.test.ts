@@ -3,6 +3,7 @@ import {
   attachment,
   dateText,
   foundPlaces,
+  placePicture,
   tilesIn,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
@@ -36,6 +37,35 @@ describe("attachment", () => {
       expect(attachment(link)).toBeNull();
     },
   );
+});
+
+describe("placePicture", () => {
+  const place = (...urls: string[]) => ({
+    latitude: 1,
+    longitude: 2,
+    name: "Tokyo",
+    links: urls.map((url) => ({ url })),
+  });
+
+  it("is the first linked image", () => {
+    expect(
+      placePicture(
+        place(
+          "https://youtu.be/dQw4w9WgXcQ",
+          "https://example.com/blog/tokyo",
+          "https://example.com/a.webp",
+          "https://example.com/b.png",
+        ),
+      ),
+    ).toBe("https://example.com/a.webp");
+  });
+
+  it("is nothing without a linked image", () => {
+    expect(placePicture(place())).toBeNull();
+    expect(
+      placePicture(place("https://youtu.be/dQw4w9WgXcQ", "http://example.com/a.jpg")),
+    ).toBeNull();
+  });
 });
 
 describe("youTubeEmbedUrl", () => {

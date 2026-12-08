@@ -366,6 +366,36 @@
 .place-pin-selected {
   color: var(--color-leaf-bright);
 }
+.place-map .place-preview {
+  width: 204px;
+  padding: 5px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: normal;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+}
+.place-map .place-preview::before {
+  display: none;
+}
+.place-map .place-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 11px;
+  background: var(--color-well);
+  object-fit: cover;
+}
+.place-map .place-preview span {
+  display: block;
+  overflow: hidden;
+  padding: 5px 5px 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .place-map .place-cluster {
   display: grid;
   place-items: center;

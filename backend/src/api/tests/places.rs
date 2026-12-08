@@ -260,7 +260,8 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest() {
             "page": page_id,
             "latitude": 59.33,
             "longitude": 18.07,
-            "name": "Stockholm"
+            "name": "Stockholm",
+            "picture": "https://example.com/harbour.jpg"
         }]})
     );
     let (_, tile) = get_json(&address, "/places/tiles/1/1/1").await;

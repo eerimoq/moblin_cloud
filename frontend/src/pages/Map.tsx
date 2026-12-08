@@ -6,8 +6,9 @@ import MapSplit from "../components/MapSplit";
 import { Avatar, ChannelLink } from "../components/StreamerParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
+import { LayoutSwitch, PlaceTile, placesLayout, tilesClass } from "../components/PlaceTiles";
 import { pages } from "../data/links";
-import { dateText, streamerPlaces, type Place } from "../data/places";
+import { dateText, placePicture, streamerPlaces, type Place } from "../data/places";
 import {
   identityOf,
   idOfLogin,
@@ -24,6 +25,13 @@ export default function MapPage(props: { platform: Platform; login: string }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null);
   const [selected, setSelected] = createSignal<string | null>(location.hash.slice(1) || null);
   const current = createMemo(() => places()?.find((place) => place.id === selected()) ?? null);
+  const pictured = createMemo(
+    () => places()?.some((place) => placePicture(place) !== null) ?? false,
+  );
+  const pins = createMemo(() =>
+    (places() ?? []).map((place) => ({ ...place, picture: placePicture(place) ?? undefined })),
+  );
+  const layout = () => placesLayout(pictured());
   const streamer = () => {
     const found = profile();
     return found && identityOf(found, props.platform);
@@ -75,7 +83,7 @@ export default function MapPage(props: { platform: Platform; login: string }) {
       font={profile()?.font}
       map={
         <PlaceMap
-          places={places() ?? []}
+          places={pins()}
           selected={current()?.id ?? null}
           onSelect={select}
           onPick={() => select(null)}
@@ -108,9 +116,14 @@ export default function MapPage(props: { platform: Platform; login: string }) {
           </div>
         </div>
         <Show when={!current()}>
-          <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-            {unknown() ? t("Page not found.") : t("Where {name} has been", { name: name() })}
-          </h1>
+          <div class="flex items-start justify-between gap-3">
+            <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
+              {unknown() ? t("Page not found.") : t("Where {name} has been", { name: name() })}
+            </h1>
+            <Show when={pictured()}>
+              <LayoutSwitch layout={layout()} />
+            </Show>
+          </div>
         </Show>
       </header>
       <Show
@@ -126,31 +139,51 @@ export default function MapPage(props: { platform: Platform; login: string }) {
                   when={list().length > 0}
                   fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
                 >
-                  <ul class="flex flex-col px-2 pb-8 sm:px-3">
-                    <For each={list()}>
-                      {(place) => (
-                        <li>
-                          <button
-                            type="button"
-                            class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
-                            onClick={() => select(place.id)}
-                          >
-                            <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                            <span class="flex min-w-0 flex-col">
-                              <span class="truncate text-[17px] font-semibold">{place.name}</span>
-                              <Show when={place.date}>
-                                {(date) => (
-                                  <span class="text-[15px] text-muted">
-                                    {dateText(date(), language)}
-                                  </span>
-                                )}
-                              </Show>
-                            </span>
-                          </button>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
+                  <Show
+                    when={layout() === "list"}
+                    fallback={
+                      <ul class={tilesClass}>
+                        <For each={list()}>
+                          {(place) => (
+                            <li class="min-w-0">
+                              <PlaceTile
+                                name={place.name}
+                                detail={place.date && dateText(place.date, language)}
+                                picture={placePicture(place)}
+                                onSelect={() => select(place.id)}
+                              />
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    }
+                  >
+                    <ul class="flex flex-col px-2 pb-8 sm:px-3">
+                      <For each={list()}>
+                        {(place) => (
+                          <li>
+                            <button
+                              type="button"
+                              class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
+                              onClick={() => select(place.id)}
+                            >
+                              <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
+                              <span class="flex min-w-0 flex-col">
+                                <span class="truncate text-[17px] font-semibold">{place.name}</span>
+                                <Show when={place.date}>
+                                  {(date) => (
+                                    <span class="text-[15px] text-muted">
+                                      {dateText(date(), language)}
+                                    </span>
+                                  )}
+                                </Show>
+                              </span>
+                            </button>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
                 </Show>
               }
             >

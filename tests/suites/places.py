@@ -159,6 +159,7 @@ class PlacesShared(PlacesTestCase):
                     "latitude": 64.15,
                     "longitude": -21.94,
                     "name": "Reykjavik",
+                    "picture": "https://example.com/harbour.jpg",
                 }
             ],
         )
