@@ -117,7 +117,7 @@ function PlaceTile(props: {
         <span class="flex w-full items-center justify-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well transition-colors group-hover:border-leaf/50">
           <Show
             when={picture()}
-            fallback={<Icon name="location" class="my-[calc(37.5%-16px)] size-8 text-leaf" />}
+            fallback={<Icon name="location" class="my-[calc(20%-12px)] size-6 text-leaf" />}
           >
             {(link) => (
               <img
