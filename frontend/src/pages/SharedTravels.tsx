@@ -241,7 +241,7 @@ export default function SharedTravels() {
           <>
             <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
               <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-                {t("Streamers' travels")}
+                {t("All streamers' travels")}
               </h1>
               <p class="text-ink-2">
                 {t("The places streamers have travelled to, with their videos and images.")}
