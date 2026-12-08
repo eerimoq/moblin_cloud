@@ -59,7 +59,7 @@ export function PlaceTile(props: {
               alt=""
               loading="lazy"
               referrerpolicy="no-referrer"
-              class="size-full object-cover"
+              class="size-full object-contain"
               onError={() => setBroken(true)}
             />
           )}
