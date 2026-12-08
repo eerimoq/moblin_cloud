@@ -227,14 +227,12 @@ export default function SharedMap() {
                         <ul class={[tilesClass, "pt-2"]}>
                           <For each={found().places}>
                             {(place) => (
-                              <li class="min-w-0">
-                                <PlaceTile
-                                  name={place.name}
-                                  detail={detailOf(place)}
-                                  picture={place.picture ?? null}
-                                  onSelect={() => select({ page: place.page, id: place.id })}
-                                />
-                              </li>
+                              <PlaceTile
+                                name={place.name}
+                                detail={detailOf(place)}
+                                picture={place.picture ?? null}
+                                onSelect={() => select({ page: place.page, id: place.id })}
+                              />
                             )}
                           </For>
                         </ul>

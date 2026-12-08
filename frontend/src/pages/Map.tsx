@@ -145,14 +145,12 @@ export default function MapPage(props: { platform: Platform; login: string }) {
                       <ul class={tilesClass}>
                         <For each={list()}>
                           {(place) => (
-                            <li class="min-w-0">
-                              <PlaceTile
-                                name={place.name}
-                                detail={place.date && dateText(place.date, language)}
-                                picture={placePicture(place)}
-                                onSelect={() => select(place.id)}
-                              />
-                            </li>
+                            <PlaceTile
+                              name={place.name}
+                              detail={place.date && dateText(place.date, language)}
+                              picture={placePicture(place)}
+                              onSelect={() => select(place.id)}
+                            />
                           )}
                         </For>
                       </ul>
