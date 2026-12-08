@@ -69,6 +69,7 @@ const linkClass =
 export default function Travels() {
   const [where, setWhere] = createSignal(whereOf());
   const [mark, setMark] = createSignal(location.hash.slice(1));
+  const [landing, setLanding] = createSignal(true);
   const [ids, setIds] = createSignal<Record<string, string | null>>({});
   const [maps, setMaps] = createSignal<Record<string, StreamerMap | null>>({});
   const [latest, setLatest] = createSignal<SharedPlace[] | null>(null);
@@ -200,6 +201,7 @@ export default function Travels() {
   };
 
   const select = (wanted: Opened | null) => {
+    setLanding(false);
     const hash = markOf(where() !== null, wanted);
     setMark(hash.slice(1));
     history.replaceState(null, "", hash || location.pathname + location.search);
@@ -641,6 +643,7 @@ export default function Travels() {
             onPick={() => select(null)}
             onView={view}
             fit={route() !== null}
+            follow={landing()}
             label={t("Map")}
             class="size-full"
           />

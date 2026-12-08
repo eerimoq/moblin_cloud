@@ -14,6 +14,7 @@ export default function PlaceMap(props: {
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number) => void;
   fit?: boolean;
+  follow?: boolean;
   movable?: boolean;
   label: string;
   class?: string;
@@ -22,8 +23,7 @@ export default function PlaceMap(props: {
   let map: L.Map | undefined;
   let pins: L.LayerGroup | undefined;
   let placed = false;
-  let shown: string | null = null;
-  let clicked: string | null = null;
+  const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
   let latest: {
     places: Pin[];
@@ -31,7 +31,15 @@ export default function PlaceMap(props: {
     movable: boolean;
     onView: ((view: View, zoom: number) => void) | undefined;
     fit: boolean;
-  } = { places: [], selected: null, movable: false, onView: undefined, fit: true };
+    follow: boolean;
+  } = {
+    places: [],
+    selected: null,
+    movable: false,
+    onView: undefined,
+    fit: true,
+    follow: true,
+  };
 
   const at = (point: L.LatLng): [number, number] => [
     Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
@@ -39,7 +47,7 @@ export default function PlaceMap(props: {
   ];
 
   const draw = () => {
-    const { places, selected, movable, fit } = latest;
+    const { places, selected, movable, fit, follow } = latest;
     if (!map || !pins) {
       return;
     }
@@ -62,10 +70,7 @@ export default function PlaceMap(props: {
         marker = clusterMarker(place, place.count);
       } else {
         marker = placeMarker(map, place, picked, picked && movable, tilt);
-        marker.on("click", () => {
-          clicked = place.id;
-          props.onSelect(place.id);
-        });
+        marker.on("click", () => props.onSelect(place.id));
         marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       }
       pins.addLayer(marker);
@@ -78,12 +83,10 @@ export default function PlaceMap(props: {
       }
     }
     const target = places.find((place) => place.id === selected);
-    const key = target ? `${target.id} ${target.latitude} ${target.longitude}` : null;
-    if (target && shown !== key) {
+    const spot = (place: Pin) => `${place.latitude} ${place.longitude}`;
+    if (target && follow && spots.get(target.id) !== spot(target)) {
       const point = L.latLng(target.latitude, target.longitude);
-      if (clicked === target.id) {
-        clicked = null;
-      } else if (!placed && map.getZoom() < 5) {
+      if (!placed && map.getZoom() < 5) {
         map.setView(point, 6);
       } else if (map.getZoom() < 5) {
         map.flyTo(point, 5);
@@ -98,7 +101,9 @@ export default function PlaceMap(props: {
       );
       placed = true;
     }
-    shown = key;
+    for (const place of places) {
+      spots.set(place.id, spot(place));
+    }
   };
 
   createEffect(
@@ -108,6 +113,7 @@ export default function PlaceMap(props: {
       movable: props.movable === true,
       onView: props.onView,
       fit: props.fit !== false,
+      follow: props.follow !== false,
     }),
     (current) => {
       latest = current;
