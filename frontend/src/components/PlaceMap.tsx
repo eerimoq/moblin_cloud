@@ -2,6 +2,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
+import { t } from "../i18n";
 import { pinTilts, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
@@ -136,7 +137,25 @@ export default function PlaceMap(props: {
       maxBoundsViscosity: 1,
       zoomControl: false,
     });
-    L.control.zoom({ position: "bottomright" }).addTo(created);
+    const zoomBar = L.control.zoom({ position: "bottomright" }).addTo(created).getContainer();
+    const zoomOutFully = L.DomUtil.create("a", "place-zoom-out-fully", zoomBar);
+    zoomOutFully.href = "#";
+    zoomOutFully.title = t("Zoom out fully");
+    zoomOutFully.role = "button";
+    zoomOutFully.ariaLabel = zoomOutFully.title;
+    zoomOutFully.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>';
+    L.DomEvent.disableClickPropagation(zoomOutFully);
+    L.DomEvent.on(zoomOutFully, "click", (event) => {
+      L.DomEvent.preventDefault(event);
+      created.zoomOut(created.getZoom() - created.getMinZoom());
+    });
+    const zoomedOut = () => {
+      const out = created.getZoom() - created.getMinZoom() < 0.001;
+      zoomOutFully.classList.toggle("leaflet-disabled", out);
+      zoomOutFully.ariaDisabled = String(out);
+    };
+    created.on("zoomend zoomlevelschange", zoomedOut);
     const credit = document.createElement("span");
     credit.textContent = tiles.attribution;
     created.attributionControl.setPrefix(false);

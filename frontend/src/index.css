@@ -356,6 +356,14 @@
   background: var(--color-card);
   color: var(--color-muted);
 }
+.place-map .place-zoom-out-fully {
+  display: grid;
+  place-items: center;
+}
+.place-map .place-zoom-out-fully svg {
+  width: 16px;
+  height: 16px;
+}
 .place-map .leaflet-control-attribution {
   font-size: 11px;
 }
