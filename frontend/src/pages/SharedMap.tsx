@@ -1,6 +1,5 @@
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import Icon from "../components/Icon";
-import MapSplit from "../components/MapSplit";
 import { Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap, { type Pin } from "../components/PlaceMap";
@@ -160,130 +159,135 @@ export default function SharedMap() {
   };
 
   return (
-    <MapSplit
-      map={
-        <PlaceMap
-          places={shown()}
-          selected={current()?.id ?? null}
-          onSelect={(id) => {
-            const page = owners.get(id);
-            if (page) {
-              select({ page, id });
-            }
-          }}
-          onPick={() => select(null)}
-          onView={view}
-          label={t("Map")}
-          class="size-full"
-        />
-      }
-    >
-      <Show
-        when={opened()}
-        fallback={
-          <>
-            <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
-              <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-                {t("Where streamers have been")}
-              </h1>
-              <p class="text-ink-2">
-                {t("The places from every streamer's map. Click a pin to see what happened there.")}
-              </p>
-            </header>
-            <Show
-              when={latest()}
-              fallback={
-                <Show when={failed()} fallback={<Spinner />}>
-                  <p class="px-5 text-ink-2 sm:px-6">
-                    {t("The places are unavailable right now. Try again later.")}
-                  </p>
-                </Show>
-              }
-            >
-              {(found) => (
-                <Show
-                  when={found().places.length > 0}
-                  fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
-                >
-                  <section class="flex flex-col gap-1">
-                    <h2 class="px-5 text-[15px] font-semibold text-muted sm:px-6">
-                      {t("Latest places")}
-                    </h2>
-                    <ul class="flex flex-col px-2 pb-8 sm:px-3">
-                      <For each={found().places}>
-                        {(place) => (
-                          <li>
-                            <button
-                              type="button"
-                              class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
-                              onClick={() => select({ page: place.page, id: place.id })}
-                            >
-                              <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                              <span class="flex min-w-0 flex-col">
-                                <span class="truncate text-[17px] font-semibold">{place.name}</span>
-                                <span class="truncate text-[15px] text-muted">
-                                  {[
-                                    streamerOf(place.page)?.name,
-                                    place.date && dateText(place.date, language),
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              </span>
-                            </button>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </section>
-                </Show>
-              )}
-            </Show>
-          </>
-        }
-      >
-        <div class="pt-5">
-          <Show when={openedMap() !== undefined} fallback={<Spinner />}>
-            <Show
-              when={current()}
-              fallback={
-                <div class="flex flex-col gap-4 px-5 sm:px-6">
-                  <button
-                    type="button"
-                    class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
-                    onClick={() => select(null)}
-                  >
-                    <Icon name="arrow-left" class="size-4" />
-                    {t("All places")}
-                  </button>
-                  <p class="text-ink-2">{t("This place is no longer on the map.")}</p>
-                </div>
-              }
-            >
-              {(place) => (
-                <PlaceCard place={place()} onBack={() => select(null)}>
-                  <Show when={openedMap()?.streamer}>
-                    {(streamer) => (
-                      <a
-                        href={`${mapPath(streamer().platform, streamer().login)}#${place().id}`}
-                        class="group flex items-center gap-3"
-                      >
-                        <Avatar streamer={streamer()} class="m-1.5 size-10 text-lg" />
-                        <span class="flex min-w-0 flex-col">
-                          <span class="truncate text-[17px] font-semibold">{streamer().name}</span>
-                          <span class="truncate text-[15px] text-ink-2 transition-colors group-hover:text-ink">
-                            {t("Where {name} has been", { name: streamer().name })}
-                          </span>
-                        </span>
-                      </a>
-                    )}
+    <div class="flex h-dvh flex-col lg:flex-row">
+      <PlaceMap
+        places={shown()}
+        selected={current()?.id ?? null}
+        onSelect={(id) => {
+          const page = owners.get(id);
+          if (page) {
+            select({ page, id });
+          }
+        }}
+        onPick={() => select(null)}
+        onView={view}
+        label={t("Map")}
+        class="h-[45dvh] shrink-0 lg:h-auto lg:flex-1"
+      />
+      <aside class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto border-t-[1.5px] border-line bg-page lg:order-first lg:w-[480px] xl:w-[560px] lg:flex-none lg:border-t-0 lg:border-r-[1.5px]">
+        <Show
+          when={opened()}
+          fallback={
+            <>
+              <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
+                <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
+                  {t("Where streamers have been")}
+                </h1>
+                <p class="text-ink-2">
+                  {t(
+                    "The places from every streamer's map. Click a pin to see what happened there.",
+                  )}
+                </p>
+              </header>
+              <Show
+                when={latest()}
+                fallback={
+                  <Show when={failed()} fallback={<Spinner />}>
+                    <p class="px-5 text-ink-2 sm:px-6">
+                      {t("The places are unavailable right now. Try again later.")}
+                    </p>
                   </Show>
-                </PlaceCard>
-              )}
+                }
+              >
+                {(found) => (
+                  <Show
+                    when={found().places.length > 0}
+                    fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
+                  >
+                    <section class="flex flex-col gap-1">
+                      <h2 class="px-5 text-[15px] font-semibold text-muted sm:px-6">
+                        {t("Latest places")}
+                      </h2>
+                      <ul class="flex flex-col px-2 pb-8 sm:px-3">
+                        <For each={found().places}>
+                          {(place) => (
+                            <li>
+                              <button
+                                type="button"
+                                class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
+                                onClick={() => select({ page: place.page, id: place.id })}
+                              >
+                                <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
+                                <span class="flex min-w-0 flex-col">
+                                  <span class="truncate text-[17px] font-semibold">
+                                    {place.name}
+                                  </span>
+                                  <span class="truncate text-[15px] text-muted">
+                                    {[
+                                      streamerOf(place.page)?.name,
+                                      place.date && dateText(place.date, language),
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    </section>
+                  </Show>
+                )}
+              </Show>
+            </>
+          }
+        >
+          <div class="pt-5">
+            <Show when={openedMap() !== undefined} fallback={<Spinner />}>
+              <Show
+                when={current()}
+                fallback={
+                  <div class="flex flex-col gap-4 px-5 sm:px-6">
+                    <button
+                      type="button"
+                      class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
+                      onClick={() => select(null)}
+                    >
+                      <Icon name="arrow-left" class="size-4" />
+                      {t("All places")}
+                    </button>
+                    <p class="text-ink-2">{t("This place is no longer on the map.")}</p>
+                  </div>
+                }
+              >
+                {(place) => (
+                  <PlaceCard place={place()} onBack={() => select(null)}>
+                    <Show when={openedMap()?.streamer}>
+                      {(streamer) => (
+                        <a
+                          href={`${mapPath(streamer().platform, streamer().login)}#${place().id}`}
+                          class="group flex items-center gap-3"
+                        >
+                          <Avatar streamer={streamer()} class="m-1.5 size-10 text-lg" />
+                          <span class="flex min-w-0 flex-col">
+                            <span class="truncate text-[17px] font-semibold">
+                              {streamer().name}
+                            </span>
+                            <span class="truncate text-[15px] text-ink-2 transition-colors group-hover:text-ink">
+                              {t("Where {name} has been", { name: streamer().name })}
+                            </span>
+                          </span>
+                        </a>
+                      )}
+                    </Show>
+                  </PlaceCard>
+                )}
+              </Show>
             </Show>
-          </Show>
-        </div>
-      </Show>
-    </MapSplit>
+          </div>
+        </Show>
+      </aside>
+    </div>
   );
 }

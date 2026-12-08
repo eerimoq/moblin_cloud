@@ -229,14 +229,7 @@ export default function PlaceMap(props: {
     container.addEventListener("wheel", wheel, { passive: false });
 
     const fit = () => {
-      const [places, selected] = latest;
-      const target = places.find((place) => place.id === selected);
-      const point = target && L.latLng(target.latitude, target.longitude);
-      const seen = point && created.getBounds().contains(point);
       created.invalidateSize();
-      if (point && seen && !created.getBounds().pad(-0.2).contains(point)) {
-        created.panTo(point, { animate: false });
-      }
       const size = created.getSize();
       if (size.x > 0 && size.y > 0) {
         created.setMinZoom(Math.log2(Math.max(size.x, size.y) / 256));
