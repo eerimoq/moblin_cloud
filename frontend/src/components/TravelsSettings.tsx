@@ -151,7 +151,7 @@ export default function TravelsSettings(props: {
       <span class={labelClass}>{t("Picture (optional)")}</span>
       <span class="text-sm text-muted">
         {t(
-          "A link to an image that shows the place on the map and in the list of places: an address that ends with .jpg, .png, .webp, .gif or .avif. Without one the place has no picture there, also when images are linked below.",
+          "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.",
         )}
       </span>
       <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
@@ -362,11 +362,7 @@ export default function TravelsSettings(props: {
             {t("Open travels")}
           </a>
         </div>
-        <p class="text-ink-2">
-          {t(
-            "Share your travels with your viewers. Add a place by clicking the map or searching for it, then give it a date, a text, links to videos and images and tags.",
-          )}
-        </p>
+        <p class="text-ink-2">{t("Click the map or search to add a place.")}</p>
         <p class="text-sm text-muted">
           {tRich("Your places are also part of {link}.", {
             link: (
@@ -593,7 +589,7 @@ export default function TravelsSettings(props: {
                     <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
                     <span class="text-sm text-muted">
                       {t(
-                        "YouTube videos and Twitch videos and clips are played on your travel page, links to images show the image, and anything else is shown as a link. A description is shown with each.",
+                        "Videos, clips and images are shown on your travel page, anything else as a link.",
                       )}
                     </span>
                     <For keyed={false} each={current().form.links}>
@@ -736,9 +732,7 @@ export default function TravelsSettings(props: {
                   {t("Tags (optional)")}
                 </label>
                 <span class="text-sm text-muted">
-                  {t(
-                    "Viewers can filter the places by tag on your travel page and on all streamers' travels. Press Enter after each tag. A new place is tagged with its country.",
-                  )}
+                  {t("Viewers can filter places by tag. Press Enter after each tag.")}
                 </span>
                 <Show when={current().form.tags.length > 0}>
                   <ul class="flex flex-wrap gap-1.5">

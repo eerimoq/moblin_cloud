@@ -130,9 +130,7 @@ export default function PlacePictures(props: {
       <Show when={pictures().length > 0}>
         <div class="flex flex-col gap-2">
           <span class="text-sm text-muted">
-            {t(
-              "Pictures from your Twitch clips of that day and from the linked YouTube videos and Twitch clips. Click one to make it the place's picture.",
-            )}
+            {t("Pictures from your clips and videos. Click one to use it.")}
           </span>
           <ul class="flex flex-wrap gap-2">
             <For each={pictures()}>
@@ -163,7 +161,7 @@ export default function PlacePictures(props: {
       <Show when={found().clips.length > 0}>
         <div class="flex flex-col gap-2">
           <span class="text-sm text-muted">
-            {t("Your Twitch clips of that day. Click one to add it as a link.")}
+            {t("Your Twitch clips of that day. Click one to add it.")}
           </span>
           <ul class="flex flex-wrap gap-2">
             <For each={found().clips}>
