@@ -106,7 +106,7 @@ import {
   type SettingsChanges,
 } from "../data/account";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
-import { deviceUrl, links, monitorUrl, pagePath, pages } from "../data/links";
+import { deviceUrl, links, monitorUrl, pages, streamerPaths } from "../data/links";
 import {
   accentAttributes,
   accents,
@@ -177,18 +177,20 @@ const fontNames: Record<string, string> = {
   pixel: t("Pixel"),
 };
 
-const pageUrl = (platform: Platform | null, name: string) =>
-  new URL(pagePath(platform, name), location.origin).href;
+const pageUrl = (path: string) => new URL(path, location.origin).href;
 
 const pageUrls = (account: Account) =>
   [
-    ...(account.handle ? [{ platform: null, url: pageUrl(null, account.handle) }] : []),
+    ...(account.handle ? [{ platform: null, paths: streamerPaths(account.handle, null) }] : []),
     ...platforms.flatMap((platform) => {
       const identity = account[platform];
-      return identity ? [{ platform, url: pageUrl(platform, identity.login) }] : [];
+      return identity
+        ? [{ platform, paths: streamerPaths(null, { platform, login: identity.login }) }]
+        : [];
     }),
-  ].map(({ platform, url }, _, all) => ({
-    url,
+  ].map(({ platform, paths }, _, all) => ({
+    url: pageUrl(paths?.tip ?? ""),
+    travels: pageUrl(paths?.travels ?? ""),
     label:
       platform && all.length > 1
         ? t("Address for {platform} viewers", { platform: platformNames[platform] })
@@ -2461,9 +2463,9 @@ function Admin(props: {
               page={page()}
               readOnly={!account().editSettings}
               streamer={assisting() ? account().name : null}
-              addresses={pageUrls(account()).map(({ label, url }) => ({
+              addresses={pageUrls(account()).map(({ label, travels }) => ({
                 label,
-                url: `${url}/travels`,
+                url: travels,
               }))}
               onSignOut={props.onSignOut}
             />

@@ -8,8 +8,8 @@ import PlaceMap from "../components/PlaceMap";
 import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
-import { Avatar, ChannelLink } from "../components/StreamerParts";
-import { pages, travelsPath } from "../data/links";
+import { Avatar, ChannelLink, pathsOf } from "../components/StreamerParts";
+import { pages } from "../data/links";
 import {
   commonTags,
   findTags,
@@ -140,15 +140,11 @@ export default function Travels() {
     return profile ? identityOf(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
+  const overview = () => pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null)?.overview;
   const home = () => {
     const found = streamer();
-    const handle = shownMap()?.profile?.handle;
-    return (
-      found && {
-        name: found.name,
-        path: travelsPath(handle ? null : found.platform, handle || found.login),
-      }
-    );
+    const paths = pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null);
+    return found && paths && { name: found.name, path: paths.travels };
   };
   const tagged = createMemo(() => {
     const places = own()?.places ?? [];
@@ -470,7 +466,9 @@ export default function Travels() {
           fallback={
             <div class="flex items-center gap-4">
               <Show when={streamer()}>
-                {(found) => <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" />}
+                {(found) => (
+                  <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" href={overview()} />
+                )}
               </Show>
               <div class="flex min-w-0">{links()}</div>
             </div>
@@ -491,6 +489,7 @@ export default function Travels() {
                       <Avatar
                         streamer={found()}
                         cutout
+                        href={overview()}
                         class="relative size-14 shrink-0 text-2xl lg:-mt-12 lg:size-24 lg:text-4xl"
                       />
                     </>

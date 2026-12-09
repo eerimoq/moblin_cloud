@@ -84,7 +84,7 @@ export default defineConfig({
           if (
             req.url &&
             new RegExp(
-              `^${base}((dashboard/twitch|twitch|kick)/[^/?.]+|(twitch|kick)/[^/?.]+/travels|device/[^/?]+(/[^/?]+)?|monitor/[^/?]+|(?!(${pageDirectories})([/?]|$))\\w{3,25}(/travels)?)/?(\\?.*)?$`,
+              `^${base}((dashboard/twitch|twitch|kick)/[^/?.]+|(twitch|kick)/[^/?.]+/travels|device/[^/?]+(/[^/?]+)?|monitor/[^/?]+|(?!(${pageDirectories})([/?]|$))\\w{3,25}(/(tip|travels))?)/?(\\?.*)?$`,
             ).test(req.url)
           ) {
             req.url = `${base}404.html`;

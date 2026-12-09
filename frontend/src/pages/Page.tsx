@@ -14,9 +14,8 @@ import {
   onSettled,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { asset } from "../asset";
-import { BackendError, isSignedOut, moblinIconUrl } from "../data/backend";
-import { fetchAccount, readSession, signInPlatforms, type Account } from "../data/account";
+import { BackendError, isSignedOut } from "../data/backend";
+import { signInPlatforms } from "../data/account";
 import Icon, { kindIcons } from "../components/Icon";
 import Mascot from "../components/Mascot";
 import { fireConfetti } from "../confetti";
@@ -30,8 +29,15 @@ import {
   Notice,
   TermsLink,
 } from "../components/PageParts";
-import { pages } from "../data/links";
-import { Avatar, ChannelLink, type Streamer } from "../components/StreamerParts";
+import {
+  Avatar,
+  dashboardLink,
+  PoweredBy,
+  signedInAccount,
+  StreamerHeader,
+  type DashboardLink,
+  type Streamer,
+} from "../components/StreamerParts";
 import {
   accentAttributes,
   amountText,
@@ -46,7 +52,6 @@ import {
   orderMedia,
   orderSpin,
   orderTip,
-  pageImageUrl,
   platformNames,
   platforms,
   providerName,
@@ -1540,181 +1545,6 @@ function SoundInfo(props: {
   );
 }
 
-function MoblinIcon(props: { icon: string | null; class: string }) {
-  return (
-    <Show when={props.icon}>
-      {(icon) => (
-        <img src={moblinIconUrl(icon())} alt="" class={["w-auto shrink-0", props.class]} />
-      )}
-    </Show>
-  );
-}
-
-function Greeting(props: { profile: Profile }) {
-  return (
-    <Show when={props.profile.message}>
-      {(message) => (
-        <p class="mx-auto max-w-[560px] text-center text-lg leading-relaxed whitespace-pre-line text-ink-2 text-pretty sm:text-xl">
-          {message()}
-        </p>
-      )}
-    </Show>
-  );
-}
-
-type DashboardLink = { href: string; own: boolean };
-
-function DashboardLink(props: { link: DashboardLink }) {
-  return (
-    <a
-      href={props.link.href}
-      class="inline-flex max-w-full min-w-0 items-center gap-1.5 text-[17px] font-semibold text-ink-2 transition-colors hover:text-ink"
-    >
-      <img src={asset("logos/logo-cloud.png")} alt="" class="h-5 w-auto shrink-0" />
-      <span class="truncate">
-        {props.link.own ? t("Open your dashboard") : t("Assist on the dashboard")}
-      </span>
-    </a>
-  );
-}
-
-async function signedInAccount(): Promise<Account | null> {
-  const session = readSession();
-  if (!session) {
-    return null;
-  }
-  try {
-    return await fetchAccount(session);
-  } catch {
-    return null;
-  }
-}
-
-function dashboardLink(
-  id: string,
-  platform: Platform | null,
-  account: Account | null,
-): DashboardLink | null {
-  if (!account) {
-    return null;
-  }
-  if (account.settings.id === id) {
-    return { href: asset(pages.dashboard), own: true };
-  }
-  const channel = account.assisting.find((channel) => channel.id === id);
-  if (!channel) {
-    return null;
-  }
-  const address = identityOf(channel, platform) ?? channel;
-  return {
-    href: asset(`${pages.assisted}${address.platform}/${encodeURIComponent(address.login)}`),
-    own: false,
-  };
-}
-
-function StreamerHeader(props: {
-  id: string | null;
-  profile: Profile | null;
-  platform: Platform | null;
-  unknown: boolean;
-  dashboard: DashboardLink | null;
-}) {
-  const shown = () => {
-    const profile = props.profile;
-    const streamer = profile && identityOf(profile, props.platform);
-    return profile && streamer ? { profile, streamer } : null;
-  };
-  const banner = () => {
-    const current = shown();
-    return props.id && current?.profile.image
-      ? { ...current, src: pageImageUrl(props.id, current.profile.image) }
-      : null;
-  };
-
-  return (
-    <header>
-      <Show when={props.dashboard}>
-        {(link) => (
-          <div class="mx-auto flex max-w-[720px] justify-center px-5 pt-5 sm:px-8">
-            <DashboardLink link={link()} />
-          </div>
-        )}
-      </Show>
-      <Show
-        when={banner()}
-        fallback={
-          <div class="mx-auto flex max-w-[720px] flex-col items-center gap-4 px-5 pt-8 pb-4 text-center sm:px-8 lg:pt-12">
-            <Show
-              when={shown()}
-              fallback={
-                <Show when={props.unknown}>
-                  <h1 class="text-[40px] leading-[1.05] font-bold sm:text-6xl">
-                    {t("Page not found.")}
-                  </h1>
-                </Show>
-              }
-            >
-              {(current) => (
-                <>
-                  <Avatar streamer={current().streamer} class="size-29 text-5xl sm:size-33" />
-                  <ChannelLink streamer={current().streamer} />
-                  <MoblinIcon icon={current().profile.icon} class="h-8" />
-                  <Greeting profile={current().profile} />
-                </>
-              )}
-            </Show>
-          </div>
-        }
-      >
-        {(banner) => (
-          <div class="mx-auto flex max-w-[720px] flex-col px-5 pt-6 pb-2 sm:px-8 lg:pt-10">
-            <img
-              src={banner().src}
-              alt=""
-              class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover"
-            />
-            <div class="flex items-start justify-between gap-4 px-4 sm:px-6">
-              <div class="flex shrink-0 items-start gap-1">
-                <Avatar
-                  streamer={banner().streamer}
-                  cutout
-                  class="relative -mt-10 size-20 text-3xl sm:-mt-12 sm:size-24 sm:text-4xl"
-                />
-                <MoblinIcon
-                  icon={banner().profile.icon}
-                  class="relative -mt-3.5 ml-3 h-7 cutout sm:-mt-4 sm:h-8"
-                />
-              </div>
-              <div class="mt-3 flex min-w-0 flex-col items-end gap-1">
-                <ChannelLink streamer={banner().streamer} />
-              </div>
-            </div>
-            <Show when={banner().profile.message}>
-              <div class="mt-2 px-4 sm:px-6">
-                <Greeting profile={banner().profile} />
-              </div>
-            </Show>
-          </div>
-        )}
-      </Show>
-    </header>
-  );
-}
-
-function PoweredBy() {
-  return (
-    <footer class="py-10">
-      <a
-        href={asset(pages.dashboard)}
-        class="mx-auto flex w-fit items-center gap-2 text-[15px] font-semibold text-muted transition-colors hover:text-ink"
-      >
-        <img src={asset("logos/logo-cloud.png")} alt="" class="h-5 w-auto" />
-        Moblin Cloud
-      </a>
-    </footer>
-  );
-}
-
 const wheelColors = [
   "fill-wheel-1",
   "fill-wheel-2",
@@ -2359,6 +2189,7 @@ function Viewer(props: { id: string | null; platform: Platform | null; login: st
           platform={props.platform}
           unknown={unknown()}
           dashboard={dashboard()}
+          home
         />
         <Show
           when={!unknown()}

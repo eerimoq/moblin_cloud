@@ -172,7 +172,9 @@ function AccountName(props: {
       }}
     >
       <h2 class="text-[23px] font-semibold">{t("Name")}</h2>
-      <p class="text-ink-2">{t("Gives your tip page and travels map a shorter address.")}</p>
+      <p class="text-ink-2">
+        {t("Gives you a page of your own, with your tip page and travels map under it.")}
+      </p>
       <Show when={error()}>
         {(error) => (
           <Notice error onClose={() => setError(null)}>
@@ -215,7 +217,14 @@ function AccountName(props: {
       </div>
       <p class="text-[15px] text-muted">
         <Show when={props.account.handle} fallback={t("3 to 25 letters, digits and underscores.")}>
-          {(handle) => new URL(pagePath(null, handle()), location.origin).href}
+          {(handle) => {
+            const url = () => new URL(pagePath(null, handle()), location.origin).href;
+            return (
+              <a href={url()} target="_blank" rel="noopener" class="underline hover:text-ink">
+                {url()}
+              </a>
+            );
+          }}
         </Show>
       </p>
     </form>

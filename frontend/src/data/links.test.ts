@@ -43,3 +43,33 @@ describe("mapTiles", () => {
     expect(mapTiles()?.attribution).toBe("© Example");
   });
 });
+
+describe("streamerPaths", () => {
+  it("puts the tip page and the travels under the account name", async () => {
+    vi.stubGlobal("window", { config: {} });
+    const { streamerPaths } = await import("./links");
+    expect(streamerPaths("traveler", { platform: "twitch", login: "erik" })).toEqual({
+      overview: "/traveler",
+      tip: "/traveler/tip",
+      travels: "/traveler/travels",
+    });
+    expect(streamerPaths("traveler", null)).toEqual({
+      overview: "/traveler",
+      tip: "/traveler/tip",
+      travels: "/traveler/travels",
+    });
+  });
+
+  it("keeps the channel's addresses without an account name", async () => {
+    vi.stubGlobal("window", { config: {} });
+    const { streamerPaths } = await import("./links");
+    for (const handle of [null, undefined, ""]) {
+      expect(streamerPaths(handle, { platform: "kick", login: "erik" })).toEqual({
+        overview: null,
+        tip: "/kick/erik",
+        travels: "/kick/erik/travels",
+      });
+    }
+    expect(streamerPaths(null, null)).toBe(null);
+  });
+});

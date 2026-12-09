@@ -65,4 +65,23 @@ export const pagePath = (platform: string | null, name: string) =>
 export const travelsPath = (platform: string | null, name: string) =>
   `${pagePath(platform, name)}/travels`;
 
+export type StreamerPaths = { overview: string | null; tip: string; travels: string };
+
+export function streamerPaths(
+  handle: string | null | undefined,
+  channel: { platform: string; login: string } | null,
+): StreamerPaths | null {
+  if (handle) {
+    const overview = pagePath(null, handle);
+    return { overview, tip: `${overview}/tip`, travels: travelsPath(null, handle) };
+  }
+  return channel
+    ? {
+        overview: null,
+        tip: pagePath(channel.platform, channel.login),
+        travels: travelsPath(channel.platform, channel.login),
+      }
+    : null;
+}
+
 export const monitorUrl = (page: string) => `${asset(pages.monitor)}${encodeURIComponent(page)}`;
