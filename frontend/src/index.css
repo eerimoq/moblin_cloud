@@ -336,9 +336,6 @@
 .place-map.leaflet-container {
   background: #e9e7df;
   font: inherit;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
 }
 .place-map .leaflet-bar {
   border: 1.5px solid var(--color-line);

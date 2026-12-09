@@ -168,10 +168,9 @@ export default function PlaceMap(props: {
     }).addTo(created);
     map = created;
     pins = L.layerGroup().addTo(created);
-    const zoom = smoothZoom(created, container);
-    created.on("click", (event) =>
-      zoom.tap(() => props.onPick?.(...at(event.latlng)), event.originalEvent.detail),
-    );
+    created.on("click", (event) => props.onPick?.(...at(event.latlng)));
+
+    const stopZoom = smoothZoom(created, container);
 
     let sized = false;
     const fit = () => {
@@ -214,7 +213,7 @@ export default function PlaceMap(props: {
     view();
 
     return () => {
-      zoom.stop();
+      stopZoom();
       markers.clear();
       observer.disconnect();
       created.remove();
