@@ -12,7 +12,7 @@ class PagesTestCase(TestCase):
 
 
 class PagesAddresses(PagesTestCase):
-    """Answer the Moblin website which of its streamers have a page, with its address and Moblin's icon."""
+    """Answer the Moblin website which of its streamers have a page, with the address of their overview and Moblin's icon."""
 
     def run(self):
         twitch = self.sign_in("addressed")
@@ -23,8 +23,8 @@ class PagesAddresses(PagesTestCase):
         self.assert_equal(
             response.json(),
             {
-                "twitch:addressed": {"url": f"{FRONTEND_URL}/twitch/addressed", "icon": None},
-                "kick:addressedkick": {"url": f"{FRONTEND_URL}/kick/addressedkick", "icon": None},
+                "twitch:addressed": {"url": f"{FRONTEND_URL}/addressed", "icon": None},
+                "kick:addressedkick": {"url": f"{FRONTEND_URL}/addressedkick", "icon": None},
             },
         )
         device = RawDevice(self.backend.port, kick.moblin_cloud_key(), "AD1")

@@ -179,25 +179,25 @@ pub(super) async fn handle_page_addresses(
         .iter()
         .map(|(_, platform, login)| (*platform, login.trim().to_lowercase()))
         .collect();
-    let pages: HashMap<(Platform, String), String> = api
+    let pages: HashMap<(Platform, String), (String, String)> = api
         .accounts
         .pages_of_logins(&logins)
         .into_iter()
-        .map(|(platform, login, id)| ((platform, login), id))
+        .map(|(platform, login, id, handle)| ((platform, login), (id, handle)))
         .collect();
     let icons = api
         .pages
-        .icons(&pages.values().cloned().collect::<Vec<_>>());
+        .icons(&pages.values().map(|(id, _)| id.clone()).collect::<Vec<_>>());
     Json(
         wanted
             .into_iter()
             .zip(logins)
-            .filter_map(|((address, platform, login), key)| {
-                let page_id = pages.get(&key)?;
+            .filter_map(|((address, _, _), key)| {
+                let (page_id, handle) = pages.get(&key)?;
                 Some((
                     address.to_string(),
                     PageAddress {
-                        url: format!("{}/{}/{login}", api.auth.frontend_url, platform.name()),
+                        url: format!("{}/{handle}", api.auth.frontend_url),
                         icon: icons
                             .get(page_id)
                             .map(|icon| format!("{}/icons/{icon}", api.auth.backend_url)),

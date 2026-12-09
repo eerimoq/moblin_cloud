@@ -1442,26 +1442,26 @@ impl Accounts {
     pub fn pages_of_logins(
         &self,
         logins: &[(Platform, String)],
-    ) -> Vec<(Platform, String, String)> {
+    ) -> Vec<(Platform, String, String, String)> {
         let logins = logins
             .iter()
             .map(|(platform, login)| [platform.name(), login.as_str()])
             .collect::<Vec<_>>();
         let logins = serde_json::to_string(&logins).unwrap_or_default();
-        query_all::<(String, String, String), Vec<_>>(
+        query_all::<(String, String, String, String), Vec<_>>(
             &self.database.read(),
-            "SELECT platform, identities.login, page_id FROM identities
+            "SELECT platform, identities.login, page_id, handle FROM identities
              JOIN accounts ON accounts.id = identities.account
              WHERE identities.login != '' AND (platform, identities.login) IN
                  (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?1))",
             [logins],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             "read identities",
         )
         .into_iter()
-            .filter_map(|(platform, login, page_id)| {
-                Some((Platform::parse(&platform)?, login, page_id))
-            })
+        .filter_map(|(platform, login, page_id, handle)| {
+            Some((Platform::parse(&platform)?, login, page_id, handle))
+        })
             .collect()
     }
 
