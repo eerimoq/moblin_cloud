@@ -133,6 +133,11 @@ export function placeMarker(
   if (matchMedia("(hover: hover)").matches) {
     marker.on("mouseover", position);
     marker.bindTooltip(content, options);
+    marker.on("click", (event) => {
+      if (event.originalEvent.type === "click") {
+        marker.getElement()?.blur();
+      }
+    });
   }
   return marker;
 }
