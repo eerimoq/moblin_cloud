@@ -41,7 +41,7 @@ export default function Footer(props: { note?: JSX.Element }) {
           <Icon name="globe" class="size-4" />
           <span class="sr-only">{t("Language")}</span>
           <select
-            class="cursor-pointer rounded-lg border-[1.5px] border-line bg-card px-2 py-1 text-ink"
+            class="cursor-pointer rounded-lg border-[1.5px] border-line bg-card px-2 py-1 text-base text-ink"
             onChange={(event) => setLanguage(event.currentTarget.value)}
           >
             {languages.map((l) => (

@@ -1268,7 +1268,7 @@ function AccessPicker(props: {
             setPending(false);
           }
         }}
-        class="h-9 rounded-xl border-[1.5px] border-line bg-well px-3 text-[15px] text-ink focus:border-leaf focus:outline-none disabled:opacity-50"
+        class="h-9 rounded-xl border-[1.5px] border-line bg-well px-3 text-base text-ink focus:border-leaf focus:outline-none disabled:opacity-50"
       >
         <For each={options}>{(option) => <option value={option.value}>{option.text}</option>}</For>
       </select>

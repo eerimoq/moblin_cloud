@@ -784,7 +784,7 @@ function WebPanel(props: { leaf: Leaf; account: Account; actions: LeafActions })
               onInput={(event) => setAddress(event.currentTarget.value)}
               placeholder="https://"
               aria-label={t("Web page address")}
-              class="h-9 min-w-0 flex-1 rounded-xl border-[1.5px] border-line bg-well px-3 text-[15px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none"
+              class="h-9 min-w-0 flex-1 rounded-xl border-[1.5px] border-line bg-well px-3 text-base text-ink placeholder:text-muted focus:border-leaf focus:outline-none"
             />
             <button
               type="submit"

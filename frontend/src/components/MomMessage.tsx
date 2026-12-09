@@ -70,7 +70,7 @@ export default function MomMessage(props: {
           class={[
             inputClass,
             "min-w-0 flex-1 disabled:opacity-60",
-            { "h-9! rounded-xl! px-3! text-[15px]!": props.compact },
+            { "h-9! rounded-xl! px-3! text-base!": props.compact },
           ]}
         />
         <button
