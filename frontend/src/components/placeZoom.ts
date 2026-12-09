@@ -126,7 +126,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
         dragFrame ??= requestAnimationFrame(() => {
           dragFrame = undefined;
           if (dragAt) {
-            zoomTo(dragFrom - dragged / 100, dragAt);
+            zoomTo(dragFrom + dragged / 100, dragAt);
           }
         });
         break;
