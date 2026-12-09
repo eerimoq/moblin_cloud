@@ -2189,7 +2189,6 @@ function Viewer(props: { id: string | null; platform: Platform | null; login: st
           platform={props.platform}
           unknown={unknown()}
           dashboard={dashboard()}
-          home
         />
         <Show
           when={!unknown()}

@@ -159,9 +159,8 @@ export function StreamerHeader(props: {
   platform: Platform | null;
   unknown: boolean;
   dashboard: DashboardLink | null;
-  home?: boolean;
 }) {
-  const home = () => (props.home ? pathsOf(props.profile, props.platform)?.overview : null);
+  const home = () => pathsOf(props.profile, props.platform)?.overview;
   const shown = () => {
     const profile = props.profile;
     const streamer = profile && identityOf(profile, props.platform);
