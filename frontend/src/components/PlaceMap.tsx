@@ -133,7 +133,6 @@ export default function PlaceMap(props: {
       zoomSnap: 0,
       scrollWheelZoom: false,
       doubleClickZoom: false,
-      dragging: !embedded || !matchMedia("(pointer: coarse)").matches,
       maxBounds: [
         [-85, -180],
         [85, 180],
