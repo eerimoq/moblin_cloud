@@ -79,6 +79,7 @@ class AccountSignIn(AccountTestCase):
             {key: account[key] for key in account if key != "settings"},
             {
                 "name": "signin",
+                "handle": None,
                 "avatar": None,
                 "twitch": {"login": "signin", "name": "signin", "avatar": None},
                 "kick": None,
@@ -305,6 +306,47 @@ class AccountDelete(AccountTestCase):
         self.assert_equal(self.frontend.id_of_twitch_login("delete"), account["settings"]["id"])
 
 
+class AccountName(AccountTestCase):
+    """Pick an account name, which gives the page an address without a platform, and lose it again
+    by removing it or deleting the account."""
+
+    def run(self):
+        dashboard = self.sign_in("named")
+        other = self.sign_in("namedother")
+        page_id = dashboard.page_id()
+        self.assert_equal(dashboard.account()["handle"], None)
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["handle"], None)
+        self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_place"))
+        self.assert_equal(dashboard.set_name(" Named_Place ")["handle"], "named_place")
+        self.assert_equal(dashboard.account()["handle"], "named_place")
+        self.assert_equal(self.frontend.id_of_name("named_place"), page_id)
+        self.assert_equal(self.frontend.id_of_name("NAMED_PLACE"), page_id)
+        self.assert_equal(self.frontend.id_of_twitch_login("named"), page_id)
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["handle"], "named_place")
+        taken = "This name is taken. Pick another one."
+        self.assert_backend_error(409, lambda: other.set_name("named_place"), taken)
+        self.assert_backend_error(409, lambda: other.set_name("twitch"), taken)
+        self.assert_backend_error(409, lambda: other.set_name("travels"), taken)
+        invalid = "The name must be 3 to 25 letters, digits and underscores."
+        self.assert_backend_error(400, lambda: other.set_name("ab"), invalid)
+        self.assert_backend_error(400, lambda: other.set_name("a" * 26), invalid)
+        self.assert_backend_error(400, lambda: other.set_name("named/place"), invalid)
+        self.assert_equal(other.account()["handle"], None)
+        self.backend.restart()
+        self.assert_equal(self.frontend.id_of_name("named_place"), page_id)
+        self.assert_equal(dashboard.set_name("named_again")["handle"], "named_again")
+        self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_place"))
+        self.assert_equal(other.set_name("named_place")["handle"], "named_place")
+        self.assert_equal(self.frontend.id_of_name("named_place"), other.page_id())
+        self.assert_equal(dashboard.set_name(None)["handle"], None)
+        self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_again"))
+        self.assert_equal(self.frontend.id_of_twitch_login("named"), page_id)
+        other.delete_account()
+        self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_place"))
+        self.assert_equal(dashboard.set_name("named_place")["handle"], "named_place")
+        self.assert_backend_error(401, lambda: self.frontend.post("/account/handle", {"handle": "abc"}))
+
+
 class AccountPageLook(AccountTestCase):
     """Change the look of the page in the dashboard and see it on the page."""
 
@@ -493,6 +535,7 @@ def tests(context: Context):
         AccountDevices(context),
         AccountSignOutEverywhere(context),
         AccountDelete(context),
+        AccountName(context),
         AccountPageLook(context),
         AccountPremium(context),
         AccountCurrency(context),

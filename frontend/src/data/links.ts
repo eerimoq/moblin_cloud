@@ -59,7 +59,10 @@ export const pages = {
 export const deviceUrl = (page: string, device: string) =>
   `${asset(pages.device)}${encodeURIComponent(page)}/${encodeURIComponent(device)}`;
 
-export const travelsPath = (platform: string, login: string) =>
-  asset(`/${platform}/${encodeURIComponent(login)}/travels`);
+export const pagePath = (platform: string | null, name: string) =>
+  asset(`/${platform ? `${platform}/` : ""}${encodeURIComponent(name)}`);
+
+export const travelsPath = (platform: string | null, name: string) =>
+  `${pagePath(platform, name)}/travels`;
 
 export const monitorUrl = (page: string) => `${asset(pages.monitor)}${encodeURIComponent(page)}`;

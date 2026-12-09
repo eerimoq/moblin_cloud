@@ -17,6 +17,7 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub(super) struct AccountResponse {
     pub(super) name: String,
+    pub(super) handle: Option<String>,
     pub(super) avatar: Option<String>,
     pub(super) twitch: Option<PublicIdentity>,
     pub(super) kick: Option<PublicIdentity>,
@@ -190,6 +191,7 @@ pub(super) fn account_response(api: &Api, account: Account) -> Json<AccountRespo
     let (twitch_assistants, kick_assistants) = api.accounts.assistants_of(user_ids(&account));
     Json(AccountResponse {
         name: account.name().to_string(),
+        handle: account.handle.clone(),
         avatar: account.avatar().map(str::to_string),
         twitch: public_identity(&account, Platform::Twitch),
         kick: public_identity(&account, Platform::Kick),
@@ -234,6 +236,10 @@ pub(super) fn account_error(error: AccountError) -> (StatusCode, String) {
         AccountError::LastIdentity => (
             StatusCode::CONFLICT,
             "You can't unlink the only way to sign in. Link another platform first.".to_string(),
+        ),
+        AccountError::HandleTaken => (
+            StatusCode::CONFLICT,
+            "This name is taken. Pick another one.".to_string(),
         ),
         AccountError::NotSaved => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -319,6 +325,222 @@ pub(super) async fn handle_account_device_remove(
     api.remote_control
         .changes
         .notify(&account.page_id, Change::Account);
+    Ok(account_response(&api, account))
+}
+
+const RESERVED_HANDLES: &[&str] = &[
+    "404",
+    "about",
+    "account",
+    "accounts",
+    "admin",
+    "administrator",
+    "afreecatv",
+    "amazon",
+    "api",
+    "app",
+    "apple",
+    "applepay",
+    "assets",
+    "assistants",
+    "auth",
+    "belabox",
+    "bilibili",
+    "billing",
+    "blog",
+    "bluesky",
+    "cards",
+    "cashapp",
+    "chat",
+    "checkout",
+    "chzzk",
+    "cloud",
+    "config",
+    "connect",
+    "contact",
+    "dashboard",
+    "device",
+    "devices",
+    "discord",
+    "discover",
+    "dlive",
+    "docs",
+    "donate",
+    "douyin",
+    "download",
+    "effects",
+    "embed",
+    "explore",
+    "facebook",
+    "faq",
+    "favicon",
+    "feedback",
+    "github",
+    "google",
+    "googlepay",
+    "help",
+    "home",
+    "icons",
+    "index",
+    "instagram",
+    "invite",
+    "ios",
+    "irlpro",
+    "kick",
+    "klarna",
+    "kofi",
+    "larix",
+    "legal",
+    "link",
+    "linkedin",
+    "live",
+    "login",
+    "logos",
+    "map",
+    "mastercard",
+    "mastodon",
+    "media",
+    "meta",
+    "microsoft",
+    "moblin",
+    "moblin_cloud",
+    "moblincloud",
+    "mod",
+    "moderator",
+    "monitor",
+    "naver",
+    "netflix",
+    "new",
+    "news",
+    "niconico",
+    "nintendo",
+    "null",
+    "obs",
+    "obsstudio",
+    "official",
+    "onlyfans",
+    "overlay",
+    "overview",
+    "page",
+    "pages",
+    "password",
+    "patreon",
+    "pay",
+    "payment",
+    "payments",
+    "paypal",
+    "pinterest",
+    "places",
+    "playstation",
+    "premium",
+    "pricing",
+    "privacy",
+    "profile",
+    "reddit",
+    "refund",
+    "register",
+    "remote",
+    "restream",
+    "robots",
+    "root",
+    "rumble",
+    "scenes",
+    "search",
+    "security",
+    "settings",
+    "shop",
+    "signin",
+    "signup",
+    "sitemap",
+    "snapchat",
+    "soop",
+    "spin",
+    "spotify",
+    "staff",
+    "static",
+    "status",
+    "steam",
+    "store",
+    "stream",
+    "streamelements",
+    "streamer",
+    "streamers",
+    "streamlabs",
+    "streams",
+    "stripe",
+    "support",
+    "swish",
+    "system",
+    "telegram",
+    "terms",
+    "threads",
+    "tiktok",
+    "tip",
+    "tips",
+    "travels",
+    "trovo",
+    "twitch",
+    "twitter",
+    "undefined",
+    "user",
+    "users",
+    "venmo",
+    "verify",
+    "versions",
+    "videos",
+    "vimeo",
+    "visa",
+    "wechat",
+    "weibo",
+    "whatsapp",
+    "wheel",
+    "widgets",
+    "www",
+    "xbox",
+    "youtube",
+];
+
+#[derive(Deserialize)]
+pub(super) struct HandleRequest {
+    handle: Option<String>,
+}
+
+pub(super) async fn handle_account_handle(
+    State(api): State<Arc<Api>>,
+    headers: HeaderMap,
+    Json(request): Json<HandleRequest>,
+) -> Result<Json<AccountResponse>, (StatusCode, String)> {
+    let id = signed_in(&api, &headers)?.account.id;
+    let handle = request
+        .handle
+        .map(|handle| handle.trim().to_lowercase())
+        .filter(|handle| !handle.is_empty());
+    if let Some(handle) = &handle {
+        if !(3..=25).contains(&handle.len())
+            || !handle
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "The name must be 3 to 25 letters, digits and underscores.".to_string(),
+            ));
+        }
+        if RESERVED_HANDLES.contains(&handle.as_str()) {
+            return Err(account_error(AccountError::HandleTaken));
+        }
+    }
+    let account = api
+        .accounts
+        .set_handle(&id, handle.as_deref())
+        .map_err(account_error)?;
+    match &account.handle {
+        Some(handle) => info!("{id} is now named {handle}"),
+        None => info!("{id} removed their name"),
+    }
+    api.remote_control
+        .changes
+        .notify(&account.page_id, Change::Page);
     Ok(account_response(&api, account))
 }
 

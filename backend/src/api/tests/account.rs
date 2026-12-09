@@ -51,6 +51,115 @@ async fn new_moblin_cloud_keys_keep_the_page() {
     assert_eq!(name["id"], page_id);
 }
 
+async fn set_handle(address: &str, session: &str, handle: Value) -> (StatusCode, String) {
+    let response = reqwest::Client::new()
+        .post(format!("http://{address}/account/handle"))
+        .bearer_auth(session)
+        .json(&json!({"handle": handle}))
+        .send()
+        .await
+        .unwrap();
+    (response.status(), response.text().await.unwrap())
+}
+
+#[tokio::test]
+async fn account_names_give_the_page_an_address() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let other = create_account(&api, "2", "Adam", "adam");
+    let other_session = api.auth.session("2", 0);
+    assert_eq!(account_of(&address, &session).await["handle"], Value::Null);
+    let (status, _) = get_json(&address, "/pages/named/traveler").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, body) = set_handle(&address, &session, json!(" Traveler_1 ")).await;
+    assert_eq!(status, StatusCode::OK);
+    let account: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(account["handle"], "traveler_1");
+    assert_eq!(account_of(&address, &session).await["handle"], "traveler_1");
+    for name in ["traveler_1", "Traveler_1"] {
+        let (status, found) = get_json(&address, &format!("/pages/named/{name}")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(found, json!({"id": page_id}));
+    }
+    let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
+    assert_eq!(profile["handle"], "traveler_1");
+    let (_, profile) = get_json(&address, &format!("/pages/{}", other.page_id)).await;
+    assert_eq!(profile["handle"], Value::Null);
+    assert_eq!(
+        set_handle(&address, &other_session, json!("TRAVELER_1")).await,
+        (
+            StatusCode::CONFLICT,
+            "This name is taken. Pick another one.".to_string()
+        )
+    );
+    for reserved in [
+        "twitch",
+        "kick",
+        "travels",
+        "tip",
+        "account",
+        "admin",
+        "api",
+        "index",
+        "404",
+        "paypal",
+        "tiktok",
+        "moblin_cloud",
+    ] {
+        assert_eq!(
+            set_handle(&address, &other_session, json!(reserved)).await,
+            (
+                StatusCode::CONFLICT,
+                "This name is taken. Pick another one.".to_string()
+            ),
+            "{reserved}"
+        );
+    }
+    for invalid in [
+        "ab",
+        "abcdefghijklmnopqrstuvwxyz",
+        "two words",
+        "a/b",
+        "a.b",
+        "a-b",
+        "räksmörgås",
+    ] {
+        assert_eq!(
+            set_handle(&address, &other_session, json!(invalid)).await,
+            (
+                StatusCode::BAD_REQUEST,
+                "The name must be 3 to 25 letters, digits and underscores.".to_string()
+            ),
+            "{invalid}"
+        );
+    }
+    assert_eq!(
+        account_of(&address, &other_session).await["handle"],
+        Value::Null
+    );
+    let (status, _) = set_handle(&address, &other_session, json!("abc")).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) =
+        set_handle(&address, &other_session, json!("abcdefghijklmnopqrstuvwxy")).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = get_json(&address, "/pages/named/abc").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    for removed in [Value::Null, json!(""), json!("  ")] {
+        let (status, body) = set_handle(&address, &session, removed).await;
+        assert_eq!(status, StatusCode::OK);
+        let account: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(account["handle"], Value::Null);
+        set_handle(&address, &session, json!("traveler_1")).await;
+    }
+    set_handle(&address, &session, Value::Null).await;
+    let (status, _) = get_json(&address, "/pages/named/traveler_1").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = set_handle(&address, &other_session, json!("traveler_1")).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, found) = get_json(&address, "/pages/named/traveler_1").await;
+    assert_eq!(found, json!({"id": other.page_id}));
+}
+
 #[tokio::test]
 async fn signing_out_ends_every_session() {
     let (address, api) = start_api(None).await;
@@ -217,6 +326,7 @@ async fn account_routes_need_a_session() {
     for (method, path) in [
         ("GET", "/account"),
         ("POST", "/account/key"),
+        ("POST", "/account/handle"),
         ("POST", "/account/devices/d/name"),
         ("POST", "/account/paypal/connect"),
         ("POST", "/account/paypal/check"),

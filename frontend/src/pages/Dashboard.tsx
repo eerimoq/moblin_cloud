@@ -106,7 +106,7 @@ import {
   type SettingsChanges,
 } from "../data/account";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
-import { deviceUrl, links, monitorUrl, pages } from "../data/links";
+import { deviceUrl, links, monitorUrl, pagePath, pages } from "../data/links";
 import {
   accentAttributes,
   accents,
@@ -177,22 +177,23 @@ const fontNames: Record<string, string> = {
   pixel: t("Pixel"),
 };
 
-const pageUrl = (platform: Platform, login: string) =>
-  new URL(asset(`/${platform}/${encodeURIComponent(login)}`), location.origin).href;
+const pageUrl = (platform: Platform | null, name: string) =>
+  new URL(pagePath(platform, name), location.origin).href;
 
 const pageUrls = (account: Account) =>
-  platforms
-    .flatMap((platform) => {
+  [
+    ...(account.handle ? [{ platform: null, url: pageUrl(null, account.handle) }] : []),
+    ...platforms.flatMap((platform) => {
       const identity = account[platform];
       return identity ? [{ platform, url: pageUrl(platform, identity.login) }] : [];
-    })
-    .map(({ platform, url }, _, all) => ({
-      url,
-      label:
-        all.length > 1
-          ? t("Address for {platform} viewers", { platform: platformNames[platform] })
-          : t("Address"),
-    }));
+    }),
+  ].map(({ platform, url }, _, all) => ({
+    url,
+    label:
+      platform && all.length > 1
+        ? t("Address for {platform} viewers", { platform: platformNames[platform] })
+        : t("Address"),
+  }));
 
 function paymentErrorText(error: unknown, invalid: string) {
   if (error instanceof BackendError) {

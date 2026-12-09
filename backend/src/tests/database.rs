@@ -64,6 +64,7 @@ fn the_old_page_id_index_is_dropped() {
     assert_eq!(
         indexes,
         [
+            "accounts_handle",
             "accounts_moblin_key",
             "accounts_page_id_unique",
             "sqlite_autoindex_accounts_1"
@@ -91,6 +92,32 @@ fn accounts_get_the_premium_column() {
             })
             .unwrap();
         assert!(!premium);
+    }
+    remove(&path);
+}
+
+#[test]
+fn accounts_get_the_handle_column() {
+    let path = temporary_path("handle");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('1', 'p', 'k', 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('2', 'q', 'l', 0);",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(Some(&path)).unwrap();
+        let handles: Vec<Option<String>> = database
+            .lock()
+            .prepare("SELECT handle FROM accounts ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(handles, [None, None]);
     }
     remove(&path);
 }

@@ -14,7 +14,9 @@ const streamer = path.match(/^(twitch|kick)\/([^/]+)(\/travels)?\/?$/);
 const dashboard =
   /^(dashboard\/(twitch|kick)\/[^/]+|device\/[^/]+(\/[^/]+)?|monitor\/[^/]+)\/?$/.test(path);
 
-if (streamer) {
+const named = streamer || dashboard ? null : path.match(/^([A-Za-z0-9_]{3,25})(\/travels)?\/?$/);
+
+if (streamer || named) {
   document.title = "Moblin";
 } else if (dashboard) {
   document.title = t("Moblin Cloud – Moblin");
@@ -23,10 +25,12 @@ if (streamer) {
 render(
   () => (
     <Loading>
-      {streamer?.[3] ? (
+      {streamer?.[3] || named?.[2] ? (
         <TravelsPage />
       ) : streamer ? (
         <Page platform={streamer[1] as "twitch" | "kick"} login={decodeURIComponent(streamer[2])} />
+      ) : named ? (
+        <Page login={named[1]} />
       ) : dashboard ? (
         <DashboardPage />
       ) : (

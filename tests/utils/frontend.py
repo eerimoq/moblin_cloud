@@ -106,6 +106,9 @@ class Frontend(Client):
     def id_of_twitch_login(self, login: str) -> str:
         return self.get(f"/pages/twitch/{quote(login, safe='')}")["id"]
 
+    def id_of_name(self, name: str) -> str:
+        return self.get(f"/pages/named/{quote(name, safe='')}")["id"]
+
     def start_sign_in(self, login: str, platform: str = "twitch") -> tuple[str, requests.Session]:
         """Opens the sign in URL like the dashboard's sign in button and signs in as the made-up user
         on the fake Twitch or Kick it redirects to, returning the callback URL the fake redirects back to."""
@@ -218,6 +221,9 @@ class Dashboard(Client):
 
     def new_moblin_cloud_key(self) -> dict:
         return self.post("/account/key")
+
+    def set_name(self, name: str | None) -> dict:
+        return self.post("/account/handle", {"handle": name})
 
     def decide_connect(self, code: str, approve: bool) -> dict:
         """Approves or denies the code typed into the Connect page."""

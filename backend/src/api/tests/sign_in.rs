@@ -239,6 +239,7 @@ async fn streamers_sign_in_and_manage_their_page() {
                 "avatar": "https://static-cdn.jtvnw.net/erik.png",
             },
             "kick": null,
+            "handle": null,
             "message": "Thanks for hanging out!",
             "accent": "pink",
             "font": null,

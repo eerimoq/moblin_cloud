@@ -26,6 +26,7 @@ pub(super) struct NameResponse {
 pub(super) struct ProfileResponse {
     twitch: Option<PublicIdentity>,
     kick: Option<PublicIdentity>,
+    handle: Option<String>,
     message: Option<String>,
     accent: Option<String>,
     font: Option<String>,
@@ -74,6 +75,7 @@ pub(super) async fn handle_page(
     Ok(Json(ProfileResponse {
         twitch: public_identity(&account, Platform::Twitch),
         kick: public_identity(&account, Platform::Kick),
+        handle: account.handle,
         message: look.settings.message,
         accent: look.settings.accent,
         font: look.settings.font,
@@ -124,6 +126,17 @@ pub(super) async fn handle_kick_page(
     Path(login): Path<String>,
 ) -> Result<Json<NameResponse>, StatusCode> {
     page_of_login(&api, Platform::Kick, &login)
+}
+
+pub(super) async fn handle_named_page(
+    State(api): State<Arc<Api>>,
+    Path(handle): Path<String>,
+) -> Result<Json<NameResponse>, StatusCode> {
+    let id = api
+        .accounts
+        .page_of_handle(&handle)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(NameResponse { id }))
 }
 
 fn page_of_login(

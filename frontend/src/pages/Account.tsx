@@ -1,17 +1,25 @@
 import { createSignal, For, Show } from "solid-js";
 import BrandIcon from "../components/BrandIcon";
 import { ask } from "../components/Modal";
-import { cardClass, ghostButtonClass, Notice } from "../components/PageParts";
+import {
+  buttonClass,
+  cardClass,
+  ghostButtonClass,
+  inputClass,
+  Notice,
+} from "../components/PageParts";
 import {
   deleteAccount,
   linkUrl,
   type LinkResult,
   paymentProviders,
+  saveHandle,
   signInPlatforms,
   unlinkAccount,
   type Account,
 } from "../data/account";
 import { BackendError, isSignedOut } from "../data/backend";
+import { pagePath } from "../data/links";
 import { channelText, type Platform, platformNames, platforms } from "../data/remoteControl";
 import { t } from "../i18n";
 
@@ -128,6 +136,92 @@ function LinkedAccounts(props: {
   );
 }
 
+function AccountName(props: {
+  session: string;
+  account: Account;
+  onAccount: (account: Account) => void;
+  onSignOut: () => void;
+}) {
+  const [name, setName] = createSignal(props.account.handle ?? "");
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const typed = () => name().trim().toLowerCase();
+  const save = async (handle: string | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const account = await saveHandle(props.session, handle);
+      setName(account.handle ?? "");
+      props.onAccount(account);
+    } catch (error) {
+      if (isSignedOut(error)) {
+        props.onSignOut();
+      }
+      setError(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      class={cardClass}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(typed());
+      }}
+    >
+      <h2 class="text-[23px] font-semibold">{t("Name")}</h2>
+      <p class="text-ink-2">{t("Gives your tip page and travels map a shorter address.")}</p>
+      <Show when={error()}>
+        {(error) => (
+          <Notice error onClose={() => setError(null)}>
+            {error()}
+          </Notice>
+        )}
+      </Show>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <input
+          type="text"
+          value={name()}
+          onInput={(event) => setName(event.currentTarget.value)}
+          minlength={3}
+          maxlength={25}
+          pattern="[A-Za-z0-9_]+"
+          autocapitalize="none"
+          autocomplete="off"
+          spellcheck={false}
+          placeholder={t("Name")}
+          aria-label={t("Name")}
+          class={[inputClass, "min-w-0 flex-1"]}
+        />
+        <button
+          type="submit"
+          class={[buttonClass, "shrink-0"]}
+          disabled={busy() || typed() === "" || typed() === (props.account.handle ?? "")}
+        >
+          {t("Save")}
+        </button>
+        <Show when={props.account.handle}>
+          <button
+            type="button"
+            class={[ghostButtonClass, "shrink-0"]}
+            disabled={busy()}
+            onClick={() => void save(null)}
+          >
+            {t("Remove")}
+          </button>
+        </Show>
+      </div>
+      <p class="text-[15px] text-muted">
+        <Show when={props.account.handle} fallback={t("3 to 25 letters, digits and underscores.")}>
+          {(handle) => new URL(pagePath(null, handle()), location.origin).href}
+        </Show>
+      </p>
+    </form>
+  );
+}
+
 function SignOutEverywhere(props: { onSignOutEverywhere: () => Promise<void> }) {
   const [working, setWorking] = createSignal(false);
   return (
@@ -227,6 +321,15 @@ export default function AccountView(props: {
   return (
     <div class="flex flex-col gap-8">
       <h1 class="font-display text-[34px] font-bold">{t("Account")}</h1>
+      <AccountName
+        session={props.session}
+        account={account() ?? props.account}
+        onAccount={(account) => {
+          setAccount(account);
+          props.onAccount(account);
+        }}
+        onSignOut={props.onSignOut}
+      />
       <LinkedAccounts
         session={props.session}
         account={account() ?? props.account}

@@ -40,7 +40,7 @@ import {
   fetchAllowance,
   hundredths,
   identityOf,
-  idOfLogin,
+  idOfAddress,
   loadFonts,
   orderEffect,
   orderMedia,
@@ -2293,9 +2293,9 @@ function Viewer(props: { id: string | null; platform: Platform | null; login: st
   onSettled(() => {
     void (async () => {
       let found = props.id;
-      if (props.platform && props.login) {
+      if (props.login) {
         try {
-          found = await idOfLogin(props.platform, props.login);
+          found = await idOfAddress(props.platform, props.login);
           setId(found);
         } catch {
           setUnknown(true);

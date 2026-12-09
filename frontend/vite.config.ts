@@ -13,6 +13,23 @@ const {
   MAP_TILES_ATTRIBUTION: mapTilesAttribution,
 } = process.env;
 
+const pageEntries = [
+  "index.html",
+  "page/index.html",
+  "dashboard/index.html",
+  "account/index.html",
+  "connect/index.html",
+  "admin/index.html",
+  "terms/index.html",
+  "versions/index.html",
+  "travels/index.html",
+  "404.html",
+];
+const pageDirectories = pageEntries
+  .filter((entry) => entry.includes("/"))
+  .map((entry) => entry.split("/")[0])
+  .join("|");
+
 export default defineConfig({
   base,
   plugins: [
@@ -67,7 +84,7 @@ export default defineConfig({
           if (
             req.url &&
             new RegExp(
-              `^${base}((dashboard/twitch|twitch|kick)/[^/?.]+|(twitch|kick)/[^/?.]+/travels|device/[^/?]+(/[^/?]+)?|monitor/[^/?]+)/?(\\?.*)?$`,
+              `^${base}((dashboard/twitch|twitch|kick)/[^/?.]+|(twitch|kick)/[^/?.]+/travels|device/[^/?]+(/[^/?]+)?|monitor/[^/?]+|(?!(${pageDirectories})([/?]|$))\\w{3,25}(/travels)?)/?(\\?.*)?$`,
             ).test(req.url)
           ) {
             req.url = `${base}404.html`;
@@ -92,18 +109,7 @@ export default defineConfig({
     rollupOptions: {
       // One HTML entry per page. Sub pages live in their own directory so
       // GitHub Pages serves them at clean URLs like /account/.
-      input: [
-        "index.html",
-        "page/index.html",
-        "dashboard/index.html",
-        "account/index.html",
-        "connect/index.html",
-        "admin/index.html",
-        "terms/index.html",
-        "versions/index.html",
-        "travels/index.html",
-        "404.html",
-      ],
+      input: pageEntries,
     },
   },
 });

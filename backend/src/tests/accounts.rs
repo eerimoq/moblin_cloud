@@ -765,6 +765,52 @@ fn logins_find_pages() {
 }
 
 #[test]
+fn handles_find_pages_and_are_unique() {
+    let accounts = Accounts::new(Database::memory());
+    assert_eq!(
+        accounts.set_handle("1", Some("erik")),
+        Err(AccountError::Unknown)
+    );
+    sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
+    sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
+    assert_eq!(accounts.get("1").unwrap().handle, None);
+    assert_eq!(accounts.page_of_handle("erik"), None);
+    assert_eq!(
+        accounts
+            .set_handle("1", Some("erik"))
+            .unwrap()
+            .handle
+            .as_deref(),
+        Some("erik")
+    );
+    assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
+    assert_eq!(accounts.page_of_handle(" Erik ").as_deref(), Some("p"));
+    assert_eq!(accounts.page_of_handle("adam"), None);
+    assert_eq!(
+        accounts.set_handle("2", Some("erik")),
+        Err(AccountError::HandleTaken)
+    );
+    assert_eq!(accounts.get("2").unwrap().handle, None);
+    assert_eq!(accounts.get("1").unwrap().page_id, "p");
+    accounts.set_handle("1", Some("erik")).unwrap();
+    accounts.set_premium("1", true).unwrap();
+    assert_eq!(accounts.get("1").unwrap().handle.as_deref(), Some("erik"));
+    accounts.set_handle("1", Some("traveler")).unwrap();
+    assert_eq!(accounts.page_of_handle("erik"), None);
+    assert_eq!(accounts.page_of_handle("traveler").as_deref(), Some("p"));
+    accounts.set_handle("2", Some("erik")).unwrap();
+    assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("q"));
+    assert_eq!(accounts.set_handle("2", None).unwrap().handle, None);
+    assert_eq!(accounts.set_handle("1", None).unwrap().handle, None);
+    assert_eq!(accounts.page_of_handle("erik"), None);
+    assert_eq!(accounts.page_of_handle("traveler"), None);
+    accounts.set_handle("2", Some("erik")).unwrap();
+    accounts.delete("2").unwrap();
+    accounts.set_handle("1", Some("erik")).unwrap();
+    assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
+}
+
+#[test]
 fn premium_accounts_are_counted() {
     let accounts = Accounts::new(Database::memory());
     assert_eq!(accounts.stats().premium, 0);

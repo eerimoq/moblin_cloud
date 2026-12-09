@@ -79,3 +79,28 @@ fn refreshed_items_keep_older_loaded_ones() {
     assert_eq!(ids(&old), ["c", "b", "a", "z"]);
     assert!(old.more);
 }
+
+#[test]
+fn the_address_is_the_account_name_when_set() {
+    let account = |handle: serde_json::Value, twitch: serde_json::Value| -> Account {
+        serde_json::from_value(serde_json::json!({
+            "name": "Erik", "handle": handle, "twitch": twitch, "kick": {"login": "erik_kick"},
+            "devices": [], "settings": {"id": "page"}, "remoteControl": "control",
+            "preview": true,
+        }))
+        .unwrap()
+    };
+    let twitch = serde_json::json!({"login": "erik"});
+    assert_eq!(
+        account(serde_json::json!("traveler"), twitch.clone()).address(),
+        Some("traveler".to_string())
+    );
+    assert_eq!(
+        account(serde_json::Value::Null, twitch).address(),
+        Some("twitch/erik".to_string())
+    );
+    assert_eq!(
+        account(serde_json::Value::Null, serde_json::Value::Null).address(),
+        Some("kick/erik_kick".to_string())
+    );
+}

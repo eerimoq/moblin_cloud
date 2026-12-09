@@ -35,7 +35,7 @@ import {
 import {
   accentAttributes,
   identityOf,
-  idOfLogin,
+  idOfAddress,
   loadFonts,
   pageImageUrl,
   streamerProfile,
@@ -52,7 +52,7 @@ type StreamerMap = { places: Place[]; profile: Profile | null; banner: string | 
 const whereOf = () =>
   location.pathname
     .slice(import.meta.env.BASE_URL.length)
-    .match(/^((twitch|kick)\/[^/]+)\/travels\/?$/)?.[1] ?? null;
+    .match(/^((twitch|kick)\/[^/]+|[A-Za-z0-9_]{3,25})\/travels\/?$/)?.[1] ?? null;
 
 const tagsOf = () => pickedTags(location.search);
 
@@ -96,6 +96,9 @@ export default function Travels() {
       return null;
     }
     const [platform, login] = at.split("/");
+    if (login === undefined) {
+      return { platform: null, login: platform };
+    }
     try {
       return { platform: platform as Platform, login: decodeURIComponent(login) };
     } catch {
@@ -137,6 +140,16 @@ export default function Travels() {
     return profile ? identityOf(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
+  const home = () => {
+    const found = streamer();
+    const handle = shownMap()?.profile?.handle;
+    return (
+      found && {
+        name: found.name,
+        path: travelsPath(handle ? null : found.platform, handle || found.login),
+      }
+    );
+  };
   const tagged = createMemo(() => {
     const places = own()?.places ?? [];
     const wanted = picked();
@@ -365,7 +378,7 @@ export default function Travels() {
         return;
       }
       resolved.add(at);
-      idOfLogin(found.platform, found.login)
+      idOfAddress(found.platform, found.login)
         .then((id) => setIds((known) => ({ ...known, [at]: id })))
         .catch(() => setIds((known) => ({ ...known, [at]: null })));
     },
@@ -650,10 +663,10 @@ export default function Travels() {
           <Show
             when={route()}
             fallback={
-              <Show when={current() && streamer()}>
+              <Show when={current() && home()}>
                 {(found) => (
                   <a
-                    href={`${travelsPath(found().platform, found().login)}${tagSearch(picked())}${markOf(true, opened())}`}
+                    href={`${found().path}${tagSearch(picked())}${markOf(true, opened())}`}
                     class={linkClass}
                     onClick={go}
                   >

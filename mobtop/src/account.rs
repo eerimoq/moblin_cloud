@@ -7,6 +7,8 @@ use crate::sign_in::Platform;
 #[serde(rename_all = "camelCase")]
 pub struct Account {
     pub name: String,
+    #[serde(default)]
+    pub handle: Option<String>,
     pub twitch: Option<Identity>,
     pub kick: Option<Identity>,
     pub devices: Vec<Device>,
@@ -21,13 +23,15 @@ pub struct Account {
 
 impl Account {
     pub fn address(&self) -> Option<String> {
-        [("twitch", &self.twitch), ("kick", &self.kick)]
-            .into_iter()
-            .find_map(|(platform, identity)| {
-                identity
-                    .as_ref()
-                    .map(|identity| format!("{platform}/{}", identity.login))
-            })
+        self.handle.clone().or_else(|| {
+            [("twitch", &self.twitch), ("kick", &self.kick)]
+                .into_iter()
+                .find_map(|(platform, identity)| {
+                    identity
+                        .as_ref()
+                        .map(|identity| format!("{platform}/{}", identity.login))
+                })
+        })
     }
 }
 

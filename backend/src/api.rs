@@ -142,6 +142,7 @@ pub fn router(api: Arc<Api>) -> Router {
         )
         .route("/pages/twitch/{login}", get(handle_twitch_page))
         .route("/pages/kick/{login}", get(handle_kick_page))
+        .route("/pages/named/{handle}", get(handle_named_page))
         .route("/pages/addresses", get(handle_page_addresses))
         .route("/config", get(handle_config))
         .route("/auth/twitch/login", get(handle_twitch_login))
@@ -156,6 +157,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/account/connect", post(handle_account_connect))
         .route("/account/unlink/{platform}", post(handle_account_unlink))
         .route("/account/key", post(handle_account_key))
+        .route("/account/handle", post(handle_account_handle))
         .route(
             "/account/devices/{device}/name",
             post(handle_account_device_name),

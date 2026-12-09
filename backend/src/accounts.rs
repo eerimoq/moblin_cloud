@@ -91,6 +91,7 @@ pub struct Account {
     pub stripe_account_id: Option<String>,
     pub stripe_ready: bool,
     pub premium: bool,
+    pub handle: Option<String>,
 }
 
 impl Account {
@@ -148,6 +149,7 @@ pub enum AccountError {
     IdentityTaken(Platform),
     UnknownIdentity,
     LastIdentity,
+    HandleTaken,
     NotSaved,
 }
 
@@ -292,14 +294,14 @@ pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     )
 }
 
-const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium";
+const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle";
 
 const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform) FROM identities WHERE account = accounts.id)";
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
-    let identities: String = row.get(9)?;
+    let identities: String = row.get(10)?;
     let identities = serde_json::from_str(&identities).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(9, rusqlite::types::Type::Text, error.into())
+        rusqlite::Error::FromSqlConversionFailure(10, rusqlite::types::Type::Text, error.into())
     })?;
     Ok(Account {
         id: row.get(0)?,
@@ -312,6 +314,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
         stripe_account_id: row.get(6)?,
         stripe_ready: row.get(7)?,
         premium: row.get(8)?,
+        handle: row.get(9)?,
     })
 }
 
@@ -431,7 +434,7 @@ impl Accounts {
                 }
                 transaction
                     .execute(
-                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0)"),
+                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, NULL)"),
                         params![id, page_id, moblin_cloud_key],
                     )
                     .map_err(not_saved)?;
@@ -520,6 +523,48 @@ impl Accounts {
             })
     }
 
+    pub fn page_of_handle(&self, handle: &str) -> Option<String> {
+        self.database
+            .lock()
+            .query_row(
+                "SELECT page_id FROM accounts WHERE handle = lower(trim(?1))",
+                [handle],
+                |row| row.get(0),
+            )
+            .optional()
+            .unwrap_or_else(|error| {
+                warn!("failed to read accounts: {error:#}");
+                None
+            })
+    }
+
+    pub fn set_handle(&self, id: &str, handle: Option<&str>) -> Result<Account, AccountError> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let taken = transaction
+            .query_row(
+                "SELECT 1 FROM accounts WHERE handle = ?1 AND id != ?2",
+                params![handle, id],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(not_saved)?;
+        if taken.is_some() {
+            return Err(AccountError::HandleTaken);
+        }
+        transaction
+            .execute(
+                "UPDATE accounts SET handle = ?2 WHERE id = ?1",
+                params![id, handle],
+            )
+            .map_err(not_saved)?;
+        let account = read(&transaction, id)
+            .map_err(not_saved)?
+            .ok_or(AccountError::Unknown)?;
+        transaction.commit().map_err(not_saved)?;
+        Ok(account)
+    }
+
     pub fn of_page(&self, page_id: &str) -> Option<Account> {
         self.find("page_id = ?1", page_id)
     }
@@ -539,7 +584,7 @@ impl Accounts {
                     .query_row([page_id], |row| {
                         Ok((
                             account(row)?,
-                            Look::new(page_id, row.get(10)?, row.get(11)?, row.get(12)?),
+                            Look::new(page_id, row.get(11)?, row.get(12)?, row.get(13)?),
                         ))
                     })
                     .optional()
@@ -580,7 +625,7 @@ impl Accounts {
             [pages],
             |row| {
                 let account = account(row)?;
-                Ok((account.page_id.clone(), (account, row.get(10)?)))
+                Ok((account.page_id.clone(), (account, row.get(11)?)))
             },
             "read accounts",
         )
@@ -1115,7 +1160,7 @@ impl Accounts {
                 arm(Platform::Kick, "?2")
             ),
             assistants,
-            |row| Ok((row.get(10)?, account(row)?)),
+            |row| Ok((row.get(11)?, account(row)?)),
             "read assistants",
         )
         .into_iter()
@@ -1269,7 +1314,7 @@ impl Accounts {
         }
         transaction
             .execute(
-                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),
                 params![
                     id,
                     account.page_id,
@@ -1280,6 +1325,7 @@ impl Accounts {
                     account.stripe_account_id,
                     account.stripe_ready,
                     account.premium,
+                    account.handle,
                 ],
             )
             .map_err(not_saved)?;

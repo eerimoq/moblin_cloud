@@ -210,6 +210,7 @@ pub(super) async fn handle_assistant_account(
         twitch: public_identity(account, Platform::Twitch),
         kick: public_identity(account, Platform::Kick),
         name: account.name().to_string(),
+        handle: account.handle.clone(),
         avatar: account.avatar().map(str::to_string),
         moblin_cloud_key: None,
         devices: devices(&api, &page_id, false),

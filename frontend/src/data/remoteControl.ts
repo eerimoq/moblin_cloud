@@ -267,6 +267,7 @@ export type Identity = {
 export type Profile = Page & {
   twitch: Identity | null;
   kick: Identity | null;
+  handle?: string | null;
   image: string | null;
   icon: string | null;
   map: boolean;
@@ -421,5 +422,5 @@ export const orderSpin = (
     }),
   );
 
-export const idOfLogin = async (platform: Platform, login: string) =>
-  (await call<{ id: string }>(`/${platform}/${encodeURIComponent(login)}`)).id;
+export const idOfAddress = async (platform: Platform | null, name: string) =>
+  (await call<{ id: string }>(`/${platform ?? "named"}/${encodeURIComponent(name)}`)).id;
