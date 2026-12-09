@@ -682,7 +682,7 @@ export default function TravelsSettings(props: {
                     page={props.page}
                     date={current().form.date}
                     links={current().form.links}
-                    onAdd={(url) => change({ links: [...current().form.links, { url }] })}
+                    onAdd={(link) => change({ links: [...current().form.links, link] })}
                   />
                 </Show>
               </fieldset>

@@ -61,7 +61,7 @@ pub(crate) async fn start_twitch() -> String {
                     assert_eq!(headers["client-id"], "id");
                     assert_eq!(headers[AUTHORIZATION], "Bearer app");
                     if let Some(broadcaster) = query.get("broadcaster_id") {
-                        assert_eq!(query["first"], "100");
+                        assert_eq!(query["first"], "20");
                         if broadcaster == "3" {
                             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
                         }
@@ -70,15 +70,18 @@ pub(crate) async fn start_twitch() -> String {
                         assert_eq!(query["ended_at"], "2025-06-02T12:00:00Z");
                         return Json(json!({"data": [
                             {
+                                "id": "Sunset-1",
                                 "title": "Sunset",
                                 "thumbnail_url": "https://static-cdn.jtvnw.net/sunset.jpg",
                             },
                             {
+                                "id": "Harbour_2",
                                 "title": "",
-                                "thumbnail_url": "https://static-cdn.jtvnw.net/harbour.jpg",
+                                "thumbnail_url": "",
                             },
                             {
-                                "title": "Linked too",
+                                "id": "not a slug",
+                                "title": "Skipped",
                                 "thumbnail_url": "https://static-cdn.jtvnw.net/clip.jpg",
                             },
                         ]}))

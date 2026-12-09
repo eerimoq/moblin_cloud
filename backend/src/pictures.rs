@@ -1,14 +1,13 @@
-use std::collections::HashSet;
-
 use reqwest::Url;
 use serde::Serialize;
 
 use crate::places::{is_date, is_image};
 
 #[derive(Debug, PartialEq, Serialize)]
-pub struct Picture {
-    pub url: String,
+pub struct PlaceClip {
+    pub slug: String,
     pub title: String,
+    pub thumbnail: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -59,15 +58,6 @@ impl Window {
 pub fn thumbnail(url: &str) -> Option<String> {
     (url.chars().count() <= 500 && Url::parse(url).is_ok_and(|url| is_image(&url)))
         .then(|| url.to_string())
-}
-
-pub fn few(pictures: impl IntoIterator<Item = Picture>) -> Vec<Picture> {
-    let mut seen = HashSet::new();
-    pictures
-        .into_iter()
-        .filter(|picture| seen.insert(picture.url.clone()))
-        .take(8)
-        .collect()
 }
 
 #[cfg(test)]

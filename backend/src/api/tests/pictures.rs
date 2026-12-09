@@ -3,15 +3,16 @@ use serde_json::{Value, json};
 
 use crate::accounts::{Identity, Permission, Platform};
 use crate::api::test_utils::*;
+use crate::auth::OAuthApp;
 
-async fn pictures(
+async fn clips(
     address: &str,
     session: Option<&str>,
     page_id: &str,
     query: &str,
 ) -> (StatusCode, Value) {
     let mut request = reqwest::Client::new().get(format!(
-        "http://{address}/account/pages/{page_id}/places/pictures?{query}"
+        "http://{address}/account/pages/{page_id}/places/clips?{query}"
     ));
     if let Some(session) = session {
         request = request.bearer_auth(session);
@@ -25,16 +26,35 @@ async fn pictures(
     )
 }
 
-fn picture(name: &str, title: &str) -> Value {
-    json!({"url": format!("https://static-cdn.jtvnw.net/{name}.jpg"), "title": title})
+fn linked() -> Value {
+    json!({
+        "slug": "Abc",
+        "title": "Clip Abc",
+        "thumbnail": "https://static-cdn.jtvnw.net/clip.jpg"
+    })
+}
+
+fn dated() -> Value {
+    json!([
+        {
+            "slug": "Sunset-1",
+            "title": "Sunset",
+            "thumbnail": "https://static-cdn.jtvnw.net/sunset.jpg"
+        },
+        {"slug": "Harbour_2", "title": "Clip", "thumbnail": null}
+    ])
+}
+
+fn none() -> Value {
+    json!({"linked": [], "dated": [], "failed": false})
 }
 
 #[tokio::test]
-async fn pictures_are_the_thumbnails_of_the_linked_clips_and_the_dates() {
+async fn the_linked_clips_and_the_dates_clips_are_found() {
     let (address, api) = start_clips().await;
     let (session, _, page_id) = streamer(&api);
     assert_eq!(
-        pictures(
+        clips(
             &address,
             Some(&session),
             &page_id,
@@ -43,34 +63,27 @@ async fn pictures_are_the_thumbnails_of_the_linked_clips_and_the_dates() {
         .await,
         (
             StatusCode::OK,
-            json!({
-                "pictures": [
-                    picture("clip", "Clip Abc"),
-                    picture("sunset", "Sunset"),
-                    picture("harbour", "Clip"),
-                ],
-                "failed": false
-            })
+            json!({"linked": [linked()], "dated": dated(), "failed": false})
         )
     );
     assert_eq!(
-        pictures(&address, Some(&session), &page_id, "clip=Missing").await,
-        (StatusCode::OK, json!({"pictures": [], "failed": false}))
+        clips(&address, Some(&session), &page_id, "clip=Missing").await,
+        (StatusCode::OK, none())
     );
     assert_eq!(
-        pictures(&address, Some(&session), &page_id, "").await,
-        (StatusCode::OK, json!({"pictures": [], "failed": false}))
+        clips(&address, Some(&session), &page_id, "").await,
+        (StatusCode::OK, none())
     );
 }
 
 #[tokio::test]
-async fn a_failing_lookup_keeps_the_other_pictures() {
+async fn a_failing_lookup_keeps_the_other_clips() {
     let (address, api) = start_clips().await;
     create_account(&api, "3", "Broken", "broken");
     let session = api.auth.session("3", 0);
     let page_id = api.accounts.get("3").unwrap().page_id;
     assert_eq!(
-        pictures(
+        clips(
             &address,
             Some(&session),
             &page_id,
@@ -79,24 +92,24 @@ async fn a_failing_lookup_keeps_the_other_pictures() {
         .await,
         (
             StatusCode::OK,
-            json!({"pictures": [picture("clip", "Clip Abc")], "failed": true})
+            json!({"linked": [linked()], "dated": [], "failed": true})
         )
     );
 }
 
 #[tokio::test]
-async fn pictures_are_of_the_streamers_channel_for_an_editing_assistant() {
+async fn clips_are_of_the_streamers_channel_for_an_editing_assistant() {
     let (address, api) = start_clips().await;
     let (_, _, page_id) = streamer(&api);
     create_account(&api, "2", "Other", "other");
     let other = api.auth.session("2", 0);
     let query = "date=2025-06-01";
     assert_eq!(
-        pictures(&address, None, &page_id, query).await.0,
+        clips(&address, None, &page_id, query).await.0,
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        pictures(&address, Some(&other), &page_id, query).await.0,
+        clips(&address, Some(&other), &page_id, query).await.0,
         StatusCode::FORBIDDEN
     );
     api.accounts
@@ -107,7 +120,7 @@ async fn pictures_are_of_the_streamers_channel_for_an_editing_assistant() {
         )
         .unwrap();
     assert_eq!(
-        pictures(&address, Some(&other), &page_id, query).await,
+        clips(&address, Some(&other), &page_id, query).await,
         (
             StatusCode::FORBIDDEN,
             json!("The streamer has not let you edit the settings.")
@@ -116,13 +129,13 @@ async fn pictures_are_of_the_streamers_channel_for_an_editing_assistant() {
     api.accounts
         .set_assistant_permission(Platform::Twitch, "1", "2", Permission::EditSettings, true)
         .unwrap();
-    let (status, found) = pictures(&address, Some(&other), &page_id, query).await;
+    let (status, found) = clips(&address, Some(&other), &page_id, query).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(found["pictures"][0], picture("sunset", "Sunset"));
+    assert_eq!(found["dated"], dated());
 }
 
 #[tokio::test]
-async fn a_date_has_no_pictures_without_a_twitch_identity_or_twitch() {
+async fn a_date_has_no_clips_without_a_twitch_identity_or_twitch() {
     let (address, api) = start_clips().await;
     api.accounts
         .signed_in(
@@ -135,11 +148,11 @@ async fn a_date_has_no_pictures_without_a_twitch_identity_or_twitch() {
     let session = api.auth.session("kick5", 0);
     let page_id = api.accounts.get("kick5").unwrap().page_id;
     assert_eq!(
-        pictures(&address, Some(&session), &page_id, "date=2025-06-01").await,
-        (StatusCode::OK, json!({"pictures": [], "failed": false}))
+        clips(&address, Some(&session), &page_id, "date=2025-06-01").await,
+        (StatusCode::OK, none())
     );
     assert_eq!(
-        pictures(
+        clips(
             &address,
             Some(&session),
             &page_id,
@@ -148,20 +161,20 @@ async fn a_date_has_no_pictures_without_a_twitch_identity_or_twitch() {
         .await,
         (
             StatusCode::OK,
-            json!({"pictures": [picture("clip", "Clip Abc")], "failed": false})
+            json!({"linked": [linked()], "dated": [], "failed": false})
         )
     );
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     assert_eq!(
-        pictures(
+        clips(
             &address,
             Some(&session),
             &page_id,
             "date=2025-06-01&clip=Abc"
         )
         .await,
-        (StatusCode::OK, json!({"pictures": [], "failed": false}))
+        (StatusCode::OK, none())
     );
 }
 
@@ -180,10 +193,10 @@ async fn invalid_lookups_are_refused() {
         eleven.as_str(),
     ] {
         assert_eq!(
-            pictures(&address, Some(&session), &page_id, query).await,
+            clips(&address, Some(&session), &page_id, query).await,
             (
                 StatusCode::UNPROCESSABLE_ENTITY,
-                json!("Pictures are looked up for a date and at most 10 Twitch clips.")
+                json!("Twitch clips are looked up for a date and at most 10 links.")
             ),
             "{query}"
         );
@@ -196,17 +209,86 @@ async fn at_most_10_lookups_a_minute_are_made_for_a_page() {
     let (session, _, page_id) = streamer(&api);
     for _ in 0..10 {
         assert_eq!(
-            pictures(&address, Some(&session), &page_id, "clip=Abc")
+            clips(&address, Some(&session), &page_id, "clip=Abc")
                 .await
                 .0,
             StatusCode::OK
         );
     }
     assert_eq!(
-        pictures(&address, Some(&session), &page_id, "clip=Abc").await,
+        clips(&address, Some(&session), &page_id, "clip=Abc").await,
         (
             StatusCode::TOO_MANY_REQUESTS,
             json!("Too many lookups. Try again in a minute.")
         )
     );
+}
+
+#[tokio::test]
+async fn the_app_token_is_kept_until_twitch_refuses_it() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use axum::http::HeaderMap;
+    use axum::http::header::AUTHORIZATION;
+    use axum::response::IntoResponse;
+    use axum::routing::{get, post};
+    use axum::{Json, Router};
+
+    let tokens = Arc::new(AtomicUsize::new(0));
+    let router = Router::new()
+        .route(
+            "/token",
+            post({
+                let tokens = tokens.clone();
+                move || async move {
+                    let number = tokens.fetch_add(1, Ordering::SeqCst) + 1;
+                    Json(json!({"access_token": format!("app{number}"), "expires_in": 3600}))
+                }
+            }),
+        )
+        .route(
+            "/clips",
+            get({
+                let tokens = tokens.clone();
+                move |headers: HeaderMap| async move {
+                    match headers[AUTHORIZATION] == "Bearer app1"
+                        && tokens.load(Ordering::SeqCst) == 1
+                        || headers[AUTHORIZATION] == "Bearer app6"
+                    {
+                        true => Json(json!({"data": []})).into_response(),
+                        false => StatusCode::UNAUTHORIZED.into_response(),
+                    }
+                }
+            }),
+        );
+    let twitch = format!("http://{}", serve_local(router).await);
+    let app = OAuthApp {
+        token_url: format!("{twitch}/token"),
+        clips_url: format!("{twitch}/clips"),
+        ..OAuthApp::twitch("id".to_string(), "secret".to_string())
+    };
+    let (address, api) = start_api_with(None, None, Some(app), None, None).await;
+    let (session, _, page_id) = streamer(&api);
+    for _ in 0..2 {
+        assert_eq!(
+            clips(&address, Some(&session), &page_id, "clip=Abc").await,
+            (StatusCode::OK, none())
+        );
+    }
+    assert_eq!(tokens.load(Ordering::SeqCst), 1);
+    tokens.store(5, Ordering::SeqCst);
+    assert_eq!(
+        clips(&address, Some(&session), &page_id, "clip=Abc").await,
+        (
+            StatusCode::OK,
+            json!({"linked": [], "dated": [], "failed": true})
+        )
+    );
+    assert_eq!(tokens.load(Ordering::SeqCst), 5);
+    assert_eq!(
+        clips(&address, Some(&session), &page_id, "clip=Abc").await,
+        (StatusCode::OK, none())
+    );
+    assert_eq!(tokens.load(Ordering::SeqCst), 6);
 }

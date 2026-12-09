@@ -248,10 +248,7 @@ pub fn router(api: Arc<Api>) -> Router {
             "/account/pages/{id}/places",
             post(handle_place_add).layer(DefaultBodyLimit::max(16 * 1024)),
         )
-        .route(
-            "/account/pages/{id}/places/pictures",
-            get(handle_place_pictures),
-        )
+        .route("/account/pages/{id}/places/clips", get(handle_place_clips))
         .route(
             "/account/pages/{id}/places/{place}",
             post(handle_place_update).layer(DefaultBodyLimit::max(16 * 1024)),

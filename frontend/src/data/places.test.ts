@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   attachment,
   cleanTags,
+  clipLink,
+  clipPictures,
   commonTags,
   countryTag,
   dateText,
@@ -130,6 +132,26 @@ describe("newPictures", () => {
       { url: "https://example.com/b.jpg", title: "B" },
       { url: "https://example.com/c.jpg", title: "C" },
     ]);
+  });
+});
+
+describe("clipPictures", () => {
+  it("is the thumbnails of the clips that have one", () => {
+    expect(
+      clipPictures([
+        { slug: "A", title: "First", thumbnail: "https://example.com/a.jpg" },
+        { slug: "B", title: "Second", thumbnail: null },
+      ]),
+    ).toEqual([{ url: "https://example.com/a.jpg", title: "First" }]);
+  });
+});
+
+describe("clipLink", () => {
+  it("links the clip with its title as description", () => {
+    expect(clipLink({ slug: "FunnyClip-abc_123", title: "Funny", thumbnail: null })).toEqual({
+      url: "https://clips.twitch.tv/FunnyClip-abc_123",
+      description: "Funny",
+    });
   });
 });
 

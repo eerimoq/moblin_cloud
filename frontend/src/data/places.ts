@@ -245,16 +245,26 @@ export function newPictures(pictures: PlacePicture[], links: PlaceLink[]): Place
   });
 }
 
-export const placePictures = (
+export type PlaceClip = { slug: string; title: string; thumbnail: string | null };
+
+export const clipPictures = (clips: PlaceClip[]): PlacePicture[] =>
+  clips.flatMap((clip) => (clip.thumbnail ? [{ url: clip.thumbnail, title: clip.title }] : []));
+
+export const clipLink = (clip: PlaceClip): PlaceLink => ({
+  url: `https://clips.twitch.tv/${clip.slug}`,
+  description: clip.title,
+});
+
+export const placeClips = (
   session: string,
   page: string,
   date: string | undefined,
   clips: string[],
 ) =>
-  call<{ pictures: PlacePicture[]; failed: boolean }>(
+  call<{ linked: PlaceClip[]; dated: PlaceClip[]; failed: boolean }>(
     placesPath(
       page,
-      `/pictures?${new URLSearchParams([
+      `/clips?${new URLSearchParams([
         ...(date ? [["date", date]] : []),
         ...clips.map((clip) => ["clip", clip]),
       ])}`,

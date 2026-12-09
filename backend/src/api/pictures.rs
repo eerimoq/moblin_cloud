@@ -12,7 +12,7 @@ use crate::pictures::Window;
 
 use super::*;
 
-pub(super) async fn handle_place_pictures(
+pub(super) async fn handle_place_clips(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,
     headers: HeaderMap,
@@ -21,9 +21,9 @@ pub(super) async fn handle_place_pictures(
     let user = editor(&api, &headers, &page_id)?;
     let invalid = || {
         failure(
-            "invalid-pictures",
+            "invalid-clips",
             StatusCode::UNPROCESSABLE_ENTITY,
-            "Pictures are looked up for a date and at most 10 Twitch clips.",
+            "Twitch clips are looked up for a date and at most 10 links.",
         )
     };
     let mut window = None;
@@ -46,7 +46,7 @@ pub(super) async fn handle_place_pictures(
         .map(|identity| identity.user_id.as_str())
         .zip(window.as_ref());
     if !api.auth.has(Platform::Twitch) || (channel.is_none() && clips.is_empty()) {
-        return Ok(Json(json!({ "pictures": [], "failed": false })));
+        return Ok(Json(json!({ "linked": [], "dated": [], "failed": false })));
     }
     if !within_limit(&api.lookups, &page_id, 10) {
         return Err(failure(
@@ -55,8 +55,10 @@ pub(super) async fn handle_place_pictures(
             "Too many lookups. Try again in a minute.",
         ));
     }
-    let (pictures, failed) = api.auth.twitch_pictures(channel, &clips).await;
-    Ok(Json(json!({ "pictures": pictures, "failed": failed })))
+    let (linked, dated, failed) = api.auth.twitch_place_clips(channel, &clips).await;
+    Ok(Json(
+        json!({ "linked": linked, "dated": dated, "failed": failed }),
+    ))
 }
 
 #[cfg(test)]

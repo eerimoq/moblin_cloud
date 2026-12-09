@@ -1,54 +1,85 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
+  clipLink,
+  clipPictures,
   linkedClips,
   linkedPictures,
   newPictures,
-  placePictures,
+  placeClips,
+  type PlaceClip,
   type PlaceLink,
-  type PlacePicture,
 } from "../data/places";
 import { t } from "../i18n";
+
+const suggestionClass =
+  "block overflow-hidden rounded-xl outline-offset-2 hover:outline-2 hover:outline-leaf disabled:opacity-50";
 
 export default function PlacePictures(props: {
   session: string;
   page: string;
   date: string | undefined;
   links: PlaceLink[];
-  onAdd: (url: string) => void;
+  onAdd: (link: PlaceLink) => void;
 }) {
-  const known = new Map<string, PlacePicture[]>();
-  const [found, setFound] = createSignal<PlacePicture[]>([]);
+  const dated = new Map<string, PlaceClip[]>();
+  const known = new Map<string, PlaceClip | null>();
+  let refused = "";
+  const [answers, setAnswers] = createSignal(0);
   const [failed, setFailed] = createSignal(false);
   const [tries, setTries] = createSignal(0);
   const [broken, setBroken] = createSignal<string[]>([]);
 
   createEffect(
-    () => ({
-      date: props.date || undefined,
-      clips: linkedClips(props.links).slice(0, 10),
-      tries: tries(),
-    }),
-    ({ date, clips }) => {
-      const key = JSON.stringify([date, clips]);
-      const kept = known.get(key);
-      setFailed(false);
-      if (kept || (!date && clips.length === 0)) {
-        setFound(kept ?? []);
+    () => {
+      answers();
+      const date = props.date || undefined;
+      return {
+        date: date && !dated.has(date) ? date : undefined,
+        clips: linkedClips(props.links)
+          .filter((slug) => !known.has(slug))
+          .slice(0, 10),
+        tries: tries(),
+      };
+    },
+    ({ date, clips, tries }) => {
+      const key = JSON.stringify([date, clips, tries]);
+      if (key === refused) {
+        return;
+      }
+      if (!date && clips.length === 0) {
+        setFailed(false);
         return;
       }
       let current = true;
+      const fail = () => {
+        refused = key;
+        if (current) {
+          setFailed(true);
+          setAnswers((count) => count + 1);
+        }
+      };
       const timer = setTimeout(() => {
-        placePictures(props.session, props.page, date, clips)
+        placeClips(props.session, props.page, date, clips)
           .then((answer) => {
-            if (!answer.failed) {
-              known.set(key, answer.pictures);
+            for (const clip of [...answer.linked, ...answer.dated]) {
+              known.set(clip.slug, clip);
             }
-            if (current) {
-              setFound(answer.pictures);
-              setFailed(answer.failed);
+            if (answer.failed) {
+              fail();
+              return;
             }
+            for (const slug of clips) {
+              if (!known.has(slug)) {
+                known.set(slug, null);
+              }
+            }
+            if (date) {
+              dated.set(date, answer.dated);
+            }
+            setFailed(false);
+            setAnswers((count) => count + 1);
           })
-          .catch(() => current && setFailed(true));
+          .catch(fail);
       }, 600);
       return () => {
         current = false;
@@ -57,57 +88,112 @@ export default function PlacePictures(props: {
     },
   );
 
+  const found = createMemo(() => {
+    answers();
+    const linked = linkedClips(props.links);
+    const ofDate = dated.get(props.date ?? "") ?? [];
+    return {
+      linked: linked.flatMap((slug) => known.get(slug) ?? []),
+      clips: ofDate.filter((clip) => !linked.includes(clip.slug)).slice(0, 8),
+      ofDate,
+    };
+  });
+
   const pictures = createMemo(() =>
-    newPictures([...linkedPictures(props.links), ...found()], props.links)
+    newPictures(
+      [
+        ...linkedPictures(props.links),
+        ...clipPictures(found().linked),
+        ...clipPictures(found().ofDate),
+      ],
+      props.links,
+    )
       .filter((picture) => !broken().includes(picture.url))
       .slice(0, 8),
   );
 
+  const full = () => props.links.length >= 10;
+
   return (
-    <Show when={pictures().length > 0 || failed()}>
-      <div class="flex flex-col gap-2">
-        <span class="text-sm text-muted">
-          {t(
-            "Pictures from your Twitch clips of that day and from the linked YouTube videos and Twitch clips. Click one to add it as a link.",
-          )}
-        </span>
-        <ul class="flex flex-wrap gap-2">
-          <For each={pictures()}>
-            {(picture) => (
-              <li>
-                <button
-                  type="button"
-                  class="block overflow-hidden rounded-xl outline-offset-2 hover:outline-2 hover:outline-leaf disabled:opacity-50"
-                  title={picture.title}
-                  aria-label={t("Add the picture {title}", { title: picture.title })}
-                  disabled={props.links.length >= 10}
-                  onClick={() => props.onAdd(picture.url)}
-                >
-                  <img
-                    src={picture.url}
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    onError={() => setBroken([...broken(), picture.url])}
-                    class="h-20 w-36 object-cover"
-                  />
-                </button>
-              </li>
+    <>
+      <Show when={found().clips.length > 0}>
+        <div class="flex flex-col gap-2">
+          <span class="text-sm text-muted">
+            {t("Your Twitch clips of that day. Click one to add it as a link.")}
+          </span>
+          <ul class="flex flex-wrap gap-2">
+            <For each={found().clips}>
+              {(clip) => (
+                <li>
+                  <button
+                    type="button"
+                    class={[suggestionClass, "w-36 bg-ghost text-left"]}
+                    aria-label={t("Add the clip {title}", { title: clip.title })}
+                    disabled={full()}
+                    onClick={() => props.onAdd(clipLink(clip))}
+                  >
+                    <Show when={clip.thumbnail && !broken().includes(clip.thumbnail)}>
+                      <img
+                        src={clip.thumbnail ?? ""}
+                        alt=""
+                        referrerpolicy="no-referrer"
+                        onError={() => setBroken([...broken(), clip.thumbnail ?? ""])}
+                        class="h-20 w-36 object-cover"
+                      />
+                    </Show>
+                    <span class="block truncate px-2 py-1 text-sm text-ink">{clip.title}</span>
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </Show>
+      <Show when={pictures().length > 0}>
+        <div class="flex flex-col gap-2">
+          <span class="text-sm text-muted">
+            {t(
+              "Pictures from your Twitch clips of that day and from the linked YouTube videos and Twitch clips. Click one to add it as a link.",
             )}
-          </For>
-        </ul>
-        <Show when={failed()}>
-          <div class="flex items-center gap-3 text-sm text-muted">
-            <span>{t("Twitch did not answer.")}</span>
-            <button
-              type="button"
-              class="font-semibold text-ink underline"
-              onClick={() => setTries(tries() + 1)}
-            >
-              {t("Try again")}
-            </button>
-          </div>
-        </Show>
-      </div>
-    </Show>
+          </span>
+          <ul class="flex flex-wrap gap-2">
+            <For each={pictures()}>
+              {(picture) => (
+                <li>
+                  <button
+                    type="button"
+                    class={suggestionClass}
+                    title={picture.title}
+                    aria-label={t("Add the picture {title}", { title: picture.title })}
+                    disabled={full()}
+                    onClick={() => props.onAdd({ url: picture.url })}
+                  >
+                    <img
+                      src={picture.url}
+                      alt=""
+                      referrerpolicy="no-referrer"
+                      onError={() => setBroken([...broken(), picture.url])}
+                      class="h-20 w-36 object-cover"
+                    />
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </Show>
+      <Show when={failed()}>
+        <div class="flex items-center gap-3 text-sm text-muted">
+          <span>{t("Twitch did not answer.")}</span>
+          <button
+            type="button"
+            class="font-semibold text-ink underline"
+            onClick={() => setTries(tries() + 1)}
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      </Show>
+    </>
   );
 }

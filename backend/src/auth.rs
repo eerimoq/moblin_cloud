@@ -6,7 +6,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use log::warn;
-use reqwest::{Client, RequestBuilder, Response, Url};
+use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
 use ring::digest::{SHA256, digest};
 use ring::hmac;
 use ring::rand::{SecureRandom, SystemRandom};
@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::accounts::{Assistant, Identity, Platform};
 use crate::clips::{self, Clip};
-use crate::pictures::{self, Picture, Window};
+use crate::pictures::{self, PlaceClip, Window};
 
 const STATE_LIFETIME: Duration = Duration::from_secs(600);
 const CODE_LIFETIME: Duration = Duration::from_secs(60);
@@ -234,6 +234,7 @@ pub struct Auth {
     pending: Mutex<HashMap<String, (Instant, SignInState)>>,
     codes: Mutex<HashMap<String, TerminalCode>>,
     connects: Mutex<ConnectSignIns>,
+    app_tokens: Mutex<HashMap<String, (String, Instant)>>,
 }
 
 impl Auth {
@@ -262,6 +263,7 @@ impl Auth {
             pending: Mutex::new(HashMap::new()),
             codes: Mutex::new(HashMap::new()),
             connects: Mutex::default(),
+            app_tokens: Mutex::default(),
         })
     }
 
@@ -768,7 +770,8 @@ impl Auth {
             .bearer_auth(&token)
             .header("Client-Id", &app.client_id)
             .fetch("the clip")
-            .await?;
+            .await
+            .map_err(|error| self.refused(&app.token_url, error))?;
         Ok(clips.data.into_iter().next().map(|clip| Clip {
             title: clips::title(clip.title),
             seconds: clip.duration.ceil() as u32,
@@ -777,50 +780,47 @@ impl Auth {
         }))
     }
 
-    pub async fn twitch_pictures(
+    pub async fn twitch_place_clips(
         &self,
         channel: Option<(&str, &Window)>,
-        clips: &[String],
-    ) -> (Vec<Picture>, bool) {
+        linked: &[String],
+    ) -> (Vec<PlaceClip>, Vec<PlaceClip>, bool) {
         let linked = async {
-            match clips.is_empty() {
+            match linked.is_empty() {
                 true => Ok(Vec::new()),
                 false => {
                     let ids: Vec<(&str, &str)> =
-                        clips.iter().map(|slug| ("id", slug.as_str())).collect();
-                    self.twitch_clip_pictures(&ids).await
+                        linked.iter().map(|slug| ("id", slug.as_str())).collect();
+                    self.twitch_clips(&ids).await
                 }
             }
         };
         let dated = async {
             match channel {
                 Some((broadcaster, window)) => {
-                    self.twitch_clip_pictures(&[
+                    self.twitch_clips(&[
                         ("broadcaster_id", broadcaster),
                         ("started_at", &window.start),
                         ("ended_at", &window.end),
-                        ("first", "100"),
+                        ("first", "20"),
                     ])
                     .await
                 }
                 None => Ok(Vec::new()),
             }
         };
-        let mut failed = false;
-        let mut all = Vec::new();
-        for pictures in <[_; 2]>::from(tokio::join!(linked, dated)) {
-            match pictures {
-                Ok(pictures) => all.extend(pictures),
-                Err(error) => {
-                    warn!("{error:#}");
-                    failed = true;
-                }
-            }
-        }
-        (pictures::few(all), failed)
+        let (linked, dated) = tokio::join!(linked, dated);
+        let failed = linked.is_err() || dated.is_err();
+        let found = |clips: Result<Vec<PlaceClip>>| {
+            clips.unwrap_or_else(|error| {
+                warn!("{error:#}");
+                Vec::new()
+            })
+        };
+        (found(linked), found(dated), failed)
     }
 
-    async fn twitch_clip_pictures(&self, query: &[(&str, &str)]) -> Result<Vec<Picture>> {
+    async fn twitch_clips(&self, query: &[(&str, &str)]) -> Result<Vec<PlaceClip>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
         let token = self
             .app_token(&app.token_url, &app.client_id, &app.client_secret)
@@ -831,6 +831,7 @@ impl Auth {
         }
         #[derive(Deserialize)]
         struct Found {
+            id: String,
             title: Option<String>,
             thumbnail_url: Option<String>,
         }
@@ -841,15 +842,16 @@ impl Auth {
             .bearer_auth(&token)
             .header("Client-Id", &app.client_id)
             .fetch("the clips")
-            .await?;
+            .await
+            .map_err(|error| self.refused(&app.token_url, error))?;
         Ok(clips
             .data
             .into_iter()
-            .filter_map(|clip| {
-                Some(Picture {
-                    url: pictures::thumbnail(&clip.thumbnail_url?)?,
-                    title: clips::title(clip.title),
-                })
+            .filter(|clip| clips::is_slug(&clip.id))
+            .map(|clip| PlaceClip {
+                slug: clip.id,
+                title: clips::title(clip.title),
+                thumbnail: clip.thumbnail_url.as_deref().and_then(pictures::thumbnail),
             })
             .collect())
     }
@@ -860,15 +862,46 @@ impl Auth {
         client_id: &str,
         client_secret: &str,
     ) -> Result<String> {
-        self.access_token(
-            token_url,
-            &[
+        if let Some((token, expires)) = self.app_tokens.lock().unwrap().get(token_url)
+            && Instant::now() < *expires
+        {
+            return Ok(token.clone());
+        }
+        #[derive(Deserialize)]
+        struct Token {
+            access_token: String,
+            expires_in: Option<u64>,
+        }
+        let token: Token = self
+            .client
+            .post(token_url)
+            .form(&[
                 ("client_id", client_id),
                 ("client_secret", client_secret),
                 ("grant_type", "client_credentials"),
-            ],
-        )
-        .await
+            ])
+            .fetch("the access token")
+            .await?;
+        if let Some(seconds) = token.expires_in.map(|seconds| seconds / 10 * 9) {
+            self.app_tokens.lock().unwrap().insert(
+                token_url.to_string(),
+                (
+                    token.access_token.clone(),
+                    Instant::now() + Duration::from_secs(seconds),
+                ),
+            );
+        }
+        Ok(token.access_token)
+    }
+
+    fn refused(&self, token_url: &str, error: anyhow::Error) -> anyhow::Error {
+        if error
+            .downcast_ref::<reqwest::Error>()
+            .is_some_and(|error| error.status() == Some(StatusCode::UNAUTHORIZED))
+        {
+            self.app_tokens.lock().unwrap().remove(token_url);
+        }
+        error
     }
 
     async fn kick_user(&self, username: &str) -> Result<Option<Assistant>> {
@@ -892,7 +925,8 @@ impl Auth {
             .query(&[("slug", username)])
             .bearer_auth(&token)
             .fetch("the channel")
-            .await?;
+            .await
+            .map_err(|error| self.refused(&app.token_url, error))?;
         Ok(channels
             .data
             .into_iter()
@@ -928,7 +962,8 @@ impl Auth {
             .bearer_auth(&token)
             .header("Client-Id", &app.client_id)
             .fetch("the user")
-            .await?;
+            .await
+            .map_err(|error| self.refused(&app.token_url, error))?;
         Ok(users
             .data
             .into_iter()
