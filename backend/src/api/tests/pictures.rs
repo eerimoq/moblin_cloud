@@ -77,6 +77,44 @@ async fn the_linked_clips_and_the_dates_clips_are_found() {
 }
 
 #[tokio::test]
+async fn the_clips_of_every_day_of_a_range_are_found() {
+    let (address, api) = start_clips().await;
+    let (session, _, page_id) = streamer(&api);
+    let later = json!({
+        "linked": [],
+        "dated": [{
+            "slug": "Later-3",
+            "title": "Later",
+            "thumbnail": "https://static-cdn.jtvnw.net/later.jpg"
+        }],
+        "failed": false
+    });
+    for query in [
+        "date=2025-06-01&endDate=2025-06-03",
+        "endDate=2025-06-03&date=2025-06-01",
+    ] {
+        assert_eq!(
+            clips(&address, Some(&session), &page_id, query).await,
+            (StatusCode::OK, later.clone()),
+            "{query}"
+        );
+    }
+    assert_eq!(
+        clips(
+            &address,
+            Some(&session),
+            &page_id,
+            "date=2025-06-01&endDate=2025-06-01"
+        )
+        .await,
+        (
+            StatusCode::OK,
+            json!({"linked": [], "dated": dated(), "failed": false})
+        )
+    );
+}
+
+#[tokio::test]
 async fn a_failing_lookup_keeps_the_other_clips() {
     let (address, api) = start_clips().await;
     create_account(&api, "3", "Broken", "broken");
@@ -186,6 +224,11 @@ async fn invalid_lookups_are_refused() {
     for query in [
         "date=2025-02-30",
         "date=today",
+        "date=2025-06-01&endDate=2025-05-31",
+        "date=2025-06-01&endDate=2025-06-31",
+        "date=2025-06-01&endDate=later",
+        "endDate=2025-06-03",
+        "endDate=2025-06-03&clip=Abc",
         "clip=a/b",
         "clip=",
         "video=1",

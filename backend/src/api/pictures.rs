@@ -26,20 +26,25 @@ pub(super) async fn handle_place_clips(
             "Twitch clips are looked up for a date and at most 10 links.",
         )
     };
-    let mut window = None;
+    let mut date = None;
+    let mut end = None;
     let mut clips = Vec::new();
     let query = Url::parse(&format!("http://localhost/?{}", query.unwrap_or_default()))
         .map_err(|_| invalid())?;
     for (name, value) in query.query_pairs() {
         match name.as_ref() {
-            "date" => window = Some(Window::of(&value).ok_or_else(invalid)?),
+            "date" => date = Some(value.into_owned()),
+            "endDate" => end = Some(value.into_owned()),
             "clip" if is_slug(&value) => clips.push(value.into_owned()),
             _ => return Err(invalid()),
         }
     }
-    if clips.len() > 10 {
+    if clips.len() > 10 || (date.is_none() && end.is_some()) {
         return Err(invalid());
     }
+    let window = date
+        .map(|date| Window::of(&date, end.as_deref()).ok_or_else(invalid))
+        .transpose()?;
     let channel = user
         .streamer
         .identity(Platform::Twitch)

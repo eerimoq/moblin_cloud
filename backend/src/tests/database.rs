@@ -267,6 +267,40 @@ fn places_get_their_first_linked_image_as_their_picture() {
 }
 
 #[test]
+fn places_get_a_last_day() {
+    let path = temporary_path("place-end-dates");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', '2025-06-01', NULL, '[]', 0, NULL);",
+        )
+        .unwrap();
+    let days = || -> Vec<(Option<String>, Option<String>)> {
+        query_all(
+            &Database::open(Some(&path)).unwrap().lock(),
+            "SELECT date, end_date FROM places",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read days",
+        )
+    };
+    assert_eq!(days(), [(Some("2025-06-01".to_string()), None)]);
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("UPDATE places SET end_date = '2025-06-03'")
+        .unwrap();
+    assert_eq!(
+        days(),
+        [(
+            Some("2025-06-01".to_string()),
+            Some("2025-06-03".to_string())
+        )]
+    );
+    remove(&path);
+}
+
+#[test]
 fn places_and_their_tags_get_their_cells() {
     let path = temporary_path("place-cells");
     Connection::open(&path)

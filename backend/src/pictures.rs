@@ -27,19 +27,30 @@ fn days_in(year: u32, month: u32) -> u32 {
     }
 }
 
+fn day_of(date: &str) -> Option<(u32, u32, u32)> {
+    if !is_date(date) {
+        return None;
+    }
+    Some((
+        date[..4].parse().ok()?,
+        date[5..7].parse().ok()?,
+        date[8..].parse().ok()?,
+    ))
+}
+
 impl Window {
-    pub fn of(date: &str) -> Option<Self> {
-        if !is_date(date) {
+    pub fn of(date: &str, end: Option<&str>) -> Option<Self> {
+        let end = end.unwrap_or(date);
+        if end < date {
             return None;
         }
-        let year: u32 = date[..4].parse().ok()?;
-        let month: u32 = date[5..7].parse().ok()?;
-        let day: u32 = date[8..].parse().ok()?;
+        let (year, month, day) = day_of(date)?;
         let before = match (month, day) {
             (1, 1) => (year - 1, 12, 31),
             (_, 1) => (year, month - 1, days_in(year, month - 1)),
             _ => (year, month, day - 1),
         };
+        let (year, month, day) = day_of(end)?;
         let after = match (month, day) {
             (12, 31) => (year + 1, 1, 1),
             _ if day == days_in(year, month) => (year, month + 1, 1),

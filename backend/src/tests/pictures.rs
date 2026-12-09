@@ -10,31 +10,55 @@ fn window(start: &str, end: &str) -> Option<Window> {
 #[test]
 fn a_window_is_the_day_and_half_a_day_each_side() {
     assert_eq!(
-        Window::of("2025-06-15"),
+        Window::of("2025-06-15", None),
         window("2025-06-14T12:00:00Z", "2025-06-16T12:00:00Z")
     );
     assert_eq!(
-        Window::of("2025-01-01"),
+        Window::of("2025-01-01", None),
         window("2024-12-31T12:00:00Z", "2025-01-02T12:00:00Z")
     );
     assert_eq!(
-        Window::of("2025-12-31"),
+        Window::of("2025-12-31", None),
         window("2025-12-30T12:00:00Z", "2026-01-01T12:00:00Z")
     );
     assert_eq!(
-        Window::of("2024-03-01"),
+        Window::of("2024-03-01", None),
         window("2024-02-29T12:00:00Z", "2024-03-02T12:00:00Z")
     );
     assert_eq!(
-        Window::of("2025-02-28"),
+        Window::of("2025-02-28", None),
         window("2025-02-27T12:00:00Z", "2025-03-01T12:00:00Z")
     );
     assert_eq!(
-        Window::of("2025-04-30"),
+        Window::of("2025-04-30", None),
         window("2025-04-29T12:00:00Z", "2025-05-01T12:00:00Z")
     );
-    assert_eq!(Window::of("2025-02-30"), None);
-    assert_eq!(Window::of("yesterday"), None);
+    assert_eq!(Window::of("2025-02-30", None), None);
+    assert_eq!(Window::of("yesterday", None), None);
+}
+
+#[test]
+fn a_window_of_a_range_is_its_days_and_half_a_day_each_side() {
+    assert_eq!(
+        Window::of("2025-06-15", Some("2025-06-20")),
+        window("2025-06-14T12:00:00Z", "2025-06-21T12:00:00Z")
+    );
+    assert_eq!(
+        Window::of("2025-06-15", Some("2025-06-15")),
+        window("2025-06-14T12:00:00Z", "2025-06-16T12:00:00Z")
+    );
+    assert_eq!(
+        Window::of("2025-01-01", Some("2025-01-31")),
+        window("2024-12-31T12:00:00Z", "2025-02-01T12:00:00Z")
+    );
+    assert_eq!(
+        Window::of("2025-12-28", Some("2025-12-31")),
+        window("2025-12-27T12:00:00Z", "2026-01-01T12:00:00Z")
+    );
+    assert_eq!(Window::of("2025-06-15", Some("2025-06-14")), None);
+    assert_eq!(Window::of("2025-06-15", Some("2025-06-31")), None);
+    assert_eq!(Window::of("2025-06-15", Some("later")), None);
+    assert_eq!(Window::of("someday", Some("2025-06-15")), None);
 }
 
 #[test]

@@ -193,7 +193,7 @@ export default function Travels() {
     seen().map((place) => ({
       id: place.id,
       name: place.name,
-      detail: place.date && dateText(place.date, language),
+      detail: place.date && dateText(place.date, language, place.endDate),
       picture: placePicture(place),
     })),
   );
@@ -527,7 +527,7 @@ export default function Travels() {
   });
 
   const detailOf = (place: SharedPlace) =>
-    [streamerOf(place.page)?.name, place.date && dateText(place.date, language)]
+    [streamerOf(place.page)?.name, place.date && dateText(place.date, language, place.endDate)]
       .filter(Boolean)
       .join(" · ");
 

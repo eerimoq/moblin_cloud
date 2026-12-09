@@ -146,7 +146,7 @@ class FakeTwitch:
                     elif slug.startswith("Missing"):
                         self.json({"data": []})
                     elif "broadcaster_id" in query:
-                        day = f"{query['broadcaster_id']}/{query.get('started_at', '')[:10]}"
+                        day = f"{query['broadcaster_id']}/{query.get('started_at', '')[:10]}_{query.get('ended_at', '')[:10]}"
                         self.json(
                             {
                                 "data": [

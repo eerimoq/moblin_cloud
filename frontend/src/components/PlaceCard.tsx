@@ -151,7 +151,11 @@ export default function PlaceCard(props: {
           {props.place.name}
         </h2>
         <Show when={props.place.date}>
-          {(date) => <p class="mt-1 text-[15px] text-muted">{dateText(date(), language)}</p>}
+          {(date) => (
+            <p class="mt-1 text-[15px] text-muted">
+              {dateText(date(), language, props.place.endDate)}
+            </p>
+          )}
         </Show>
       </div>
       <Show when={props.place.text}>

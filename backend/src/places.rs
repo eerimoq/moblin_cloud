@@ -27,6 +27,8 @@ pub struct NewPlace {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+    #[serde(rename = "endDate", default, skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(default)]
@@ -53,6 +55,8 @@ pub struct Pin {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
+    #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
 }
@@ -116,6 +120,7 @@ fn dated(row: &Row) -> rusqlite::Result<(i64, Pin)> {
         row.get(7)?,
         Pin {
             date: row.get(6)?,
+            end_date: row.get(8)?,
             picture: row.get(5)?,
             ..pin(row)?
         },
@@ -209,6 +214,14 @@ impl NewPlace {
         if date.as_deref().is_some_and(|date| !is_date(date)) {
             return Err(PlaceError::Invalid);
         }
+        let end_date = text(self.end_date, 10)?;
+        if end_date
+            .as_deref()
+            .is_some_and(|end| !is_date(end) || date.as_deref().is_none_or(|date| end < date))
+        {
+            return Err(PlaceError::Invalid);
+        }
+        let end_date = end_date.filter(|end| Some(end) != date.as_ref());
         let picture = text(self.picture, 500)?;
         if picture
             .as_deref()
@@ -239,6 +252,7 @@ impl NewPlace {
             longitude: self.longitude,
             name,
             date,
+            end_date,
             text: text(self.text, 1000)?,
             picture,
             links,
@@ -276,6 +290,7 @@ fn pin(row: &Row) -> rusqlite::Result<Pin> {
         longitude: row.get(3)?,
         name: row.get(4)?,
         date: None,
+        end_date: None,
         picture: None,
     })
 }
@@ -416,7 +431,7 @@ impl Places {
         let mut latest: Vec<(i64, Pin)> = query_all(
             &database,
             &format!(
-                "SELECT id, page, latitude, longitude, name, picture, date, position FROM (
+                "SELECT id, page, latitude, longitude, name, picture, date, position, end_date FROM (
                      SELECT places.rowid AS position, places.* FROM {source} LIMIT 1000
                  ) ORDER BY date DESC, position DESC LIMIT 50"
             ),
@@ -428,7 +443,7 @@ impl Places {
         latest.extend(query_all::<_, Vec<_>>(
             &database,
             &format!(
-                "SELECT id, page, latitude, longitude, name, picture, date, position FROM (
+                "SELECT id, page, latitude, longitude, name, picture, date, position, end_date FROM (
                      SELECT rowid AS position, * FROM places
                      ORDER BY date DESC, rowid DESC LIMIT 5000
                  ) WHERE cell >= ?1 AND cell < ?2{tagged}
@@ -497,7 +512,7 @@ impl Places {
                  SELECT json_group_array(tag) FROM (
                      SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
                  )
-             ) FROM places
+             ), end_date FROM places
              WHERE page = ?1 ORDER BY date IS NULL, date DESC, rowid DESC",
             [page],
             |row| {
@@ -508,6 +523,7 @@ impl Places {
                         longitude: row.get(2)?,
                         name: row.get(3)?,
                         date: row.get(4)?,
+                        end_date: row.get(9)?,
                         text: row.get(5)?,
                         picture: row.get(7)?,
                         links: links(row, 6)?,
@@ -552,8 +568,8 @@ impl Places {
         transaction
             .execute(
                 "INSERT INTO places
-                 (id, page, latitude, longitude, name, date, text, links, cell, picture)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     id,
                     page,
@@ -564,7 +580,8 @@ impl Places {
                     details.text,
                     serde_json::to_string(&details.links).unwrap(),
                     cell,
-                    details.picture
+                    details.picture,
+                    details.end_date
                 ],
             )
             .map_err(not_saved)?;
@@ -581,7 +598,7 @@ impl Places {
         let changed = transaction
             .execute(
                 "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
-                 links = ?8, cell = ?9, picture = ?10 WHERE page = ?1 AND id = ?2",
+                 links = ?8, cell = ?9, picture = ?10, end_date = ?11 WHERE page = ?1 AND id = ?2",
                 params![
                     page,
                     id,
@@ -592,7 +609,8 @@ impl Places {
                     details.text,
                     serde_json::to_string(&details.links).unwrap(),
                     cell,
-                    details.picture
+                    details.picture,
+                    details.end_date
                 ],
             )
             .map_err(not_saved)?;

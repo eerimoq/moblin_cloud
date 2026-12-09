@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   clipLink,
   clipPictures,
+  lastDay,
   linkedClips,
   linkedPictures,
   newPictures,
@@ -20,6 +21,7 @@ export default function PlacePictures(props: {
   session: string;
   page: string;
   date: string | undefined;
+  endDate: string | undefined;
   links: PlaceLink[];
   picture: string;
   onAdd: (link: PlaceLink) => void;
@@ -39,16 +41,18 @@ export default function PlacePictures(props: {
     () => {
       answers();
       const date = props.suggest ? props.date || undefined : undefined;
+      const endDate = lastDay(date, props.endDate);
       return {
-        date: date && !dated.has(date) ? date : undefined,
+        date: date && !dated.has(`${date} ${endDate}`) ? date : undefined,
+        endDate,
         clips: (props.suggest ? linkedClips(props.links) : [])
           .filter((slug) => !known.has(slug))
           .slice(0, 10),
         tries: tries(),
       };
     },
-    ({ date, clips, tries }) => {
-      const key = JSON.stringify([date, clips, tries]);
+    ({ date, endDate, clips, tries }) => {
+      const key = JSON.stringify([date, endDate, clips, tries]);
       if (key === refused) {
         return;
       }
@@ -65,7 +69,7 @@ export default function PlacePictures(props: {
         }
       };
       const timer = setTimeout(() => {
-        placeClips(props.session, props.page, date, clips)
+        placeClips(props.session, props.page, date, endDate, clips)
           .then((answer) => {
             for (const clip of [...answer.linked, ...answer.dated]) {
               known.set(clip.slug, clip);
@@ -80,7 +84,7 @@ export default function PlacePictures(props: {
               }
             }
             if (date) {
-              dated.set(date, answer.dated);
+              dated.set(`${date} ${endDate}`, answer.dated);
             }
             setFailed(false);
             setAnswers((count) => count + 1);
@@ -97,7 +101,7 @@ export default function PlacePictures(props: {
   const found = createMemo(() => {
     answers();
     const linked = linkedClips(props.links);
-    const ofDate = dated.get(props.date ?? "") ?? [];
+    const ofDate = dated.get(`${props.date} ${lastDay(props.date, props.endDate)}`) ?? [];
     return {
       linked: linked.flatMap((slug) => known.get(slug) ?? []),
       clips: (props.suggest ? ofDate : [])

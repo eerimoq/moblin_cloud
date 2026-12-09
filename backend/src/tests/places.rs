@@ -6,10 +6,18 @@ fn place(name: &str, date: Option<&str>) -> NewPlace {
         longitude: 18.07,
         name: name.to_string(),
         date: date.map(str::to_string),
+        end_date: None,
         text: None,
         picture: None,
         links: Vec::new(),
         tags: Vec::new(),
+    }
+}
+
+fn between(name: &str, date: Option<&str>, end_date: &str) -> NewPlace {
+    NewPlace {
+        end_date: Some(end_date.to_string()),
+        ..place(name, date)
     }
 }
 
@@ -63,6 +71,7 @@ fn places_are_trimmed_and_checked() {
     let normalized = NewPlace {
         name: "  Stockholm ".to_string(),
         date: Some(" 2024-02-29 ".to_string()),
+        end_date: Some(" 2024-03-02 ".to_string()),
         text: Some("   ".to_string()),
         links: vec![
             Link {
@@ -84,6 +93,21 @@ fn places_are_trimmed_and_checked() {
     .unwrap();
     assert_eq!(normalized.name, "Stockholm");
     assert_eq!(normalized.date.as_deref(), Some("2024-02-29"));
+    assert_eq!(normalized.end_date.as_deref(), Some("2024-03-02"));
+    assert_eq!(
+        between("Stockholm", Some("2024-02-29"), "2024-02-29")
+            .normalize()
+            .unwrap()
+            .end_date,
+        None
+    );
+    assert_eq!(
+        between("Stockholm", Some("2024-02-29"), "  ")
+            .normalize()
+            .unwrap()
+            .end_date,
+        None
+    );
     assert_eq!(normalized.text, None);
     assert_eq!(
         normalized.links,
@@ -103,6 +127,10 @@ fn places_are_trimmed_and_checked() {
         place("Stockholm", Some("2024-1-01")),
         place("Stockholm", Some("+024-01-01")),
         place("Stockholm", Some("yesterday")),
+        between("Stockholm", Some("2024-02-29"), "2024-02-28"),
+        between("Stockholm", Some("2024-02-29"), "2024-02-30"),
+        between("Stockholm", Some("2024-02-29"), "later"),
+        between("Stockholm", None, "2024-02-29"),
         NewPlace {
             latitude: 90.1,
             ..place("Stockholm", None)
@@ -190,6 +218,30 @@ fn places_are_listed_newest_first_and_undated_last() {
         .map(|place| place.details.name)
         .collect();
     assert_eq!(names, ["New", "Old", "Undated"]);
+}
+
+#[test]
+fn a_place_keeps_its_last_day() {
+    let places = Places::new(Database::memory());
+    let added = places
+        .add("page", between("Stay", Some("2025-01-15"), "2025-01-20"))
+        .unwrap();
+    assert_eq!(added.details.end_date.as_deref(), Some("2025-01-20"));
+    assert_eq!(places.list("page"), std::slice::from_ref(&added));
+    let longer = places
+        .update(
+            "page",
+            &added.id,
+            between("Stay", Some("2025-01-15"), "2025-02-01"),
+        )
+        .unwrap();
+    assert_eq!(longer.details.end_date.as_deref(), Some("2025-02-01"));
+    assert_eq!(places.list("page"), [longer]);
+    let day = places
+        .update("page", &added.id, place("Stay", Some("2025-01-15")))
+        .unwrap();
+    assert_eq!(day.details.end_date, None);
+    assert_eq!(places.list("page"), [day]);
 }
 
 #[test]
@@ -378,21 +430,28 @@ fn a_tiles_latest_places_are_newest_first_from_every_page() {
         .add("erik", place("Old", Some("2020-05-01")))
         .unwrap();
     places
-        .add("anna", place("New", Some("2025-01-15")))
+        .add("anna", between("New", Some("2025-01-15"), "2025-01-20"))
         .unwrap();
     places.add("erik", at("Elsewhere", -33.87, 151.21)).unwrap();
     let tile = places.tile(1, 1, 0, &[]).unwrap();
-    let found: Vec<(&str, &str, Option<&str>)> = tile
+    let found: Vec<(&str, &str, Option<&str>, Option<&str>)> = tile
         .latest
         .iter()
-        .map(|pin| (pin.page.as_str(), pin.name.as_str(), pin.date.as_deref()))
+        .map(|pin| {
+            (
+                pin.page.as_str(),
+                pin.name.as_str(),
+                pin.date.as_deref(),
+                pin.end_date.as_deref(),
+            )
+        })
         .collect();
     assert_eq!(
         found,
         [
-            ("anna", "New", Some("2025-01-15")),
-            ("erik", "Old", Some("2020-05-01")),
-            ("erik", "Undated", None)
+            ("anna", "New", Some("2025-01-15"), Some("2025-01-20")),
+            ("erik", "Old", Some("2020-05-01"), None),
+            ("erik", "Undated", None, None)
         ]
     );
     for index in 0..60 {

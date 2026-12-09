@@ -8,6 +8,7 @@ export type PlaceDetails = {
   longitude: number;
   name: string;
   date?: string;
+  endDate?: string;
   text?: string;
   picture?: string | null;
   links: PlaceLink[];
@@ -71,6 +72,7 @@ export type SharedPlace = {
   longitude: number;
   name: string;
   date?: string;
+  endDate?: string;
   picture?: string;
 };
 
@@ -292,6 +294,7 @@ export const placeClips = (
   session: string,
   page: string,
   date: string | undefined,
+  endDate: string | undefined,
   clips: string[],
 ) =>
   call<{ linked: PlaceClip[]; dated: PlaceClip[]; failed: boolean }>(
@@ -299,6 +302,7 @@ export const placeClips = (
       page,
       `/clips?${new URLSearchParams([
         ...(date ? [["date", date]] : []),
+        ...(date && endDate ? [["endDate", endDate]] : []),
         ...clips.map((clip) => ["clip", clip]),
       ])}`,
     ),
@@ -314,11 +318,21 @@ export const twitchClipEmbedUrl = (clip: string, parent: string) =>
 export const twitchVideoEmbedUrl = (video: string, start: string | undefined, parent: string) =>
   `https://player.twitch.tv/?video=${encodeURIComponent(video)}&parent=${encodeURIComponent(parent)}&autoplay=false${start ? `&time=${start}` : ""}`;
 
-export function dateText(date: string, language: string): string {
+export const lastDay = (date: string | undefined, endDate: string | undefined) =>
+  date && endDate && endDate > date ? endDate : undefined;
+
+export function dateText(date: string, language: string, endDate?: string): string {
   const time = Date.parse(`${date}T00:00:00Z`);
-  return Number.isNaN(time)
-    ? date
-    : new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(time);
+  if (Number.isNaN(time)) {
+    return date;
+  }
+  const end = Date.parse(`${lastDay(date, endDate)}T00:00:00Z`);
+  return Number.isNaN(end)
+    ? new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(time)
+    : new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).formatRange(
+        time,
+        end,
+      );
 }
 
 export type Found = {

@@ -67,6 +67,14 @@ pub(crate) async fn start_twitch() -> String {
                         }
                         assert_eq!(broadcaster, "1");
                         assert_eq!(query["started_at"], "2025-05-31T12:00:00Z");
+                        if query["ended_at"] == "2025-06-04T12:00:00Z" {
+                            return Json(json!({"data": [{
+                                "id": "Later-3",
+                                "title": "Later",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/later.jpg",
+                            }]}))
+                            .into_response();
+                        }
                         assert_eq!(query["ended_at"], "2025-06-02T12:00:00Z");
                         return Json(json!({"data": [
                             {

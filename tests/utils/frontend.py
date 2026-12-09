@@ -245,8 +245,14 @@ class Dashboard(Client):
     def update_place(self, page_id: str, place_id: str, place: dict) -> dict:
         return self.post(f"/account/pages/{quote(page_id, safe='')}/places/{place_id}", place)
 
-    def place_clips(self, page_id: str, date: str | None, clips: list[str]) -> dict:
-        query = urlencode([("date", date)] * (date is not None) + [("clip", clip) for clip in clips])
+    def place_clips(
+        self, page_id: str, date: str | None, clips: list[str], end_date: str | None = None
+    ) -> dict:
+        query = urlencode(
+            [("date", date)] * (date is not None)
+            + [("endDate", end_date)] * (end_date is not None)
+            + [("clip", clip) for clip in clips]
+        )
         return self.get(f"/account/pages/{quote(page_id, safe='')}/places/clips?{query}")
 
     def remove_place(self, page_id: str, place_id: str):

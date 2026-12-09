@@ -37,6 +37,7 @@ fn stockholm() -> Value {
         "longitude": 18.07,
         "name": "Stockholm",
         "date": "2025-06-01",
+        "endDate": "2025-06-03",
         "text": "Midsummer",
         "picture": "https://example.com/square.jpg",
         "links": [
@@ -286,6 +287,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "longitude": 18.07,
             "name": "Stockholm",
             "date": "2025-06-01",
+            "endDate": "2025-06-03",
             "picture": "https://example.com/square.jpg"
         }], "tags": [
             {"tag": "midsummer", "count": 1},
@@ -345,6 +347,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         .collect();
     assert_eq!(names, ["Stockholm", "Solna", "Sydney"]);
     assert_eq!(world["latest"][0]["date"], "2025-06-01");
+    assert_eq!(world["latest"][0]["endDate"], "2025-06-03");
     assert_eq!(world["latest"][0]["text"], Value::Null);
     assert_eq!(
         world["streamers"],

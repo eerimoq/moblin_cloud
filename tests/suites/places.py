@@ -11,6 +11,7 @@ STOCKHOLM = {
     "longitude": 18.07,
     "name": "Stockholm",
     "date": "2025-06-21",
+    "endDate": "2025-06-23",
     "text": "Midsummer",
     "picture": "https://example.com/square.jpg",
     "links": [
@@ -71,7 +72,7 @@ class PlacesTestCase(TestCase):
 
 
 class PlacesMap(PlacesTestCase):
-    """Keep the places a streamer has been, with their dates, texts, pictures and described links, show them to anyone newest first, and remove them with the account."""
+    """Keep the places a streamer has been, with their days, texts, pictures and described links, show them to anyone newest first, and remove them with the account."""
 
     def run(self):
         streamer = self.sign_in("mapstreamer")
@@ -86,8 +87,10 @@ class PlacesMap(PlacesTestCase):
         )
         self.assert_equal([place["name"] for place in self.places(page_id)], ["Stockholm", "Tokyo", "Sydney"])
         self.assert_true(self.has_map(page_id))
-        moved = streamer.update_place(page_id, older["id"], {**older, "date": "2026-01-01", "text": "Again"})
-        self.assert_equal([moved["id"], moved["text"]], [older["id"], "Again"])
+        moved = streamer.update_place(
+            page_id, older["id"], {**older, "date": "2026-01-01", "endDate": "2026-01-01", "text": "Again"}
+        )
+        self.assert_equal([moved["id"], moved["text"], "endDate" in moved], [older["id"], "Again", False])
         self.backend.restart()
         self.assert_equal([place["name"] for place in self.places(page_id)], ["Tokyo", "Stockholm", "Sydney"])
         streamer.remove_place(page_id, undated["id"])
@@ -103,7 +106,7 @@ class PlacesMap(PlacesTestCase):
 
 
 class PlacesInvalid(PlacesTestCase):
-    """Refuse places without a name, off the map, with dates that do not exist, links that are not https, pictures that are not links to images or too many or too long tags."""
+    """Refuse places without a name, off the map, with days that do not exist or end before they start, links that are not https, pictures that are not links to images or too many or too long tags."""
 
     def run(self):
         streamer = self.sign_in("mapinvalid")
@@ -115,6 +118,9 @@ class PlacesInvalid(PlacesTestCase):
             {"longitude": 181},
             {"date": "2025-02-30"},
             {"date": "last summer"},
+            {"endDate": "2025-06-20"},
+            {"endDate": "2025-06-31"},
+            {"date": None},
             {"text": "x" * 1001},
             {"links": [{"url": "http://example.com/a.jpg"}]},
             {"links": [{"url": "javascript:alert(1)"}]},
@@ -170,7 +176,14 @@ class PlacesShared(PlacesTestCase):
         second = self.sign_in("mapsharedtoo")
         reykjavik = first.add_place(
             first.page_id(),
-            {**STOCKHOLM, "latitude": 64.15, "longitude": -21.94, "name": "Reykjavik", "date": "2031-02-01"},
+            {
+                **STOCKHOLM,
+                "latitude": 64.15,
+                "longitude": -21.94,
+                "name": "Reykjavik",
+                "date": "2031-02-01",
+                "endDate": "2031-02-04",
+            },
         )
         second.add_place(
             second.page_id(),
@@ -213,10 +226,13 @@ class PlacesShared(PlacesTestCase):
         self.assert_equal(response.status_code, 404)
         latest = self.read_tile(4, 64.15, -21.94)
         self.assert_equal(
-            [[place["name"], place["page"], place["date"]] for place in latest["latest"]],
             [
-                ["Reykjavik", first.page_id(), "2031-02-01"],
-                ["Hafnarfjordur", second.page_id(), "2031-01-01"],
+                [place["name"], place["page"], place["date"], place.get("endDate")]
+                for place in latest["latest"]
+            ],
+            [
+                ["Reykjavik", first.page_id(), "2031-02-01", "2031-02-04"],
+                ["Hafnarfjordur", second.page_id(), "2031-01-01", None],
             ],
         )
         self.assert_true("text" not in latest["latest"][0])
@@ -294,13 +310,14 @@ class PlacesStreamers(PlacesTestCase):
 
 
 class PlacesClips(PlacesTestCase):
-    """Find the linked Twitch clips and the streamer's clips around a date, to suggest them and their thumbnails for a place, for the streamer and the assistants who may edit the settings."""
+    """Find the linked Twitch clips and the streamer's clips around a date or its days, to suggest them and their thumbnails for a place, for the streamer and the assistants who may edit the settings."""
 
     def run(self):
         streamer = self.sign_in("mapclips")
         assistant = self.sign_in("mapclipsmod")
         page_id = streamer.page_id()
-        channel = f"https://static-cdn.jtvnw.net/{user_id_of('mapclips')}/2025-06-20"
+        channel = f"https://static-cdn.jtvnw.net/{user_id_of('mapclips')}/2025-06-20_2025-06-22"
+        stay = f"https://static-cdn.jtvnw.net/{user_id_of('mapclips')}/2025-06-20_2025-06-24"
         linked = [
             {
                 "slug": "Harbour",
@@ -319,10 +336,25 @@ class PlacesClips(PlacesTestCase):
         self.assert_equal(
             streamer.place_clips(page_id, None, ["Harbour"]), {"linked": linked, "dated": [], "failed": False}
         )
+        self.assert_equal(
+            streamer.place_clips(page_id, "2025-06-21", [], "2025-06-23"),
+            {
+                "linked": [],
+                "dated": [
+                    {"slug": "FirstClip", "title": "First clip", "thumbnail": f"{stay}/First.jpg"},
+                    {"slug": "SecondClip", "title": "Second clip", "thumbnail": f"{stay}/Second.jpg"},
+                ],
+                "failed": False,
+            },
+        )
         none = {"linked": [], "dated": [], "failed": False}
         self.assert_equal(streamer.place_clips(page_id, None, []), none)
         invalid = "Twitch clips are looked up for a date and at most 10 links."
         self.assert_backend_error(422, lambda: streamer.place_clips(page_id, "2025-02-30", []), invalid)
+        self.assert_backend_error(
+            422, lambda: streamer.place_clips(page_id, "2025-06-21", [], "2025-06-20"), invalid
+        )
+        self.assert_backend_error(422, lambda: streamer.place_clips(page_id, None, [], "2025-06-23"), invalid)
         self.assert_backend_error(422, lambda: streamer.place_clips(page_id, None, ["a/b"]), invalid)
         self.assert_backend_error(422, lambda: streamer.place_clips(page_id, None, ["a"] * 11), invalid)
         self.assert_backend_error(403, lambda: assistant.place_clips(page_id, "2025-06-21", []))

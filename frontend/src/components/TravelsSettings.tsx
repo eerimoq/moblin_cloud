@@ -6,6 +6,7 @@ import {
   attachment,
   cleanTags,
   dateText,
+  lastDay,
   placeCountry,
   removePlace,
   searchPlaces,
@@ -57,6 +58,7 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
   longitude: form.longitude,
   name: form.name,
   date: form.date || undefined,
+  endDate: lastDay(form.date, form.endDate),
   text: form.text?.trim() || undefined,
   picture: form.picture?.trim() || null,
   links: form.links
@@ -506,7 +508,7 @@ export default function TravelsSettings(props: {
                               <Show when={place.date}>
                                 {(date) => (
                                   <span class="text-[15px] text-muted">
-                                    {dateText(date(), language)}
+                                    {dateText(date(), language, place.endDate)}
                                   </span>
                                 )}
                               </Show>
@@ -554,17 +556,31 @@ export default function TravelsSettings(props: {
                   class={inputClass}
                 />
               </label>
-              <label class="flex flex-col gap-2">
-                <span class={labelClass}>{t("Date (optional)")}</span>
-                <input
-                  type="date"
-                  min="1900-01-01"
-                  max="9999-12-31"
-                  value={current().form.date ?? ""}
-                  onInput={(event) => change({ date: event.currentTarget.value })}
-                  class={[inputClass, "sm:w-60"]}
-                />
-              </label>
+              <div class="flex flex-col gap-5 sm:flex-row">
+                <label class="flex flex-col gap-2">
+                  <span class={labelClass}>{t("Date (optional)")}</span>
+                  <input
+                    type="date"
+                    min="1900-01-01"
+                    max="9999-12-31"
+                    value={current().form.date ?? ""}
+                    onInput={(event) => change({ date: event.currentTarget.value })}
+                    class={[inputClass, "sm:w-60"]}
+                  />
+                </label>
+                <label class="flex flex-col gap-2">
+                  <span class={labelClass}>{t("End date (optional)")}</span>
+                  <input
+                    type="date"
+                    min={current().form.date || "1900-01-01"}
+                    max="9999-12-31"
+                    disabled={!current().form.date}
+                    value={current().form.endDate ?? ""}
+                    onInput={(event) => change({ endDate: event.currentTarget.value })}
+                    class={[inputClass, "sm:w-60"]}
+                  />
+                </label>
+              </div>
               <label class="flex flex-col gap-2">
                 <span class={labelClass}>{t("Text (optional)")}</span>
                 <textarea
@@ -580,6 +596,7 @@ export default function TravelsSettings(props: {
                 session={props.session}
                 page={props.page}
                 date={current().form.date}
+                endDate={current().form.endDate}
                 links={current().form.links}
                 picture={current().form.picture ?? ""}
                 onAdd={(link) => change({ links: [...current().form.links, link] })}

@@ -206,8 +206,23 @@ describe("dateText", () => {
     expect(dateText("2024-02-29", "sv")).toBe("29 februari 2024");
   });
 
+  it("writes a range out as one shorter text", () => {
+    expect(dateText("2025-06-01", "en", "2025-06-05")).toBe("Jun 1\u2009–\u20095, 2025");
+    expect(dateText("2025-06-28", "en", "2025-07-02")).toBe("Jun 28\u2009–\u2009Jul 2, 2025");
+    expect(dateText("2026-12-31", "en", "2027-01-01")).toBe("Dec 31, 2026\u2009–\u2009Jan 1, 2027");
+    expect(dateText("2025-06-01", "sv", "2025-06-05")).toBe("1–5 juni 2025");
+    expect(dateText("2026-12-31", "sv", "2027-01-01")).toBe("31 dec. 2026–1 jan. 2027");
+  });
+
+  it("is only the first day when the last is not after it", () => {
+    expect(dateText("2025-06-01", "en", "2025-06-01")).toBe("June 1, 2025");
+    expect(dateText("2025-06-01", "en", "2025-05-31")).toBe("June 1, 2025");
+    expect(dateText("2025-06-01", "en", "later")).toBe("June 1, 2025");
+  });
+
   it("keeps what is not a date", () => {
     expect(dateText("someday", "en")).toBe("someday");
+    expect(dateText("someday", "en", "2025-06-05")).toBe("someday");
   });
 });
 
