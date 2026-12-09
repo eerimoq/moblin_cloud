@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "De alias mag niet leeg zijn.",
   "The alias must not start with !moblin.": "De alias mag niet beginnen met !moblin.",
   "The alias must start with !.": "De alias moet beginnen met !.",
-  "The banner, color and font of your tip page and your travel page.": "De banner, kleur en het lettertype van je tippagina en je reispagina.",
+  "The banner, color and font of your page, your tip page and your travel page.": "De banner, kleur en lettertype van je pagina, je tippagina en je reispagina.",
   "The bitrate decrease speed when RTT is too high.": "De snelheid waarmee de bitrate daalt als de RTT te hoog is.",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "De bitrate daalt snel wanneer het aantal pakketten onderweg boven deze waarde ligt.",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "De voorwaarde is waar als zowel \"Gebruikersnaam\" als \"Bericht begint met\" overeenkomen met het ontvangen chatbericht.",

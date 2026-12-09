@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "Alias tidak boleh kosong.",
   "The alias must not start with !moblin.": "Alias tidak boleh diawali dengan !moblin.",
   "The alias must start with !.": "Alias harus diawali dengan !.",
-  "The banner, color and font of your tip page and your travel page.": "Banner, warna, dan font halaman tip dan halaman perjalananmu.",
+  "The banner, color and font of your page, your tip page and your travel page.": "Banner, warna, dan font halamanmu, halaman tip, dan halaman perjalananmu.",
   "The bitrate decrease speed when RTT is too high.": "Kecepatan penurunan bitrate saat RTT terlalu tinggi.",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "Bitrate akan turun cepat saat jumlah paket dalam pengiriman di atas nilai ini.",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "Kondisi bernilai benar jika \"Nama pengguna\" dan \"Pesan diawali dengan\" sama-sama cocok dengan pesan chat yang diterima.",

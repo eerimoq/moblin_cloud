@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "Alias nesmie byť prázdny.",
   "The alias must not start with !moblin.": "Alias nesmie začínať na !moblin.",
   "The alias must start with !.": "Alias musí začínať znakom !.",
-  "The banner, color and font of your tip page and your travel page.": "Banner, farba a písmo tvojej stránky na tipy a cestovateľskej stránky.",
+  "The banner, color and font of your page, your tip page and your travel page.": "Banner, farba a písmo tvojej stránky, stránky s tipmi a stránky s cestovaním.",
   "The bitrate decrease speed when RTT is too high.": "Rýchlosť znižovania bitrate, keď je RTT príliš vysoké.",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "Bitrate rýchlo klesne, keď počet paketov na ceste presiahne túto hodnotu.",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "Podmienka je splnená, keď „Používateľské meno“ aj „Správa začína na“ zodpovedajú prijatej správe v chate.",

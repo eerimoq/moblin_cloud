@@ -970,7 +970,7 @@ function Appearance(props: {
     <form class={cardClass} onSubmit={save.submit}>
       <h2 class="text-[23px] font-semibold">{t("Appearance")}</h2>
       <p class="text-ink-2">
-        {t("The banner, color and font of your tip page and your travel page.")}
+        {t("The banner, color and font of your page, your tip page and your travel page.")}
       </p>
       <Show when={props.account.premium}>
         <BannerImage settings={props.page} busy={props.busy} onImage={props.onImage} />
@@ -2223,13 +2223,6 @@ function Admin(props: {
       status: () => null,
     },
     {
-      id: "appearance",
-      label: t("Appearance"),
-      icon: "image",
-      shown: () => true,
-      status: () => null,
-    },
-    {
       id: "assistants",
       label: t("Assistants"),
       icon: "users",
@@ -2265,9 +2258,7 @@ function Admin(props: {
         <Show
           when={
             !account().editSettings &&
-            ["page", "tips", "wheel", "effects", "media", "travels", "appearance"].includes(
-              active(),
-            )
+            ["overview", "page", "tips", "wheel", "effects", "media", "travels"].includes(active())
           }
         >
           <div class="mb-6">
@@ -2276,6 +2267,15 @@ function Admin(props: {
         </Show>
         <div hidden={active() !== "overview"} class="flex flex-col gap-6">
           <YourPage account={account()} assisting={assisting()} />
+          <Editable readOnly={!account().editSettings}>
+            <Appearance
+              account={account()}
+              page={settings()}
+              busy={busy()}
+              onSave={save}
+              onImage={changeImage}
+            />
+          </Editable>
         </div>
         <div hidden={active() !== "page"} class="flex flex-col gap-6">
           <Editable readOnly={!account().editSettings}>
@@ -2486,17 +2486,6 @@ function Admin(props: {
             />
           </Loading>
         </Show>
-        <div hidden={active() !== "appearance"} class="flex flex-col gap-6">
-          <Editable readOnly={!account().editSettings}>
-            <Appearance
-              account={account()}
-              page={settings()}
-              busy={busy()}
-              onSave={save}
-              onImage={changeImage}
-            />
-          </Editable>
-        </div>
         <Show when={payments()}>
           <div hidden={active() !== "payments"} class="flex flex-col gap-6">
             <Show when={settings().paypal}>

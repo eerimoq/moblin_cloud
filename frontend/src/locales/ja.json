@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "エイリアスを空にすることはできません。",
   "The alias must not start with !moblin.": "エイリアスを!moblinで始めることはできません。",
   "The alias must start with !.": "エイリアスは!で始める必要があります。",
-  "The banner, color and font of your tip page and your travel page.": "チップページと旅行ページのバナー、色、フォントです。",
+  "The banner, color and font of your page, your tip page and your travel page.": "ページ、チップページ、旅ページのバナー、色、フォント。",
   "The bitrate decrease speed when RTT is too high.": "RTTが高すぎるときのビットレート低下速度です。",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "処理中のパケット数がこの値を超えると、ビットレートが素早く下がります。",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "「ユーザー名」と「メッセージの先頭」の両方が受信したチャットメッセージに一致すると、条件が成立します。",

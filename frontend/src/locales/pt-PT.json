@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "O alias não pode estar vazio.",
   "The alias must not start with !moblin.": "O alias não pode começar com !moblin.",
   "The alias must start with !.": "O alias tem de começar com !.",
-  "The banner, color and font of your tip page and your travel page.": "O banner, a cor e o tipo de letra da tua página de gorjetas e da tua página de viagem.",
+  "The banner, color and font of your page, your tip page and your travel page.": "O banner, a cor e o tipo de letra da tua página, da tua página de gorjetas e da tua página de viagem.",
   "The bitrate decrease speed when RTT is too high.": "A velocidade de redução do bitrate quando o RTT está demasiado alto.",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "O bitrate diminui rapidamente quando o número de pacotes em trânsito está acima deste valor.",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "A condição é verdadeira quando \"Nome de utilizador\" e \"Mensagem começa com\" correspondem à mensagem de chat recebida.",

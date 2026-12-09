@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "एलियास खाली नहीं हो सकता।",
   "The alias must not start with !moblin.": "एलियास !moblin से शुरू नहीं होना चाहिए।",
   "The alias must start with !.": "एलियास ! से शुरू होना चाहिए।",
-  "The banner, color and font of your tip page and your travel page.": "आपके टिप पेज और ट्रैवल पेज का बैनर, रंग और फ़ॉन्ट।",
+  "The banner, color and font of your page, your tip page and your travel page.": "आपके पेज, टिप पेज और ट्रैवल पेज का बैनर, रंग और फ़ॉन्ट।",
   "The bitrate decrease speed when RTT is too high.": "RTT बहुत अधिक होने पर बिटरेट घटने की गति।",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "जब इन-फ्लाइट पैकेटों की संख्या इस मान से ऊपर होगी, तो बिटरेट तेज़ी से घटेगा।",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "शर्त तब सही होती है जब \"यूज़रनेम\" और \"मैसेज इससे शुरू होता है\" दोनों मिले हुए चैट मैसेज से मेल खाते हैं।",

@@ -1329,7 +1329,7 @@
   "The alias must not be empty.": "別名不能為空。",
   "The alias must not start with !moblin.": "別名不能以 !moblin 開頭。",
   "The alias must start with !.": "別名必須以 ! 開頭。",
-  "The banner, color and font of your tip page and your travel page.": "你的贊助頁面和旅行頁面的橫幅、顏色和字型。",
+  "The banner, color and font of your page, your tip page and your travel page.": "你的頁面、打賞頁面和旅行頁面的橫幅、顏色和字型。",
   "The bitrate decrease speed when RTT is too high.": "RTT 過高時的位元率下降速度。",
   "The bitrate will decrease quickly when the number of packets in flight are above this value.": "當傳輸中封包數量高於此值時,位元率會快速下降。",
   "The condition is true when both \"Username\" and \"Message starts with\" matches the received chat message.": "當「使用者名稱」和「訊息開頭為」都符合收到的聊天訊息時,條件成立。",
