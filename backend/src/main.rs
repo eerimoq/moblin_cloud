@@ -1,7 +1,6 @@
 mod access;
 mod accounts;
 mod api;
-mod app_attest;
 mod auth;
 mod changes;
 mod clips;
@@ -39,7 +38,6 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::access::SignInAccess;
 use crate::accounts::Accounts;
 use crate::api::{Api, Timing};
-use crate::app_attest::{AppAttest, Environment};
 use crate::auth::{Auth, KickApp, OAuthApp};
 use crate::counters::Counters;
 use crate::database::Database;
@@ -88,12 +86,6 @@ struct Cli {
         requires = "kick_client_id"
     )]
     kick_client_secret: Option<String>,
-    /// App ID of the Moblin app, for App Attest.
-    #[arg(long, env = "APP_ID", default_value = "L82N7LD4N5.com.eerimoq.Mobs")]
-    app_id: String,
-    /// App Attest environment.
-    #[arg(long, env = "APP_ATTEST_ENVIRONMENT", value_enum, default_value_t = Environment::Production)]
-    app_attest_environment: Environment,
     /// SQLite database. In memory without it.
     #[arg(long, env = "DATABASE")]
     database: Option<PathBuf>,
@@ -153,13 +145,6 @@ struct Cli {
     /// URL of the frontend.
     #[arg(long, env = "FRONTEND_URL")]
     frontend_url: String,
-    /// Accept Moblin Cloud connections without App Attest, for development.
-    #[arg(long)]
-    allow_unattested: bool,
-    /// Refuse Moblin Cloud connections without a valid App Attest. Without it they are only
-    /// counted, for the admin page.
-    #[arg(long, env = "REQUIRE_ATTESTED_MOBLIN")]
-    require_attested_moblin: bool,
     /// Base URL of the OAuth and Helix endpoints to sign in with instead of Twitch's, for a
     /// fake Twitch in development and tests. No client ID and secret are needed to sign in then.
     #[arg(long, value_name = "URL")]
@@ -281,21 +266,6 @@ async fn main() -> Result<()> {
         info!("only letting allowed accounts sign in");
     }
     let remote_control = Streamers::new(Duration::from_secs(60));
-    let app_attest = if cli.allow_unattested {
-        warn!("accepting Moblin Cloud connections from anyone");
-        None
-    } else {
-        info!(
-            "accepting Moblin Cloud connections from {} in the {:?} App Attest environment",
-            cli.app_id, cli.app_attest_environment
-        );
-        if cli.require_attested_moblin {
-            info!("refusing Moblin Cloud connections without App Attest");
-        } else {
-            info!("counting Moblin Cloud connections without App Attest");
-        }
-        Some(AppAttest::new(&cli.app_id, cli.app_attest_environment))
-    };
     let pages = Pages::new(database.clone());
     let places = Places::new(database.clone());
     let counters = Counters::new(database.clone());
@@ -373,8 +343,6 @@ async fn main() -> Result<()> {
         }
     };
     let api = Arc::new(Api {
-        app_attest,
-        require_attested_moblin: cli.require_attested_moblin,
         remote_control,
         pages,
         places,

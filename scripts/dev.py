@@ -107,7 +107,6 @@ def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: 
             "--",
             "--listen",
             "0.0.0.0:8080",
-            "--allow-unattested",
             *sign_in,
             "--admins",
             "twitch:847161455,kick:33069881",

@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
@@ -8,9 +7,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-use crate::api::Api;
 use crate::api::test_utils::*;
-use crate::app_attest::{AppAttest, Environment};
 use crate::deliveries;
 
 async fn refused(address: &str, moblin_cloud_key: &str, identify: Value) {
@@ -274,22 +271,6 @@ async fn up_to_5_devices_connect_with_one_key() {
     assert!(devices.iter().all(|device| device["id"] != "b"));
 }
 
-async fn start_attested(require: bool) -> (String, Arc<Api>) {
-    let mut api = build_api(None, None, None, None, None, Duration::ZERO);
-    api.app_attest = Some(AppAttest::new(
-        "35MFYY2JY5.co.chiff.attestation-test",
-        Environment::Development,
-    ));
-    api.require_attested_moblin = require;
-    start_api_built(api).await
-}
-
-fn bogus_identify(device: &str) -> Value {
-    json!({"identify": {"streamerId": device, "authentication": "x", "appAttest": {
-        "keyId": "eA==", "attestation": "eA==", "attestationChallenge": "eA==", "assertion": "eA=="
-    }}})
-}
-
 async fn connect_with(address: &str, moblin_cloud_key: &str, identify: Value) -> Socket {
     let (mut socket, _) = tokio_tungstenite::connect_async(format!(
         "ws://{address}/remote-control/streamer/{moblin_cloud_key}"
@@ -309,32 +290,24 @@ async fn connect_with(address: &str, moblin_cloud_key: &str, identify: Value) ->
 }
 
 #[tokio::test]
-async fn unattested_moblins_are_accepted_until_required() {
-    let (address, api) = start_attested(false).await;
+async fn moblins_sending_app_attest_connect() {
+    let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, page_id) = streamer(&api);
-    let _plain = connect_as(&address, &moblin_cloud_key, "a").await;
-    let _bogus = connect_with(&address, &moblin_cloud_key, bogus_identify("b")).await;
+    let _attesting = connect_with(
+        &address,
+        &moblin_cloud_key,
+        json!({"identify": {"streamerId": "a", "authentication": "x", "appAttest": {
+            "keyId": "eA==", "attestation": "eA==", "attestationChallenge": "eA==", "assertion": "eA=="
+        }}}),
+    )
+    .await;
     let _malformed = connect_with(
         &address,
         &moblin_cloud_key,
-        json!({"identify": {"streamerId": "c", "authentication": "x", "appAttest": {"keyId": 1}}}),
+        json!({"identify": {"streamerId": "b", "authentication": "x", "appAttest": {"keyId": 1}}}),
     )
     .await;
-    assert_eq!(api.remote_control.devices(&page_id).len(), 3);
-}
-
-#[tokio::test]
-async fn unattested_moblins_are_refused_when_required() {
-    let (address, api) = start_attested(true).await;
-    let (_, moblin_cloud_key, page_id) = streamer(&api);
-    refused(
-        &address,
-        &moblin_cloud_key,
-        json!({"identify": {"streamerId": "a", "authentication": "x"}}),
-    )
-    .await;
-    refused(&address, &moblin_cloud_key, bogus_identify("a")).await;
-    assert!(!api.remote_control.is_connected(&page_id));
+    assert_eq!(api.remote_control.devices(&page_id).len(), 2);
 }
 
 async fn send_event(socket: &mut Socket, event: Value) {

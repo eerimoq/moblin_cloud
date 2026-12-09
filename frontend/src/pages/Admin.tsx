@@ -1303,11 +1303,6 @@ function Loaded(props: {
         server().integrations.twitch,
       ],
       ["Kick", "Kick credentials, for signing in with Kick.", server().integrations.kick],
-      [
-        "App Attest",
-        "Only the Moblin app may post live. Off with --allow-unattested.",
-        server().integrations.appAttest,
-      ],
       ["PayPal", "PayPal partner credentials, for PayPal payments.", server().integrations.paypal],
       ["Stripe", "Stripe platform keys, for card payments.", server().integrations.stripe],
     ] as const;

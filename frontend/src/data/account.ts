@@ -371,7 +371,6 @@ export type AdminStats = {
     integrations: {
       twitch: boolean;
       kick: boolean;
-      appAttest: boolean;
       paypal: boolean;
       stripe: boolean;
     };

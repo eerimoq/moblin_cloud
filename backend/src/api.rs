@@ -16,7 +16,6 @@ use tower_http::cors::CorsLayer;
 
 use crate::access::SignInAccess;
 use crate::accounts::{Access, Account, Accounts, Permission, Platform, Rights};
-use crate::app_attest::AppAttest;
 use crate::auth::Auth;
 use crate::changes::Change;
 use crate::counters::Counters;
@@ -102,8 +101,6 @@ impl Default for Timing {
 }
 
 pub struct Api {
-    pub app_attest: Option<AppAttest>,
-    pub require_attested_moblin: bool,
     pub remote_control: Streamers,
     pub pages: Pages,
     pub places: Places,

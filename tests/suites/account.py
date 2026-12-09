@@ -499,7 +499,7 @@ class AccountAdmin(AccountTestCase):
         self.assert_true(served["statuses"]["403"] >= 1)
         before = served["total"]
         self.assert_true(admin.admin_stats()["server"]["requests"]["total"] > before)
-        self.assert_equal(sorted(server["integrations"]), ["appAttest", "kick", "paypal", "stripe", "twitch"])
+        self.assert_equal(sorted(server["integrations"]), ["kick", "paypal", "stripe", "twitch"])
         self.assert_equal(sorted(stats["accounts"]), ["paypal", "premium", "stripe", "total"])
         self.assert_true(stats["accounts"]["total"] >= 2)
         self.assert_true(stats["accounts"]["premium"] >= 1)

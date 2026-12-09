@@ -447,53 +447,23 @@ fn messages_to_assistant_match_moblin() {
             preview: "/9j/".to_string()
         }
     );
-    assert_eq!(
-        decode(r#"{"identify":{"streamerId":"ABC","authentication":"x"}}"#),
-        MessageToAssistant::Identify {
-            streamer_id: Some("ABC".to_string()),
-            app_attest: None,
-        }
-    );
-    assert_eq!(
-        decode(r#"{"identify":{"authentication":"x"}}"#),
-        MessageToAssistant::Identify {
-            streamer_id: None,
-            app_attest: None,
-        }
-    );
-    assert_eq!(
-        decode(
-            r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":{"keyId":"k","attestation":"a","attestationChallenge":"c","assertion":"s"}}}"#
-        ),
-        MessageToAssistant::Identify {
-            streamer_id: Some("ABC".to_string()),
-            app_attest: Some(Attestation {
-                key_id: Some("k".to_string()),
-                attestation: Some("a".to_string()),
-                attestation_challenge: Some("c".to_string()),
-                assertion: Some("s".to_string()),
-            }),
-        }
-    );
-    for malformed in [
-        r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":{}}}"#,
+    for identify in [
+        r#"{"identify":{"streamerId":"ABC","authentication":"x"}}"#,
+        r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":{"keyId":"k","attestation":"a","attestationChallenge":"c","assertion":"s"}}}"#,
         r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":{"keyId":1}}}"#,
         r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":"x"}}"#,
+        r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":null}}"#,
     ] {
         assert_eq!(
-            decode(malformed),
+            decode(identify),
             MessageToAssistant::Identify {
                 streamer_id: Some("ABC".to_string()),
-                app_attest: Some(Attestation::default()),
             }
         );
     }
     assert_eq!(
-        decode(r#"{"identify":{"streamerId":"ABC","authentication":"x","appAttest":null}}"#),
-        MessageToAssistant::Identify {
-            streamer_id: Some("ABC".to_string()),
-            app_attest: None,
-        }
+        decode(r#"{"identify":{"authentication":"x"}}"#),
+        MessageToAssistant::Identify { streamer_id: None }
     );
     assert_eq!(
         decode(r#"{"response":{"id":1,"result":{"ok":{}}}}"#),

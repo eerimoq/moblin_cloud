@@ -1,9 +1,6 @@
-import base64
-
 import requests
 
 from ..utils.context import Context
-from ..utils.devices import RawDevice
 from ..utils.fake_kick import user_id_of as kick_user_id_of
 from ..utils.fake_twitch import user_id_of
 from ..utils.test_case import TestCase
@@ -122,52 +119,10 @@ class OptionsAdmins(OptionsTestCase):
         self.assert_in("expected a Twitch user ID, twitch:<ID> or kick:<ID>", refused.stderr)
 
 
-class OptionsAppAttest(OptionsTestCase):
-    """Let a Moblin without a valid App Attest connect while they are only counted, and refuse it once they are required."""
-
-    def run(self):
-        streamer = self.sign_in("optionsattest")
-        key = streamer.moblin_cloud_key()
-        nonsense = base64.b64encode(b"nonsense").decode()
-        forged = {
-            "keyId": nonsense,
-            "attestation": nonsense,
-            "attestationChallenge": nonsense,
-            "assertion": nonsense,
-        }
-        identifies = [
-            ("PLAIN", None, "no app attest in identify"),
-            ("EMPTY", "nonsense", "invalid app attest: no key id"),
-            ("FORGED", forged, "invalid app attest: bad attestation"),
-        ]
-
-        def connect(device_id: str, app_attest) -> RawDevice:
-            identify: dict = {"streamerId": device_id, "authentication": "x"}
-            if app_attest is not None:
-                identify["appAttest"] = app_attest
-            return RawDevice(self.backend.port, key, device_id, identify)
-
-        self.backend.restart(without=["--allow-unattested"])
-        self.assert_true(self.sign_in("admin").admin_stats()["server"]["integrations"]["appAttest"])
-        for device_id, app_attest, reason in identifies:
-            start = self.backend.log_position()
-            device = connect(device_id, app_attest)
-            self.assert_true(device.ok(), device_id)
-            self.backend.wait_for_log(f"device {device_id} is not attested: {reason}", start)
-            device.close()
-        self.backend.restart(without=["--allow-unattested"], extra=["--require-attested-moblin"])
-        for device_id, app_attest, _ in identifies:
-            device = connect(device_id, app_attest)
-            self.assert_false(device.ok(), device_id)
-            self.assert_true(device.closed.wait(10), "the device is disconnected")
-        self.assert_false(any(device["connected"] for device in streamer.account()["devices"]))
-
-
 def tests(context: Context):
     return [
         OptionsWithoutPayments(context),
         OptionsWithoutSignIn(context),
         OptionsWithoutSessionSecret(context),
         OptionsAdmins(context),
-        OptionsAppAttest(context),
     ]

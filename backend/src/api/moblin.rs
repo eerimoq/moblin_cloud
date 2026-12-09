@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use anyhow::anyhow;
 use axum::extract::{Path, State, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -19,34 +18,17 @@ pub(super) async fn handle_remote_control_streamer(
     };
     Ok(upgrade.on_upgrade(move |socket| async move {
         let mut socket = Socket::new(socket);
-        let identity = match api.remote_control.identify(&mut socket).await {
-            Ok(identity) => identity,
+        let device = match api.remote_control.identify(&mut socket).await {
+            Ok(device) => device,
             Err(error) => {
                 info!("remote control streamer {page_id} failed to identify: {error:#}");
                 return;
             }
         };
-        let Some(device) = identity.device else {
+        let Some(device) = device else {
             api.remote_control.refuse(socket).await;
             return;
         };
-        if let Some(app_attest) = &api.app_attest {
-            let attested = match &identity.app_attest {
-                Some(attestation) => app_attest
-                    .verify(attestation, &identity.challenge)
-                    .map_err(|error| error.context("invalid app attest")),
-                None => Err(anyhow!("no app attest in identify")),
-            };
-            if let Err(error) = attested {
-                info!(
-                    "remote control streamer {page_id} device {device} is not attested: {error:#}"
-                );
-                if api.require_attested_moblin {
-                    api.remote_control.refuse(socket).await;
-                    return;
-                }
-            }
-        }
         let Some(connection) = api
             .remote_control
             .connect(&page_id, &device, socket.traffic())

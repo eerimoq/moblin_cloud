@@ -9,7 +9,7 @@ Run a single test: `cargo test payments::tests::orders_survive_restarts`. The AP
 - It stops on SIGTERM or Ctrl-C by finishing the requests in flight first, so a deploy never cuts a payment capture off between taking the money and saving the delivery. Streams that never finish by themselves end when the shutdown starts (`Api::stopping`).
 - It does not start without `--backend-url` and `--frontend-url`, which have no defaults so a copy never points at cloud.moblin.app by mistake.
 - Everything optional degrades rather than fails: without a platform's credentials its sign in answers 503.
-- `--allow-unattested` disables App Attest for Moblin Cloud. `--twitch-sign-in-url`, `--kick-sign-in-url`, `--paypal-url` and `--stripe-url` are for local development and the system tests only.
+- `--twitch-sign-in-url`, `--kick-sign-in-url`, `--paypal-url` and `--stripe-url` are for local development and the system tests only.
 - SQLite in `database.rs` is shared by `Accounts`, `Pages`, `Orders`, `Deliveries` and `Counters`. Writes, and the reads a write in the same lock depends on, go through `Database::lock`. `counters::bump` takes a connection, for callers already holding the lock.
 - Everything that only reads goes through `Database::read`, a second, read-only connection, so a read never waits for a write or holds one up. A statement that writes fails on it, also a `DELETE` or `UPDATE` with `RETURNING`. Never take it while holding `Database::lock`: an in-memory database has no second connection, so there it is the same lock.
 - `CREATE TABLE IF NOT EXISTS` never adds a column to an existing table, so a new column is also added by `migrate` in `database.rs`, checked with `pragma_table_info` and given a default. The `DROP INDEX IF EXISTS accounts_page_id` is there because databases from before November 2026 have that non-unique index, and `CREATE INDEX IF NOT EXISTS` only checks the name, which is why the unique one is `accounts_page_id_unique`.
@@ -77,16 +77,10 @@ Stripe:
 - A device is told apart by the `streamerId` of `identify`, Moblin's per install id. One without it and a sixth device of a page are answered `identified` with an `error` result, so Moblin keeps retrying, before the socket is closed.
 - Moblin pushes status only while a page is open: the first watcher sends `startStatus` and the last one's guard `stopStatus`. The periodic event only carries `topRight`, so `poll_status` sends `getStatus` every 5 s for the rest.
 - A `Monitor` outlives the device's sessions, so watchers keep it when the device reconnects, and a device connecting while watched is sent the requests again (`resume_watching`). The preview works the same way apart from the status monitors.
+- Moblin's `identify` carries an `appAttest` the backend ignores: whoever has the Moblin Cloud key may connect, with any client.
 - Older Moblins answer empty settings, push nothing and ignore the controls, and their settings have no `moblinCloud`.
 - Moblin never reports its tally, so the session keeps the last one shown through the backend for the device list, and a change is an `account` change. Moblin hides it whenever the connection drops, so a device connecting again while its session lingers is sent it again, and it is forgotten with the session.
 - A new Store icon in Moblin needs a row in `icons.rs`, or the backend ignores it. The page plays an effect's sound from the frontend's `public/effects/<id>.mp3`, copied from Moblin's `Alerts.bundle`, so a new row in `effects.rs` needs its file there. Moblin only plays the ones in its `allBundledAlertsMediaGallerySounds`, by the name in `effects.rs`.
-
-## App Attest
-
-- `app_attest.rs` is a copy of the Moblin website's. It is stateless by design: the app resends its attestation every time and the chain is verified each time, deliberately ignoring certificate validity dates.
-- The assertion's client data is the raw bytes of the hello `challenge` of this very connection, so no separate challenge round trip is needed.
-- A malformed `appAttest` is read as an empty one, so it fails as `invalid` instead of making the whole message fail to parse.
-- App Attest is not supported on Mac, so Moblin Cloud is off in Moblin there.
 
 ## Sign in and accounts
 

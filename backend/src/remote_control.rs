@@ -16,7 +16,6 @@ use tokio::task::AbortHandle;
 use tokio::time::{Instant, sleep, timeout, timeout_at};
 use uuid::Uuid;
 
-use crate::app_attest::Attestation;
 use crate::changes::{Change, Changes};
 use crate::icons::{self, Icon};
 use crate::traffic::{self, SocketTraffic, Totals, Traffic};
@@ -62,8 +61,6 @@ enum MessageToAssistant {
     #[serde(rename_all = "camelCase")]
     Identify {
         streamer_id: Option<String>,
-        #[serde(default, deserialize_with = "lenient_attestation")]
-        app_attest: Option<Attestation>,
     },
     Response {
         id: u64,
@@ -77,13 +74,6 @@ enum MessageToAssistant {
         preview: String,
     },
     Ping {},
-}
-
-fn lenient_attestation<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Attestation>, D::Error> {
-    let value = Option::<Value>::deserialize(deserializer)?;
-    Ok(value.map(|value| serde_json::from_value(value).unwrap_or_default()))
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -1073,12 +1063,6 @@ pub struct Device {
     pub tally: Option<Tally>,
 }
 
-pub struct Identity {
-    pub device: Option<String>,
-    pub challenge: [u8; 64],
-    pub app_attest: Option<Attestation>,
-}
-
 pub struct Connection {
     page_id: String,
     device: String,
@@ -1298,7 +1282,7 @@ impl Streamers {
             .map(|session| session.device.clone())
     }
 
-    pub async fn identify(&self, socket: &mut Socket) -> Result<Identity> {
+    pub async fn identify(&self, socket: &mut Socket) -> Result<Option<String>> {
         let challenge = self.random_bytes::<64>().context("no randomness")?;
         let salt = self.random_bytes::<64>().context("no randomness")?;
         let hello = MessageToStreamer::Hello {
@@ -1316,16 +1300,10 @@ impl Streamers {
                 .context("no identify")?
                 .context("closed")??;
             if let Message::Text(text) = message
-                && let Some(MessageToAssistant::Identify {
-                    streamer_id,
-                    app_attest,
-                }) = self.receive(text.as_str(), &socket.traffic)
+                && let Some(MessageToAssistant::Identify { streamer_id }) =
+                    self.receive(text.as_str(), &socket.traffic)
             {
-                return Ok(Identity {
-                    device: streamer_id.filter(|id| (1..=100).contains(&id.len())),
-                    challenge,
-                    app_attest,
-                });
+                return Ok(streamer_id.filter(|id| (1..=100).contains(&id.len())));
             }
         }
     }

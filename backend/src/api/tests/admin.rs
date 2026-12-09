@@ -75,7 +75,7 @@ async fn admin_stats() {
     assert!(server["now"].as_u64().unwrap() > 0);
     assert_eq!(
         server["integrations"],
-        json!({"twitch": false, "kick": false, "appAttest": false, "paypal": false, "stripe": false})
+        json!({"twitch": false, "kick": false, "paypal": false, "stripe": false})
     );
     assert_eq!(
         server["requests"],

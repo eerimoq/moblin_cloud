@@ -79,8 +79,6 @@ pub(crate) fn build_api(
     let database = Database::memory();
     let pages = pages.unwrap_or_else(|| Pages::new(database.clone()));
     Api {
-        app_attest: None,
-        require_attested_moblin: false,
         remote_control: Streamers::new(linger),
         pages,
         places: Places::new(database.clone()),
