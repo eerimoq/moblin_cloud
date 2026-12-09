@@ -724,7 +724,7 @@ impl Accounts {
     }
 
     pub fn account_of_identity(&self, platform: Platform, user_id: &str) -> Option<String> {
-        account_of_identity(&self.database.lock(), platform, user_id).unwrap_or_else(|error| {
+        account_of_identity(&self.database.read(), platform, user_id).unwrap_or_else(|error| {
             warn!("failed to read identities: {error:#}");
             None
         })
@@ -732,7 +732,7 @@ impl Accounts {
 
     pub fn page_of_login(&self, platform: Platform, login: &str) -> Option<String> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
                  WHERE platform = ?1 AND identities.login != '' AND identities.login = lower(trim(?2))",
@@ -748,7 +748,7 @@ impl Accounts {
 
     pub fn page_of_handle(&self, handle: &str) -> Option<String> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT page_id FROM accounts WHERE handle = lower(trim(?1))",
                 [handle],
@@ -794,7 +794,7 @@ impl Accounts {
 
     pub fn page(&self, page_id: &str) -> Option<(Account, Look)> {
         self.database
-            .lock()
+            .read()
             .prepare_cached(&format!(
                 "SELECT {COLUMNS}, {IDENTITIES},
                         (SELECT settings FROM pages WHERE id = accounts.page_id),
@@ -821,7 +821,7 @@ impl Accounts {
     pub fn get_many(&self, ids: &[&str]) -> HashMap<String, Account> {
         let ids = serde_json::to_string(ids).unwrap_or_default();
         query_all(
-            &self.database.lock(),
+            &self.database.read(),
             &format!(
                 "SELECT {COLUMNS}, {IDENTITIES} FROM accounts
                  WHERE id IN (SELECT value FROM json_each(?1))"
@@ -838,7 +838,7 @@ impl Accounts {
     pub fn of_pages(&self, pages: &[&str]) -> HashMap<String, (Account, Option<String>)> {
         let pages = serde_json::to_string(pages).unwrap_or_default();
         query_all(
-            &self.database.lock(),
+            &self.database.read(),
             &format!(
                 "SELECT {COLUMNS}, {IDENTITIES},
                         (SELECT json_extract(settings, '$.accent') FROM pages
@@ -888,7 +888,7 @@ impl Accounts {
 
     pub fn page_of_moblin_cloud_key(&self, moblin_cloud_key: &str) -> Option<String> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT page_id FROM accounts WHERE moblin_key = ?1",
                 [moblin_cloud_key],
@@ -999,7 +999,7 @@ impl Accounts {
 
     pub fn monitor_layout(&self, id: &str, page_id: &str) -> Option<String> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT layout FROM monitor_layouts WHERE account = ?1
                  ORDER BY page = ?2 DESC, updated_at DESC, rowid DESC LIMIT 1",
@@ -1046,7 +1046,7 @@ impl Accounts {
 
     pub fn known_devices(&self, page_id: &str) -> Vec<KnownDevice> {
         query_all(
-            &self.database.lock(),
+            &self.database.read(),
             &format!(
                 "SELECT id, name, last_seen FROM devices WHERE account = {ACCOUNT_OF_PAGE}
                  ORDER BY last_seen DESC, rowid DESC"
@@ -1087,7 +1087,7 @@ impl Accounts {
 
     pub fn of_paypal_tracking_id(&self, tracking_id: &str) -> Option<String> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT id FROM accounts WHERE paypal_tracking_id = ?1",
                 [tracking_id],
@@ -1182,7 +1182,7 @@ impl Accounts {
 
     fn list(&self, condition: &str, values: impl rusqlite::Params) -> Vec<Account> {
         query_all(
-            &self.database.lock(),
+            &self.database.read(),
             &format!("SELECT {COLUMNS}, {IDENTITIES} FROM accounts WHERE {condition}"),
             values,
             account,
@@ -1329,7 +1329,7 @@ impl Accounts {
             )
         };
         let assistants: Vec<(String, Assistant)> = query_all(
-            &self.database.lock(),
+            &self.database.read(),
             &format!(
                 "{} UNION ALL {} ORDER BY platform DESC, name COLLATE NOCASE",
                 arm(Platform::Twitch, "?1"),
@@ -1371,7 +1371,7 @@ impl Accounts {
     pub fn rights(&self, platform: Platform, assistant: &str, broadcaster: &str) -> Option<Rights> {
         let table = assistants_table(platform);
         self.database
-            .lock()
+            .read()
             .query_row(
                 &format!(
                     "SELECT preview, go_live, edit_settings, remote_control, secrets FROM {table} WHERE assistant = ?1 AND broadcaster = ?2"
@@ -1408,7 +1408,7 @@ impl Accounts {
             )
         };
         query_all::<(String, Account), Vec<_>>(
-            &self.database.lock(),
+            &self.database.read(),
             &format!(
                 "{} UNION ALL {} ORDER BY platform DESC, channel COLLATE NOCASE",
                 arm(Platform::Twitch, "?1"),
@@ -1425,7 +1425,7 @@ impl Accounts {
 
     pub fn page_of_identity(&self, platform: Platform, user_id: &str) -> Option<String> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
                  WHERE platform = ?1 AND user_id = ?2",
@@ -1449,7 +1449,7 @@ impl Accounts {
             .collect::<Vec<_>>();
         let logins = serde_json::to_string(&logins).unwrap_or_default();
         query_all::<(String, String, String), Vec<_>>(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT platform, identities.login, page_id FROM identities
              JOIN accounts ON accounts.id = identities.account
              WHERE identities.login != '' AND (platform, identities.login) IN
@@ -1519,7 +1519,7 @@ impl Accounts {
 
     pub fn stats(&self) -> AccountStats {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT count(*), count(merchant_id), coalesce(sum(stripe_ready), 0), coalesce(sum(premium), 0)
                  FROM accounts",
@@ -1541,7 +1541,7 @@ impl Accounts {
 
     fn find(&self, condition: &str, value: &str) -> Option<Account> {
         self.database
-            .lock()
+            .read()
             .prepare_cached(&format!(
                 "SELECT {COLUMNS}, {IDENTITIES} FROM accounts WHERE {condition} LIMIT 1"
             ))

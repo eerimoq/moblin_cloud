@@ -27,7 +27,7 @@ impl Allowances {
     }
 
     pub fn left(&self, page_id: &str, viewer: &str, kind: &str, allowance: u32) -> Result<u32> {
-        let database = self.database.lock();
+        let database = self.database.read();
         let used = used(&database, page_id, viewer, kind).with_context(|| {
             format!("failed to read the {kind} allowance of {viewer} on page {page_id}")
         })?;

@@ -39,7 +39,7 @@ impl Counters {
 
     pub fn all(&self) -> Vec<Counter> {
         query_all(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT name,
                     coalesce(sum(value) FILTER (WHERE day = date('now')), 0),
                     coalesce(sum(value) FILTER (WHERE day >= date('now', '-6 days')), 0),

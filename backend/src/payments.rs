@@ -241,7 +241,7 @@ impl Orders {
     pub fn get(&self, id: &str) -> Option<Saved> {
         let row = self
             .database
-            .lock()
+            .read()
             .query_row(
                 "SELECT state, details, created_at < ?2 FROM orders WHERE id = ?1",
                 params![id, now().saturating_sub(self.deadline)],
@@ -319,7 +319,7 @@ impl Orders {
 
     pub fn unfinished(&self) -> usize {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT (SELECT count(*) FROM orders WHERE state = 'created')
                       + (SELECT count(*) FROM orders WHERE state = 'capturing')",
@@ -334,7 +334,7 @@ impl Orders {
 
     pub fn unsettled(&self, min_age: Duration) -> Vec<Saved> {
         query_all::<_, Vec<_>>(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT id, details, created_at < ?2 FROM orders WHERE state = 'capturing' AND updated_at <= ?1 ORDER BY updated_at",
             params![
                 now().saturating_sub(min_age.as_secs()),
@@ -397,7 +397,7 @@ impl Orders {
 
     fn read_orders(&self, sql: &str, params: impl Params) -> Vec<(String, u64, Order)> {
         query_all::<_, Vec<_>>(
-            &self.database.lock(),
+            &self.database.read(),
             sql,
             params,
             |row| {

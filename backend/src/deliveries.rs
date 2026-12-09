@@ -152,7 +152,7 @@ impl Deliveries {
 
     pub fn count(&self) -> usize {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT count(*) FROM deliveries WHERE NOT finished AND NOT held AND delivered = '[]'",
                 [],
@@ -193,7 +193,7 @@ impl Deliveries {
 
     pub fn pending(&self) -> Vec<Delivery> {
         query(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT * FROM deliveries WHERE NOT finished AND NOT held ORDER BY rowid",
             [],
         )
@@ -201,7 +201,7 @@ impl Deliveries {
 
     pub fn held(&self, streamer: &str) -> Vec<Delivery> {
         query(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT * FROM deliveries WHERE streamer = ?1 AND held AND NOT finished ORDER BY rowid",
             [streamer],
         )
@@ -209,7 +209,7 @@ impl Deliveries {
 
     pub fn queued_media(&self, streamer: &str) -> Vec<Delivery> {
         let mut queued: Vec<Delivery> = query(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT * FROM deliveries WHERE streamer = ?1 AND NOT finished AND NOT held ORDER BY rowid",
             [streamer],
         )
@@ -243,7 +243,7 @@ impl Deliveries {
             .into_iter()
             .map(|device| device.id)
             .collect();
-        for device in accounts::device_ids(&self.database.lock(), page_id) {
+        for device in accounts::device_ids(&self.database.read(), page_id) {
             if !devices.contains(&device) {
                 devices.push(device);
             }
@@ -254,7 +254,7 @@ impl Deliveries {
     pub fn get_many(&self, request_ids: &[String]) -> HashMap<String, Delivery> {
         let ids = serde_json::to_string(request_ids).unwrap_or_default();
         query(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT * FROM deliveries WHERE request_id IN (SELECT value FROM json_each(?1))",
             [ids],
         )

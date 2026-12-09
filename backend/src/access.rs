@@ -87,7 +87,7 @@ fn allowed(connection: &Connection) -> rusqlite::Result<Vec<Vec<Person>>> {
 impl SignInAccess {
     pub fn new(database: Arc<Database>) -> Self {
         let restricted = database
-            .lock()
+            .read()
             .query_row(
                 "SELECT value FROM server_settings WHERE name = ?1",
                 [RESTRICTED],
@@ -140,7 +140,7 @@ impl SignInAccess {
     }
 
     pub fn allows(&self, identities: &[Identity]) -> bool {
-        let database = self.database.lock();
+        let database = self.database.read();
         identities.iter().any(|identity| {
             database
                 .query_row(
@@ -224,7 +224,7 @@ impl SignInAccess {
     }
 
     pub fn state(&self) -> SignInState {
-        let database = self.database.lock();
+        let database = self.database.read();
         SignInState {
             restricted: self.restricted(),
             allowed: allowed(&database).unwrap_or_else(|error| {

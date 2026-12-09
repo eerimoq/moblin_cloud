@@ -374,7 +374,7 @@ impl Pages {
     pub fn look(&self, id: &str) -> Look {
         let row = self
             .database
-            .lock()
+            .read()
             .prepare_cached(
                 "SELECT (SELECT settings FROM pages WHERE id = ?1),
                         (SELECT version FROM page_images WHERE id = ?1),
@@ -422,7 +422,7 @@ impl Pages {
 
     pub fn image(&self, id: &str) -> Option<(String, Vec<u8>)> {
         self.database
-            .lock()
+            .read()
             .query_row(
                 "SELECT version, data FROM page_images WHERE id = ?1",
                 [id],
@@ -453,7 +453,7 @@ impl Pages {
     pub fn icons(&self, ids: &[String]) -> HashMap<String, String> {
         let ids = serde_json::to_string(ids).unwrap_or_default();
         query_all(
-            &self.database.lock(),
+            &self.database.read(),
             "SELECT id, icon FROM page_icons WHERE id IN (SELECT value FROM json_each(?1))",
             [ids],
             |row| Ok((row.get(0)?, row.get(1)?)),
