@@ -1,6 +1,6 @@
 import type L from "leaflet";
 
-export function smoothZoom(created: L.Map, container: HTMLElement) {
+export function smoothZoom(created: L.Map, container: HTMLElement, keyed: boolean) {
   const internals = created as unknown as {
     _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
     _move: (center: L.LatLng, zoom: number, data: { pinch: boolean }) => void;
@@ -62,6 +62,9 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   let wheelAt: L.Point | undefined;
   let frame: number | undefined;
   const wheel = (event: WheelEvent) => {
+    if (keyed && !event.ctrlKey && !event.metaKey) {
+      return;
+    }
     event.preventDefault();
     stopGlide();
     const pixels = event.deltaMode === 0 ? event.deltaY : event.deltaY * 20;

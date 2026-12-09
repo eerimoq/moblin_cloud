@@ -17,6 +17,7 @@ export default function PlaceMap(props: {
   fit?: boolean;
   follow?: boolean;
   movable?: boolean;
+  embedded?: boolean;
   label: string;
   class?: string;
 }) {
@@ -24,6 +25,7 @@ export default function PlaceMap(props: {
   let map: L.Map | undefined;
   let pins: L.LayerGroup | undefined;
   let placed = false;
+  const embedded = props.embedded === true;
   const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
   let latest: {
@@ -131,6 +133,7 @@ export default function PlaceMap(props: {
       zoomSnap: 0,
       scrollWheelZoom: false,
       doubleClickZoom: false,
+      dragging: !embedded || !matchMedia("(pointer: coarse)").matches,
       maxBounds: [
         [-85, -180],
         [85, 180],
@@ -170,7 +173,7 @@ export default function PlaceMap(props: {
     pins = L.layerGroup().addTo(created);
     created.on("click", (event) => props.onPick?.(...at(event.latlng)));
 
-    const stopZoom = smoothZoom(created, container);
+    const stopZoom = smoothZoom(created, container, embedded);
 
     let sized = false;
     const fit = () => {

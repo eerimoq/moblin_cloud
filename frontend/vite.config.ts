@@ -23,6 +23,7 @@ const pageEntries = [
   "terms/index.html",
   "versions/index.html",
   "travels/index.html",
+  "travels/embed/index.html",
   "404.html",
 ];
 const pageDirectories = pageEntries
