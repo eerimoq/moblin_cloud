@@ -505,74 +505,74 @@ export default function Travels() {
     <Show when={streamer()}>{(found) => <ChannelLink streamer={found()} />}</Show>
   );
 
-  const side = () => (
+  const head = (titled: boolean) => (
+    <header class="flex flex-col gap-3 px-5 pt-4 sm:px-6 lg:gap-4 lg:pt-5">
+      <Show
+        when={shownMap()?.banner}
+        fallback={
+          <div class="flex items-center gap-4">
+            <Show when={streamer()}>
+              {(found) => (
+                <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" href={overview()} />
+              )}
+            </Show>
+            <div class="flex min-w-0">{links()}</div>
+          </div>
+        }
+      >
+        {(src) => (
+          <div class="relative flex flex-col">
+            <img src={src()} alt="" class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover" />
+            <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 lg:static lg:items-start lg:px-6">
+              <Show when={streamer()}>
+                {(found) => (
+                  <>
+                    <div class="absolute bottom-0 left-0 size-7 bg-page lg:hidden" />
+                    <Avatar
+                      streamer={found()}
+                      cutout
+                      href={overview()}
+                      class="relative size-14 shrink-0 text-2xl lg:-mt-12 lg:size-24 lg:text-4xl"
+                    />
+                  </>
+                )}
+              </Show>
+              <div class="flex min-w-0 rounded-lg bg-page px-1.5 empty:hidden lg:mt-3 lg:justify-end lg:rounded-none lg:bg-transparent lg:p-0">
+                {links()}
+              </div>
+            </div>
+          </div>
+        )}
+      </Show>
+      <Show when={titled}>
+        <div class="flex items-start justify-between gap-3">
+          <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
+            {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
+          </h1>
+          <Show when={own()?.places.length}>
+            <LayoutSwitch layout={placesLayout()} />
+          </Show>
+        </div>
+        {tagRow()}
+      </Show>
+    </header>
+  );
+
+  const ownSide = () => (
+    <>
+      {head(true)}
+      {places()}
+    </>
+  );
+
+  const placeSide = () => (
     <div
       {...accentAttributes(shownMap()?.profile?.accent)}
       data-font={shownMap()?.profile?.font ?? undefined}
       class="contents"
     >
-      <header class="flex flex-col gap-3 px-5 pt-4 sm:px-6 lg:gap-4 lg:pt-5">
-        <Show
-          when={shownMap()?.banner}
-          fallback={
-            <div class="flex items-center gap-4">
-              <Show when={streamer()}>
-                {(found) => (
-                  <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" href={overview()} />
-                )}
-              </Show>
-              <div class="flex min-w-0">{links()}</div>
-            </div>
-          }
-        >
-          {(src) => (
-            <div class="relative flex flex-col">
-              <img
-                src={src()}
-                alt=""
-                class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover"
-              />
-              <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 lg:static lg:items-start lg:px-6">
-                <Show when={streamer()}>
-                  {(found) => (
-                    <>
-                      <div class="absolute bottom-0 left-0 size-7 bg-page lg:hidden" />
-                      <Avatar
-                        streamer={found()}
-                        cutout
-                        href={overview()}
-                        class="relative size-14 shrink-0 text-2xl lg:-mt-12 lg:size-24 lg:text-4xl"
-                      />
-                    </>
-                  )}
-                </Show>
-                <div class="flex min-w-0 rounded-lg bg-page px-1.5 empty:hidden lg:mt-3 lg:justify-end lg:rounded-none lg:bg-transparent lg:p-0">
-                  {links()}
-                </div>
-              </div>
-            </div>
-          )}
-        </Show>
-        <Show when={route() && !current()}>
-          <div class="flex items-start justify-between gap-3">
-            <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
-              {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
-            </h1>
-            <Show when={own()?.places.length}>
-              <LayoutSwitch layout={placesLayout()} />
-            </Show>
-          </div>
-          {tagRow()}
-        </Show>
-      </header>
-      <Show
-        when={current()}
-        fallback={
-          <Show when={route()} fallback={missing()}>
-            {places()}
-          </Show>
-        }
-      >
+      {head(false)}
+      <Show when={current()} fallback={missing()}>
         {(place) => (
           <PlaceCard
             place={place()}
@@ -692,6 +692,8 @@ export default function Travels() {
     <MapSplit
       accent={route() ? own()?.profile?.accent : undefined}
       font={route() ? own()?.profile?.font : undefined}
+      covered={(route() ? current() : opened()) !== null}
+      over={placeSide()}
       map={
         <div class="relative size-full">
           <PlaceMap
@@ -739,8 +741,8 @@ export default function Travels() {
         </div>
       }
     >
-      <Show when={route() || opened()} fallback={latestSide()}>
-        {side()}
+      <Show when={route()} fallback={latestSide()}>
+        {ownSide()}
       </Show>
     </MapSplit>
   );
