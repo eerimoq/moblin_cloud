@@ -70,7 +70,7 @@ export default function PlaceMap(props: {
       }
       let marker: L.Marker;
       if (place.count !== undefined) {
-        marker = clusterMarker(place, place.count);
+        marker = clusterMarker(map, place, place.count);
       } else {
         marker = placeMarker(map, place, picked, picked && movable, tilt);
         marker.on("click", () => props.onSelect(place.id));
