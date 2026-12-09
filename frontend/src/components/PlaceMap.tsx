@@ -171,6 +171,7 @@ export default function PlaceMap(props: {
 
     const stopZoom = smoothZoom(created, container);
 
+    let sized = false;
     const fit = () => {
       const { places, selected } = latest;
       const target = places.find((place) => place.id === selected);
@@ -183,6 +184,10 @@ export default function PlaceMap(props: {
       const size = created.getSize();
       if (size.x > 0 && size.y > 0) {
         created.setMinZoom(Math.log2(Math.max(size.x, size.y) / 256));
+        if (!sized && !placed) {
+          created.setZoom(created.getMinZoom(), { animate: false });
+        }
+        sized = true;
       }
     };
     fit();
