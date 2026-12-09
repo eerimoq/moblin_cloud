@@ -82,7 +82,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
 
   const gestures = mapGestures();
   let touchedAt = 0;
-  let dragAt: L.Point | undefined;
+  let dragging = false;
   let dragFrom = 0;
   let dragged = 0;
   let dragFrame: number | undefined;
@@ -118,20 +118,20 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
         break;
       case "dragStart":
         stopGlide();
-        dragAt = L.point(gesture.x, gesture.y);
+        dragging = true;
         dragFrom = created.getZoom();
         break;
       case "drag":
         dragged = gesture.dy;
         dragFrame ??= requestAnimationFrame(() => {
           dragFrame = undefined;
-          if (dragAt) {
-            zoomTo(dragFrom + dragged / 100, dragAt);
+          if (dragging) {
+            zoomTo(dragFrom + dragged / 100);
           }
         });
         break;
       case "dragEnd":
-        dragAt = undefined;
+        dragging = false;
         endPinch();
         break;
     }
