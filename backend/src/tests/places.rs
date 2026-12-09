@@ -293,6 +293,10 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
     let TileEntry::Cluster {
         latitude,
         longitude,
+        south,
+        west,
+        north,
+        east,
         ..
     } = places
         .tile(0, 0, 0, &[])
@@ -307,6 +311,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
     };
     assert!((latitude - 59.345).abs() < 1e-9);
     assert!((longitude - 18.035).abs() < 1e-9);
+    assert_eq!([south, west, north, east], [59.33, 18.0, 59.36, 18.07]);
     assert_eq!(names(&places, 1, 1, 0), ["2"]);
     assert_eq!(names(&places, 1, 1, 1), ["Sydney"]);
     assert!(names(&places, 1, 0, 0).is_empty());

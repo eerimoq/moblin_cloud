@@ -3,7 +3,14 @@ import { asset } from "../asset";
 import PlaceMap from "../components/PlaceMap";
 import type { Pin } from "../components/placePins";
 import { pages } from "../data/links";
-import { placeTile, tilesIn, type Streamers, type TileEntry, type View } from "../data/places";
+import {
+  groupBox,
+  placeTile,
+  tilesIn,
+  type Streamers,
+  type TileEntry,
+  type View,
+} from "../data/places";
 import { identityOf } from "../data/remoteControl";
 import { t } from "../i18n";
 
@@ -30,6 +37,7 @@ export default function TravelsEmbed() {
               longitude: entry.longitude,
               name: t("{count} places", { count: entry.count < 100 ? entry.count : "100+" }),
               count: entry.count,
+              box: groupBox(entry),
             };
           }
           owners.set(entry.id, entry.page);
@@ -41,6 +49,7 @@ export default function TravelsEmbed() {
             name: entry.name,
             detail: found && identityOf(found, null)?.name,
             accent: found?.accent ?? undefined,
+            picture: entry.picture,
           };
         }),
       ),

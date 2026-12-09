@@ -14,6 +14,7 @@ import {
   commonTags,
   findStreamers,
   findTags,
+  groupBox,
   dateText,
   latestIn,
   placePicture,
@@ -359,6 +360,7 @@ export default function Travels() {
               longitude: entry.longitude,
               name: t("{count} places", { count: entry.count < 100 ? entry.count : "100+" }),
               count: entry.count,
+              box: groupBox(entry),
             };
           }
           owners.set(entry.id, entry.page);

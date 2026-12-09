@@ -73,7 +73,29 @@ export type SharedPlace = {
   picture?: string;
 };
 
-export type TileEntry = SharedPlace | { latitude: number; longitude: number; count: number };
+export type TileEntry =
+  | SharedPlace
+  | {
+      latitude: number;
+      longitude: number;
+      count: number;
+      south?: number;
+      west?: number;
+      north?: number;
+      east?: number;
+    };
+
+export function groupBox(group: {
+  south?: number;
+  west?: number;
+  north?: number;
+  east?: number;
+}): [number, number, number, number] | undefined {
+  const { south, west, north, east } = group;
+  return south === undefined || west === undefined || north === undefined || east === undefined
+    ? undefined
+    : [south, west, north, east];
+}
 
 export type Tile = { z: number; x: number; y: number };
 

@@ -178,6 +178,10 @@ class PlacesShared(PlacesTestCase):
             [64.11, -21.945, 2],
         )
         self.assert_equal(
+            [cluster["south"], cluster["west"], cluster["north"], cluster["east"]],
+            [64.07, -21.95, 64.15, -21.94],
+        )
+        self.assert_equal(
             self.tile(12, 64.15, -21.94),
             [
                 {

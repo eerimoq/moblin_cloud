@@ -63,6 +63,10 @@ pub enum TileEntry {
         latitude: f64,
         longitude: f64,
         count: u32,
+        south: f64,
+        west: f64,
+        north: f64,
+        east: f64,
     },
 }
 
@@ -356,24 +360,43 @@ impl Places {
         } else {
             for (column, row) in (0..8).flat_map(|column| (0..8).map(move |row| (column, row))) {
                 let range = cells(z + 3, x * 8 + column, y * 8 + row);
-                let found: Vec<(u32, Option<f64>, Option<f64>)> = query_all(
+                let mut found: Vec<(u32, Option<[f64; 6]>)> = query_all(
                     &database,
                     &format!(
-                        "SELECT count(*), avg(latitude), avg(longitude) FROM (
-                             SELECT latitude, longitude FROM {source} LIMIT 100
-                         )"
+                        "SELECT count(*), avg(latitude), avg(longitude), min(latitude),
+                                min(longitude), max(latitude), max(longitude)
+                         FROM (SELECT latitude, longitude FROM {source} LIMIT 100)"
                     ),
                     within(range),
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                    |row| {
+                        let mut spots = [None; 6];
+                        for (index, spot) in spots.iter_mut().enumerate() {
+                            *spot = row.get::<_, Option<f64>>(index + 1)?;
+                        }
+                        Ok((
+                            row.get(0)?,
+                            spots
+                                .into_iter()
+                                .collect::<Option<Vec<f64>>>()
+                                .map(|spots| {
+                                    [spots[0], spots[1], spots[2], spots[3], spots[4], spots[5]]
+                                }),
+                        ))
+                    },
                     "read places",
                 );
-                match found[..] {
-                    [(1, ..)] => places.extend(pins(&database, range, 1)),
-                    [(count, Some(latitude), Some(longitude))] => places.push(TileEntry::Cluster {
-                        latitude,
-                        longitude,
-                        count,
-                    }),
+                match found.pop() {
+                    Some((1, _)) => places.extend(pins(&database, range, 1)),
+                    Some((count, Some([latitude, longitude, south, west, north, east]))) => places
+                        .push(TileEntry::Cluster {
+                            latitude,
+                            longitude,
+                            count,
+                            south,
+                            west,
+                            north,
+                            east,
+                        }),
                     _ => {}
                 }
             }

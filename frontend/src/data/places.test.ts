@@ -12,6 +12,7 @@ import {
   linkedClips,
   linkedPictures,
   newPictures,
+  groupBox,
   pickedTags,
   pinTilts,
   placesIn,
@@ -426,5 +427,17 @@ describe("pinTilts", () => {
 
   it("leaves groups of places alone", () => {
     expect(pinTilts([pin("a", 1, 2, 3), pin("b", 1, 2)])).toEqual(new Map([["b", 0]]));
+  });
+});
+
+describe("groupBox", () => {
+  it("is the box around a group's places", () => {
+    expect(groupBox({ south: 59.33, west: 18, north: 59.36, east: 18.07 })).toEqual([
+      59.33, 18, 59.36, 18.07,
+    ]);
+  });
+
+  it("is missing for a group from a backend that does not send it", () => {
+    expect(groupBox({})).toBeUndefined();
   });
 });

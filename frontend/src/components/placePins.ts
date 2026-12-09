@@ -7,6 +7,7 @@ export type Pin = {
   longitude: number;
   name: string;
   count?: number;
+  box?: [number, number, number, number];
   picture?: string;
   detail?: string;
   accent?: string;
@@ -42,11 +43,20 @@ export function clusterMarker(map: L.Map, place: Pin, count: number) {
     title: place.name,
     alt: place.name,
   });
-  cluster.on("click", () =>
-    map.flyTo(cluster.getLatLng(), Math.min(map.getMaxZoom(), map.getZoom() + 2), {
-      duration: 0.5,
-    }),
-  );
+  cluster.on("click", () => {
+    const box =
+      place.box && L.latLngBounds([place.box[0], place.box[1]], [place.box[2], place.box[3]]);
+    const zoom = Math.min(
+      map.getMaxZoom(),
+      Math.max(
+        map.getZoom() + 2,
+        box ? map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)) : 0,
+      ),
+    );
+    map.flyTo(box?.getCenter() ?? cluster.getLatLng(), zoom, {
+      duration: Math.min(1.5, (zoom - map.getZoom()) / 4),
+    });
+  });
   return cluster;
 }
 

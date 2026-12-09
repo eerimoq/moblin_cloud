@@ -308,7 +308,15 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
     let (_, tile) = get_json(&address, "/places/tiles/3/4/2").await;
     assert_eq!(
         tile["places"],
-        json!([{"latitude": 59.345, "longitude": 18.035, "count": 2}])
+        json!([{
+            "latitude": 59.345,
+            "longitude": 18.035,
+            "count": 2,
+            "south": 59.33,
+            "west": 18.0,
+            "north": 59.36,
+            "east": 18.07
+        }])
     );
     assert_eq!(tile["latest"][1]["name"], "Solna");
     assert_eq!(
