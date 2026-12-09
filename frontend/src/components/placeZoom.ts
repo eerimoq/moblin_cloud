@@ -147,9 +147,10 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
     if (held) {
       held = false;
       event.stopPropagation();
+      event.preventDefault();
     }
   };
-  container.addEventListener("touchstart", touchStart, true);
+  container.addEventListener("touchstart", touchStart, { capture: true, passive: false });
   const clickedTwice = (event: L.LeafletMouseEvent) => {
     if (Date.now() - touchedAt > 700) {
       step(event.originalEvent.shiftKey ? -1 : 1, event.containerPoint);
