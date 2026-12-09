@@ -16,7 +16,6 @@ import {
   pickedTags,
   pinTilts,
   placesIn,
-  cardPicture,
   placePicture,
   tagKey,
   tagSearch,
@@ -103,37 +102,6 @@ describe("placePicture", () => {
     expect(
       placePicture(place("https://youtu.be/dQw4w9WgXcQ", "http://example.com/a.jpg")),
     ).toBeNull();
-  });
-});
-
-describe("cardPicture", () => {
-  const place = (picture: string | null, ...urls: string[]) => ({
-    latitude: 1,
-    longitude: 2,
-    name: "Tokyo",
-    picture,
-    links: urls.map((url) => ({ url })),
-    tags: [],
-  });
-
-  it("is the picture when it is not linked too", () => {
-    expect(cardPicture(place("https://example.com/a.jpg", "https://example.com/b.jpg"))).toBe(
-      "https://example.com/a.jpg",
-    );
-    expect(cardPicture(place("https://example.com/a.jpg"))).toBe("https://example.com/a.jpg");
-  });
-
-  it("is nothing when the picture is linked too or there is none", () => {
-    expect(
-      cardPicture(
-        place(
-          "https://example.com/a.jpg",
-          "https://youtu.be/dQw4w9WgXcQ",
-          " https://example.com/a.jpg",
-        ),
-      ),
-    ).toBeNull();
-    expect(cardPicture(place(null, "https://example.com/a.jpg"))).toBeNull();
   });
 });
 
