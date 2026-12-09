@@ -582,7 +582,7 @@ export default function TravelsSettings(props: {
                 </label>
               </div>
               <label class="flex flex-col gap-2">
-                <span class={labelClass}>{t("Text (optional)")}</span>
+                <span class={labelClass}>{t("Description (optional)")}</span>
                 <textarea
                   maxlength={1000}
                   rows={4}
