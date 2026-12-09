@@ -89,9 +89,12 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   let dragFrame: number | undefined;
   let tapped: ReturnType<typeof setTimeout> | undefined;
   let secondTapped = false;
-  const tap = (run: () => void) => {
+  const tap = (run: () => void, clicks: number) => {
     if (Date.now() - touchedAt > 700) {
-      run();
+      clearTimeout(tapped);
+      if (clicks < 2) {
+        tapped = setTimeout(run, tapTime + 50);
+      }
     } else if (!secondTapped) {
       clearTimeout(tapped);
       tapped = setTimeout(run, tapTime + 50);
