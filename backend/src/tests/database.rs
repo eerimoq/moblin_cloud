@@ -123,6 +123,63 @@ fn accounts_get_the_handle_column() {
 }
 
 #[test]
+fn accounts_from_before_are_named_after_their_login_once() {
+    let path = temporary_path("handles-given");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE identities (platform TEXT NOT NULL, user_id TEXT NOT NULL, account TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT, PRIMARY KEY (platform, user_id));
+             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES
+                 ('1', 'p1', 'k1', 0), ('2', 'p2', 'k2', 0), ('3', 'p3', 'k3', 0),
+                 ('4', 'p4', 'k4', 0), ('5', 'p5', 'k5', 0), ('6', 'p6', 'k6', 0);
+             INSERT INTO identities (platform, user_id, account, login, name) VALUES
+                 ('kick', 'a', '1', 'erik', 'Erik'),
+                 ('twitch', 'b', '2', 'erik', 'Erik'),
+                 ('kick', 'c', '2', 'erik_kick', 'Erik'),
+                 ('kick', 'd', '3', 'kicker', 'Kicker'),
+                 ('twitch', 'e', '3', 'Streamer_3', 'Streamer'),
+                 ('twitch', 'f', '4', 'admin', 'Admin'),
+                 ('twitch', 'g', '5', '', 'Renamed'),
+                 ('kick', 'h', '6', 'with-dash', 'Dash');",
+        )
+        .unwrap();
+    let handles = |database: &Database| -> Vec<Option<String>> {
+        database
+            .lock()
+            .prepare("SELECT handle FROM accounts ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    };
+    let database = Database::open(Some(&path)).unwrap();
+    assert_eq!(
+        handles(&database),
+        [
+            None,
+            Some("erik".to_string()),
+            Some("streamer_3".to_string()),
+            None,
+            None,
+            None
+        ]
+    );
+    database
+        .lock()
+        .execute("UPDATE accounts SET handle = NULL WHERE id = '2'", [])
+        .unwrap();
+    drop(database);
+    let database = Database::open(Some(&path)).unwrap();
+    assert_eq!(
+        handles(&database),
+        [None, None, Some("streamer_3".to_string()), None, None, None]
+    );
+    remove(&path);
+}
+
+#[test]
 fn place_links_get_their_own_objects() {
     let path = temporary_path("place-links");
     Connection::open(&path)

@@ -68,7 +68,9 @@ async fn account_names_give_the_page_an_address() {
     let (session, _, page_id) = streamer(&api);
     let other = create_account(&api, "2", "Adam", "adam");
     let other_session = api.auth.session("2", 0);
-    assert_eq!(account_of(&address, &session).await["handle"], Value::Null);
+    assert_eq!(account_of(&address, &session).await["handle"], "erik");
+    let (_, found) = get_json(&address, "/pages/named/erik").await;
+    assert_eq!(found, json!({"id": page_id}));
     let (status, _) = get_json(&address, "/pages/named/traveler").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, body) = set_handle(&address, &session, json!(" Traveler_1 ")).await;
@@ -84,7 +86,7 @@ async fn account_names_give_the_page_an_address() {
     let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
     assert_eq!(profile["handle"], "traveler_1");
     let (_, profile) = get_json(&address, &format!("/pages/{}", other.page_id)).await;
-    assert_eq!(profile["handle"], Value::Null);
+    assert_eq!(profile["handle"], "adam");
     assert_eq!(
         set_handle(&address, &other_session, json!("TRAVELER_1")).await,
         (
@@ -133,10 +135,7 @@ async fn account_names_give_the_page_an_address() {
             "{invalid}"
         );
     }
-    assert_eq!(
-        account_of(&address, &other_session).await["handle"],
-        Value::Null
-    );
+    assert_eq!(account_of(&address, &other_session).await["handle"], "adam");
     let (status, _) = set_handle(&address, &other_session, json!("abc")).await;
     assert_eq!(status, StatusCode::OK);
     let (status, _) =

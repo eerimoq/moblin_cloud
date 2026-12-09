@@ -307,15 +307,17 @@ class AccountDelete(AccountTestCase):
 
 
 class AccountName(AccountTestCase):
-    """Pick an account name, which gives the page an address without a platform, and lose it again
-    by removing it or deleting the account."""
+    """A new account is named after its login. Pick another account name, which gives the page an
+    address without a platform, and lose it again by removing it or deleting the account."""
 
     def run(self):
         dashboard = self.sign_in("named")
         other = self.sign_in("namedother")
         page_id = dashboard.page_id()
-        self.assert_equal(dashboard.account()["handle"], None)
-        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["handle"], None)
+        self.assert_equal(dashboard.account()["handle"], "named")
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["handle"], "named")
+        self.assert_equal(self.frontend.id_of_name("named"), page_id)
+        self.assert_equal(self.sign_in("named").account()["handle"], "named")
         self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_place"))
         self.assert_equal(dashboard.set_name(" Named_Place ")["handle"], "named_place")
         self.assert_equal(dashboard.account()["handle"], "named_place")
@@ -331,7 +333,7 @@ class AccountName(AccountTestCase):
         self.assert_backend_error(400, lambda: other.set_name("ab"), invalid)
         self.assert_backend_error(400, lambda: other.set_name("a" * 26), invalid)
         self.assert_backend_error(400, lambda: other.set_name("named/place"), invalid)
-        self.assert_equal(other.account()["handle"], None)
+        self.assert_equal(other.account()["handle"], "namedother")
         self.backend.restart()
         self.assert_equal(self.frontend.id_of_name("named_place"), page_id)
         self.assert_equal(dashboard.set_name("named_again")["handle"], "named_again")

@@ -40,6 +40,7 @@ fn pages_are_kept() {
             identities: vec![Identity::twitch("1", "Erik", "erik")],
             page_id: "p".to_string(),
             moblin_cloud_key: "k".to_string(),
+            handle: Some("erik".to_string()),
             ..Account::default()
         })
     );
@@ -773,6 +774,8 @@ fn handles_find_pages_and_are_unique() {
     );
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
+    accounts.set_handle("1", None).unwrap();
+    accounts.set_handle("2", None).unwrap();
     assert_eq!(accounts.get("1").unwrap().handle, None);
     assert_eq!(accounts.page_of_handle("erik"), None);
     assert_eq!(
@@ -808,6 +811,40 @@ fn handles_find_pages_and_are_unique() {
     accounts.delete("2").unwrap();
     accounts.set_handle("1", Some("erik")).unwrap();
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
+}
+
+#[test]
+fn new_accounts_are_named_after_their_login_when_it_is_free() {
+    let accounts = Accounts::new(Database::memory());
+    let handle = |id: &str, login: &str, page_id: &str| {
+        sign_in(&accounts, id, "Name", login, page_id, page_id)
+            .unwrap()
+            .handle
+    };
+    assert_eq!(handle("1", "Erik", "a").as_deref(), Some("erik"));
+    assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("a"));
+    assert_eq!(handle("1", "eerimoq", "a").as_deref(), Some("erik"));
+    assert_eq!(accounts.page_of_handle("eerimoq"), None);
+    let kick = accounts
+        .signed_in(
+            &Identity::kick("1", "Erik", "erik"),
+            "2".to_string(),
+            "b".to_string(),
+            "b".to_string(),
+        )
+        .unwrap();
+    assert_eq!(kick.handle, None);
+    assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("a"));
+    assert_eq!(handle("3", "admin", "c"), None);
+    assert_eq!(handle("4", "twitch", "d"), None);
+    assert_eq!(handle("5", "ab", "e"), None);
+    assert_eq!(handle("6", "with-dash", "f"), None);
+    assert_eq!(handle("7", "abcdefghijklmnopqrstuvwxyz", "g"), None);
+    assert_eq!(handle("8", "", "h"), None);
+    assert_eq!(handle("9", "abc_1", "i").as_deref(), Some("abc_1"));
+    accounts.set_handle("1", None).unwrap();
+    assert_eq!(handle("1", "erik", "a"), None);
+    assert_eq!(handle("3", "admin", "c"), None);
 }
 
 #[test]
@@ -930,6 +967,7 @@ fn accounts_are_saved() {
             identities: vec![Identity::twitch("3", "erik", "erik")],
             page_id: "p".to_string(),
             moblin_cloud_key: "k".to_string(),
+            handle: Some("erik".to_string()),
             ..Account::default()
         })
     );
