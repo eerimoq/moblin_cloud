@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   attachment,
+  cardPicture,
   dateText,
   twitchClipEmbedUrl,
   twitchVideoEmbedUrl,
@@ -162,6 +163,7 @@ export default function PlaceCard(props: {
       <Show when={props.place.text}>
         {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>
+      <Show when={cardPicture(props.place)}>{(link) => <Picture link={link()} />}</Show>
       <For each={props.place.links}>
         {(link) => <PlaceAttachment link={link.url} description={link.description} />}
       </For>

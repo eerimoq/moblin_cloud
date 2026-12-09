@@ -249,6 +249,11 @@ export function placePicture(place: PlaceDetails): string | null {
 
 export type PlacePicture = { url: string; title: string };
 
+export function cardPicture(place: PlaceDetails): string | null {
+  const picture = placePicture(place);
+  return place.links.some(({ url }) => attachment(url)?.link === picture) ? null : picture;
+}
+
 export function linkedClips(links: PlaceLink[]): string[] {
   const clips = new Set<string>();
   for (const { url } of links) {
