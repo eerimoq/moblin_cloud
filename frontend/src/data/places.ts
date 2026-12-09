@@ -129,8 +129,9 @@ export const placesIn = <T extends { latitude: number; longitude: number }>(
 ) =>
   places.filter(
     (place) =>
-      place.longitude >= view.west &&
-      place.longitude <= view.east &&
+      (view.west <= view.east
+        ? place.longitude >= view.west && place.longitude <= view.east
+        : place.longitude >= view.west || place.longitude <= view.east) &&
       place.latitude >= view.south &&
       place.latitude <= view.north,
   );
@@ -171,9 +172,14 @@ export function tilesIn(view: View, zoom: number): Tile[] {
     return Math.max(0, Math.min(size - 1, Math.floor(y * size)));
   };
   const tiles: Tile[] = [];
-  for (let x = column(view.west); x <= column(view.east); x++) {
+  const first = column(view.west);
+  const columns =
+    view.west <= view.east
+      ? column(view.east) - first + 1
+      : Math.min(size, size - first + column(view.east) + 1);
+  for (let index = 0; index < columns; index++) {
     for (let y = row(view.north); y <= row(view.south); y++) {
-      tiles.push({ z, x, y });
+      tiles.push({ z, x: (first + index) % size, y });
     }
   }
   return tiles;

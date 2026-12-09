@@ -44,8 +44,10 @@ export function clusterMarker(map: L.Map, place: Pin, count: number) {
     alt: place.name,
   });
   cluster.on("click", () => {
+    const worlds = cluster.getLatLng().lng - place.longitude;
     const box =
-      place.box && L.latLngBounds([place.box[0], place.box[1]], [place.box[2], place.box[3]]);
+      place.box &&
+      L.latLngBounds([place.box[0], place.box[1] + worlds], [place.box[2], place.box[3] + worlds]);
     const zoom = Math.min(
       map.getMaxZoom(),
       Math.max(

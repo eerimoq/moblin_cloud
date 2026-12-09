@@ -297,6 +297,19 @@ describe("latestIn", () => {
     expect(placesIn({ west: 0, south: 0, east: 1, north: 1 }, places)).toEqual([]);
   });
 
+  it("is the places on both sides of the date line in a view across it", () => {
+    const places = [
+      place("Suva", -18.14, 178.44),
+      place("Stockholm", 59.33, 18.07),
+      place("Apia", -13.83, -171.77),
+      place("Honolulu", 21.31, -157.86),
+    ];
+    expect(names(placesIn({ west: 170, south: -30, east: -165, north: 0 }, places))).toEqual([
+      "Suva",
+      "Apia",
+    ]);
+  });
+
   it("is at most 50 places", () => {
     const places = Array.from({ length: 60 }, (_, index) => place(`Place ${index}`, 0, 0));
     expect(latestIn({ west: -1, south: -1, east: 1, north: 1 }, places)).toHaveLength(50);
@@ -315,6 +328,19 @@ describe("tilesIn", () => {
       { z: 1, x: 0, y: 1 },
       { z: 1, x: 1, y: 0 },
       { z: 1, x: 1, y: 1 },
+    ]);
+  });
+
+  it("is the tiles on both sides of the date line in a view across it", () => {
+    expect(tilesIn({ west: 170, south: -30, east: -165, north: 0 }, 4)).toEqual([
+      { z: 3, x: 7, y: 4 },
+      { z: 3, x: 0, y: 4 },
+    ]);
+    expect(tilesIn({ west: 10, south: 10, east: 5, north: 20 }, 3)).toEqual([
+      { z: 2, x: 2, y: 1 },
+      { z: 2, x: 3, y: 1 },
+      { z: 2, x: 0, y: 1 },
+      { z: 2, x: 1, y: 1 },
     ]);
   });
 

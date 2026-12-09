@@ -53,8 +53,21 @@ export default function PlaceMap(props: {
 
   const at = (point: L.LatLng): [number, number] => [
     Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
-    Math.round(Math.max(-180, Math.min(180, point.lng)) * 1e5) / 1e5,
+    Math.round(L.Util.wrapNum(point.lng, [-180, 180], true) * 1e5) / 1e5,
   ];
+
+  const near = (longitude: number) =>
+    longitude + Math.round(((map?.getCenter().lng ?? 0) - longitude) / 360) * 360;
+
+  const wrapPins = () => {
+    for (const { marker } of markers.values()) {
+      const spot = marker.getLatLng();
+      const longitude = near(spot.lng);
+      if (longitude !== spot.lng) {
+        marker.setLatLng([spot.lat, longitude]);
+      }
+    }
+  };
 
   const draw = () => {
     const { places, selected, movable, fit, refit, follow } = latest;
@@ -83,6 +96,7 @@ export default function PlaceMap(props: {
         marker.on("click", () => props.onSelect(place.id));
         marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       }
+      marker.setLatLng([place.latitude, near(place.longitude)]);
       pins.addLayer(marker);
       markers.set(place.id, { marker, drawn });
     }
@@ -96,7 +110,7 @@ export default function PlaceMap(props: {
     const shown = places.map((place) => place.id).join(" ");
     const spot = (place: Pin) => `${place.latitude} ${place.longitude}`;
     if (target && follow && spots.get(target.id) !== spot(target)) {
-      const point = L.latLng(target.latitude, target.longitude);
+      const point = L.latLng(target.latitude, near(target.longitude));
       if (!placed && map.getZoom() < 5) {
         map.setView(point, 6);
       } else if (map.getZoom() < 5) {
@@ -106,8 +120,13 @@ export default function PlaceMap(props: {
       }
       placed = true;
     } else if (places.length > 0 && ((!placed && fit) || (refit && fitted !== shown))) {
+      const box = L.latLngBounds(places.map((place) => [place.latitude, place.longitude]));
+      const worlds = near(box.getCenter().lng) - box.getCenter().lng;
       map.fitBounds(
-        L.latLngBounds(places.map((place) => [place.latitude, place.longitude])).pad(0.3),
+        L.latLngBounds(
+          [box.getSouth(), box.getWest() + worlds],
+          [box.getNorth(), box.getEast() + worlds],
+        ).pad(0.3),
         { maxZoom: 6, animate: placed },
       );
       placed = true;
@@ -145,8 +164,8 @@ export default function PlaceMap(props: {
       scrollWheelZoom: false,
       doubleClickZoom: false,
       maxBounds: [
-        [-85, -180],
-        [85, 180],
+        [-85, -Infinity],
+        [85, Infinity],
       ],
       maxBoundsViscosity: 1,
       zoomControl: false,
@@ -184,6 +203,7 @@ export default function PlaceMap(props: {
     map = created;
     pins = L.layerGroup().addTo(created);
     created.on("click", (event) => props.onPick?.(...at(event.latlng)));
+    created.on("move", wrapPins);
 
     const stopZoom = smoothZoom(created, container, embedded);
 
@@ -191,7 +211,7 @@ export default function PlaceMap(props: {
     const fit = () => {
       const { places, selected } = latest;
       const target = places.find((place) => place.id === selected);
-      const point = target && L.latLng(target.latitude, target.longitude);
+      const point = target && L.latLng(target.latitude, near(target.longitude));
       const seen = point && created.getBounds().contains(point);
       created.invalidateSize();
       if (point && seen && !created.getBounds().pad(-0.2).contains(point)) {
@@ -214,11 +234,12 @@ export default function PlaceMap(props: {
 
     const view = () => {
       const bounds = created.getBounds();
+      const whole = bounds.getEast() - bounds.getWest() >= 360;
       latest.onView?.(
         {
-          west: bounds.getWest(),
+          west: whole ? -180 : L.Util.wrapNum(bounds.getWest(), [-180, 180], true),
           south: bounds.getSouth(),
-          east: bounds.getEast(),
+          east: whole ? 180 : L.Util.wrapNum(bounds.getEast(), [-180, 180], true),
           north: bounds.getNorth(),
         },
         created.getZoom(),
