@@ -440,8 +440,9 @@ impl Places {
         let prefix = tag_key(prefix);
         query_all(
             &self.database.read(),
-            "SELECT tag, count(*) FROM place_tags WHERE tag >= ?1 AND tag < ?2
-             GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20",
+            "SELECT tag, count FROM (
+                 SELECT tag, count FROM tag_counts WHERE tag >= ?1 AND tag < ?2 LIMIT 5000
+             ) ORDER BY count DESC, tag LIMIT 20",
             [&prefix, &format!("{prefix}\u{10FFFF}")],
             |row| {
                 Ok(TagCount {

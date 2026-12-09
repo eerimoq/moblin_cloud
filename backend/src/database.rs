@@ -179,6 +179,32 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
          CREATE INDEX IF NOT EXISTS place_tags_cell ON place_tags (cell, tag);",
     )?;
+    let counted = connection
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE name = 'tag_counts'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if counted.is_none() {
+        connection.execute_batch(
+            "CREATE TABLE tag_counts (
+                 tag TEXT PRIMARY KEY,
+                 count INTEGER NOT NULL
+             ) WITHOUT ROWID;
+             INSERT INTO tag_counts SELECT tag, count(*) FROM place_tags GROUP BY tag;",
+        )?;
+    }
+    connection.execute_batch(
+        "CREATE TRIGGER IF NOT EXISTS place_tags_added AFTER INSERT ON place_tags BEGIN
+             INSERT INTO tag_counts (tag, count) VALUES (new.tag, 1)
+             ON CONFLICT (tag) DO UPDATE SET count = count + 1;
+         END;
+         CREATE TRIGGER IF NOT EXISTS place_tags_removed AFTER DELETE ON place_tags BEGIN
+             UPDATE tag_counts SET count = count - 1 WHERE tag = old.tag;
+             DELETE FROM tag_counts WHERE tag = old.tag AND count < 1;
+         END;",
+    )?;
     Ok(())
 }
 

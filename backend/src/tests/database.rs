@@ -259,6 +259,14 @@ fn places_and_their_tags_get_their_cells() {
             "read columns",
         );
         assert!(columns.is_empty());
+        let counts: Vec<(String, u32)> = query_all(
+            &database.read(),
+            "SELECT tag, count FROM tag_counts",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read tag counts",
+        );
+        assert_eq!(counts, [("sea".to_string(), 1)]);
     }
     remove(&path);
 }

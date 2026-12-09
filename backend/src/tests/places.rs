@@ -725,4 +725,11 @@ fn tags_are_found_by_how_they_start_most_used_first() {
             .unwrap();
     }
     assert_eq!(found("trip").len(), 20);
+    let stockholm = places.list("erik").remove(0);
+    places
+        .update("erik", &stockholm.id, tagged("Stockholm", &["football"]))
+        .unwrap();
+    assert_eq!(found("f"), [tag("football", 2), tag("food", 1)]);
+    places.remove("erik", &stockholm.id).unwrap();
+    assert_eq!(found("f"), [tag("food", 1), tag("football", 1)]);
 }
