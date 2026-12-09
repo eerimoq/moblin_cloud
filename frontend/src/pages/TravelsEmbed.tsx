@@ -97,7 +97,6 @@ export default function TravelsEmbed() {
       }}
       onView={view}
       fit={false}
-      embedded
       label={t("Map")}
       class="h-dvh w-full"
     />
