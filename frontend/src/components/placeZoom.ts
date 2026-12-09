@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { mapGestures } from "../data/mapGestures";
+import { mapGestures, tapTime } from "../data/mapGestures";
 
 export function smoothZoom(created: L.Map, container: HTMLElement) {
   const internals = created as unknown as {
@@ -87,6 +87,16 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   let dragFrom = 0;
   let dragged = 0;
   let dragFrame: number | undefined;
+  let tapped: ReturnType<typeof setTimeout> | undefined;
+  let secondTapped = false;
+  const tap = (run: () => void) => {
+    if (Date.now() - touchedAt > 700) {
+      run();
+    } else if (!secondTapped) {
+      clearTimeout(tapped);
+      tapped = setTimeout(run, tapTime + 50);
+    }
+  };
   const touch = (event: PointerEvent) => {
     if (event.pointerType !== "touch") {
       return;
@@ -101,6 +111,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
         return;
       }
       gesture = gestures.down(point);
+      secondTapped = false;
     } else if (event.type === "pointermove") {
       gesture = gestures.move(point);
     } else if (event.type === "pointerup") {
@@ -111,6 +122,8 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
     switch (gesture?.kind) {
       case "secondTap":
         held = true;
+        secondTapped = true;
+        clearTimeout(tapped);
         event.stopPropagation();
         break;
       case "doubleTap":
@@ -158,7 +171,8 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   };
   created.on("dblclick", clickedTwice);
 
-  return () => {
+  const stop = () => {
+    clearTimeout(tapped);
     container.removeEventListener("wheel", wheel);
     for (const type of touchEvents) {
       container.removeEventListener(type, touch, true);
@@ -174,4 +188,5 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
       cancelAnimationFrame(frame);
     }
   };
+  return { stop, tap };
 }

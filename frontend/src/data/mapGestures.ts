@@ -8,7 +8,7 @@ export type MapGesture =
   | { kind: "drag"; dy: number }
   | { kind: "dragEnd" };
 
-const tapTime = 300;
+export const tapTime = 300;
 
 function distance(a: TouchPoint, b: TouchPoint) {
   return Math.hypot(a.x - b.x, a.y - b.y);
