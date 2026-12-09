@@ -84,6 +84,15 @@ export type Streamers = Record<
   { twitch: Identity | null; kick: Identity | null; accent?: string | null }
 >;
 
+export type FoundStreamer = Streamers[string] & { page: string; handle?: string | null };
+
+export const findStreamers = async (start: string) =>
+  (
+    await call<{ streamers: FoundStreamer[] }>(
+      `/places/streamers?prefix=${encodeURIComponent(start)}`,
+    )
+  ).streamers;
+
 export const placeTile = ({ z, x, y }: Tile, tags: string[]) =>
   call<{
     places: TileEntry[];

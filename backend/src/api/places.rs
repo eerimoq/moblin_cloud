@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::accounts::Platform;
+use crate::accounts::{Account, Platform};
 use crate::places::{NewPlace, Place, PlaceError, TileEntry};
 
 use super::*;
@@ -49,13 +49,13 @@ pub(super) async fn handle_places(
 }
 
 #[derive(Deserialize)]
-pub(super) struct TagSearch {
+pub(super) struct Search {
     prefix: Option<String>,
 }
 
 pub(super) async fn handle_place_tags(
     State(api): State<Arc<Api>>,
-    Query(search): Query<TagSearch>,
+    Query(search): Query<Search>,
 ) -> Response {
     let tags = api
         .places
@@ -63,6 +63,28 @@ pub(super) async fn handle_place_tags(
     (
         [(CACHE_CONTROL, "public, max-age=600")],
         Json(json!({ "tags": tags })),
+    )
+        .into_response()
+}
+
+pub(super) async fn handle_place_streamers(
+    State(api): State<Arc<Api>>,
+    Query(search): Query<Search>,
+) -> Response {
+    let streamers: Vec<Value> = api
+        .accounts
+        .mapped(search.prefix.as_deref().unwrap_or_default())
+        .into_iter()
+        .map(|(account, accent)| {
+            let mut streamer = streamer(&account, accent);
+            streamer["page"] = json!(account.page_id);
+            streamer["handle"] = json!(account.handle);
+            streamer
+        })
+        .collect();
+    (
+        [(CACHE_CONTROL, "public, max-age=600")],
+        Json(json!({ "streamers": streamers })),
     )
         .into_response()
 }
@@ -109,15 +131,16 @@ fn streamers(api: &Api, mut pages: Vec<&str>) -> HashMap<String, Value> {
     api.accounts
         .of_pages(&pages)
         .into_iter()
-        .map(|(page, (account, accent))| {
-            let streamer = json!({
-                "twitch": public_identity(&account, Platform::Twitch),
-                "kick": public_identity(&account, Platform::Kick),
-                "accent": accent,
-            });
-            (page, streamer)
-        })
+        .map(|(page, (account, accent))| (page, streamer(&account, accent)))
         .collect()
+}
+
+fn streamer(account: &Account, accent: Option<String>) -> Value {
+    json!({
+        "twitch": public_identity(account, Platform::Twitch),
+        "kick": public_identity(account, Platform::Kick),
+        "accent": accent,
+    })
 }
 
 pub(super) async fn handle_place_add(

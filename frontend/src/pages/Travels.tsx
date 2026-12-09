@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
@@ -9,9 +9,10 @@ import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLink, pathsOf } from "../components/StreamerParts";
-import { pages } from "../data/links";
+import { pages, streamerPaths } from "../data/links";
 import {
   commonTags,
+  findStreamers,
   findTags,
   dateText,
   latestIn,
@@ -25,6 +26,7 @@ import {
   tagsOf as usedTags,
   tagsStarting,
   tilesIn,
+  type FoundStreamer,
   type Place,
   type SharedPlace,
   type Streamers,
@@ -80,6 +82,7 @@ export default function Travels() {
   const [used, setUsed] = createSignal<string[]>([]);
   const [query, setQuery] = createSignal("");
   const [matches, setMatches] = createSignal<string[]>([]);
+  const [people, setPeople] = createSignal<FoundStreamer[]>([]);
   const [searched, setSearched] = createSignal("");
   const tiles = new Map<string, { places: TileEntry[]; latest: SharedPlace[]; tags: TagCount[] }>();
   const asked = new Set<string>();
@@ -161,8 +164,23 @@ export default function Travels() {
     const found = route() ? every().slice(0, 20) : used();
     return [...picked().filter((tag) => !found.includes(tag)), ...found];
   });
-  const searchable = () =>
-    query() !== "" || (route() ? every().length > 20 : used().length > 0 || picked().length > 0);
+  const searchable = () => query() !== "" || !route() || every().length > 20;
+  const found = createMemo(() => {
+    const start = typed();
+    if (start === "" || route()) {
+      return [];
+    }
+    return people().flatMap((person) => {
+      const streamer = identityOf(person, null);
+      const paths = streamerPaths(person.handle, streamer);
+      const starts = [person.handle, person.twitch?.login, person.kick?.login].some((name) =>
+        name?.startsWith(start),
+      );
+      return streamer && paths && starts
+        ? [{ page: person.page, streamer, path: paths.travels, accent: person.accent }]
+        : [];
+    });
+  });
   const seen = createMemo(() => {
     const places = tagged();
     const view = bounds();
@@ -243,19 +261,45 @@ export default function Travels() {
             type="search"
             value={query()}
             onInput={(event) => setQuery(event.currentTarget.value)}
-            placeholder={t("Search tags")}
-            aria-label={t("Search tags")}
+            placeholder={route() ? t("Search tags") : t("Search streamers and tags")}
+            aria-label={route() ? t("Search tags") : t("Search streamers and tags")}
             autocomplete="off"
             maxlength={30}
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
           />
         </label>
       </Show>
+      <Show when={found().length > 0}>
+        <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
+          <For each={found()} keyed={(person) => person.page}>
+            {(person) => (
+              <li {...accentAttributes(person().accent)}>
+                <a
+                  href={`${person().path}${tagSearch(picked())}`}
+                  class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost"
+                  onClick={(event) => {
+                    if (visit(event, person().page)) {
+                      setQuery("");
+                    }
+                  }}
+                >
+                  <Avatar streamer={person().streamer} class="m-1.5 size-8 text-base" />
+                  <span class="truncate text-[17px] font-semibold">{person().streamer.name}</span>
+                </a>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
       <Show
         when={tags().length > 0}
         fallback={
-          <Show when={typed() !== "" && (route() || searched() === typed())}>
-            <p class="text-[15px] text-muted">{t("No tags found.")}</p>
+          <Show
+            when={typed() !== "" && found().length === 0 && (route() || searched() === typed())}
+          >
+            <p class="text-[15px] text-muted">
+              {route() ? t("No tags found.") : t("Nothing found.")}
+            </p>
           </Show>
         }
       >
@@ -274,20 +318,23 @@ export default function Travels() {
     </>
   );
 
-  const go = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
+  const visit = (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page?: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
+      return false;
     }
     event.preventDefault();
-    const place = opened();
     history.pushState(null, "", event.currentTarget.href);
     const at = whereOf();
-    if (at !== null && place) {
+    if (at !== null && page) {
       resolved.add(at);
-      setIds((known) => ({ ...known, [at]: place.page }));
+      setIds((known) => ({ ...known, [at]: page }));
     }
     follow();
+    return true;
   };
+
+  const go = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) =>
+    void visit(event, opened()?.page);
 
   const draw = () => {
     if (!rest || !needed.every((key) => tiles.has(key))) {
@@ -389,14 +436,16 @@ export default function Travels() {
       let current = true;
       const timer = setTimeout(
         () =>
-          void findTags(start)
-            .catch(() => [])
-            .then((found) => {
-              if (current) {
-                setMatches(found);
-                setSearched(start);
-              }
-            }),
+          void Promise.all([
+            findTags(start).catch(() => []),
+            findStreamers(start).catch(() => []),
+          ]).then(([tags, streamers]) => {
+            if (current) {
+              setMatches(tags);
+              setPeople(streamers);
+              setSearched(start);
+            }
+          }),
         250,
       );
       return () => {

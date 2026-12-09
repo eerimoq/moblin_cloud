@@ -54,6 +54,12 @@ class PlacesTestCase(TestCase):
         tags: list = response.json()["tags"]
         return tags
 
+    def find_streamers(self, prefix: str) -> list:
+        response = requests.get(f"{self.backend.url}/places/streamers", params={"prefix": prefix}, timeout=10)
+        response.raise_for_status()
+        streamers: list = response.json()["streamers"]
+        return streamers
+
     def tile(self, zoom: int, latitude: float, longitude: float) -> list:
         places: list = self.read_tile(zoom, latitude, longitude)["places"]
         return places
@@ -253,6 +259,32 @@ class PlacesTags(PlacesTestCase):
         self.assert_equal(self.read_tile(6, 64.18, -51.72)["tags"], [{"tag": "ice", "count": 1}])
 
 
+class PlacesStreamers(PlacesTestCase):
+    """Find the streamers with a place by how their name or login starts, and none without a place."""
+
+    def run(self):
+        first = self.sign_in("mapfinder")
+        self.sign_in("mapfindertoo")
+        self.assert_equal(self.find_streamers("mapfind"), [])
+        place = first.add_place(first.page_id(), {"latitude": 60.39, "longitude": 5.32, "name": "Bergen"})
+        self.backend.restart()
+        found = [
+            {
+                "page": first.page_id(),
+                "handle": "mapfinder",
+                "twitch": {"login": "mapfinder", "name": "mapfinder", "avatar": None},
+                "kick": None,
+                "accent": None,
+            }
+        ]
+        self.assert_equal(self.find_streamers(" MapFind"), found)
+        self.assert_equal(self.find_streamers("mapfindert"), [])
+        self.assert_equal(self.find_streamers("finder"), [])
+        self.assert_equal(self.find_streamers(""), [])
+        first.remove_place(first.page_id(), place["id"])
+        self.assert_equal(self.find_streamers("mapfind"), [])
+
+
 def tests(context: Context):
     return [
         PlacesMap(context),
@@ -260,4 +292,5 @@ def tests(context: Context):
         PlacesAssistants(context),
         PlacesShared(context),
         PlacesTags(context),
+        PlacesStreamers(context),
     ]

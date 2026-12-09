@@ -854,6 +854,38 @@ impl Accounts {
         )
     }
 
+    pub fn mapped(&self, start: &str) -> Vec<(Account, Option<String>)> {
+        let start = start.trim().to_lowercase();
+        if start.is_empty() {
+            return Vec::new();
+        }
+        query_all(
+            &self.database.read(),
+            &format!(
+                "SELECT {COLUMNS}, {IDENTITIES},
+                        (SELECT json_extract(settings, '$.accent') FROM pages
+                         WHERE id = accounts.page_id)
+                 FROM accounts WHERE id IN (
+                     SELECT id FROM (
+                         SELECT id FROM accounts WHERE handle >= ?1 AND handle < ?2 LIMIT 5000
+                     )
+                     UNION SELECT account FROM (
+                         SELECT account FROM identities
+                         WHERE platform = 'twitch' AND login >= ?1 AND login < ?2 LIMIT 5000
+                     )
+                     UNION SELECT account FROM (
+                         SELECT account FROM identities
+                         WHERE platform = 'kick' AND login >= ?1 AND login < ?2 LIMIT 5000
+                     )
+                 ) AND EXISTS (SELECT 1 FROM places WHERE page = accounts.page_id)
+                 ORDER BY handle LIMIT 10"
+            ),
+            [&start, &format!("{start}\u{10FFFF}")],
+            |row| Ok((account(row)?, row.get(11)?)),
+            "read accounts",
+        )
+    }
+
     pub fn page_of_moblin_cloud_key(&self, moblin_cloud_key: &str) -> Option<String> {
         self.database
             .lock()

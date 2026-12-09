@@ -439,3 +439,51 @@ async fn tiles_are_filtered_by_tag() {
         );
     }
 }
+
+#[tokio::test]
+async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "2", "Erika", "erika");
+    api.accounts.set_handle("1", "wanderer").unwrap();
+    let found = async |prefix: &str| {
+        get_json(&address, &format!("/places/streamers?prefix={prefix}"))
+            .await
+            .1
+    };
+    assert_eq!(found("er").await, json!({"streamers": []}));
+    let (_, place) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &stockholm(),
+    )
+    .await;
+    let response = reqwest::get(format!("http://{address}/places/streamers?prefix=%20ER"))
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["cache-control"], "public, max-age=600");
+    let expected = json!({"streamers": [{
+        "page": page_id,
+        "handle": "wanderer",
+        "twitch": {"login": "erik", "name": "Erik", "avatar": null},
+        "kick": null,
+        "accent": null
+    }]});
+    assert_eq!(response.json::<Value>().await.unwrap(), expected);
+    assert_eq!(found("Wand").await, expected);
+    assert_eq!(found("erik").await, expected);
+    assert_eq!(found("erika").await, json!({"streamers": []}));
+    assert_eq!(found("rik").await, json!({"streamers": []}));
+    assert_eq!(found("").await, json!({"streamers": []}));
+    let (status, _) = get_json(&address, "/places/streamers").await;
+    assert_eq!(status, StatusCode::OK);
+    post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{}/remove", place["id"].as_str().unwrap()),
+        &json!({}),
+    )
+    .await;
+    assert_eq!(found("er").await, json!({"streamers": []}));
+}
