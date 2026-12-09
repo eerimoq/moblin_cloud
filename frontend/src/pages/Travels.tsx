@@ -265,7 +265,7 @@ export default function Travels() {
             aria-label={route() ? t("Search tags") : t("Search streamers and tags")}
             autocomplete="off"
             maxlength={30}
-            class="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
+            class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
           />
         </label>
       </Show>
