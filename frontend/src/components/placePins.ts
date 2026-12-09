@@ -103,8 +103,13 @@ export function placeMarker(
       above ? 0 : pin,
     );
   };
+  let built: HTMLElement | undefined;
   const content = () => {
+    if (built) {
+      return built;
+    }
     const preview = document.createElement("div");
+    built = preview;
     if (place.picture) {
       const picture = document.createElement("img");
       picture.alt = "";
