@@ -13,7 +13,8 @@ export default function PlaceMap(props: {
   onSelect: (id: string) => void;
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
-  onView?: (view: View, zoom: number) => void;
+  onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
+  onZoomer?: (zoomOutFully: () => void) => void;
   fit?: boolean;
   follow?: boolean;
   movable?: boolean;
@@ -32,7 +33,8 @@ export default function PlaceMap(props: {
     places: Pin[];
     selected: string | null;
     movable: boolean;
-    onView: ((view: View, zoom: number) => void) | undefined;
+    onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
+    onZoomer: ((zoomOutFully: () => void) => void) | undefined;
     fit: boolean;
     follow: boolean;
   } = {
@@ -40,6 +42,7 @@ export default function PlaceMap(props: {
     selected: null,
     movable: false,
     onView: undefined,
+    onZoomer: undefined,
     fit: true,
     follow: true,
   };
@@ -115,6 +118,7 @@ export default function PlaceMap(props: {
       selected: props.selected,
       movable: props.movable === true,
       onView: props.onView,
+      onZoomer: props.onZoomer,
       fit: props.fit !== false,
       follow: props.follow !== false,
     }),
@@ -149,12 +153,14 @@ export default function PlaceMap(props: {
     zoomOutFully.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>';
     L.DomEvent.disableClickPropagation(zoomOutFully);
+    const zoomOut = () => created.zoomOut(created.getZoom() - created.getMinZoom());
     L.DomEvent.on(zoomOutFully, "click", (event) => {
       L.DomEvent.preventDefault(event);
-      created.zoomOut(created.getZoom() - created.getMinZoom());
+      zoomOut();
     });
+    const isOut = () => created.getZoom() - created.getMinZoom() < 0.001;
     const zoomedOut = () => {
-      const out = created.getZoom() - created.getMinZoom() < 0.001;
+      const out = isOut();
       zoomOutFully.classList.toggle("leaflet-disabled", out);
       zoomOutFully.ariaDisabled = String(out);
     };
@@ -209,10 +215,12 @@ export default function PlaceMap(props: {
           north: bounds.getNorth(),
         },
         created.getZoom(),
+        isOut(),
       );
     };
-    created.on("moveend", view);
+    created.on("moveend zoomlevelschange", view);
     view();
+    latest.onZoomer?.(zoomOut);
 
     return () => {
       stopZoom();

@@ -79,6 +79,7 @@ export default function Travels() {
   const [failed, setFailed] = createSignal(false);
   const [pins, setPins] = createSignal<Pin[]>([]);
   const [bounds, setBounds] = createSignal<View | null>(null);
+  const [zoomedOut, setZoomedOut] = createSignal(true);
   const [picked, setPicked] = createSignal<string[]>(tagsOf(), { equals: sameData });
   const [used, setUsed] = createSignal<string[]>([]);
   const [query, setQuery] = createSignal("");
@@ -93,6 +94,7 @@ export default function Travels() {
   const loaded = new Set<string>();
   let needed: string[] = [];
   let rest: { view: View; zoom: number } | null = null;
+  let zoomOutFully = () => {};
 
   const route = createMemo(() => {
     const at = where();
@@ -319,6 +321,31 @@ export default function Travels() {
     </>
   );
 
+  const listHead = () => (
+    <div class="flex items-center gap-2 px-5 sm:px-6">
+      <h2 class="flex-1 text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
+      <Show when={!zoomedOut() && (!route() || seen().length < tagged().length)}>
+        <button
+          type="button"
+          title={t("Zoom out fully")}
+          aria-label={t("Zoom out fully")}
+          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
+          onClick={() => zoomOutFully()}
+        >
+          <Icon name="globe" class="size-4" />
+        </button>
+      </Show>
+      <LayoutSwitch layout={placesLayout()} />
+    </div>
+  );
+
+  const noneHere = () => (
+    <section class="flex flex-col gap-3">
+      {listHead()}
+      <p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>
+    </section>
+  );
+
   const visit = (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page?: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return false;
@@ -408,9 +435,10 @@ export default function Travels() {
     draw();
   };
 
-  const view = (seenNow: View, zoom: number) => {
+  const view = (seenNow: View, zoom: number, out: boolean) => {
     rest = { view: seenNow, zoom };
     setBounds(seenNow);
+    setZoomedOut(out);
     if (whereOf() === null) {
       ask();
     }
@@ -545,14 +573,9 @@ export default function Travels() {
         )}
       </Show>
       <Show when={titled}>
-        <div class="flex items-start justify-between gap-3">
-          <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
-            {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
-          </h1>
-          <Show when={own()?.places.length}>
-            <LayoutSwitch layout={placesLayout()} />
-          </Show>
-        </div>
+        <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
+          {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
+        </h1>
         {tagRow()}
       </Show>
     </header>
@@ -606,16 +629,24 @@ export default function Travels() {
           <Show
             when={seen().length > 0}
             fallback={
-              <p class="px-5 text-ink-2 sm:px-6">
-                {found().places.length > 0 ? t("No places here.") : t("No places yet.")}
-              </p>
+              <Show
+                when={found().places.length > 0}
+                fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
+              >
+                {noneHere()}
+              </Show>
             }
           >
-            <PlaceList
-              places={listed()}
-              layout={placesLayout()}
-              onSelect={(place) => select({ page: only() ?? "", id: place.id })}
-            />
+            <section class="flex flex-col gap-1">
+              {listHead()}
+              <div class={{ "pt-2": placesLayout() === "grid" }}>
+                <PlaceList
+                  places={listed()}
+                  layout={placesLayout()}
+                  onSelect={(place) => select({ page: only() ?? "", id: place.id })}
+                />
+              </div>
+            </section>
           </Show>
         )}
       </Show>
@@ -660,15 +691,9 @@ export default function Travels() {
         }
       >
         {(found) => (
-          <Show
-            when={found().length > 0}
-            fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>}
-          >
+          <Show when={found().length > 0} fallback={noneHere()}>
             <section class="flex flex-col gap-1">
-              <div class="flex items-center justify-between gap-3 px-5 sm:px-6">
-                <h2 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
-                <LayoutSwitch layout={placesLayout()} />
-              </div>
+              {listHead()}
               <div class={{ "pt-2": placesLayout() === "grid" }}>
                 <PlaceList
                   places={found().map((place) => ({
@@ -707,6 +732,7 @@ export default function Travels() {
             }}
             onPick={() => select(null)}
             onView={view}
+            onZoomer={(zoomer) => (zoomOutFully = zoomer)}
             fit={route() !== null}
             follow={landing()}
             label={t("Map")}
