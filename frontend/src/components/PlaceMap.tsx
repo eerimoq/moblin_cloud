@@ -130,6 +130,7 @@ export default function PlaceMap(props: {
       maxZoom: 19,
       zoomSnap: 0,
       scrollWheelZoom: false,
+      doubleClickZoom: false,
       maxBounds: [
         [-85, -180],
         [85, 180],

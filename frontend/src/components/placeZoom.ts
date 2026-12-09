@@ -1,4 +1,5 @@
-import type L from "leaflet";
+import L from "leaflet";
+import { mapGestures } from "../data/mapGestures";
 
 export function smoothZoom(created: L.Map, container: HTMLElement) {
   const internals = created as unknown as {
@@ -34,16 +35,18 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
 
   let target = created.getZoom();
   let glide: number | undefined;
+  let glideAt: L.Point | undefined;
   const glideOn = () => {
     const zoom = created.getZoom();
     const near = Math.abs(target - zoom) < 0.02;
-    zoomTo(near ? target : zoom + (target - zoom) * 0.4);
+    zoomTo(near ? target : zoom + (target - zoom) * 0.4, glideAt);
     glide = near ? undefined : requestAnimationFrame(glideOn);
     if (near) {
       endPinch();
     }
   };
-  const step = (delta: number) => {
+  const step = (delta: number, around?: L.Point) => {
+    glideAt = around;
     const from = glide === undefined ? created.getZoom() : target;
     target = Math.max(created.getMinZoom(), Math.min(created.getMaxZoom(), from + delta));
     glide ??= requestAnimationFrame(glideOn);
@@ -77,8 +80,82 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   };
   container.addEventListener("wheel", wheel, { passive: false });
 
+  const gestures = mapGestures();
+  let touchedAt = 0;
+  let dragAt: L.Point | undefined;
+  let dragFrom = 0;
+  let dragged = 0;
+  let dragFrame: number | undefined;
+  const touch = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") {
+      return;
+    }
+    touchedAt = Date.now();
+    const { x, y } = created.mouseEventToContainerPoint(event);
+    const point = { id: event.pointerId, x, y, time: event.timeStamp };
+    let gesture;
+    if (event.type === "pointerdown") {
+      if ((event.target as Element).closest(".leaflet-control, .leaflet-marker-icon")) {
+        return;
+      }
+      gesture = gestures.down(point);
+    } else if (event.type === "pointermove") {
+      gesture = gestures.move(point);
+    } else if (event.type === "pointerup") {
+      gesture = gestures.up(point);
+    } else {
+      gesture = gestures.cancel(point.id);
+    }
+    switch (gesture?.kind) {
+      case "secondTap":
+        event.stopPropagation();
+        break;
+      case "doubleTap":
+        step(1, L.point(gesture.x, gesture.y));
+        break;
+      case "twoFingerTap":
+        step(-1, L.point(gesture.x, gesture.y));
+        break;
+      case "dragStart":
+        stopGlide();
+        dragAt = L.point(gesture.x, gesture.y);
+        dragFrom = created.getZoom();
+        break;
+      case "drag":
+        dragged = gesture.dy;
+        dragFrame ??= requestAnimationFrame(() => {
+          dragFrame = undefined;
+          if (dragAt) {
+            zoomTo(dragFrom - dragged / 100, dragAt);
+          }
+        });
+        break;
+      case "dragEnd":
+        dragAt = undefined;
+        endPinch();
+        break;
+    }
+  };
+  const touchEvents = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
+  for (const type of touchEvents) {
+    container.addEventListener(type, touch, true);
+  }
+  const clickedTwice = (event: L.LeafletMouseEvent) => {
+    if (Date.now() - touchedAt > 700) {
+      step(event.originalEvent.shiftKey ? -1 : 1, event.containerPoint);
+    }
+  };
+  created.on("dblclick", clickedTwice);
+
   return () => {
     container.removeEventListener("wheel", wheel);
+    for (const type of touchEvents) {
+      container.removeEventListener(type, touch, true);
+    }
+    created.off("dblclick", clickedTwice);
+    if (dragFrame !== undefined) {
+      cancelAnimationFrame(dragFrame);
+    }
     stopGlide();
     clearTimeout(pinchEnd);
     if (frame !== undefined) {
