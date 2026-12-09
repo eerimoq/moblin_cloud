@@ -14,6 +14,7 @@ mod images;
 mod pages;
 mod payments;
 mod paypal;
+mod pictures;
 mod places;
 mod remote_control;
 mod requests;
@@ -397,6 +398,7 @@ async fn main() -> Result<()> {
         started: crate::deliveries::now(),
         tests: Mutex::default(),
         connect_tries: Mutex::default(),
+        lookups: Mutex::default(),
         requests: Requests::default(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing {

@@ -145,6 +145,21 @@ class FakeTwitch:
                         self.json({"error": "Unauthorized", "status": 401, "message": "bad token"}, 401)
                     elif slug.startswith("Missing"):
                         self.json({"data": []})
+                    elif "broadcaster_id" in query:
+                        day = f"{query['broadcaster_id']}/{query.get('started_at', '')[:10]}"
+                        self.json(
+                            {
+                                "data": [
+                                    {
+                                        "id": f"{name}Clip",
+                                        "title": f"{name} clip",
+                                        "duration": 28.3,
+                                        "thumbnail_url": f"https://static-cdn.jtvnw.net/{day}/{name}.jpg",
+                                    }
+                                    for name in ["First", "Second"]
+                                ]
+                            }
+                        )
                     else:
                         self.json(
                             {

@@ -285,6 +285,51 @@ class PlacesStreamers(PlacesTestCase):
         self.assert_equal(self.find_streamers("mapfind"), [])
 
 
+class PlacesPictures(PlacesTestCase):
+    """Suggest the thumbnails of the linked Twitch clips and of the streamer's clips around a date as a place's pictures, to the streamer and the assistants who may edit the settings."""
+
+    def run(self):
+        streamer = self.sign_in("mappictures")
+        assistant = self.sign_in("mappicturesmod")
+        page_id = streamer.page_id()
+        channel = f"https://static-cdn.jtvnw.net/{user_id_of('mappictures')}/2025-06-20"
+        linked = {"url": "https://static-cdn.jtvnw.net/Harbour.jpg", "title": "Clip Harbour"}
+        dated = [
+            {"url": f"{channel}/First.jpg", "title": "First clip"},
+            {"url": f"{channel}/Second.jpg", "title": "Second clip"},
+        ]
+        self.assert_equal(
+            streamer.place_pictures(page_id, "2025-06-21", ["Harbour", "MissingClip"]),
+            {"pictures": [linked, *dated], "failed": False},
+        )
+        self.assert_equal(
+            streamer.place_pictures(page_id, None, ["Harbour"]), {"pictures": [linked], "failed": False}
+        )
+        self.assert_equal(streamer.place_pictures(page_id, None, []), {"pictures": [], "failed": False})
+        invalid = "Pictures are looked up for a date and at most 10 Twitch clips."
+        self.assert_backend_error(422, lambda: streamer.place_pictures(page_id, "2025-02-30", []), invalid)
+        self.assert_backend_error(422, lambda: streamer.place_pictures(page_id, None, ["a/b"]), invalid)
+        self.assert_backend_error(422, lambda: streamer.place_pictures(page_id, None, ["a"] * 11), invalid)
+        self.assert_backend_error(403, lambda: assistant.place_pictures(page_id, "2025-06-21", []))
+        streamer.add_assistant("twitch", "mappicturesmod")
+        self.assert_backend_error(
+            403,
+            lambda: assistant.place_pictures(page_id, "2025-06-21", []),
+            "The streamer has not let you edit the settings.",
+        )
+        streamer.set_assistant_edit_settings("twitch", user_id_of("mappicturesmod"), True)
+        self.assert_equal(
+            assistant.place_pictures(page_id, "2025-06-21", []), {"pictures": dated, "failed": False}
+        )
+        self.backend.fake_twitch.down = True
+        self.assert_equal(
+            streamer.place_pictures(page_id, "2025-06-21", ["Harbour"]), {"pictures": [], "failed": True}
+        )
+
+    def teardown(self):
+        self.backend.fake_twitch.down = False
+
+
 def tests(context: Context):
     return [
         PlacesMap(context),
@@ -293,4 +338,5 @@ def tests(context: Context):
         PlacesShared(context),
         PlacesTags(context),
         PlacesStreamers(context),
+        PlacesPictures(context),
     ]

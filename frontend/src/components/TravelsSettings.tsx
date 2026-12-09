@@ -26,6 +26,7 @@ import { ask } from "./Modal";
 import { buttonClass, cardClass, ghostButtonClass, inputClass, Notice, Spinner } from "./PageParts";
 import { PlaceAttachment } from "./PlaceCard";
 import PlaceMap from "./PlaceMap";
+import PlacePictures from "./PlacePictures";
 
 const newPlace = "new";
 
@@ -675,6 +676,15 @@ export default function TravelsSettings(props: {
                     {t("Add link")}
                   </button>
                 </div>
+                <Show when={!props.readOnly}>
+                  <PlacePictures
+                    session={props.session}
+                    page={props.page}
+                    date={current().form.date}
+                    links={current().form.links}
+                    onAdd={(url) => change({ links: [...current().form.links, { url }] })}
+                  />
+                </Show>
               </fieldset>
               <div class="flex flex-col gap-2">
                 <label for={tagId} class={labelClass}>

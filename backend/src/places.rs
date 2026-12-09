@@ -166,7 +166,7 @@ fn tags(tags: Vec<String>) -> Result<Vec<String>, PlaceError> {
     Ok(cleaned)
 }
 
-fn is_date(date: &str) -> bool {
+pub fn is_date(date: &str) -> bool {
     let bytes = date.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
         return false;
@@ -233,17 +233,19 @@ impl NewPlace {
     }
 }
 
+pub fn is_image(url: &Url) -> bool {
+    let path = url.path().to_ascii_lowercase();
+    url.scheme() == "https"
+        && [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]
+            .iter()
+            .any(|end| path.ends_with(end))
+}
+
 pub fn picture(links: &[Link]) -> Option<String> {
     links
         .iter()
         .filter_map(|link| Url::parse(&link.url).ok())
-        .find(|url| {
-            let path = url.path().to_ascii_lowercase();
-            url.scheme() == "https"
-                && [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]
-                    .iter()
-                    .any(|end| path.ends_with(end))
-        })
+        .find(is_image)
         .map(String::from)
 }
 

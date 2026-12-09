@@ -7,6 +7,9 @@ import {
   dateText,
   foundPlaces,
   latestIn,
+  linkedClips,
+  linkedPictures,
+  newPictures,
   pickedTags,
   pinTilts,
   placesIn,
@@ -77,6 +80,56 @@ describe("placePicture", () => {
     expect(
       placePicture(place("https://youtu.be/dQw4w9WgXcQ", "http://example.com/a.jpg")),
     ).toBeNull();
+  });
+});
+
+describe("linkedClips", () => {
+  it("is the linked Twitch clips, each once", () => {
+    expect(
+      linkedClips([
+        { url: "https://clips.twitch.tv/FunnyClip-abc_123" },
+        { url: "https://www.twitch.tv/erik/clip/FunnyClip-abc_123" },
+        { url: "https://www.twitch.tv/erik/clip/Other" },
+        { url: "https://www.twitch.tv/videos/123" },
+        { url: "https://youtu.be/dQw4w9WgXcQ" },
+        { url: "" },
+      ]),
+    ).toEqual(["FunnyClip-abc_123", "Other"]);
+  });
+});
+
+describe("linkedPictures", () => {
+  it("is the thumbnails of the linked YouTube videos", () => {
+    expect(
+      linkedPictures([
+        { url: "https://youtu.be/dQw4w9WgXcQ", description: " The song " },
+        { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" },
+        { url: "https://clips.twitch.tv/FunnyClip" },
+        { url: "https://example.com/a.jpg" },
+      ]),
+    ).toEqual([
+      { url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg", title: "The song" },
+      { url: "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg", title: "" },
+    ]);
+  });
+});
+
+describe("newPictures", () => {
+  it("leaves out the linked pictures and repeats", () => {
+    expect(
+      newPictures(
+        [
+          { url: "https://example.com/a.jpg", title: "A" },
+          { url: "https://example.com/b.jpg", title: "B" },
+          { url: "https://example.com/b.jpg", title: "B again" },
+          { url: "https://example.com/c.jpg", title: "C" },
+        ],
+        [{ url: " https://example.com/a.jpg " }, { url: "https://youtu.be/dQw4w9WgXcQ" }],
+      ),
+    ).toEqual([
+      { url: "https://example.com/b.jpg", title: "B" },
+      { url: "https://example.com/c.jpg", title: "C" },
+    ]);
   });
 });
 

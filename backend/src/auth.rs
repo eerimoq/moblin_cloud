@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use log::warn;
 use reqwest::{Client, RequestBuilder, Response, Url};
 use ring::digest::{SHA256, digest};
 use ring::hmac;
@@ -14,6 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::accounts::{Assistant, Identity, Platform};
 use crate::clips::{self, Clip};
+use crate::pictures::{self, Picture, Window};
 
 const STATE_LIFETIME: Duration = Duration::from_secs(600);
 const CODE_LIFETIME: Duration = Duration::from_secs(60);
@@ -773,6 +775,83 @@ impl Auth {
             link: format!("https://clips.twitch.tv/{slug}"),
             thumbnail: clip.thumbnail_url,
         }))
+    }
+
+    pub async fn twitch_pictures(
+        &self,
+        channel: Option<(&str, &Window)>,
+        clips: &[String],
+    ) -> (Vec<Picture>, bool) {
+        let linked = async {
+            match clips.is_empty() {
+                true => Ok(Vec::new()),
+                false => {
+                    let ids: Vec<(&str, &str)> =
+                        clips.iter().map(|slug| ("id", slug.as_str())).collect();
+                    self.twitch_clip_pictures(&ids).await
+                }
+            }
+        };
+        let dated = async {
+            match channel {
+                Some((broadcaster, window)) => {
+                    self.twitch_clip_pictures(&[
+                        ("broadcaster_id", broadcaster),
+                        ("started_at", &window.start),
+                        ("ended_at", &window.end),
+                        ("first", "100"),
+                    ])
+                    .await
+                }
+                None => Ok(Vec::new()),
+            }
+        };
+        let mut failed = false;
+        let mut all = Vec::new();
+        for pictures in <[_; 2]>::from(tokio::join!(linked, dated)) {
+            match pictures {
+                Ok(pictures) => all.extend(pictures),
+                Err(error) => {
+                    warn!("{error:#}");
+                    failed = true;
+                }
+            }
+        }
+        (pictures::few(all), failed)
+    }
+
+    async fn twitch_clip_pictures(&self, query: &[(&str, &str)]) -> Result<Vec<Picture>> {
+        let app = self.twitch.as_ref().context("Twitch not configured")?;
+        let token = self
+            .app_token(&app.token_url, &app.client_id, &app.client_secret)
+            .await?;
+        #[derive(Deserialize)]
+        struct Clips {
+            data: Vec<Found>,
+        }
+        #[derive(Deserialize)]
+        struct Found {
+            title: Option<String>,
+            thumbnail_url: Option<String>,
+        }
+        let clips: Clips = self
+            .client
+            .get(&app.clips_url)
+            .query(query)
+            .bearer_auth(&token)
+            .header("Client-Id", &app.client_id)
+            .fetch("the clips")
+            .await?;
+        Ok(clips
+            .data
+            .into_iter()
+            .filter_map(|clip| {
+                Some(Picture {
+                    url: pictures::thumbnail(&clip.thumbnail_url?)?,
+                    title: clips::title(clip.title),
+                })
+            })
+            .collect())
     }
 
     async fn app_token(

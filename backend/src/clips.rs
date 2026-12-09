@@ -17,7 +17,7 @@ pub fn title(title: Option<String>) -> String {
         .unwrap_or_else(|| "Clip".to_string())
 }
 
-fn is_slug(slug: &str) -> bool {
+pub fn is_slug(slug: &str) -> bool {
     (1..=100).contains(&slug.len())
         && slug
             .chars()

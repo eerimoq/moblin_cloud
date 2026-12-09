@@ -660,6 +660,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         started: 0,
         tests: Mutex::default(),
         connect_tries: Mutex::default(),
+        lookups: Mutex::default(),
         requests: Requests::default(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing::default(),

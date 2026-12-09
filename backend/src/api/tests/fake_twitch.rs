@@ -60,6 +60,30 @@ pub(crate) async fn start_twitch() -> String {
                 |headers: HeaderMap, Query(query): Query<HashMap<String, String>>| async move {
                     assert_eq!(headers["client-id"], "id");
                     assert_eq!(headers[AUTHORIZATION], "Bearer app");
+                    if let Some(broadcaster) = query.get("broadcaster_id") {
+                        assert_eq!(query["first"], "100");
+                        if broadcaster == "3" {
+                            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                        }
+                        assert_eq!(broadcaster, "1");
+                        assert_eq!(query["started_at"], "2025-05-31T12:00:00Z");
+                        assert_eq!(query["ended_at"], "2025-06-02T12:00:00Z");
+                        return Json(json!({"data": [
+                            {
+                                "title": "Sunset",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/sunset.jpg",
+                            },
+                            {
+                                "title": "",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/harbour.jpg",
+                            },
+                            {
+                                "title": "Linked too",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/clip.jpg",
+                            },
+                        ]}))
+                        .into_response();
+                    }
                     let clip = |duration: f64| {
                         json!({
                             "id": query["id"],

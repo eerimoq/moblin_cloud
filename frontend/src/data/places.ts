@@ -1,7 +1,7 @@
 import { call, post } from "./backend";
 import { links } from "./links";
 import type { Identity } from "./remoteControl";
-import { mediaLink } from "./youtube";
+import { mediaLink, youTubeThumbnail } from "./youtube";
 
 export type PlaceDetails = {
   latitude: number;
@@ -211,6 +211,56 @@ export function placePicture(place: PlaceDetails): string | null {
   }
   return null;
 }
+
+export type PlacePicture = { url: string; title: string };
+
+export function linkedClips(links: PlaceLink[]): string[] {
+  const clips = new Set<string>();
+  for (const { url } of links) {
+    const found = attachment(url);
+    if (found?.kind === "twitch") {
+      clips.add(found.id);
+    }
+  }
+  return [...clips];
+}
+
+export function linkedPictures(links: PlaceLink[]): PlacePicture[] {
+  const pictures: PlacePicture[] = [];
+  for (const { url, description } of links) {
+    const found = attachment(url);
+    if (found?.kind === "youtube") {
+      pictures.push({ url: youTubeThumbnail(found.id), title: description?.trim() ?? "" });
+    }
+  }
+  return pictures;
+}
+
+export function newPictures(pictures: PlacePicture[], links: PlaceLink[]): PlacePicture[] {
+  const seen = new Set(links.map((link) => link.url.trim()));
+  return pictures.filter((picture) => {
+    const fresh = !seen.has(picture.url);
+    seen.add(picture.url);
+    return fresh;
+  });
+}
+
+export const placePictures = (
+  session: string,
+  page: string,
+  date: string | undefined,
+  clips: string[],
+) =>
+  call<{ pictures: PlacePicture[]; failed: boolean }>(
+    placesPath(
+      page,
+      `/pictures?${new URLSearchParams([
+        ...(date ? [["date", date]] : []),
+        ...clips.map((clip) => ["clip", clip]),
+      ])}`,
+    ),
+    session,
+  );
 
 export const youTubeEmbedUrl = (video: string, start: number | null) =>
   `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}${start ? `?start=${start}` : ""}`;

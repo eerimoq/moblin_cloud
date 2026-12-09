@@ -43,6 +43,7 @@ mod media;
 mod moblin;
 mod monitor;
 mod orders;
+mod pictures;
 mod places;
 mod providers;
 mod public;
@@ -69,6 +70,7 @@ use moblin::*;
 use monitor::*;
 pub use orders::settle_orders;
 use orders::*;
+use pictures::*;
 use places::*;
 use providers::*;
 use public::*;
@@ -120,6 +122,7 @@ pub struct Api {
     pub started: u64,
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub connect_tries: Mutex<HashMap<String, Vec<Instant>>>,
+    pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
     pub requests: Requests,
     pub stopping: watch::Sender<bool>,
     pub timing: Timing,
@@ -244,6 +247,10 @@ pub fn router(api: Arc<Api>) -> Router {
         .route(
             "/account/pages/{id}/places",
             post(handle_place_add).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
+        .route(
+            "/account/pages/{id}/places/pictures",
+            get(handle_place_pictures),
         )
         .route(
             "/account/pages/{id}/places/{place}",
