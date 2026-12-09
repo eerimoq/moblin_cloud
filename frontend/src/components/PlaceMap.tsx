@@ -16,6 +16,7 @@ export default function PlaceMap(props: {
   onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
   onZoomer?: (zoomOutFully: () => void) => void;
   fit?: boolean;
+  refit?: boolean;
   follow?: boolean;
   movable?: boolean;
   embedded?: boolean;
@@ -26,6 +27,7 @@ export default function PlaceMap(props: {
   let map: L.Map | undefined;
   let pins: L.LayerGroup | undefined;
   let placed = false;
+  let fitted = "";
   const embedded = props.embedded === true;
   const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
@@ -36,6 +38,7 @@ export default function PlaceMap(props: {
     onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
     onZoomer: ((zoomOutFully: () => void) => void) | undefined;
     fit: boolean;
+    refit: boolean;
     follow: boolean;
   } = {
     places: [],
@@ -44,6 +47,7 @@ export default function PlaceMap(props: {
     onView: undefined,
     onZoomer: undefined,
     fit: true,
+    refit: false,
     follow: true,
   };
 
@@ -53,7 +57,7 @@ export default function PlaceMap(props: {
   ];
 
   const draw = () => {
-    const { places, selected, movable, fit, follow } = latest;
+    const { places, selected, movable, fit, refit, follow } = latest;
     if (!map || !pins) {
       return;
     }
@@ -89,6 +93,7 @@ export default function PlaceMap(props: {
       }
     }
     const target = places.find((place) => place.id === selected);
+    const shown = places.map((place) => place.id).join(" ");
     const spot = (place: Pin) => `${place.latitude} ${place.longitude}`;
     if (target && follow && spots.get(target.id) !== spot(target)) {
       const point = L.latLng(target.latitude, target.longitude);
@@ -100,12 +105,13 @@ export default function PlaceMap(props: {
         map.panTo(point);
       }
       placed = true;
-    } else if (!placed && fit && places.length > 0) {
+    } else if (places.length > 0 && ((!placed && fit) || (refit && fitted !== shown))) {
       map.fitBounds(
         L.latLngBounds(places.map((place) => [place.latitude, place.longitude])).pad(0.3),
-        { maxZoom: 6 },
+        { maxZoom: 6, animate: placed },
       );
       placed = true;
+      fitted = shown;
     }
     for (const place of places) {
       spots.set(place.id, spot(place));
@@ -120,6 +126,7 @@ export default function PlaceMap(props: {
       onView: props.onView,
       onZoomer: props.onZoomer,
       fit: props.fit !== false,
+      refit: props.refit === true,
       follow: props.follow !== false,
     }),
     (current) => {

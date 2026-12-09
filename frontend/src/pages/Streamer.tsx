@@ -1,4 +1,4 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
 import Icon, { kindIcons, type IconName } from "../components/Icon";
 import { cardClass, ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceTags from "../components/PlaceTags";
@@ -98,6 +98,8 @@ function LinkCard(props: { href: string; icon: IconName; title: string; text: st
   );
 }
 
+const PlaceMap = lazy(() => import("../components/PlaceMap"));
+
 export default function Streamer(props: { platform?: Platform; login: string }) {
   const [id, setId] = createSignal<string | null>(null);
   const [unknown, setUnknown] = createSignal(false);
@@ -106,9 +108,13 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const [ways, setWays] = createSignal<Way[] | null>(null);
   const [places, setPlaces] = createSignal<Place[]>([]);
   const [picked, setPicked] = createSignal<string[]>([]);
+  const [mapNear, setMapNear] = createSignal(false);
   const tagged = () =>
     places().filter((place) => picked().every((tag) => place.tags.includes(tag)));
   const platform = () => props.platform ?? null;
+  const openPlace = (place: string) => {
+    location.href = `${paths()?.travels}${tagSearch(picked())}#${encodeURIComponent(place)}`;
+  };
   const streamer = () => {
     const current = profile();
     return current && identityOf(current, platform());
@@ -232,6 +238,37 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       }
                     />
                   </Show>
+                  <div
+                    ref={(element) => {
+                      const observer = new IntersectionObserver(
+                        (entries) => {
+                          if (entries.some((entry) => entry.isIntersecting)) {
+                            setMapNear(true);
+                            observer.disconnect();
+                          }
+                        },
+                        { rootMargin: "300px" },
+                      );
+                      observer.observe(element);
+                    }}
+                    class="h-[260px] overflow-hidden rounded-2xl border-[1.5px] border-line"
+                  >
+                    <Show when={mapNear()}>
+                      <Loading>
+                        <PlaceMap
+                          places={tagged()}
+                          selected={null}
+                          onSelect={(id) => {
+                            openPlace(id);
+                          }}
+                          refit
+                          embedded
+                          label={t("Map")}
+                          class="size-full"
+                        />
+                      </Loading>
+                    </Show>
+                  </div>
                   <h3 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h3>
                   <div class="-mx-5 sm:-mx-6">
                     <Show
@@ -249,7 +286,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                           }))}
                         layout="grid"
                         onSelect={(place) => {
-                          location.href = `${paths()?.travels}${tagSearch(picked())}#${encodeURIComponent(place.id)}`;
+                          openPlace(place.id);
                         }}
                       />
                     </Show>
