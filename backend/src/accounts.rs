@@ -262,6 +262,45 @@ pub fn reserved_handle(handle: &str) -> bool {
     RESERVED_HANDLES.contains(&handle)
 }
 
+pub fn free_handle(connection: &Connection, login: &str) -> rusqlite::Result<String> {
+    let mut base: String = login
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|letter| {
+            if letter.is_ascii_lowercase() || letter.is_ascii_digit() {
+                letter
+            } else {
+                '_'
+            }
+        })
+        .take(25)
+        .collect();
+    if base.len() < 3 {
+        base = "streamer".to_string();
+    }
+    let mut number = 1;
+    loop {
+        let handle = if number == 1 {
+            base.clone()
+        } else {
+            let number = number.to_string();
+            format!("{}{number}", &base[..base.len().min(25 - number.len())])
+        };
+        let taken = connection
+            .query_row(
+                "SELECT 1 FROM accounts WHERE handle = ?1",
+                [&handle],
+                |_| Ok(()),
+            )
+            .optional()?;
+        if taken.is_none() && !reserved_handle(&handle) {
+            return Ok(handle);
+        }
+        number += 1;
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Account {
     pub id: String,
@@ -274,7 +313,7 @@ pub struct Account {
     pub stripe_account_id: Option<String>,
     pub stripe_ready: bool,
     pub premium: bool,
-    pub handle: Option<String>,
+    pub handle: String,
 }
 
 impl Account {
@@ -615,10 +654,11 @@ impl Accounts {
                 if count(&transaction).map_err(not_saved)? >= 10000 {
                     return Err(AccountError::Full);
                 }
+                let handle = free_handle(&transaction, &identity.login).map_err(not_saved)?;
                 transaction
                     .execute(
-                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, NULL)"),
-                        params![id, page_id, moblin_cloud_key],
+                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4)"),
+                        params![id, page_id, moblin_cloud_key, handle],
                     )
                     .map_err(not_saved)?;
                 transaction
@@ -627,16 +667,6 @@ impl Accounts {
                         [&page_id],
                     )
                     .map_err(not_saved)?;
-                let handle = identity.login.trim().to_lowercase();
-                if valid_handle(&handle) && !reserved_handle(&handle) {
-                    transaction
-                        .execute(
-                            "UPDATE accounts SET handle = ?2 WHERE id = ?1
-                             AND NOT EXISTS (SELECT 1 FROM accounts WHERE handle = ?2)",
-                            params![id, handle],
-                        )
-                        .map_err(not_saved)?;
-                }
                 id
             }
         };
@@ -731,7 +761,7 @@ impl Accounts {
             })
     }
 
-    pub fn set_handle(&self, id: &str, handle: Option<&str>) -> Result<Account, AccountError> {
+    pub fn set_handle(&self, id: &str, handle: &str) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
         let transaction = database.transaction().map_err(not_saved)?;
         let taken = transaction

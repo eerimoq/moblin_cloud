@@ -23,15 +23,7 @@ import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
 import Icon from "./Icon";
 import { ask } from "./Modal";
-import {
-  buttonClass,
-  cardClass,
-  ghostButtonClass,
-  inputClass,
-  Notice,
-  Spinner,
-  Value,
-} from "./PageParts";
+import { buttonClass, cardClass, ghostButtonClass, inputClass, Notice, Spinner } from "./PageParts";
 import { PlaceAttachment } from "./PlaceCard";
 import PlaceMap from "./PlaceMap";
 
@@ -100,7 +92,7 @@ export default function TravelsSettings(props: {
   page: string;
   readOnly: boolean;
   streamer: string | null;
-  addresses: { label: string; url: string }[];
+  address: string;
   onSignOut: () => void;
 }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
@@ -318,33 +310,26 @@ export default function TravelsSettings(props: {
   return (
     <div class={cardClass}>
       <div class="flex flex-col gap-2">
-        <h2 class="text-[23px] font-semibold">
-          {props.streamer
-            ? t("The travel page of {name}", { name: props.streamer })
-            : t("Your travel page")}
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-[23px] font-semibold">
+            {props.streamer
+              ? t("The travel page of {name}", { name: props.streamer })
+              : t("Your travel page")}
+          </h2>
+          <a
+            href={props.address}
+            target="_blank"
+            rel="noopener"
+            class={[ghostButtonClass, "h-10! shrink-0 px-4! text-[15px]!"]}
+          >
+            {t("Open travels")}
+          </a>
+        </div>
         <p class="text-ink-2">
           {t(
             "Share your travels with your viewers. Add a place by clicking the map or searching for it, then give it a date, a text, links to videos and images and tags.",
           )}
         </p>
-        <For each={props.addresses}>
-          {(address) => (
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div class="min-w-0 flex-1">
-                <Value label={address.label} text={address.url} href={address.url} />
-              </div>
-              <a
-                href={address.url}
-                target="_blank"
-                rel="noopener"
-                class={[ghostButtonClass, "shrink-0"]}
-              >
-                {t("Open travels")}
-              </a>
-            </div>
-          )}
-        </For>
         <p class="text-sm text-muted">
           {tRich("Your places are also part of {link}.", {
             link: (

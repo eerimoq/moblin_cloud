@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use log::warn;
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
-use crate::accounts::{reserved_handle, valid_handle};
+use crate::accounts::{free_handle, reserved_handle, valid_handle};
 use crate::places::mercator;
 
 pub struct Database {
@@ -43,25 +43,23 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         "CREATE UNIQUE INDEX IF NOT EXISTS accounts_handle ON accounts (handle)",
         [],
     )?;
-    let named = connection
-        .query_row(
-            "SELECT 1 FROM server_settings WHERE name = 'handles_given'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if named.is_none() {
-        let logins: Vec<(String, String)> = connection
-            .prepare(
-                "SELECT account, login FROM identities
-                 JOIN accounts ON accounts.id = identities.account
-                 WHERE handle IS NULL
-                 ORDER BY platform = 'twitch' DESC, platform, accounts.rowid",
-            )?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
-        for (account, login) in logins {
-            let handle = login.trim().to_lowercase();
+    let logins: Vec<(String, Option<String>)> = connection
+        .prepare(
+            "SELECT accounts.id, login FROM accounts
+             LEFT JOIN identities ON identities.account = accounts.id
+             WHERE handle IS NULL
+             ORDER BY platform = 'twitch' DESC, platform, accounts.rowid",
+        )?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for exact in [true, false] {
+        for (account, login) in &logins {
+            let login = login.as_deref().unwrap_or_default();
+            let handle = if exact {
+                login.trim().to_lowercase()
+            } else {
+                free_handle(connection, login)?
+            };
             if valid_handle(&handle) && !reserved_handle(&handle) {
                 connection.execute(
                     "UPDATE accounts SET handle = ?2 WHERE id = ?1 AND handle IS NULL
@@ -70,10 +68,6 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
                 )?;
             }
         }
-        connection.execute(
-            "INSERT INTO server_settings (name, value) VALUES ('handles_given', '1')",
-            [],
-        )?;
     }
     let held = connection
         .query_row(

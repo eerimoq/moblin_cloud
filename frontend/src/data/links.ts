@@ -67,13 +67,17 @@ export const travelsPath = (platform: string | null, name: string) =>
 
 export type StreamerPaths = { overview: string | null; tip: string; travels: string };
 
+export function namedPaths(handle: string) {
+  const overview = pagePath(null, handle);
+  return { overview, tip: `${overview}/tip`, travels: travelsPath(null, handle) };
+}
+
 export function streamerPaths(
   handle: string | null | undefined,
   channel: { platform: string; login: string } | null,
 ): StreamerPaths | null {
   if (handle) {
-    const overview = pagePath(null, handle);
-    return { overview, tip: `${overview}/tip`, travels: travelsPath(null, handle) };
+    return namedPaths(handle);
   }
   return channel
     ? {

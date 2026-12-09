@@ -28,7 +28,7 @@ export type Device = {
 
 export type Account = {
   name: string;
-  handle: string | null;
+  handle: string;
   avatar: string | null;
   twitch: Identity | null;
   kick: Identity | null;
@@ -664,7 +664,7 @@ const linkAccount = (session: string, token: string) =>
 export const unlinkAccount = (session: string, platform: Platform) =>
   call<Account>(`/account/unlink/${platform}`, session, post());
 
-export const saveHandle = (session: string, handle: string | null) =>
+export const saveHandle = (session: string, handle: string) =>
   call<Account>("/account/handle", session, post({ handle }));
 
 const signOutEverywhere = (session: string) => call<void>("/account/sign-out", session, post());

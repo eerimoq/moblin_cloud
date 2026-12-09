@@ -40,7 +40,7 @@ fn pages_are_kept() {
             identities: vec![Identity::twitch("1", "Erik", "erik")],
             page_id: "p".to_string(),
             moblin_cloud_key: "k".to_string(),
-            handle: Some("erik".to_string()),
+            handle: "erik".to_string(),
             ..Account::default()
         })
     );
@@ -768,62 +768,48 @@ fn logins_find_pages() {
 #[test]
 fn handles_find_pages_and_are_unique() {
     let accounts = Accounts::new(Database::memory());
-    assert_eq!(
-        accounts.set_handle("1", Some("erik")),
-        Err(AccountError::Unknown)
-    );
+    assert_eq!(accounts.set_handle("1", "erik"), Err(AccountError::Unknown));
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
-    accounts.set_handle("1", None).unwrap();
-    accounts.set_handle("2", None).unwrap();
-    assert_eq!(accounts.get("1").unwrap().handle, None);
-    assert_eq!(accounts.page_of_handle("erik"), None);
-    assert_eq!(
-        accounts
-            .set_handle("1", Some("erik"))
-            .unwrap()
-            .handle
-            .as_deref(),
-        Some("erik")
-    );
+    assert_eq!(accounts.get("1").unwrap().handle, "erik");
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
     assert_eq!(accounts.page_of_handle(" Erik ").as_deref(), Some("p"));
-    assert_eq!(accounts.page_of_handle("adam"), None);
+    assert_eq!(accounts.page_of_handle("traveler"), None);
     assert_eq!(
-        accounts.set_handle("2", Some("erik")),
+        accounts.set_handle("2", "erik"),
         Err(AccountError::HandleTaken)
     );
-    assert_eq!(accounts.get("2").unwrap().handle, None);
+    assert_eq!(accounts.get("2").unwrap().handle, "adam");
     assert_eq!(accounts.get("1").unwrap().page_id, "p");
-    accounts.set_handle("1", Some("erik")).unwrap();
+    assert_eq!(accounts.set_handle("1", "erik").unwrap().handle, "erik");
     accounts.set_premium("1", true).unwrap();
-    assert_eq!(accounts.get("1").unwrap().handle.as_deref(), Some("erik"));
-    accounts.set_handle("1", Some("traveler")).unwrap();
+    assert_eq!(accounts.get("1").unwrap().handle, "erik");
+    assert_eq!(
+        accounts.set_handle("1", "traveler").unwrap().handle,
+        "traveler"
+    );
     assert_eq!(accounts.page_of_handle("erik"), None);
     assert_eq!(accounts.page_of_handle("traveler").as_deref(), Some("p"));
-    accounts.set_handle("2", Some("erik")).unwrap();
+    accounts.set_handle("2", "erik").unwrap();
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("q"));
-    assert_eq!(accounts.set_handle("2", None).unwrap().handle, None);
-    assert_eq!(accounts.set_handle("1", None).unwrap().handle, None);
-    assert_eq!(accounts.page_of_handle("erik"), None);
-    assert_eq!(accounts.page_of_handle("traveler"), None);
-    accounts.set_handle("2", Some("erik")).unwrap();
+    assert_eq!(accounts.page_of_handle("adam"), None);
     accounts.delete("2").unwrap();
-    accounts.set_handle("1", Some("erik")).unwrap();
+    assert_eq!(accounts.page_of_handle("erik"), None);
+    accounts.set_handle("1", "erik").unwrap();
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
 }
 
 #[test]
-fn new_accounts_are_named_after_their_login_when_it_is_free() {
+fn new_accounts_are_named_after_their_login_or_close_to_it() {
     let accounts = Accounts::new(Database::memory());
     let handle = |id: &str, login: &str, page_id: &str| {
         sign_in(&accounts, id, "Name", login, page_id, page_id)
             .unwrap()
             .handle
     };
-    assert_eq!(handle("1", "Erik", "a").as_deref(), Some("erik"));
+    assert_eq!(handle("1", "Erik", "a"), "erik");
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("a"));
-    assert_eq!(handle("1", "eerimoq", "a").as_deref(), Some("erik"));
+    assert_eq!(handle("1", "eerimoq", "a"), "erik");
     assert_eq!(accounts.page_of_handle("eerimoq"), None);
     let kick = accounts
         .signed_in(
@@ -833,18 +819,29 @@ fn new_accounts_are_named_after_their_login_when_it_is_free() {
             "b".to_string(),
         )
         .unwrap();
-    assert_eq!(kick.handle, None);
+    assert_eq!(kick.handle, "erik2");
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("a"));
-    assert_eq!(handle("3", "admin", "c"), None);
-    assert_eq!(handle("4", "twitch", "d"), None);
-    assert_eq!(handle("5", "ab", "e"), None);
-    assert_eq!(handle("6", "with-dash", "f"), None);
-    assert_eq!(handle("7", "abcdefghijklmnopqrstuvwxyz", "g"), None);
-    assert_eq!(handle("8", "", "h"), None);
-    assert_eq!(handle("9", "abc_1", "i").as_deref(), Some("abc_1"));
-    accounts.set_handle("1", None).unwrap();
-    assert_eq!(handle("1", "erik", "a"), None);
-    assert_eq!(handle("3", "admin", "c"), None);
+    assert_eq!(accounts.page_of_handle("erik2").as_deref(), Some("b"));
+    assert_eq!(handle("3", "admin", "c"), "admin2");
+    assert_eq!(handle("4", "twitch", "d"), "twitch2");
+    assert_eq!(handle("5", "ab", "e"), "streamer2");
+    assert_eq!(handle("6", "with-dash", "f"), "with_dash");
+    assert_eq!(
+        handle("7", "abcdefghijklmnopqrstuvwxyz", "g"),
+        "abcdefghijklmnopqrstuvwxy"
+    );
+    assert_eq!(handle("8", "", "h"), "streamer3");
+    assert_eq!(handle("9", "abc_1", "i"), "abc_1");
+    assert_eq!(handle("10", " ERIK ", "j"), "erik3");
+    assert_eq!(
+        handle("11", "abcdefghijklmnopqrstuvwxy", "k"),
+        "abcdefghijklmnopqrstuvwx2"
+    );
+    assert_eq!(handle("12", "räk", "l"), "r_k");
+    assert_eq!(handle("13", "Admin", "m"), "admin3");
+    accounts.set_handle("1", "traveler").unwrap();
+    assert_eq!(handle("1", "erik", "a"), "traveler");
+    assert_eq!(handle("14", "erik", "n"), "erik");
 }
 
 #[test]
@@ -967,7 +964,7 @@ fn accounts_are_saved() {
             identities: vec![Identity::twitch("3", "erik", "erik")],
             page_id: "p".to_string(),
             moblin_cloud_key: "k".to_string(),
-            handle: Some("erik".to_string()),
+            handle: "erik".to_string(),
             ..Account::default()
         })
     );

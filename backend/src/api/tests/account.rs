@@ -143,14 +143,18 @@ async fn account_names_give_the_page_an_address() {
     assert_eq!(status, StatusCode::OK);
     let (status, _) = get_json(&address, "/pages/named/abc").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    for removed in [Value::Null, json!(""), json!("  ")] {
-        let (status, body) = set_handle(&address, &session, removed).await;
-        assert_eq!(status, StatusCode::OK);
-        let account: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(account["handle"], Value::Null);
-        set_handle(&address, &session, json!("traveler_1")).await;
+    for missing in [Value::Null, json!(""), json!("  ")] {
+        assert_eq!(
+            set_handle(&address, &session, missing).await,
+            (
+                StatusCode::BAD_REQUEST,
+                "The name must be 3 to 25 letters, digits and underscores.".to_string()
+            )
+        );
     }
-    set_handle(&address, &session, Value::Null).await;
+    assert_eq!(account_of(&address, &session).await["handle"], "traveler_1");
+    let (status, _) = set_handle(&address, &session, json!("erik")).await;
+    assert_eq!(status, StatusCode::OK);
     let (status, _) = get_json(&address, "/pages/named/traveler_1").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _) = set_handle(&address, &other_session, json!("traveler_1")).await;

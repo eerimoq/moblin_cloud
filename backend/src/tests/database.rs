@@ -109,7 +109,7 @@ fn accounts_get_the_handle_column() {
         .unwrap();
     for _ in 0..2 {
         let database = Database::open(Some(&path)).unwrap();
-        let handles: Vec<Option<String>> = database
+        let handles: Vec<String> = database
             .lock()
             .prepare("SELECT handle FROM accounts ORDER BY id")
             .unwrap()
@@ -117,13 +117,13 @@ fn accounts_get_the_handle_column() {
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap();
-        assert_eq!(handles, [None, None]);
+        assert_eq!(handles, ["streamer2", "streamer3"]);
     }
     remove(&path);
 }
 
 #[test]
-fn accounts_from_before_are_named_after_their_login_once() {
+fn accounts_without_a_name_are_named_after_their_login_or_close_to_it() {
     let path = temporary_path("handles-given");
     Connection::open(&path)
         .unwrap()
@@ -132,7 +132,8 @@ fn accounts_from_before_are_named_after_their_login_once() {
              CREATE TABLE identities (platform TEXT NOT NULL, user_id TEXT NOT NULL, account TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT, PRIMARY KEY (platform, user_id));
              INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES
                  ('1', 'p1', 'k1', 0), ('2', 'p2', 'k2', 0), ('3', 'p3', 'k3', 0),
-                 ('4', 'p4', 'k4', 0), ('5', 'p5', 'k5', 0), ('6', 'p6', 'k6', 0);
+                 ('4', 'p4', 'k4', 0), ('5', 'p5', 'k5', 0), ('6', 'p6', 'k6', 0),
+                 ('7', 'p7', 'k7', 0);
              INSERT INTO identities (platform, user_id, account, login, name) VALUES
                  ('kick', 'a', '1', 'erik', 'Erik'),
                  ('twitch', 'b', '2', 'erik', 'Erik'),
@@ -144,7 +145,7 @@ fn accounts_from_before_are_named_after_their_login_once() {
                  ('kick', 'h', '6', 'with-dash', 'Dash');",
         )
         .unwrap();
-    let handles = |database: &Database| -> Vec<Option<String>> {
+    let handles = |database: &Database| -> Vec<String> {
         database
             .lock()
             .prepare("SELECT handle FROM accounts ORDER BY id")
@@ -158,23 +159,36 @@ fn accounts_from_before_are_named_after_their_login_once() {
     assert_eq!(
         handles(&database),
         [
-            None,
-            Some("erik".to_string()),
-            Some("streamer_3".to_string()),
-            None,
-            None,
-            None
+            "erik2",
+            "erik",
+            "streamer_3",
+            "admin2",
+            "streamer2",
+            "with_dash",
+            "streamer3"
         ]
     );
     database
         .lock()
-        .execute("UPDATE accounts SET handle = NULL WHERE id = '2'", [])
+        .execute("UPDATE accounts SET handle = 'traveler' WHERE id = '1'", [])
+        .unwrap();
+    database
+        .lock()
+        .execute("UPDATE accounts SET handle = NULL WHERE id = '6'", [])
         .unwrap();
     drop(database);
     let database = Database::open(Some(&path)).unwrap();
     assert_eq!(
         handles(&database),
-        [None, None, Some("streamer_3".to_string()), None, None, None]
+        [
+            "traveler",
+            "erik",
+            "streamer_3",
+            "admin2",
+            "streamer2",
+            "with_dash",
+            "streamer3"
+        ]
     );
     remove(&path);
 }

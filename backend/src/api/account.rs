@@ -19,7 +19,7 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub(super) struct AccountResponse {
     pub(super) name: String,
-    pub(super) handle: Option<String>,
+    pub(super) handle: String,
     pub(super) avatar: Option<String>,
     pub(super) twitch: Option<PublicIdentity>,
     pub(super) kick: Option<PublicIdentity>,
@@ -341,29 +341,21 @@ pub(super) async fn handle_account_handle(
     Json(request): Json<HandleRequest>,
 ) -> Result<Json<AccountResponse>, (StatusCode, String)> {
     let id = signed_in(&api, &headers)?.account.id;
-    let handle = request
-        .handle
-        .map(|handle| handle.trim().to_lowercase())
-        .filter(|handle| !handle.is_empty());
-    if let Some(handle) = &handle {
-        if !valid_handle(handle) {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                "The name must be 3 to 25 letters, digits and underscores.".to_string(),
-            ));
-        }
-        if reserved_handle(handle) {
-            return Err(account_error(AccountError::HandleTaken));
-        }
+    let handle = request.handle.unwrap_or_default().trim().to_lowercase();
+    if !valid_handle(&handle) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "The name must be 3 to 25 letters, digits and underscores.".to_string(),
+        ));
+    }
+    if reserved_handle(&handle) {
+        return Err(account_error(AccountError::HandleTaken));
     }
     let account = api
         .accounts
-        .set_handle(&id, handle.as_deref())
+        .set_handle(&id, &handle)
         .map_err(account_error)?;
-    match &account.handle {
-        Some(handle) => info!("{id} is now named {handle}"),
-        None => info!("{id} removed their name"),
-    }
+    info!("{id} is now named {handle}");
     api.remote_control
         .changes
         .notify(&account.page_id, Change::Page);

@@ -106,7 +106,7 @@ import {
   type SettingsChanges,
 } from "../data/account";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
-import { deviceUrl, links, monitorUrl, pages, streamerPaths } from "../data/links";
+import { deviceUrl, links, monitorUrl, namedPaths, pages } from "../data/links";
 import {
   accentAttributes,
   accents,
@@ -178,24 +178,6 @@ const fontNames: Record<string, string> = {
 };
 
 const pageUrl = (path: string) => new URL(path, location.origin).href;
-
-const pageUrls = (account: Account) =>
-  [
-    ...(account.handle ? [{ platform: null, paths: streamerPaths(account.handle, null) }] : []),
-    ...platforms.flatMap((platform) => {
-      const identity = account[platform];
-      return identity
-        ? [{ platform, paths: streamerPaths(null, { platform, login: identity.login }) }]
-        : [];
-    }),
-  ].map(({ platform, paths }, _, all) => ({
-    url: pageUrl(paths?.tip ?? ""),
-    travels: pageUrl(paths?.travels ?? ""),
-    label:
-      platform && all.length > 1
-        ? t("Address for {platform} viewers", { platform: platformNames[platform] })
-        : t("Address"),
-  }));
 
 function paymentErrorText(error: unknown, invalid: string) {
   if (error instanceof BackendError) {
@@ -872,7 +854,41 @@ function GuideLink(props: { text: string }) {
   );
 }
 
-function YourPage(props: {
+function YourPage(props: { account: Account; assisting: boolean }) {
+  const url = () => pageUrl(namedPaths(props.account.handle).overview);
+
+  return (
+    <section class={cardClass}>
+      <h2 class="text-[23px] font-semibold">
+        {props.assisting ? t("The page of {name}", { name: props.account.name }) : t("Your page")}
+      </h2>
+      <p class="text-ink-2">
+        {t("Share it with your viewers so they can tip you and see your travels.")}
+      </p>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div class="min-w-0 flex-1">
+          <Value label={t("Address")} text={url()} href={url()} />
+        </div>
+        <a href={url()} target="_blank" rel="noopener" class={[ghostButtonClass, "shrink-0"]}>
+          {t("Open page")}
+        </a>
+      </div>
+      <Show when={!props.assisting}>
+        <p class="text-sm text-muted">
+          {tRich("Change the name in the address under {link}.", {
+            link: (
+              <a href={asset(pages.account)} class="underline hover:text-ink">
+                {t("Account")}
+              </a>
+            ),
+          })}
+        </p>
+      </Show>
+    </section>
+  );
+}
+
+function YourTipPage(props: {
   account: Account;
   page: Settings;
   busy: boolean;
@@ -890,29 +906,21 @@ function YourPage(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">
-        {props.assisting
-          ? t("The tip page of {name}", { name: props.account.name })
-          : t("Your tip page")}
-      </h2>
-      <p class="text-ink-2">{t("Share it with your viewers so they can tip you.")}</p>
-      <For each={pageUrls(props.account)}>
-        {(address) => (
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div class="min-w-0 flex-1">
-              <Value label={address.label} text={address.url} href={address.url} />
-            </div>
-            <a
-              href={address.url}
-              target="_blank"
-              rel="noopener"
-              class={[ghostButtonClass, "shrink-0"]}
-            >
-              {t("Open tip page")}
-            </a>
-          </div>
-        )}
-      </For>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-[23px] font-semibold">
+          {props.assisting
+            ? t("The tip page of {name}", { name: props.account.name })
+            : t("Your tip page")}
+        </h2>
+        <a
+          href={namedPaths(props.account.handle).tip}
+          target="_blank"
+          rel="noopener"
+          class={[ghostButtonClass, "h-10! shrink-0 px-4! text-[15px]!"]}
+        >
+          {t("Open tip page")}
+        </a>
+      </div>
       <label class="flex flex-col gap-2">
         <span class="text-[15px] font-semibold text-ink-2">
           {t("Message to your viewers (optional)")}
@@ -2154,6 +2162,13 @@ function Admin(props: {
   const payments = () => settings().paypal || settings().stripe;
   const sections: (Section & { shown: () => boolean })[] = [
     {
+      id: "overview",
+      label: t("Page"),
+      icon: "globe",
+      shown: () => true,
+      status: () => null,
+    },
+    {
       id: "page",
       label: t("Tips"),
       icon: "tip-jar",
@@ -2259,9 +2274,12 @@ function Admin(props: {
             <Notice>{t("The streamer has not let you edit the settings.")}</Notice>
           </div>
         </Show>
+        <div hidden={active() !== "overview"} class="flex flex-col gap-6">
+          <YourPage account={account()} assisting={assisting()} />
+        </div>
         <div hidden={active() !== "page"} class="flex flex-col gap-6">
           <Editable readOnly={!account().editSettings}>
-            <YourPage
+            <YourTipPage
               account={account()}
               page={settings()}
               busy={busy()}
@@ -2463,10 +2481,7 @@ function Admin(props: {
               page={page()}
               readOnly={!account().editSettings}
               streamer={assisting() ? account().name : null}
-              addresses={pageUrls(account()).map(({ label, travels }) => ({
-                label,
-                url: travels,
-              }))}
+              address={namedPaths(account().handle).travels}
               onSignOut={props.onSignOut}
             />
           </Loading>

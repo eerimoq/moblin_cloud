@@ -26,7 +26,7 @@ pub(super) struct NameResponse {
 pub(super) struct ProfileResponse {
     twitch: Option<PublicIdentity>,
     kick: Option<PublicIdentity>,
-    handle: Option<String>,
+    handle: String,
     message: Option<String>,
     accent: Option<String>,
     font: Option<String>,

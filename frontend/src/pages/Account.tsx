@@ -142,16 +142,17 @@ function AccountName(props: {
   onAccount: (account: Account) => void;
   onSignOut: () => void;
 }) {
-  const [name, setName] = createSignal(props.account.handle ?? "");
+  const [name, setName] = createSignal(props.account.handle);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const typed = () => name().trim().toLowerCase();
-  const save = async (handle: string | null) => {
+  const url = () => new URL(pagePath(null, props.account.handle), location.origin).href;
+  const save = async (handle: string) => {
     setBusy(true);
     setError(null);
     try {
       const account = await saveHandle(props.session, handle);
-      setName(account.handle ?? "");
+      setName(account.handle);
       props.onAccount(account);
     } catch (error) {
       if (isSignedOut(error)) {
@@ -173,7 +174,7 @@ function AccountName(props: {
     >
       <h2 class="text-[23px] font-semibold">{t("Name")}</h2>
       <p class="text-ink-2">
-        {t("Gives you a page of your own, with your tip page and travels map under it.")}
+        {t("The address of your page, with your tip page and travels map under it.")}
       </p>
       <Show when={error()}>
         {(error) => (
@@ -200,32 +201,15 @@ function AccountName(props: {
         <button
           type="submit"
           class={[buttonClass, "shrink-0"]}
-          disabled={busy() || typed() === "" || typed() === (props.account.handle ?? "")}
+          disabled={busy() || typed() === "" || typed() === props.account.handle}
         >
           {t("Save")}
         </button>
-        <Show when={props.account.handle}>
-          <button
-            type="button"
-            class={[ghostButtonClass, "shrink-0"]}
-            disabled={busy()}
-            onClick={() => void save(null)}
-          >
-            {t("Remove")}
-          </button>
-        </Show>
       </div>
       <p class="text-[15px] text-muted">
-        <Show when={props.account.handle} fallback={t("3 to 25 letters, digits and underscores.")}>
-          {(handle) => {
-            const url = () => new URL(pagePath(null, handle()), location.origin).href;
-            return (
-              <a href={url()} target="_blank" rel="noopener" class="underline hover:text-ink">
-                {url()}
-              </a>
-            );
-          }}
-        </Show>
+        <a href={url()} target="_blank" rel="noopener" class="underline hover:text-ink">
+          {url()}
+        </a>
       </p>
     </form>
   );

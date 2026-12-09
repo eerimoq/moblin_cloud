@@ -79,7 +79,7 @@ class AccountSignIn(AccountTestCase):
             {key: account[key] for key in account if key != "settings"},
             {
                 "name": "signin",
-                "handle": None,
+                "handle": "signin2",
                 "avatar": None,
                 "twitch": {"login": "signin", "name": "signin", "avatar": None},
                 "kick": None,
@@ -307,8 +307,8 @@ class AccountDelete(AccountTestCase):
 
 
 class AccountName(AccountTestCase):
-    """A new account is named after its login. Pick another account name, which gives the page an
-    address without a platform, and lose it again by removing it or deleting the account."""
+    """A new account is named after its login. Pick another account name, which moves the page's
+    address without a platform, and lose it again by picking another or deleting the account."""
 
     def run(self):
         dashboard = self.sign_in("named")
@@ -340,12 +340,16 @@ class AccountName(AccountTestCase):
         self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_place"))
         self.assert_equal(other.set_name("named_place")["handle"], "named_place")
         self.assert_equal(self.frontend.id_of_name("named_place"), other.page_id())
-        self.assert_equal(dashboard.set_name(None)["handle"], None)
-        self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_again"))
+        self.assert_backend_error(400, lambda: dashboard.set_name(None), invalid)
+        self.assert_backend_error(400, lambda: dashboard.set_name(" "), invalid)
+        self.assert_equal(self.frontend.id_of_name("named_again"), page_id)
         self.assert_equal(self.frontend.id_of_twitch_login("named"), page_id)
         other.delete_account()
         self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_place"))
         self.assert_equal(dashboard.set_name("named_place")["handle"], "named_place")
+        self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_again"))
+        self.assert_equal(self.sign_in("namedother").account()["handle"], "namedother")
+        self.assert_equal(self.sign_in("named_place").account()["handle"], "named_place2")
         self.assert_backend_error(401, lambda: self.frontend.post("/account/handle", {"handle": "abc"}))
 
 
