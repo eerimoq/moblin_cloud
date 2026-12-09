@@ -128,6 +128,7 @@ export default function PlacePictures(props: {
                   <button
                     type="button"
                     class={[suggestionClass, "w-36 bg-ghost text-left"]}
+                    title={clip.title}
                     aria-label={t("Add the clip {title}", { title: clip.title })}
                     disabled={full()}
                     onClick={() => props.onAdd(clipLink(clip))}
