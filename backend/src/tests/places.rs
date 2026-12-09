@@ -258,6 +258,32 @@ fn positions_are_web_mercator() {
 }
 
 #[test]
+fn cells_interleave_the_position() {
+    assert_eq!(cell(85.0511, -180.0), 0);
+    assert_eq!(cell(0.0, 0.0), 824633720832);
+    assert_eq!(cell(0.0, 90.0), 893353197568);
+    assert_eq!(cell(-90.0, 180.0), 1099511627775);
+}
+
+#[test]
+fn a_tile_counts_at_most_100_places_in_a_cell() {
+    let places = Places::unkept(Database::memory());
+    for index in 0..150 {
+        places
+            .add("erik", place(&format!("Place {index}"), None))
+            .unwrap();
+    }
+    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    assert_eq!(names(&places, 0, 0, 0), ["100", "Sydney"]);
+    let (x, y) = tile_of(59.33, 18.07, 18);
+    assert_eq!(names(&places, 18, x, y).len(), 100);
+    let tile = places.tile(0, 0, 0, &[]).unwrap();
+    assert_eq!(tile.latest.len(), 50);
+    assert_eq!(tile.latest[0].name, "Sydney");
+    assert_eq!(tile.latest[1].name, "Place 149");
+}
+
+#[test]
 fn a_tile_clusters_the_places_that_share_a_cell() {
     let places = Places::unkept(Database::memory());
     places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();

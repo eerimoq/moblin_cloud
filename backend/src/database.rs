@@ -5,13 +5,14 @@ use std::fmt::Display;
 
 use anyhow::{Context, Result};
 use log::warn;
-use rusqlite::{Connection, OptionalExtension, Params, Row, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, params};
 
 use crate::accounts::{free_handle, reserved_handle, valid_handle};
-use crate::places::mercator;
+use crate::places::cell;
 
 pub struct Database {
     connection: Mutex<Connection>,
+    reader: Option<Mutex<Connection>>,
     path: Option<PathBuf>,
 }
 
@@ -131,33 +132,52 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          WHERE EXISTS (SELECT 1 FROM json_each(places.links) WHERE type = 'text')",
         [],
     )?;
-    let position = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'x'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if position.is_none() {
-        connection.execute_batch(
-            "ALTER TABLE places ADD COLUMN x REAL;
-             ALTER TABLE places ADD COLUMN y REAL;",
-        )?;
+    for (table, column) in [("places", "cell"), ("place_tags", "cell")] {
+        let found = connection
+            .query_row(
+                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = '{column}'"),
+                [],
+                |_| Ok(()),
+            )
+            .optional()?;
+        if found.is_none() {
+            connection
+                .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER;"))?;
+        }
+    }
+    connection.execute_batch(
+        "DROP INDEX IF EXISTS places_x_y;
+         DROP INDEX IF EXISTS place_tags_tag;",
+    )?;
+    for column in ["x", "y"] {
+        let found = connection
+            .query_row(
+                &format!("SELECT 1 FROM pragma_table_info('places') WHERE name = '{column}'"),
+                [],
+                |_| Ok(()),
+            )
+            .optional()?;
+        if found.is_some() {
+            connection.execute_batch(&format!("ALTER TABLE places DROP COLUMN {column};"))?;
+        }
     }
     let unplaced: Vec<(String, f64, f64)> = connection
-        .prepare("SELECT id, latitude, longitude FROM places WHERE x IS NULL")?
+        .prepare("SELECT id, latitude, longitude FROM places WHERE cell IS NULL")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (id, latitude, longitude) in unplaced {
-        let (x, y) = mercator(latitude, longitude);
         connection.execute(
-            "UPDATE places SET x = ?2, y = ?3 WHERE id = ?1",
-            params![id, x, y],
+            "UPDATE places SET cell = ?2 WHERE id = ?1",
+            params![id, cell(latitude, longitude)],
         )?;
     }
     connection.execute_batch(
-        "CREATE INDEX IF NOT EXISTS places_x_y ON places (x, y);
-         CREATE INDEX IF NOT EXISTS places_date ON places (date);",
+        "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
+         WHERE cell IS NULL;
+         CREATE INDEX IF NOT EXISTS places_cell ON places (cell, latitude, longitude);
+         CREATE INDEX IF NOT EXISTS places_date ON places (date);
+         CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
+         CREATE INDEX IF NOT EXISTS place_tags_cell ON place_tags (cell, tag);",
     )?;
     Ok(())
 }
@@ -254,17 +274,16 @@ impl Database {
                      date TEXT,
                      text TEXT,
                      links TEXT NOT NULL,
-                     x REAL,
-                     y REAL
+                     cell INTEGER
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS place_tags (
                      place TEXT NOT NULL,
                      tag TEXT NOT NULL,
                      position INTEGER NOT NULL,
+                     cell INTEGER,
                      PRIMARY KEY (place, tag)
                  );
-                 CREATE INDEX IF NOT EXISTS place_tags_tag ON place_tags (tag);
                  CREATE TABLE IF NOT EXISTS assistant_activity (
                      account TEXT NOT NULL,
                      page TEXT NOT NULL,
@@ -364,14 +383,35 @@ impl Database {
             .context("failed to create the database tables")?;
         migrate(&connection).context("failed to migrate the database")?;
         connection.set_prepared_statement_cache_capacity(64);
+        let reader = path
+            .map(|path| {
+                Connection::open_with_flags(
+                    path,
+                    OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+                )
+                .with_context(|| format!("failed to open {} for reading", path.display()))
+            })
+            .transpose()?;
+        if let Some(reader) = &reader {
+            reader.set_prepared_statement_cache_capacity(64);
+        }
         Ok(Arc::new(Self {
             connection: Mutex::new(connection),
+            reader: reader.map(Mutex::new),
             path: path.map(Path::to_path_buf),
         }))
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Connection> {
         self.connection.lock().unwrap()
+    }
+
+    pub fn read(&self) -> MutexGuard<'_, Connection> {
+        self.reader
+            .as_ref()
+            .unwrap_or(&self.connection)
+            .lock()
+            .unwrap()
     }
 
     pub fn files(&self) -> Vec<(String, u64)> {

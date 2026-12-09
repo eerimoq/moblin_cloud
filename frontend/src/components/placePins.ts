@@ -13,10 +13,10 @@ export type Pin = {
 };
 
 const clusterIcon = (count: number) => {
-  const size = count < 10 ? 32 : count < 100 ? 38 : count < 1000 ? 44 : 52;
+  const size = count < 10 ? 32 : count < 100 ? 38 : 44;
   return L.divIcon({
     className: "place-cluster",
-    html: `<span>${count < 10000 ? count : `${Math.floor(count / 1000)}k`}</span>`,
+    html: `<span>${count < 100 ? count : "100+"}</span>`,
     iconSize: [size, size],
   });
 };

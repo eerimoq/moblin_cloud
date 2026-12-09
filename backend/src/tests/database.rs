@@ -227,26 +227,38 @@ fn place_links_get_their_own_objects() {
 }
 
 #[test]
-fn places_get_their_positions() {
-    let path = temporary_path("place-positions");
+fn places_and_their_tags_get_their_cells() {
+    let path = temporary_path("place-cells");
     Connection::open(&path)
         .unwrap()
         .execute_batch(
-            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL);
-             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Null Island', NULL, NULL, '[]');
-             INSERT INTO places VALUES ('2', 'p', 59.33, 18.07, 'Stockholm', NULL, NULL, '[]');",
+            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, x REAL, y REAL);
+             CREATE INDEX places_x_y ON places (x, y);
+             CREATE TABLE place_tags (place TEXT NOT NULL, tag TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (place, tag));
+             CREATE INDEX place_tags_tag ON place_tags (tag);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Null Island', NULL, NULL, '[]', 0.5, 0.5);
+             INSERT INTO places VALUES ('2', 'p', 0, 90, 'East', NULL, NULL, '[]', 0.75, 0.5);
+             INSERT INTO place_tags VALUES ('2', 'sea', 0);",
         )
         .unwrap();
     for _ in 0..2 {
         let database = Database::open(Some(&path)).unwrap();
-        let positions: Vec<(f64, f64)> = query_all(
+        let cells: Vec<i64> = query_all(
             &database.lock(),
-            "SELECT x, y FROM places ORDER BY id",
+            "SELECT cell FROM places UNION ALL SELECT cell FROM place_tags ORDER BY cell",
             [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-            "read positions",
+            |row| row.get(0),
+            "read cells",
         );
-        assert_eq!(positions, [(0.5, 0.5), mercator(59.33, 18.07)]);
+        assert_eq!(cells, [824633720832, 893353197568, 893353197568]);
+        let columns: Vec<String> = query_all(
+            &database.read(),
+            "SELECT name FROM pragma_table_info('places') WHERE name IN ('x', 'y')",
+            [],
+            |row| row.get(0),
+            "read columns",
+        );
+        assert!(columns.is_empty());
     }
     remove(&path);
 }

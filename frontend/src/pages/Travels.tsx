@@ -310,7 +310,7 @@ export default function Travels() {
               id: `${key}/${index}`,
               latitude: entry.latitude,
               longitude: entry.longitude,
-              name: t("{count} places", { count: entry.count }),
+              name: t("{count} places", { count: entry.count < 100 ? entry.count : "100+" }),
               count: entry.count,
             };
           }
