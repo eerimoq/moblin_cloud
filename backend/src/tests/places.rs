@@ -7,6 +7,7 @@ fn place(name: &str, date: Option<&str>) -> NewPlace {
         name: name.to_string(),
         date: date.map(str::to_string),
         text: None,
+        picture: None,
         links: Vec::new(),
         tags: Vec::new(),
     }
@@ -418,8 +419,9 @@ fn linked(name: &str, urls: &[&str]) -> NewPlace {
 }
 
 #[test]
-fn a_picture_is_the_first_linked_image() {
-    let picture = |urls: &[&str]| picture(&linked("Tokyo", urls).links);
+fn the_first_image_is_the_first_linked_image() {
+    let picture =
+        |urls: &[&str]| first_image(&serde_json::to_string(&linked("Tokyo", urls).links).unwrap());
     assert_eq!(
         picture(&[
             "https://youtu.be/dQw4w9WgXcQ",
@@ -444,6 +446,84 @@ fn a_picture_is_the_first_linked_image() {
         ]),
         None
     );
+    assert_eq!(first_image("not links"), None);
+}
+
+fn pictured(name: &str, picture: &str) -> NewPlace {
+    NewPlace {
+        picture: Some(picture.to_string()),
+        ..place(name, None)
+    }
+}
+
+#[test]
+fn a_picture_is_a_link_to_an_image() {
+    assert_eq!(
+        pictured("Tokyo", " https://example.com/photos/Beach.JPG?size=large ")
+            .normalize()
+            .unwrap()
+            .picture
+            .as_deref(),
+        Some("https://example.com/photos/Beach.JPG?size=large")
+    );
+    assert_eq!(pictured("Tokyo", "  ").normalize().unwrap().picture, None);
+    for picture in [
+        "http://example.com/a.jpg",
+        "https://example.com/a.jpg/more",
+        "https://example.com/tokyo?file=a.jpg",
+        "https://youtu.be/dQw4w9WgXcQ",
+        "not a link",
+    ] {
+        assert_eq!(
+            pictured("Tokyo", picture).normalize(),
+            Err(PlaceError::Invalid)
+        );
+    }
+    assert_eq!(
+        pictured(
+            "Tokyo",
+            &format!("https://example.com/{}.jpg", "a".repeat(500))
+        )
+        .normalize(),
+        Err(PlaceError::Invalid)
+    );
+}
+
+#[test]
+fn a_linked_image_is_not_the_picture() {
+    let places = Places::unkept(Database::memory());
+    places
+        .add("erik", linked("Stockholm", &["https://example.com/a.webp"]))
+        .unwrap();
+    assert_eq!(places.list("erik")[0].details.picture, None);
+    assert_eq!(places.tile(0, 0, 0, &[]).unwrap().latest[0].picture, None);
+}
+
+#[test]
+fn a_picture_is_kept_and_changed() {
+    let places = Places::unkept(Database::memory());
+    let added = places
+        .add("erik", pictured("Stockholm", "https://example.com/a.webp"))
+        .unwrap();
+    assert_eq!(
+        places.list("erik")[0].details.picture.as_deref(),
+        Some("https://example.com/a.webp")
+    );
+    places
+        .update(
+            "erik",
+            &added.id,
+            pictured("Stockholm", "https://example.com/b.png"),
+        )
+        .unwrap();
+    assert_eq!(
+        places.list("erik")[0].details.picture.as_deref(),
+        Some("https://example.com/b.png")
+    );
+    places
+        .update("erik", &added.id, place("Stockholm", None))
+        .unwrap();
+    assert_eq!(places.list("erik")[0].details.picture, None);
 }
 
 #[test]
@@ -452,10 +532,13 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
     places
         .add(
             "erik",
-            linked(
-                "Stockholm",
-                &["https://youtu.be/dQw4w9WgXcQ", "https://example.com/a.webp"],
-            ),
+            NewPlace {
+                picture: Some("https://example.com/a.webp".to_string()),
+                ..linked(
+                    "Stockholm",
+                    &["https://youtu.be/dQw4w9WgXcQ", "https://example.com/b.webp"],
+                )
+            },
         )
         .unwrap();
     places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();

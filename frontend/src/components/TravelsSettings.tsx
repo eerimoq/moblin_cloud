@@ -3,6 +3,7 @@ import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import {
   addPlace,
+  attachment,
   cleanTags,
   dateText,
   placeCountry,
@@ -57,6 +58,7 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
   name: form.name,
   date: form.date || undefined,
   text: form.text?.trim() || undefined,
+  picture: form.picture?.trim() || null,
   links: form.links
     .map((link) => ({
       url: link.url.trim(),
@@ -143,6 +145,38 @@ export default function TravelsSettings(props: {
     const taken = editing()?.form.tags ?? [];
     return tagsOf(places() ?? []).filter((tag) => !taken.includes(tag));
   };
+
+  const pictureField = () => (
+    <label class="flex flex-col gap-2">
+      <span class={labelClass}>{t("Picture (optional)")}</span>
+      <span class="text-sm text-muted">
+        {t(
+          "A link to an image that shows the place on the map and in the list of places: an address that ends with .jpg, .png, .webp, .gif or .avif. Without one the place has no picture there, also when images are linked below.",
+        )}
+      </span>
+      <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
+        <input
+          type="url"
+          pattern="https://[^?#]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF]|[aA][vV][iI][fF])([?#].*)?"
+          title={t("A link to an image, starting with https://")}
+          maxlength={500}
+          value={editing()?.form.picture ?? ""}
+          onInput={(event) => change({ picture: event.currentTarget.value })}
+          placeholder="https://"
+          class={[inputClass, "min-w-0 flex-1"]}
+        />
+        <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
+          <LinkPreview
+            link={
+              attachment(editing()?.form.picture ?? "")?.kind === "image"
+                ? (editing()?.form.picture ?? "")
+                : ""
+            }
+          />
+        </div>
+      </div>
+    </label>
+  );
 
   const moveLink = (from: number, to: number) => {
     const moved = [...(editing()?.form.links ?? [])];
@@ -303,9 +337,11 @@ export default function TravelsSettings(props: {
     const saved = (places() ?? []).map((place) =>
       current?.id === place.id ? { ...place, ...current.form } : place,
     );
-    return current && current.id === null
-      ? [...saved, { id: newPlace, ...current.form, name: current.form.name || t("New place") }]
-      : saved;
+    return (
+      current && current.id === null
+        ? [...saved, { id: newPlace, ...current.form, name: current.form.name || t("New place") }]
+        : saved
+    ).map((place) => ({ ...place, picture: undefined }));
   };
 
   return (
@@ -543,149 +579,158 @@ export default function TravelsSettings(props: {
                   class={[inputClass, "h-auto resize-y py-3"]}
                 />
               </label>
-              <fieldset class="flex flex-col gap-3">
-                <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
-                <span class="text-sm text-muted">
-                  {t(
-                    "YouTube videos and Twitch videos and clips are played on your travel page, links to images show the image, and anything else is shown as a link. A description is shown with each.",
-                  )}
-                </span>
-                <For keyed={false} each={current().form.links}>
-                  {(link, index) => (
-                    <div
-                      class={[
-                        "relative flex items-start gap-3 rounded-2xl transition-opacity",
-                        {
-                          "opacity-35 outline-2 outline-dashed outline-offset-4 outline-leaf":
-                            dragging() === index,
-                        },
-                      ]}
-                      onDragOver={(event) => {
-                        if (dragging() !== null) {
-                          event.preventDefault();
-                          setDropAt(index);
-                        }
-                      }}
-                      onDragLeave={(event) => {
-                        if (
-                          dropAt() === index &&
-                          !event.currentTarget.contains(event.relatedTarget as Node | null)
-                        ) {
-                          setDropAt(null);
-                        }
-                      }}
-                      onDrop={(event) => {
-                        const from = dragging();
-                        if (from === null) {
-                          return;
-                        }
-                        event.preventDefault();
-                        setDragging(null);
-                        setDropAt(null);
-                        if (from !== index) {
-                          moveLink(from, index);
-                        }
-                      }}
-                    >
-                      <Show
-                        when={dropAt() === index && dragging() !== null && dragging() !== index}
-                      >
-                        <span
+              <PlacePictures
+                suggest={!props.readOnly}
+                session={props.session}
+                page={props.page}
+                date={current().form.date}
+                links={current().form.links}
+                picture={current().form.picture ?? ""}
+                onAdd={(link) => change({ links: [...current().form.links, link] })}
+                onPicture={(picture) => change({ picture })}
+                linksField={
+                  <fieldset class="flex flex-col gap-3">
+                    <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
+                    <span class="text-sm text-muted">
+                      {t(
+                        "YouTube videos and Twitch videos and clips are played on your travel page, links to images show the image, and anything else is shown as a link. A description is shown with each.",
+                      )}
+                    </span>
+                    <For keyed={false} each={current().form.links}>
+                      {(link, index) => (
+                        <div
                           class={[
-                            "pointer-events-none absolute inset-x-0 h-1 rounded-full bg-leaf",
-                            (dragging() ?? 0) > index ? "-top-2" : "-bottom-2",
+                            "relative flex items-start gap-3 rounded-2xl transition-opacity",
+                            {
+                              "opacity-35 outline-2 outline-dashed outline-offset-4 outline-leaf":
+                                dragging() === index,
+                            },
                           ]}
-                        />
-                      </Show>
-                      <Show when={current().form.links.length > 1}>
-                        <span
-                          class="flex w-6 shrink-0 cursor-grab items-center justify-center self-stretch text-muted hover:text-ink active:cursor-grabbing"
-                          draggable="true"
-                          onDragStart={(event) => {
-                            setDragging(index);
-                            event.dataTransfer?.setData("text/plain", link().url);
-                            const row = event.currentTarget.parentElement;
-                            if (row) {
-                              const box = row.getBoundingClientRect();
-                              event.dataTransfer?.setDragImage(
-                                row,
-                                event.clientX - box.left,
-                                event.clientY - box.top,
-                              );
+                          onDragOver={(event) => {
+                            if (dragging() !== null) {
+                              event.preventDefault();
+                              setDropAt(index);
                             }
                           }}
-                          onDragEnd={() => {
+                          onDragLeave={(event) => {
+                            if (
+                              dropAt() === index &&
+                              !event.currentTarget.contains(event.relatedTarget as Node | null)
+                            ) {
+                              setDropAt(null);
+                            }
+                          }}
+                          onDrop={(event) => {
+                            const from = dragging();
+                            if (from === null) {
+                              return;
+                            }
+                            event.preventDefault();
                             setDragging(null);
                             setDropAt(null);
+                            if (from !== index) {
+                              moveLink(from, index);
+                            }
                           }}
                         >
-                          <Icon name="menu" class="size-5" />
-                        </span>
-                      </Show>
-                      <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-3">
-                        <div class="flex min-w-0 flex-1 flex-col gap-2">
-                          <input
-                            type="url"
-                            required
-                            pattern="https://.+"
-                            maxlength={500}
-                            value={link().url}
-                            onInput={(event) =>
-                              changeLink(index, { url: event.currentTarget.value })
+                          <Show
+                            when={dropAt() === index && dragging() !== null && dragging() !== index}
+                          >
+                            <span
+                              class={[
+                                "pointer-events-none absolute inset-x-0 h-1 rounded-full bg-leaf",
+                                (dragging() ?? 0) > index ? "-top-2" : "-bottom-2",
+                              ]}
+                            />
+                          </Show>
+                          <Show when={current().form.links.length > 1}>
+                            <span
+                              class="flex w-6 shrink-0 cursor-grab items-center justify-center self-stretch text-muted hover:text-ink active:cursor-grabbing"
+                              draggable="true"
+                              onDragStart={(event) => {
+                                setDragging(index);
+                                event.dataTransfer?.setData("text/plain", link().url);
+                                const row = event.currentTarget.parentElement;
+                                if (row) {
+                                  const box = row.getBoundingClientRect();
+                                  event.dataTransfer?.setDragImage(
+                                    row,
+                                    event.clientX - box.left,
+                                    event.clientY - box.top,
+                                  );
+                                }
+                              }}
+                              onDragEnd={() => {
+                                setDragging(null);
+                                setDropAt(null);
+                              }}
+                            >
+                              <Icon name="menu" class="size-5" />
+                            </span>
+                          </Show>
+                          <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-3">
+                            <div class="flex min-w-0 flex-1 flex-col gap-2">
+                              <input
+                                type="url"
+                                required
+                                pattern="https://.+"
+                                maxlength={500}
+                                value={link().url}
+                                onInput={(event) =>
+                                  changeLink(index, { url: event.currentTarget.value })
+                                }
+                                placeholder="https://"
+                                aria-label={t("Link {number}", { number: index + 1 })}
+                                class={inputClass}
+                              />
+                              <input
+                                type="text"
+                                maxlength={100}
+                                value={link().description ?? ""}
+                                onInput={(event) =>
+                                  changeLink(index, { description: event.currentTarget.value })
+                                }
+                                placeholder={t("Description (optional)")}
+                                aria-label={t("Description of link {number}", {
+                                  number: index + 1,
+                                })}
+                                class={inputClass}
+                              />
+                            </div>
+                            <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_figure]:items-center [&_iframe]:rounded-xl [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
+                              <LinkPreview link={link().url} />
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
+                            aria-label={t("Remove link {number}", { number: index + 1 })}
+                            onClick={() =>
+                              change({
+                                links: current().form.links.filter((_, at) => at !== index),
+                              })
                             }
-                            placeholder="https://"
-                            aria-label={t("Link {number}", { number: index + 1 })}
-                            class={inputClass}
-                          />
-                          <input
-                            type="text"
-                            maxlength={100}
-                            value={link().description ?? ""}
-                            onInput={(event) =>
-                              changeLink(index, { description: event.currentTarget.value })
-                            }
-                            placeholder={t("Description (optional)")}
-                            aria-label={t("Description of link {number}", { number: index + 1 })}
-                            class={inputClass}
-                          />
+                          >
+                            <Icon name="close" class="size-5" />
+                          </button>
                         </div>
-                        <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_figure]:items-center [&_iframe]:rounded-xl [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
-                          <LinkPreview link={link().url} />
-                        </div>
-                      </div>
+                      )}
+                    </For>
+                    <div>
                       <button
                         type="button"
-                        class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
-                        aria-label={t("Remove link {number}", { number: index + 1 })}
-                        onClick={() =>
-                          change({ links: current().form.links.filter((_, at) => at !== index) })
-                        }
+                        class={ghostButtonClass}
+                        disabled={current().form.links.length >= 10}
+                        onClick={() => change({ links: [...current().form.links, { url: "" }] })}
                       >
-                        <Icon name="close" class="size-5" />
+                        {t("Add link")}
                       </button>
                     </div>
-                  )}
-                </For>
-                <div>
-                  <button
-                    type="button"
-                    class={ghostButtonClass}
-                    disabled={current().form.links.length >= 10}
-                    onClick={() => change({ links: [...current().form.links, { url: "" }] })}
-                  >
-                    {t("Add link")}
-                  </button>
-                </div>
-                <Show when={!props.readOnly}>
-                  <PlacePictures
-                    session={props.session}
-                    page={props.page}
-                    date={current().form.date}
-                    links={current().form.links}
-                    onAdd={(link) => change({ links: [...current().form.links, link] })}
-                  />
-                </Show>
-              </fieldset>
+                  </fieldset>
+                }
+              >
+                {pictureField()}
+              </PlacePictures>
               <div class="flex flex-col gap-2">
                 <label for={tagId} class={labelClass}>
                   {t("Tags (optional)")}

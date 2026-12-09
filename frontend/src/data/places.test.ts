@@ -16,6 +16,7 @@ import {
   pickedTags,
   pinTilts,
   placesIn,
+  cardPicture,
   placePicture,
   tagKey,
   tagSearch,
@@ -65,7 +66,26 @@ describe("placePicture", () => {
     tags: [],
   });
 
-  it("is the first linked image", () => {
+  it("is the place's picture", () => {
+    expect(
+      placePicture({
+        ...place("https://example.com/a.webp"),
+        picture: " https://example.com/photos/Beach.JPG?size=large ",
+      }),
+    ).toBe("https://example.com/photos/Beach.JPG?size=large");
+  });
+
+  it("is nothing without a picture, also with a linked image", () => {
+    expect(placePicture({ ...place("https://example.com/a.webp"), picture: null })).toBeNull();
+    expect(placePicture({ ...place("https://example.com/a.webp"), picture: "" })).toBeNull();
+  });
+
+  it("is nothing when the picture is not a link to an image", () => {
+    expect(placePicture({ ...place(), picture: "https://youtu.be/dQw4w9WgXcQ" })).toBeNull();
+    expect(placePicture({ ...place(), picture: "http://example.com/a.jpg" })).toBeNull();
+  });
+
+  it("is the first linked image from a backend without pictures", () => {
     expect(
       placePicture(
         place(
@@ -78,11 +98,42 @@ describe("placePicture", () => {
     ).toBe("https://example.com/a.webp");
   });
 
-  it("is nothing without a linked image", () => {
+  it("is nothing without a linked image from a backend without pictures", () => {
     expect(placePicture(place())).toBeNull();
     expect(
       placePicture(place("https://youtu.be/dQw4w9WgXcQ", "http://example.com/a.jpg")),
     ).toBeNull();
+  });
+});
+
+describe("cardPicture", () => {
+  const place = (picture: string | null, ...urls: string[]) => ({
+    latitude: 1,
+    longitude: 2,
+    name: "Tokyo",
+    picture,
+    links: urls.map((url) => ({ url })),
+    tags: [],
+  });
+
+  it("is the picture when it is not linked too", () => {
+    expect(cardPicture(place("https://example.com/a.jpg", "https://example.com/b.jpg"))).toBe(
+      "https://example.com/a.jpg",
+    );
+    expect(cardPicture(place("https://example.com/a.jpg"))).toBe("https://example.com/a.jpg");
+  });
+
+  it("is nothing when the picture is linked too or there is none", () => {
+    expect(
+      cardPicture(
+        place(
+          "https://example.com/a.jpg",
+          "https://youtu.be/dQw4w9WgXcQ",
+          " https://example.com/a.jpg",
+        ),
+      ),
+    ).toBeNull();
+    expect(cardPicture(place(null, "https://example.com/a.jpg"))).toBeNull();
   });
 });
 

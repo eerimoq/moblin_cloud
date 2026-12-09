@@ -38,6 +38,7 @@ fn stockholm() -> Value {
         "name": "Stockholm",
         "date": "2025-06-01",
         "text": "Midsummer",
+        "picture": "https://example.com/square.jpg",
         "links": [
             {"url": "https://youtu.be/dQw4w9WgXcQ"},
             {"url": "https://example.com/harbour.jpg", "description": "The harbour"}
@@ -87,7 +88,7 @@ async fn places_are_added_updated_and_removed() {
     assert_eq!(events.next().await.0, "page");
     assert_eq!(
         updated,
-        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "links": [], "tags": []})
+        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "picture": null, "links": [], "tags": []})
     );
     assert_eq!(places(&address, &page_id).await, json!([updated]));
     let (status, _) = post(
@@ -130,12 +131,14 @@ async fn invalid_places_are_refused() {
     plain["links"] = json!([{"url": "http://example.com/a.jpg"}]);
     let mut far = stockholm();
     far["latitude"] = json!(91);
-    for body in [unnamed, plain, far] {
+    let mut filmed = stockholm();
+    filmed["picture"] = json!("https://youtu.be/dQw4w9WgXcQ");
+    for body in [unnamed, plain, far, filmed] {
         let (status, text) = post(&address, Some(&session), &path, &body).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
             text,
-            "A place needs a name of at most 100 characters, its links must start with https:// and it takes at most 10 tags of at most 30 characters."
+            "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters."
         );
     }
     let mut large = stockholm();
@@ -275,7 +278,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "latitude": 59.33,
             "longitude": 18.07,
             "name": "Stockholm",
-            "picture": "https://example.com/harbour.jpg"
+            "picture": "https://example.com/square.jpg"
         }], "latest": [{
             "id": stockholm["id"],
             "page": page_id,
@@ -283,7 +286,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "longitude": 18.07,
             "name": "Stockholm",
             "date": "2025-06-01",
-            "picture": "https://example.com/harbour.jpg"
+            "picture": "https://example.com/square.jpg"
         }], "tags": [
             {"tag": "midsummer", "count": 1},
             {"tag": "old town", "count": 1}

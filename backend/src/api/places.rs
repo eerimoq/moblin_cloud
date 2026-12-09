@@ -18,7 +18,7 @@ fn place_error(error: PlaceError) -> Failure {
         PlaceError::Invalid => failure(
             "invalid-place",
             StatusCode::UNPROCESSABLE_ENTITY,
-            "A place needs a name of at most 100 characters, its links must start with https:// and it takes at most 10 tags of at most 30 characters.",
+            "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters.",
         ),
         PlaceError::Full => failure(
             "too-many-places",

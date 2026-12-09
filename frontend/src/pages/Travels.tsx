@@ -206,7 +206,14 @@ export default function Travels() {
     }
     const place = current();
     return place && !pins().some((pin) => pin.id === place.id)
-      ? [...pins(), { ...place, accent: openedMap()?.profile?.accent ?? undefined }]
+      ? [
+          ...pins(),
+          {
+            ...place,
+            picture: placePicture(place) ?? undefined,
+            accent: openedMap()?.profile?.accent ?? undefined,
+          },
+        ]
       : pins();
   });
 

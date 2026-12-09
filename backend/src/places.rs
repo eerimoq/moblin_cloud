@@ -30,6 +30,8 @@ pub struct NewPlace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(default)]
+    pub picture: Option<String>,
+    #[serde(default)]
     pub links: Vec<Link>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -114,7 +116,7 @@ fn dated(row: &Row) -> rusqlite::Result<(i64, Pin)> {
         row.get(7)?,
         Pin {
             date: row.get(6)?,
-            picture: picture(&links(row, 5)?),
+            picture: row.get(5)?,
             ..pin(row)?
         },
     ))
@@ -207,6 +209,13 @@ impl NewPlace {
         if date.as_deref().is_some_and(|date| !is_date(date)) {
             return Err(PlaceError::Invalid);
         }
+        let picture = text(self.picture, 500)?;
+        if picture
+            .as_deref()
+            .is_some_and(|picture| !Url::parse(picture).is_ok_and(|url| is_image(&url)))
+        {
+            return Err(PlaceError::Invalid);
+        }
         let links = self
             .links
             .into_iter()
@@ -231,6 +240,7 @@ impl NewPlace {
             name,
             date,
             text: text(self.text, 1000)?,
+            picture,
             links,
             tags: tags(self.tags)?,
         })
@@ -245,8 +255,9 @@ pub fn is_image(url: &Url) -> bool {
             .any(|end| path.ends_with(end))
 }
 
-pub fn picture(links: &[Link]) -> Option<String> {
-    links
+pub fn first_image(links: &str) -> Option<String> {
+    serde_json::from_str::<Vec<Link>>(links)
+        .unwrap_or_default()
         .iter()
         .filter_map(|link| Url::parse(&link.url).ok())
         .find(is_image)
@@ -341,12 +352,12 @@ impl Places {
             query_all(
                 database,
                 &format!(
-                    "SELECT id, page, latitude, longitude, name, links FROM {source} LIMIT {limit}"
+                    "SELECT id, page, latitude, longitude, name, picture FROM {source} LIMIT {limit}"
                 ),
                 within(range),
                 |row| {
                     Ok(TileEntry::Place(Pin {
-                        picture: picture(&links(row, 5)?),
+                        picture: row.get(5)?,
                         ..pin(row)?
                     }))
                 },
@@ -405,7 +416,7 @@ impl Places {
         let mut latest: Vec<(i64, Pin)> = query_all(
             &database,
             &format!(
-                "SELECT id, page, latitude, longitude, name, links, date, position FROM (
+                "SELECT id, page, latitude, longitude, name, picture, date, position FROM (
                      SELECT places.rowid AS position, places.* FROM {source} LIMIT 1000
                  ) ORDER BY date DESC, position DESC LIMIT 50"
             ),
@@ -417,7 +428,7 @@ impl Places {
         latest.extend(query_all::<_, Vec<_>>(
             &database,
             &format!(
-                "SELECT id, page, latitude, longitude, name, links, date, position FROM (
+                "SELECT id, page, latitude, longitude, name, picture, date, position FROM (
                      SELECT rowid AS position, * FROM places
                      ORDER BY date DESC, rowid DESC LIMIT 5000
                  ) WHERE cell >= ?1 AND cell < ?2{tagged}
@@ -482,7 +493,7 @@ impl Places {
     pub fn list(&self, page: &str) -> Vec<Place> {
         query_all(
             &self.database.read(),
-            "SELECT id, latitude, longitude, name, date, text, links, (
+            "SELECT id, latitude, longitude, name, date, text, links, picture, (
                  SELECT json_group_array(tag) FROM (
                      SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
                  )
@@ -498,8 +509,9 @@ impl Places {
                         name: row.get(3)?,
                         date: row.get(4)?,
                         text: row.get(5)?,
+                        picture: row.get(7)?,
                         links: links(row, 6)?,
-                        tags: serde_json::from_str(&row.get::<_, String>(7)?).unwrap_or_default(),
+                        tags: serde_json::from_str(&row.get::<_, String>(8)?).unwrap_or_default(),
                     },
                 })
             },
@@ -539,8 +551,9 @@ impl Places {
         let transaction = database.transaction().map_err(not_saved)?;
         transaction
             .execute(
-                "INSERT INTO places (id, page, latitude, longitude, name, date, text, links, cell)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO places
+                 (id, page, latitude, longitude, name, date, text, links, cell, picture)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     id,
                     page,
@@ -550,7 +563,8 @@ impl Places {
                     details.date,
                     details.text,
                     serde_json::to_string(&details.links).unwrap(),
-                    cell
+                    cell,
+                    details.picture
                 ],
             )
             .map_err(not_saved)?;
@@ -567,7 +581,7 @@ impl Places {
         let changed = transaction
             .execute(
                 "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
-                 links = ?8, cell = ?9 WHERE page = ?1 AND id = ?2",
+                 links = ?8, cell = ?9, picture = ?10 WHERE page = ?1 AND id = ?2",
                 params![
                     page,
                     id,
@@ -577,7 +591,8 @@ impl Places {
                     details.date,
                     details.text,
                     serde_json::to_string(&details.links).unwrap(),
-                    cell
+                    cell,
+                    details.picture
                 ],
             )
             .map_err(not_saved)?;

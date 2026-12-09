@@ -8,7 +8,7 @@ use log::warn;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, params};
 
 use crate::accounts::{free_handle, reserved_handle, valid_handle};
-use crate::places::cell;
+use crate::places::{cell, first_image};
 
 pub struct Database {
     connection: Mutex<Connection>,
@@ -143,6 +143,28 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         if found.is_none() {
             connection
                 .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER;"))?;
+        }
+    }
+    let pictured = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'picture'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if pictured.is_none() {
+        connection.execute_batch("ALTER TABLE places ADD COLUMN picture TEXT;")?;
+        let linked: Vec<(String, String)> = connection
+            .prepare("SELECT id, links FROM places")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, links) in linked {
+            if let Some(picture) = first_image(&links) {
+                connection.execute(
+                    "UPDATE places SET picture = ?2 WHERE id = ?1",
+                    params![id, picture],
+                )?;
+            }
         }
     }
     connection.execute_batch(
@@ -300,7 +322,8 @@ impl Database {
                      date TEXT,
                      text TEXT,
                      links TEXT NOT NULL,
-                     cell INTEGER
+                     cell INTEGER,
+                     picture TEXT
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS place_tags (

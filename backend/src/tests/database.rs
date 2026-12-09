@@ -227,6 +227,46 @@ fn place_links_get_their_own_objects() {
 }
 
 #[test]
+fn places_get_their_first_linked_image_as_their_picture() {
+    let path = temporary_path("place-pictures");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            r#"CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL);
+               INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '["https://youtu.be/dQw4w9WgXcQ","https://example.com/a.jpg"]');
+               INSERT INTO places VALUES ('2', 'p', 0, 0, 'None', NULL, NULL, '[{"url":"https://example.com"}]');
+               INSERT INTO places VALUES ('3', 'p', 0, 0, 'New', NULL, NULL, '[{"url":"https://example.com/b.png"},{"url":"https://example.com/c.png"}]');"#,
+        )
+        .unwrap();
+    let pictures = || -> Vec<Option<String>> {
+        query_all(
+            &Database::open(Some(&path)).unwrap().lock(),
+            "SELECT picture FROM places ORDER BY id",
+            [],
+            |row| row.get(0),
+            "read pictures",
+        )
+    };
+    assert_eq!(
+        pictures(),
+        [
+            Some("https://example.com/a.jpg".to_string()),
+            None,
+            Some("https://example.com/b.png".to_string()),
+        ]
+    );
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("UPDATE places SET picture = NULL WHERE id = '3'")
+        .unwrap();
+    assert_eq!(
+        pictures(),
+        [Some("https://example.com/a.jpg".to_string()), None, None]
+    );
+    remove(&path);
+}
+
+#[test]
 fn places_and_their_tags_get_their_cells() {
     let path = temporary_path("place-cells");
     Connection::open(&path)

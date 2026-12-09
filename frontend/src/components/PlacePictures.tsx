@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   clipLink,
@@ -15,11 +16,16 @@ const suggestionClass =
   "block overflow-hidden rounded-xl outline-offset-2 hover:outline-2 hover:outline-leaf disabled:opacity-50";
 
 export default function PlacePictures(props: {
+  suggest: boolean;
   session: string;
   page: string;
   date: string | undefined;
   links: PlaceLink[];
+  picture: string;
   onAdd: (link: PlaceLink) => void;
+  onPicture: (picture: string) => void;
+  linksField: JSX.Element;
+  children: JSX.Element;
 }) {
   const dated = new Map<string, PlaceClip[]>();
   const known = new Map<string, PlaceClip | null>();
@@ -32,10 +38,10 @@ export default function PlacePictures(props: {
   createEffect(
     () => {
       answers();
-      const date = props.date || undefined;
+      const date = props.suggest ? props.date || undefined : undefined;
       return {
         date: date && !dated.has(date) ? date : undefined,
-        clips: linkedClips(props.links)
+        clips: (props.suggest ? linkedClips(props.links) : [])
           .filter((slug) => !known.has(slug))
           .slice(0, 10),
         tries: tries(),
@@ -94,19 +100,23 @@ export default function PlacePictures(props: {
     const ofDate = dated.get(props.date ?? "") ?? [];
     return {
       linked: linked.flatMap((slug) => known.get(slug) ?? []),
-      clips: ofDate.filter((clip) => !linked.includes(clip.slug)).slice(0, 8),
+      clips: (props.suggest ? ofDate : [])
+        .filter((clip) => !linked.includes(clip.slug))
+        .slice(0, 8),
       ofDate,
     };
   });
 
   const pictures = createMemo(() =>
     newPictures(
-      [
-        ...linkedPictures(props.links),
-        ...clipPictures(found().linked),
-        ...clipPictures(found().ofDate),
-      ],
-      props.links,
+      props.suggest
+        ? [
+            ...linkedPictures(props.links),
+            ...clipPictures(found().linked),
+            ...clipPictures(found().ofDate),
+          ]
+        : [],
+      [{ url: props.picture }],
     )
       .filter((picture) => !broken().includes(picture.url))
       .slice(0, 8),
@@ -116,6 +126,40 @@ export default function PlacePictures(props: {
 
   return (
     <>
+      {props.children}
+      <Show when={pictures().length > 0}>
+        <div class="flex flex-col gap-2">
+          <span class="text-sm text-muted">
+            {t(
+              "Pictures from your Twitch clips of that day and from the linked YouTube videos and Twitch clips. Click one to make it the place's picture.",
+            )}
+          </span>
+          <ul class="flex flex-wrap gap-2">
+            <For each={pictures()}>
+              {(picture) => (
+                <li>
+                  <button
+                    type="button"
+                    class={suggestionClass}
+                    title={picture.title}
+                    aria-label={t("Use the picture {title}", { title: picture.title })}
+                    onClick={() => props.onPicture(picture.url)}
+                  >
+                    <img
+                      src={picture.url}
+                      alt=""
+                      referrerpolicy="no-referrer"
+                      onError={() => setBroken([...broken(), picture.url])}
+                      class="h-20 w-36 object-cover"
+                    />
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </Show>
+      {props.linksField}
       <Show when={found().clips.length > 0}>
         <div class="flex flex-col gap-2">
           <span class="text-sm text-muted">
@@ -143,39 +187,6 @@ export default function PlacePictures(props: {
                       />
                     </Show>
                     <span class="block truncate px-2 py-1 text-sm text-ink">{clip.title}</span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </div>
-      </Show>
-      <Show when={pictures().length > 0}>
-        <div class="flex flex-col gap-2">
-          <span class="text-sm text-muted">
-            {t(
-              "Pictures from your Twitch clips of that day and from the linked YouTube videos and Twitch clips. Click one to add it as a link.",
-            )}
-          </span>
-          <ul class="flex flex-wrap gap-2">
-            <For each={pictures()}>
-              {(picture) => (
-                <li>
-                  <button
-                    type="button"
-                    class={suggestionClass}
-                    title={picture.title}
-                    aria-label={t("Add the picture {title}", { title: picture.title })}
-                    disabled={full()}
-                    onClick={() => props.onAdd({ url: picture.url })}
-                  >
-                    <img
-                      src={picture.url}
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      onError={() => setBroken([...broken(), picture.url])}
-                      class="h-20 w-36 object-cover"
-                    />
                   </button>
                 </li>
               )}

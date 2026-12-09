@@ -9,6 +9,7 @@ export type PlaceDetails = {
   name: string;
   date?: string;
   text?: string;
+  picture?: string | null;
   links: PlaceLink[];
   tags: string[];
 };
@@ -231,6 +232,10 @@ export function attachment(link: string): Attachment | null {
 }
 
 export function placePicture(place: PlaceDetails): string | null {
+  if (place.picture !== undefined) {
+    const found = attachment(place.picture ?? "");
+    return found?.kind === "image" ? found.link : null;
+  }
   for (const { url } of place.links) {
     const found = attachment(url);
     if (found?.kind === "image") {
@@ -241,6 +246,11 @@ export function placePicture(place: PlaceDetails): string | null {
 }
 
 export type PlacePicture = { url: string; title: string };
+
+export function cardPicture(place: PlaceDetails): string | null {
+  const picture = placePicture(place);
+  return place.links.some(({ url }) => attachment(url)?.link === picture) ? null : picture;
+}
 
 export function linkedClips(links: PlaceLink[]): string[] {
   const clips = new Set<string>();

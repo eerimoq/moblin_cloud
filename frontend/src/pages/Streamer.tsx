@@ -256,7 +256,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                     <Show when={mapNear()}>
                       <Loading>
                         <PlaceMap
-                          places={tagged()}
+                          places={tagged().map((place) => ({ ...place, picture: undefined }))}
                           selected={null}
                           onSelect={(id) => {
                             openPlace(id);

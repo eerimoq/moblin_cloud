@@ -12,13 +12,14 @@ STOCKHOLM = {
     "name": "Stockholm",
     "date": "2025-06-21",
     "text": "Midsummer",
+    "picture": "https://example.com/square.jpg",
     "links": [
         {"url": "https://youtu.be/dQw4w9WgXcQ"},
         {"url": "https://example.com/harbour.jpg", "description": "The harbour"},
     ],
     "tags": ["midsummer", "old town"],
 }
-INVALID = "A place needs a name of at most 100 characters, its links must start with https:// and it takes at most 10 tags of at most 30 characters."
+INVALID = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters."
 
 
 class PlacesTestCase(TestCase):
@@ -70,7 +71,7 @@ class PlacesTestCase(TestCase):
 
 
 class PlacesMap(PlacesTestCase):
-    """Keep the places a streamer has been, with their dates, texts and described links, show them to anyone newest first, and remove them with the account."""
+    """Keep the places a streamer has been, with their dates, texts, pictures and described links, show them to anyone newest first, and remove them with the account."""
 
     def run(self):
         streamer = self.sign_in("mapstreamer")
@@ -102,7 +103,7 @@ class PlacesMap(PlacesTestCase):
 
 
 class PlacesInvalid(PlacesTestCase):
-    """Refuse places without a name, off the map, with dates that do not exist, links that are not https or too many or too long tags."""
+    """Refuse places without a name, off the map, with dates that do not exist, links that are not https, pictures that are not links to images or too many or too long tags."""
 
     def run(self):
         streamer = self.sign_in("mapinvalid")
@@ -120,6 +121,9 @@ class PlacesInvalid(PlacesTestCase):
             {"links": [{"url": "https://example.com"}] * 11},
             {"links": [{"url": "https://example.com", "description": "x" * 101}]},
             {"links": [{"url": "http://example.com", "description": "Plain"}]},
+            {"picture": "http://example.com/a.jpg"},
+            {"picture": "https://youtu.be/dQw4w9WgXcQ"},
+            {"picture": "https://example.com/" + "x" * 500 + ".jpg"},
             {"tags": ["x" * 31]},
             {"tags": [str(number) for number in range(11)]},
         ]:
@@ -190,7 +194,7 @@ class PlacesShared(PlacesTestCase):
                     "latitude": 64.15,
                     "longitude": -21.94,
                     "name": "Reykjavik",
-                    "picture": "https://example.com/harbour.jpg",
+                    "picture": "https://example.com/square.jpg",
                 }
             ],
         )
