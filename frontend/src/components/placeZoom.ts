@@ -83,6 +83,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   const gestures = mapGestures();
   let touchedAt = 0;
   let dragging = false;
+  let held = false;
   let dragFrom = 0;
   let dragged = 0;
   let dragFrame: number | undefined;
@@ -94,6 +95,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
     const { x, y } = created.mouseEventToContainerPoint(event);
     const point = { id: event.pointerId, x, y, time: event.timeStamp };
     let gesture;
+    held = false;
     if (event.type === "pointerdown") {
       if ((event.target as Element).closest(".leaflet-control, .leaflet-marker-icon")) {
         return;
@@ -108,6 +110,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
     }
     switch (gesture?.kind) {
       case "secondTap":
+        held = true;
         event.stopPropagation();
         break;
       case "doubleTap":
@@ -140,6 +143,13 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
   for (const type of touchEvents) {
     container.addEventListener(type, touch, true);
   }
+  const touchStart = (event: TouchEvent) => {
+    if (held) {
+      held = false;
+      event.stopPropagation();
+    }
+  };
+  container.addEventListener("touchstart", touchStart, true);
   const clickedTwice = (event: L.LeafletMouseEvent) => {
     if (Date.now() - touchedAt > 700) {
       step(event.originalEvent.shiftKey ? -1 : 1, event.containerPoint);
@@ -152,6 +162,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement) {
     for (const type of touchEvents) {
       container.removeEventListener(type, touch, true);
     }
+    container.removeEventListener("touchstart", touchStart, true);
     created.off("dblclick", clickedTwice);
     if (dragFrame !== undefined) {
       cancelAnimationFrame(dragFrame);
