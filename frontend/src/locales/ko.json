@@ -653,6 +653,7 @@
   "Malformed URL": "잘못된 URL",
   "Map": "지도",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdown을 사용할 수 있어요. 이모지는 <:myEmojiName:8912739817498174> 형식으로 추가하세요. Discord에서 \\:myEmojiName: 을 보내면 얻을 수 있어요.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdown을 쓸 수 있어요: **굵게**, *기울임*, # 제목, - 목록, [이름 있는](링크). 웹 주소는 링크가 돼요.",
   "Marks": "표시",
   "Mask": "마스크",
   "Max bandwidth follows input": "최대 대역폭이 입력을 따름",

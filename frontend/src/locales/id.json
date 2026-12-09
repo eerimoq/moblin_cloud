@@ -653,6 +653,7 @@
   "Malformed URL": "URL tidak valid",
   "Map": "Peta",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdown bisa dipakai. Tambahkan emoji sebagai <:myEmojiName:8912739817498174>. Kirim \\:myEmojiName: di Discord untuk mendapatkannya.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdown bisa dipakai: **tebal**, *miring*, # judul, - daftar, dan [tautan](bernama). Alamat web otomatis jadi tautan.",
   "Marks": "Tanda",
   "Mask": "Masker",
   "Max bandwidth follows input": "Bandwidth maks mengikuti input",

@@ -653,6 +653,7 @@
   "Malformed URL": "Некоректний URL",
   "Map": "Мапа",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdown працює. Додавайте емодзі як <:myEmojiName:8912739817498174>. Надішліть \\:myEmojiName: у Discord, щоб його отримати.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdown працює: **жирний**, *курсив*, # заголовки, - списки та [посилання](з назвою). Вебадреси стають посиланнями.",
   "Marks": "Позначки",
   "Mask": "Маска",
   "Max bandwidth follows input": "Макс. пропускна здатність слідує за входом",

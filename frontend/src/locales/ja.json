@@ -653,6 +653,7 @@
   "Malformed URL": "URLの形式が正しくありません",
   "Map": "マップ",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdownが使えます。絵文字は <:myEmojiName:8912739817498174> の形式で追加してください。Discordで \\:myEmojiName: を送信すると取得できます。",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdownが使えます：**太字**、*斜体*、# 見出し、- リスト、[名前付き](リンク)。ウェブアドレスはリンクになります。",
   "Marks": "マーク",
   "Mask": "マスク",
   "Max bandwidth follows input": "最大帯域幅を入力に合わせる",

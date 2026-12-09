@@ -653,6 +653,7 @@
   "Malformed URL": "Felaktig URL",
   "Map": "Karta",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdown fungerar. Lägg till emojis som <:myEmojiName:8912739817498174>. Skicka \\:myEmojiName: i Discord för att få den.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdown funkar: **fetstil**, *kursiv*, # rubriker, - listor och [namngivna](länkar). Webbadresser blir länkar.",
   "Marks": "Markeringar",
   "Mask": "Mask",
   "Max bandwidth follows input": "Max bandbredd följer indata",

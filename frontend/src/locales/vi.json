@@ -653,6 +653,7 @@
   "Malformed URL": "URL không hợp lệ",
   "Map": "Bản đồ",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Hỗ trợ Markdown. Thêm emoji dưới dạng <:myEmojiName:8912739817498174>. Gửi \\:myEmojiName: trong Discord để lấy nó.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Dùng được Markdown: **in đậm**, *in nghiêng*, # tiêu đề, - danh sách và [liên kết](có tên). Địa chỉ web sẽ thành liên kết.",
   "Marks": "Dấu",
   "Mask": "Mặt nạ",
   "Max bandwidth follows input": "Băng thông tối đa theo đầu vào",

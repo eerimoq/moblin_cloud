@@ -653,6 +653,7 @@
   "Malformed URL": "Hatalı URL",
   "Map": "Harita",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdown çalışır. Emojileri <:myEmojiName:8912739817498174> şeklinde ekle. Almak için Discord'da \\:myEmojiName: gönder.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdown çalışır: **kalın**, *italik*, # başlıklar, - listeler ve [adlandırılmış](bağlantılar). Web adresleri bağlantıya dönüşür.",
   "Marks": "İşaretler",
   "Mask": "Maske",
   "Max bandwidth follows input": "Maks. bant genişliği girişi takip eder",

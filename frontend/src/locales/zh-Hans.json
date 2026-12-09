@@ -653,6 +653,7 @@
   "Malformed URL": "URL 格式错误",
   "Map": "地图",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "支持 Markdown。添加表情符号的格式为 <:myEmojiName:8912739817498174>。在 Discord 中发送 \\:myEmojiName: 即可获取。",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "支持 Markdown：**粗体**、*斜体*、# 标题、- 列表和[命名](链接)。网址会自动变成链接。",
   "Marks": "标记",
   "Mask": "蒙版",
   "Max bandwidth follows input": "最大带宽跟随输入",

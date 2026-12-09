@@ -590,6 +590,11 @@ export default function TravelsSettings(props: {
                   onInput={(event) => change({ text: event.currentTarget.value })}
                   class={[inputClass, "h-auto resize-y py-3"]}
                 />
+                <span class="text-sm text-muted">
+                  {t(
+                    "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.",
+                  )}
+                </span>
               </label>
               <PlacePictures
                 suggest={!props.readOnly}

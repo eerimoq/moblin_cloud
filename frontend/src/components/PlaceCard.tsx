@@ -12,6 +12,7 @@ import {
 import { youTubeStart } from "../data/youtube";
 import { language, t } from "../i18n";
 import Icon from "./Icon";
+import Markdown from "./Markdown";
 import PlaceTags from "./PlaceTags";
 
 const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:underline";
@@ -159,9 +160,7 @@ export default function PlaceCard(props: {
         </Show>
       </div>
       <Show when={props.place.text}>
-        {(text) => (
-          <p class="text-[17px] leading-relaxed whitespace-pre-line text-ink-2">{text()}</p>
-        )}
+        {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>
       <For each={props.place.links}>
         {(link) => <PlaceAttachment link={link.url} description={link.description} />}

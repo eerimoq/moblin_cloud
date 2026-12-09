@@ -653,6 +653,7 @@
   "Malformed URL": "Nesprávny formát URL",
   "Map": "Mapa",
   "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.": "Markdown funguje. Emoji pridáte ako <:myEmojiName:8912739817498174>. Pošlite \\:myEmojiName: v Discorde, aby ste ho získali.",
+  "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.": "Markdown funguje: **tučné**, *kurzíva*, # nadpisy, - zoznamy a [pomenované](odkazy). Z webových adries sa stanú odkazy.",
   "Marks": "Značky",
   "Mask": "Maska",
   "Max bandwidth follows input": "Max. šírka pásma sleduje vstup",
