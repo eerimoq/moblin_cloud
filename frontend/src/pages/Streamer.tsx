@@ -1,6 +1,7 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import Icon, { kindIcons, type IconName } from "../components/Icon";
 import { cardClass, ghostButtonClass, Spinner } from "../components/PageParts";
+import PlaceTags from "../components/PlaceTags";
 import { PlaceList } from "../components/PlaceTiles";
 import {
   dashboardLink,
@@ -10,7 +11,14 @@ import {
   StreamerHeader,
   type DashboardLink,
 } from "../components/StreamerParts";
-import { dateText, placePicture, streamerPlaces, tagsOf, type Place } from "../data/places";
+import {
+  dateText,
+  placePicture,
+  streamerPlaces,
+  tagSearch,
+  tagsOf,
+  type Place,
+} from "../data/places";
 import {
   accentAttributes,
   identityOf,
@@ -97,6 +105,9 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const [dashboard, setDashboard] = createSignal<DashboardLink | null>(null);
   const [ways, setWays] = createSignal<Way[] | null>(null);
   const [places, setPlaces] = createSignal<Place[]>([]);
+  const [picked, setPicked] = createSignal<string[]>([]);
+  const tagged = () =>
+    places().filter((place) => picked().every((tag) => place.tags.includes(tag)));
   const platform = () => props.platform ?? null;
   const streamer = () => {
     const current = profile();
@@ -201,7 +212,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       {t("{name}'s travels", { name: streamer()?.name ?? "" })}
                     </h2>
                     <a
-                      href={paths()?.travels}
+                      href={`${paths()?.travels}${tagSearch(picked())}`}
                       class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]}
                     >
                       <Icon name="map" class="size-4 text-leaf" />
@@ -209,37 +220,39 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                     </a>
                   </div>
                   <Show when={tagsOf(places()).length > 0}>
-                    <ul class="flex flex-wrap gap-1.5" aria-label={t("Tags")}>
-                      <For each={tagsOf(places()).slice(0, 8)}>
-                        {(tag) => (
-                          <li class="min-w-0">
-                            <a
-                              href={`${paths()?.travels}?tag=${encodeURIComponent(tag)}`}
-                              class="block max-w-full truncate rounded-full border-[1.5px] border-line px-3 py-1 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
-                            >
-                              {tag}
-                            </a>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
+                    <PlaceTags
+                      tags={tagsOf(places()).slice(0, 8)}
+                      selected={picked()}
+                      onPick={(tag) =>
+                        setPicked((now) =>
+                          now.includes(tag)
+                            ? now.filter((other) => other !== tag)
+                            : [...now, tag].slice(-5),
+                        )
+                      }
+                    />
                   </Show>
                   <h3 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h3>
                   <div class="-mx-5 sm:-mx-6">
-                    <PlaceList
-                      places={places()
-                        .slice(0, 6)
-                        .map((place) => ({
-                          id: place.id,
-                          name: place.name,
-                          detail: place.date && dateText(place.date, language),
-                          picture: placePicture(place),
-                        }))}
-                      layout="grid"
-                      onSelect={(place) => {
-                        location.href = `${paths()?.travels}#${encodeURIComponent(place.id)}`;
-                      }}
-                    />
+                    <Show
+                      when={tagged().length > 0}
+                      fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>}
+                    >
+                      <PlaceList
+                        places={tagged()
+                          .slice(0, 6)
+                          .map((place) => ({
+                            id: place.id,
+                            name: place.name,
+                            detail: place.date && dateText(place.date, language),
+                            picture: placePicture(place),
+                          }))}
+                        layout="grid"
+                        onSelect={(place) => {
+                          location.href = `${paths()?.travels}${tagSearch(picked())}#${encodeURIComponent(place.id)}`;
+                        }}
+                      />
+                    </Show>
                   </div>
                 </section>
               </Show>
