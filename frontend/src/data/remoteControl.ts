@@ -268,6 +268,7 @@ export type Profile = Page & {
   twitch: Identity | null;
   kick: Identity | null;
   handle?: string | null;
+  name?: string | null;
   image: string | null;
   icon: string | null;
   map: boolean;
@@ -284,6 +285,14 @@ export const identityOf = (
     }
   }
   return null;
+};
+
+export const shownStreamer = (
+  profile: { twitch: Identity | null; kick: Identity | null; name?: string | null },
+  platform: Platform | null,
+): (Identity & { platform: Platform }) | null => {
+  const identity = identityOf(profile, platform);
+  return identity && { ...identity, name: profile.name || identity.name };
 };
 
 export const identitiesOf = (

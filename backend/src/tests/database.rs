@@ -97,6 +97,37 @@ fn accounts_get_the_premium_column() {
 }
 
 #[test]
+fn accounts_get_the_display_name_column() {
+    let path = temporary_path("display-name");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');",
+        )
+        .unwrap();
+    for shown in [None, Some("Erik")] {
+        let database = Database::open(Some(&path)).unwrap();
+        let connection = database.lock();
+        let display_name: Option<String> = connection
+            .query_row(
+                "SELECT display_name FROM accounts WHERE id = '1'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(display_name.as_deref(), shown);
+        connection
+            .execute(
+                "UPDATE accounts SET display_name = 'Erik' WHERE id = '1'",
+                [],
+            )
+            .unwrap();
+    }
+    remove(&path);
+}
+
+#[test]
 fn accounts_get_the_handle_column() {
     let path = temporary_path("handle");
     Connection::open(&path)

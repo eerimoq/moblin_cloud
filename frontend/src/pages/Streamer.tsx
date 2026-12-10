@@ -21,7 +21,7 @@ import {
 } from "../data/places";
 import {
   accentAttributes,
-  identityOf,
+  shownStreamer,
   idOfAddress,
   loadFonts,
   streamerEffects,
@@ -117,7 +117,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   };
   const streamer = () => {
     const current = profile();
-    return current && identityOf(current, platform());
+    return current && shownStreamer(current, platform());
   };
   const paths = () => pathsOf(profile(), platform());
   onSettled(() => {
@@ -136,7 +136,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
         setDashboard(dashboardLink(found, platform(), account));
         loadFonts(current.font ? [current.font] : []);
         setProfile(current);
-        const name = identityOf(current, platform())?.name;
+        const name = shownStreamer(current, platform())?.name;
         if (name) {
           document.title = `${name} – Moblin`;
         }

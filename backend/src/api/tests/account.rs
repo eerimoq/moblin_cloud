@@ -51,15 +51,101 @@ async fn new_moblin_cloud_keys_keep_the_page() {
     assert_eq!(name["id"], page_id);
 }
 
-async fn set_handle(address: &str, session: &str, handle: Value) -> (StatusCode, String) {
+async fn set_names(
+    address: &str,
+    session: &str,
+    handle: Value,
+    display_name: Value,
+) -> (StatusCode, String) {
     let response = reqwest::Client::new()
-        .post(format!("http://{address}/account/handle"))
+        .post(format!("http://{address}/account/names"))
         .bearer_auth(session)
-        .json(&json!({"handle": handle}))
+        .json(&json!({"handle": handle, "displayName": display_name}))
         .send()
         .await
         .unwrap();
     (response.status(), response.text().await.unwrap())
+}
+
+async fn set_handle(address: &str, session: &str, handle: Value) -> (StatusCode, String) {
+    set_names(address, session, handle, Value::Null).await
+}
+
+#[tokio::test]
+async fn pages_show_the_display_name_or_else_the_handle() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "2", "Adam", "adam");
+    let set = async |handle: &str, display_name: Value| {
+        set_names(&address, &session, json!(handle), display_name).await
+    };
+    let shown = async || get_json(&address, &format!("/pages/{page_id}")).await.1["name"].clone();
+    assert_eq!(
+        account_of(&address, &session).await["displayName"],
+        Value::Null
+    );
+    assert_eq!(shown().await, "erik");
+    let (status, body) = set("erik", json!("  Erik Moqvist 🚲 ")).await;
+    assert_eq!(status, StatusCode::OK);
+    let account: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(account["displayName"], "Erik Moqvist 🚲");
+    assert_eq!(account["handle"], "erik");
+    assert_eq!(
+        account_of(&address, &session).await["displayName"],
+        "Erik Moqvist 🚲"
+    );
+    assert_eq!(shown().await, "Erik Moqvist 🚲");
+    let (_, found) = get_json(&address, "/pages/named/erik").await;
+    assert_eq!(found, json!({"id": page_id}));
+    let (status, _) = set("traveler", json!("Erik Moqvist 🚲")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(shown().await, "Erik Moqvist 🚲");
+    let (_, found) = get_json(&address, "/pages/named/traveler").await;
+    assert_eq!(found, json!({"id": page_id}));
+    for invalid in [
+        json!("Two\nlines"),
+        json!("ååååååååååååååååååååååååååååååååååååååååååååååååååå"),
+    ] {
+        assert_eq!(
+            set("erik", invalid).await,
+            (
+                StatusCode::BAD_REQUEST,
+                "The display name must be at most 50 characters on one line.".to_string()
+            )
+        );
+    }
+    assert_eq!(
+        set("adam", json!("Erik")).await,
+        (
+            StatusCode::CONFLICT,
+            "This handle is taken. Pick another one.".to_string()
+        )
+    );
+    assert_eq!(
+        set("ab", json!("Erik")).await,
+        (
+            StatusCode::BAD_REQUEST,
+            "The handle must be 3 to 25 letters, digits and underscores.".to_string()
+        )
+    );
+    let account = account_of(&address, &session).await;
+    assert_eq!(account["handle"], "traveler");
+    assert_eq!(account["displayName"], "Erik Moqvist 🚲");
+    let (status, _) = set(
+        "traveler",
+        json!("åååååååååååååååååååååååååååååååååååååååååååååååååå"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    for missing in [json!("  "), Value::Null] {
+        set("traveler", json!("Erik")).await;
+        assert_eq!(shown().await, "Erik");
+        let (status, body) = set("traveler", missing).await;
+        assert_eq!(status, StatusCode::OK);
+        let account: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(account["displayName"], Value::Null);
+        assert_eq!(shown().await, "traveler");
+    }
 }
 
 #[tokio::test]
@@ -91,7 +177,7 @@ async fn account_names_give_the_page_an_address() {
         set_handle(&address, &other_session, json!("TRAVELER_1")).await,
         (
             StatusCode::CONFLICT,
-            "This name is taken. Pick another one.".to_string()
+            "This handle is taken. Pick another one.".to_string()
         )
     );
     for reserved in [
@@ -112,7 +198,7 @@ async fn account_names_give_the_page_an_address() {
             set_handle(&address, &other_session, json!(reserved)).await,
             (
                 StatusCode::CONFLICT,
-                "This name is taken. Pick another one.".to_string()
+                "This handle is taken. Pick another one.".to_string()
             ),
             "{reserved}"
         );
@@ -130,7 +216,7 @@ async fn account_names_give_the_page_an_address() {
             set_handle(&address, &other_session, json!(invalid)).await,
             (
                 StatusCode::BAD_REQUEST,
-                "The name must be 3 to 25 letters, digits and underscores.".to_string()
+                "The handle must be 3 to 25 letters, digits and underscores.".to_string()
             ),
             "{invalid}"
         );
@@ -148,7 +234,7 @@ async fn account_names_give_the_page_an_address() {
             set_handle(&address, &session, missing).await,
             (
                 StatusCode::BAD_REQUEST,
-                "The name must be 3 to 25 letters, digits and underscores.".to_string()
+                "The handle must be 3 to 25 letters, digits and underscores.".to_string()
             )
         );
     }
@@ -329,7 +415,7 @@ async fn account_routes_need_a_session() {
     for (method, path) in [
         ("GET", "/account"),
         ("POST", "/account/key"),
-        ("POST", "/account/handle"),
+        ("POST", "/account/names"),
         ("POST", "/account/devices/d/name"),
         ("POST", "/account/paypal/connect"),
         ("POST", "/account/paypal/check"),

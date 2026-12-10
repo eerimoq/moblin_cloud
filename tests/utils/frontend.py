@@ -223,7 +223,10 @@ class Dashboard(Client):
         return self.post("/account/key")
 
     def set_name(self, name: str | None) -> dict:
-        return self.post("/account/handle", {"handle": name})
+        return self.set_names(name, None)
+
+    def set_names(self, handle: str | None, display_name: str | None) -> dict:
+        return self.post("/account/names", {"handle": handle, "displayName": display_name})
 
     def decide_connect(self, code: str, approve: bool) -> dict:
         """Approves or denies the code typed into the Connect page."""

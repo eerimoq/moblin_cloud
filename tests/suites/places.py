@@ -217,6 +217,7 @@ class PlacesShared(PlacesTestCase):
             {
                 first.page_id(): {
                     "twitch": {"login": "mapshared", "name": "mapshared", "avatar": None},
+                    "name": "mapshared",
                     "kick": None,
                     "accent": None,
                 }
@@ -297,6 +298,7 @@ class PlacesStreamers(PlacesTestCase):
                 "page": first.page_id(),
                 "handle": "mapfinder",
                 "twitch": {"login": "mapfinder", "name": "mapfinder", "avatar": None},
+                "name": "mapfinder",
                 "kick": None,
                 "accent": None,
             }

@@ -27,6 +27,7 @@ pub(super) struct ProfileResponse {
     twitch: Option<PublicIdentity>,
     kick: Option<PublicIdentity>,
     handle: String,
+    name: String,
     message: Option<String>,
     accent: Option<String>,
     font: Option<String>,
@@ -75,6 +76,7 @@ pub(super) async fn handle_page(
     Ok(Json(ProfileResponse {
         twitch: public_identity(&account, Platform::Twitch),
         kick: public_identity(&account, Platform::Kick),
+        name: account.shown_name().to_string(),
         handle: account.handle,
         message: look.settings.message,
         accent: look.settings.accent,

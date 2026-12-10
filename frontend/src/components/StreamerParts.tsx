@@ -9,6 +9,7 @@ import {
   identitiesOf,
   identityOf,
   pageImageUrl,
+  shownStreamer,
   type Identity,
   type Platform,
   type Profile,
@@ -172,7 +173,7 @@ export function StreamerHeader(props: {
   const home = () => pathsOf(props.profile, props.platform)?.overview;
   const shown = () => {
     const profile = props.profile;
-    const streamer = profile && identityOf(profile, props.platform);
+    const streamer = profile && shownStreamer(profile, props.platform);
     return profile && streamer ? { profile, streamer } : null;
   };
   const banner = () => {

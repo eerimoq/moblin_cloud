@@ -139,6 +139,7 @@ fn streamer(account: &Account, accent: Option<String>) -> Value {
     json!({
         "twitch": public_identity(account, Platform::Twitch),
         "kick": public_identity(account, Platform::Kick),
+        "name": account.shown_name(),
         "accent": accent,
     })
 }

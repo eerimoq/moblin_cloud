@@ -70,6 +70,16 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             }
         }
     }
+    let display_name = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'display_name'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if display_name.is_none() {
+        connection.execute("ALTER TABLE accounts ADD COLUMN display_name TEXT", [])?;
+    }
     let held = connection
         .query_row(
             "SELECT 1 FROM pragma_table_info('deliveries') WHERE name = 'held'",
@@ -277,7 +287,8 @@ impl Database {
                      stripe_account_id TEXT,
                      stripe_ready INTEGER NOT NULL DEFAULT 0,
                      premium INTEGER NOT NULL DEFAULT 0,
-                     handle TEXT
+                     handle TEXT,
+                     display_name TEXT
                  );
                  DROP INDEX IF EXISTS accounts_page_id;
                  CREATE UNIQUE INDEX IF NOT EXISTS accounts_page_id_unique ON accounts (page_id);

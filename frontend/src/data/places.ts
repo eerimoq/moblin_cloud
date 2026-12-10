@@ -106,7 +106,7 @@ export type View = { west: number; south: number; east: number; north: number };
 
 export type Streamers = Record<
   string,
-  { twitch: Identity | null; kick: Identity | null; accent?: string | null }
+  { twitch: Identity | null; kick: Identity | null; name?: string | null; accent?: string | null }
 >;
 
 export type FoundStreamer = Streamers[string] & { page: string; handle?: string | null };

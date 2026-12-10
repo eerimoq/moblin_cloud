@@ -36,7 +36,7 @@ async fn the_pages_of_logins_are_answered_with_their_addresses() {
     let (address, api) = start_api(None).await;
     streamer(&api);
     create_account(&api, "2", "Anna", "anna");
-    api.accounts.set_handle("1", "wanderer").unwrap();
+    api.accounts.set_names("1", "wanderer", None).unwrap();
     let (status, body) = get_json(
         &address,
         "/pages/addresses?logins=kick:nobody,twitch:erik,youtube:anna,twitch:anna,twitch,kick:erik",

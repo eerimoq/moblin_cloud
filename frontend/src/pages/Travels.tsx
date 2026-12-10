@@ -37,7 +37,7 @@ import {
 } from "../data/places";
 import {
   accentAttributes,
-  identityOf,
+  shownStreamer,
   idOfAddress,
   loadFonts,
   pageImageUrl,
@@ -144,7 +144,7 @@ export default function Travels() {
   );
   const streamer = () => {
     const profile = shownMap()?.profile;
-    return profile ? identityOf(profile, route()?.platform ?? null) : null;
+    return profile ? shownStreamer(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
   const overview = () => pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null)?.overview;
@@ -175,7 +175,7 @@ export default function Travels() {
       return [];
     }
     return people().flatMap((person) => {
-      const streamer = identityOf(person, null);
+      const streamer = shownStreamer(person, null);
       const paths = streamerPaths(person.handle, streamer);
       const starts = [person.handle, person.twitch?.login, person.kick?.login].some((name) =>
         name?.startsWith(start),
@@ -413,7 +413,7 @@ export default function Travels() {
           const found = streamers[entry.page];
           return {
             ...entry,
-            detail: found && identityOf(found, null)?.name,
+            detail: found && shownStreamer(found, null)?.name,
             accent: found?.accent ?? undefined,
           };
         }),
@@ -545,7 +545,7 @@ export default function Travels() {
 
   const streamerOf = (page: string) => {
     const found = streamers[page];
-    return found ? identityOf(found, null) : null;
+    return found ? shownStreamer(found, null) : null;
   };
 
   const links = () => (

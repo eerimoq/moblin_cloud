@@ -11,7 +11,7 @@ import {
   type TileEntry,
   type View,
 } from "../data/places";
-import { identityOf } from "../data/remoteControl";
+import { shownStreamer } from "../data/remoteControl";
 import { t } from "../i18n";
 
 export default function TravelsEmbed() {
@@ -47,7 +47,7 @@ export default function TravelsEmbed() {
             latitude: entry.latitude,
             longitude: entry.longitude,
             name: entry.name,
-            detail: found && identityOf(found, null)?.name,
+            detail: found && shownStreamer(found, null)?.name,
             accent: found?.accent ?? undefined,
             picture: entry.picture,
           };

@@ -45,7 +45,7 @@ import {
   formatPrice,
   fetchAllowance,
   hundredths,
-  identityOf,
+  shownStreamer,
   idOfAddress,
   loadFonts,
   orderEffect,
@@ -1890,7 +1890,7 @@ function Viewer(props: { id: string | null; platform: Platform | null; login: st
   const [profile, setProfile] = createSignal<Profile | null>(null);
   const streamerOf = () => {
     const current = profile();
-    return current && identityOf(current, props.platform);
+    return current && shownStreamer(current, props.platform);
   };
   const streamerName = () => streamerOf()?.name;
   const subPlatforms = () => {
@@ -2155,7 +2155,7 @@ function Viewer(props: { id: string | null; platform: Platform | null; login: st
             setDashboard(dashboardLink(current, props.platform, account));
             setProfile(found);
             loadFonts(found.font ? [found.font] : []);
-            const streamer = identityOf(found, props.platform);
+            const streamer = shownStreamer(found, props.platform);
             if (streamer) {
               document.title = `${streamer.name} – Moblin`;
             }

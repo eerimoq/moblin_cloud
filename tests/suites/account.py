@@ -80,6 +80,7 @@ class AccountSignIn(AccountTestCase):
             {
                 "name": "signin",
                 "handle": "signin2",
+                "displayName": None,
                 "avatar": None,
                 "twitch": {"login": "signin", "name": "signin", "avatar": None},
                 "kick": None,
@@ -306,6 +307,41 @@ class AccountDelete(AccountTestCase):
         self.assert_equal(self.frontend.id_of_twitch_login("delete"), account["settings"]["id"])
 
 
+class AccountDisplayName(AccountTestCase):
+    """The pages show the handle until a display name is picked, which is kept over a restart and
+    saved together with the handle or not at all, and show the handle again once it is emptied."""
+
+    def run(self):
+        dashboard = self.sign_in("shown")
+        self.sign_in("shownother")
+        page_id = dashboard.page_id()
+        self.assert_equal(dashboard.account()["displayName"], None)
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["name"], "shown")
+        account = dashboard.set_names("shown", "  Shown Streamer ")
+        self.assert_equal(account["displayName"], "Shown Streamer")
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["name"], "Shown Streamer")
+        self.assert_equal(self.frontend.id_of_name("shown"), page_id)
+        invalid = "The display name must be at most 50 characters on one line."
+        self.assert_backend_error(400, lambda: dashboard.set_names("shown_again", "a" * 51), invalid)
+        self.assert_backend_error(400, lambda: dashboard.set_names("shown_again", "two\nlines"), invalid)
+        taken = "This handle is taken. Pick another one."
+        self.assert_backend_error(409, lambda: dashboard.set_names("shownother", "Other"), taken)
+        self.backend.restart()
+        account = dashboard.account()
+        self.assert_equal(account["handle"], "shown")
+        self.assert_equal(account["displayName"], "Shown Streamer")
+        account = dashboard.set_names("shown_again", "Shown Again")
+        self.assert_equal(account["handle"], "shown_again")
+        self.assert_equal(account["displayName"], "Shown Again")
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["name"], "Shown Again")
+        self.assert_equal(self.frontend.id_of_name("shown_again"), page_id)
+        self.assert_equal(dashboard.set_names("shown_again", " ")["displayName"], None)
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["name"], "shown_again")
+        dashboard.set_names("shown_again", "a" * 50)
+        self.assert_equal(dashboard.set_names("shown_again", None)["displayName"], None)
+        self.assert_equal(self.frontend.get(f"/pages/{page_id}")["name"], "shown_again")
+
+
 class AccountName(AccountTestCase):
     """A new account is named after its login. Pick another account name, which moves the page's
     address without a platform, and lose it again by picking another or deleting the account."""
@@ -325,11 +361,11 @@ class AccountName(AccountTestCase):
         self.assert_equal(self.frontend.id_of_name("NAMED_PLACE"), page_id)
         self.assert_equal(self.frontend.id_of_twitch_login("named"), page_id)
         self.assert_equal(self.frontend.get(f"/pages/{page_id}")["handle"], "named_place")
-        taken = "This name is taken. Pick another one."
+        taken = "This handle is taken. Pick another one."
         self.assert_backend_error(409, lambda: other.set_name("named_place"), taken)
         self.assert_backend_error(409, lambda: other.set_name("twitch"), taken)
         self.assert_backend_error(409, lambda: other.set_name("travels"), taken)
-        invalid = "The name must be 3 to 25 letters, digits and underscores."
+        invalid = "The handle must be 3 to 25 letters, digits and underscores."
         self.assert_backend_error(400, lambda: other.set_name("ab"), invalid)
         self.assert_backend_error(400, lambda: other.set_name("a" * 26), invalid)
         self.assert_backend_error(400, lambda: other.set_name("named/place"), invalid)
@@ -350,7 +386,7 @@ class AccountName(AccountTestCase):
         self.assert_backend_error(404, lambda: self.frontend.id_of_name("named_again"))
         self.assert_equal(self.sign_in("namedother").account()["handle"], "namedother")
         self.assert_equal(self.sign_in("named_place").account()["handle"], "named_place2")
-        self.assert_backend_error(401, lambda: self.frontend.post("/account/handle", {"handle": "abc"}))
+        self.assert_backend_error(401, lambda: self.frontend.post("/account/names", {"handle": "abc"}))
 
 
 class AccountPageLook(AccountTestCase):

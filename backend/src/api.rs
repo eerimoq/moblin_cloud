@@ -157,7 +157,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/account/connect", post(handle_account_connect))
         .route("/account/unlink/{platform}", post(handle_account_unlink))
         .route("/account/key", post(handle_account_key))
-        .route("/account/handle", post(handle_account_handle))
+        .route("/account/names", post(handle_account_names))
         .route(
             "/account/devices/{device}/name",
             post(handle_account_device_name),

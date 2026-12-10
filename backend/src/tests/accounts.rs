@@ -766,9 +766,44 @@ fn logins_find_pages() {
 }
 
 #[test]
+fn display_names_are_shown_instead_of_handles_and_are_kept() {
+    let accounts = Accounts::new(Database::memory());
+    assert_eq!(
+        accounts.set_names("1", "erik", Some("Erik")),
+        Err(AccountError::Unknown)
+    );
+    sign_in(&accounts, "1", "Eerimoq", "erik", "p", "k").unwrap();
+    sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
+    assert_eq!(accounts.get("1").unwrap().display_name, None);
+    assert_eq!(accounts.get("1").unwrap().shown_name(), "erik");
+    let account = accounts.set_names("1", "erik", Some("Erik M")).unwrap();
+    assert_eq!(account.display_name.as_deref(), Some("Erik M"));
+    assert_eq!(account.shown_name(), "Erik M");
+    accounts.set_names("2", "adam", Some("Erik M")).unwrap();
+    accounts.set_premium("1", true).unwrap();
+    sign_in(&accounts, "1", "Renamed", "renamed", "p", "k").unwrap();
+    assert_eq!(accounts.get("1").unwrap().shown_name(), "Erik M");
+    assert_eq!(accounts.of_page("p").unwrap().shown_name(), "Erik M");
+    assert_eq!(accounts.page("p").unwrap().0.shown_name(), "Erik M");
+    assert_eq!(
+        accounts.set_names("1", "adam", Some("Erik")),
+        Err(AccountError::HandleTaken)
+    );
+    assert_eq!(accounts.get("1").unwrap().shown_name(), "Erik M");
+    let account = accounts.set_names("1", "traveler", None).unwrap();
+    assert_eq!(account.display_name, None);
+    assert_eq!(account.handle, "traveler");
+    assert_eq!(account.shown_name(), "traveler");
+    assert_eq!(accounts.get("2").unwrap().shown_name(), "Erik M");
+}
+
+#[test]
 fn handles_find_pages_and_are_unique() {
     let accounts = Accounts::new(Database::memory());
-    assert_eq!(accounts.set_handle("1", "erik"), Err(AccountError::Unknown));
+    assert_eq!(
+        accounts.set_names("1", "erik", None),
+        Err(AccountError::Unknown)
+    );
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
     assert_eq!(accounts.get("1").unwrap().handle, "erik");
@@ -776,26 +811,29 @@ fn handles_find_pages_and_are_unique() {
     assert_eq!(accounts.page_of_handle(" Erik ").as_deref(), Some("p"));
     assert_eq!(accounts.page_of_handle("traveler"), None);
     assert_eq!(
-        accounts.set_handle("2", "erik"),
+        accounts.set_names("2", "erik", None),
         Err(AccountError::HandleTaken)
     );
     assert_eq!(accounts.get("2").unwrap().handle, "adam");
     assert_eq!(accounts.get("1").unwrap().page_id, "p");
-    assert_eq!(accounts.set_handle("1", "erik").unwrap().handle, "erik");
+    assert_eq!(
+        accounts.set_names("1", "erik", None).unwrap().handle,
+        "erik"
+    );
     accounts.set_premium("1", true).unwrap();
     assert_eq!(accounts.get("1").unwrap().handle, "erik");
     assert_eq!(
-        accounts.set_handle("1", "traveler").unwrap().handle,
+        accounts.set_names("1", "traveler", None).unwrap().handle,
         "traveler"
     );
     assert_eq!(accounts.page_of_handle("erik"), None);
     assert_eq!(accounts.page_of_handle("traveler").as_deref(), Some("p"));
-    accounts.set_handle("2", "erik").unwrap();
+    accounts.set_names("2", "erik", None).unwrap();
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("q"));
     assert_eq!(accounts.page_of_handle("adam"), None);
     accounts.delete("2").unwrap();
     assert_eq!(accounts.page_of_handle("erik"), None);
-    accounts.set_handle("1", "erik").unwrap();
+    accounts.set_names("1", "erik", None).unwrap();
     assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
 }
 
@@ -839,7 +877,7 @@ fn new_accounts_are_named_after_their_login_or_close_to_it() {
     );
     assert_eq!(handle("12", "räk", "l"), "r_k");
     assert_eq!(handle("13", "Admin", "m"), "admin3");
-    accounts.set_handle("1", "traveler").unwrap();
+    accounts.set_names("1", "traveler", None).unwrap();
     assert_eq!(handle("1", "erik", "a"), "traveler");
     assert_eq!(handle("14", "erik", "n"), "erik");
 }

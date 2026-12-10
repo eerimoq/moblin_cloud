@@ -296,6 +296,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
+                "name": "erik",
                 "accent": null
             }
         }})
@@ -330,6 +331,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
+                "name": "erik",
                 "accent": null
             }
         })
@@ -355,11 +357,13 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             page_id: {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
+                "name": "erik",
                 "accent": null
             },
             other.page_id: {
                 "twitch": {"login": "anna", "name": "Anna", "avatar": null},
                 "kick": null,
+                "name": "anna",
                 "accent": "pink"
             }
         })
@@ -459,7 +463,9 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     create_account(&api, "2", "Erika", "erika");
-    api.accounts.set_handle("1", "wanderer").unwrap();
+    api.accounts
+        .set_names("1", "wanderer", Some("Erik the Wanderer"))
+        .unwrap();
     let found = async |prefix: &str| {
         get_json(&address, &format!("/places/streamers?prefix={prefix}"))
             .await
@@ -480,6 +486,7 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     let expected = json!({"streamers": [{
         "page": page_id,
         "handle": "wanderer",
+        "name": "Erik the Wanderer",
         "twitch": {"login": "erik", "name": "Erik", "avatar": null},
         "kick": null,
         "accent": null

@@ -240,6 +240,7 @@ async fn streamers_sign_in_and_manage_their_page() {
             },
             "kick": null,
             "handle": "erik",
+            "name": "erik",
             "message": "Thanks for hanging out!",
             "accent": "pink",
             "font": null,

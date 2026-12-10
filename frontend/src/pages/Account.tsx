@@ -13,7 +13,7 @@ import {
   linkUrl,
   type LinkResult,
   paymentProviders,
-  saveHandle,
+  saveNames,
   signInPlatforms,
   unlinkAccount,
   type Account,
@@ -136,23 +136,27 @@ function LinkedAccounts(props: {
   );
 }
 
-function AccountName(props: {
+function Names(props: {
   session: string;
   account: Account;
   onAccount: (account: Account) => void;
   onSignOut: () => void;
 }) {
-  const [name, setName] = createSignal(props.account.handle);
+  const shown = () => props.account.displayName ?? "";
+  const [handle, setHandle] = createSignal(props.account.handle);
+  const [displayName, setDisplayName] = createSignal(shown());
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  const typed = () => name().trim().toLowerCase();
+  const typed = () => handle().trim().toLowerCase();
   const url = () => new URL(pagePath(null, props.account.handle), location.origin).href;
-  const save = async (handle: string) => {
+  const changed = () => typed() !== props.account.handle || displayName().trim() !== shown();
+  const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const account = await saveHandle(props.session, handle);
-      setName(account.handle);
+      const account = await saveNames(props.session, typed(), displayName().trim());
+      setHandle(account.handle);
+      setDisplayName(account.displayName ?? "");
       props.onAccount(account);
     } catch (error) {
       if (isSignedOut(error)) {
@@ -169,13 +173,10 @@ function AccountName(props: {
       class={cardClass}
       onSubmit={(event) => {
         event.preventDefault();
-        void save(typed());
+        void save();
       }}
     >
       <h2 class="text-[23px] font-semibold">{t("Name")}</h2>
-      <p class="text-ink-2">
-        {t("The address of your page, with your tip page and travels map under it.")}
-      </p>
       <Show when={error()}>
         {(error) => (
           <Notice error onClose={() => setError(null)}>
@@ -183,34 +184,49 @@ function AccountName(props: {
           </Notice>
         )}
       </Show>
-      <div class="flex flex-col gap-3 sm:flex-row">
+      <label class="flex flex-col gap-3">
+        <span class="text-lg font-semibold">{t("Handle")}</span>
+        <span class="text-ink-2">
+          {t("The address of your page, with your tip page and travels map under it.")}
+        </span>
         <input
           type="text"
-          value={name()}
-          onInput={(event) => setName(event.currentTarget.value)}
+          value={handle()}
+          onInput={(event) => setHandle(event.currentTarget.value)}
+          required
           minlength={3}
           maxlength={25}
           pattern="[A-Za-z0-9_]+"
           autocapitalize="none"
           autocomplete="off"
           spellcheck={false}
-          placeholder={t("Name")}
-          aria-label={t("Name")}
-          class={[inputClass, "min-w-0 flex-1"]}
+          placeholder={t("Handle")}
+          class={inputClass}
         />
-        <button
-          type="submit"
-          class={[buttonClass, "shrink-0"]}
-          disabled={busy() || typed() === "" || typed() === props.account.handle}
-        >
-          {t("Save")}
-        </button>
-      </div>
+      </label>
       <p class="text-[15px] text-muted">
         <a href={url()} target="_blank" rel="noopener" class="underline hover:text-ink">
           {url()}
         </a>
       </p>
+      <label class="flex flex-col gap-3">
+        <span class="text-lg font-semibold">{t("Display name")}</span>
+        <span class="text-ink-2">
+          {t("The name shown on your pages. Without one they show your handle.")}
+        </span>
+        <input
+          type="text"
+          value={displayName()}
+          onInput={(event) => setDisplayName(event.currentTarget.value)}
+          maxlength={50}
+          autocomplete="off"
+          placeholder={props.account.handle}
+          class={inputClass}
+        />
+      </label>
+      <button type="submit" class={[buttonClass, "self-start"]} disabled={busy() || !changed()}>
+        {t("Save")}
+      </button>
     </form>
   );
 }
@@ -314,7 +330,7 @@ export default function AccountView(props: {
   return (
     <div class="flex flex-col gap-8">
       <h1 class="font-display text-[34px] font-bold">{t("Account")}</h1>
-      <AccountName
+      <Names
         session={props.session}
         account={account() ?? props.account}
         onAccount={(account) => {

@@ -20,6 +20,7 @@ use super::*;
 pub(super) struct AccountResponse {
     pub(super) name: String,
     pub(super) handle: String,
+    pub(super) display_name: Option<String>,
     pub(super) avatar: Option<String>,
     pub(super) twitch: Option<PublicIdentity>,
     pub(super) kick: Option<PublicIdentity>,
@@ -194,6 +195,7 @@ pub(super) fn account_response(api: &Api, account: Account) -> Json<AccountRespo
     Json(AccountResponse {
         name: account.name().to_string(),
         handle: account.handle.clone(),
+        display_name: account.display_name.clone(),
         avatar: account.avatar().map(str::to_string),
         twitch: public_identity(&account, Platform::Twitch),
         kick: public_identity(&account, Platform::Kick),
@@ -241,7 +243,7 @@ pub(super) fn account_error(error: AccountError) -> (StatusCode, String) {
         ),
         AccountError::HandleTaken => (
             StatusCode::CONFLICT,
-            "This name is taken. Pick another one.".to_string(),
+            "This handle is taken. Pick another one.".to_string(),
         ),
         AccountError::NotSaved => (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -331,21 +333,31 @@ pub(super) async fn handle_account_device_remove(
 }
 
 #[derive(Deserialize)]
-pub(super) struct HandleRequest {
+#[serde(rename_all = "camelCase")]
+pub(super) struct NamesRequest {
     handle: Option<String>,
+    display_name: Option<String>,
 }
 
-pub(super) async fn handle_account_handle(
+pub(super) async fn handle_account_names(
     State(api): State<Arc<Api>>,
     headers: HeaderMap,
-    Json(request): Json<HandleRequest>,
+    Json(request): Json<NamesRequest>,
 ) -> Result<Json<AccountResponse>, (StatusCode, String)> {
     let id = signed_in(&api, &headers)?.account.id;
     let handle = request.handle.unwrap_or_default().trim().to_lowercase();
     if !valid_handle(&handle) {
         return Err((
             StatusCode::BAD_REQUEST,
-            "The name must be 3 to 25 letters, digits and underscores.".to_string(),
+            "The handle must be 3 to 25 letters, digits and underscores.".to_string(),
+        ));
+    }
+    let display_name = request.display_name.unwrap_or_default();
+    let display_name = display_name.trim();
+    if display_name.chars().count() > 50 || display_name.chars().any(char::is_control) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "The display name must be at most 50 characters on one line.".to_string(),
         ));
     }
     if reserved_handle(&handle) {
@@ -353,9 +365,16 @@ pub(super) async fn handle_account_handle(
     }
     let account = api
         .accounts
-        .set_handle(&id, &handle)
+        .set_names(
+            &id,
+            &handle,
+            Some(display_name).filter(|name| !name.is_empty()),
+        )
         .map_err(account_error)?;
-    info!("{id} is now named {handle}");
+    info!(
+        "{id} is now named {handle} and shown as {}",
+        account.shown_name()
+    );
     api.remote_control
         .changes
         .notify(&account.page_id, Change::Page);
