@@ -10,7 +10,9 @@ import {
   placeTagsLimit,
   removePlace,
   streamerPlaces,
+  planned,
   tagsOf,
+  today,
   updatePlace,
   type Found,
   type Place,
@@ -343,6 +345,10 @@ export default function TravelsSettings(props: {
                                 {(date) => (
                                   <span class="text-[15px] text-muted">
                                     {dateText(date(), language, place.endDate)}
+                                    <Show when={planned(place, today())}>
+                                      {" · "}
+                                      {t("Planned")}
+                                    </Show>
                                   </span>
                                 )}
                               </Show>

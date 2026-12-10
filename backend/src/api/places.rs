@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::accounts::{Account, Platform};
-use crate::places::{NewPlace, Place, PlaceError, TileEntry};
+use crate::places::{Days, NewPlace, Place, PlaceError, TileEntry, is_date};
 
 use super::*;
 
@@ -93,13 +93,21 @@ pub(super) async fn handle_place_tile(
     Path((z, x, y)): Path<(u8, u32, u32)>,
     Query(filter): Query<Vec<(String, String)>>,
 ) -> Result<Response, StatusCode> {
-    let tags: Vec<String> = filter
-        .into_iter()
-        .filter_map(|(name, tag)| (name == "tag").then_some(tag))
-        .collect();
+    let mut tags = Vec::new();
+    let mut days = Days::default();
+    for (name, value) in filter {
+        match name.as_str() {
+            "tag" => tags.push(value),
+            "from" | "to" | "after" if !is_date(&value) => return Err(StatusCode::NOT_FOUND),
+            "from" => days.from = Some(value),
+            "to" => days.to = Some(value),
+            "after" => days.after = Some(value),
+            _ => {}
+        }
+    }
     let tile = api
         .places
-        .tile(z, x, y, &tags)
+        .tile(z, x, y, &tags, &days)
         .ok_or(StatusCode::NOT_FOUND)?;
     let pages = tile
         .places

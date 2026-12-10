@@ -463,6 +463,77 @@ async fn tiles_are_filtered_by_tag() {
 }
 
 #[tokio::test]
+async fn tiles_are_filtered_by_days() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places");
+    post(&address, Some(&session), &path, &stockholm()).await;
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.36, "longitude": 18.0, "name": "Solna", "date": "2031-02-01", "tags": ["planned"]}),
+    )
+    .await;
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.4, "longitude": 18.1, "name": "Undated"}),
+    )
+    .await;
+    let names = |tile: &Value| -> Vec<String> {
+        tile["latest"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|place| place["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0").await;
+    assert_eq!(names(&tile), ["Solna", "Stockholm", "Undated"]);
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?to=2026-12-10").await;
+    assert_eq!(names(&tile), ["Stockholm", "Undated"]);
+    assert_eq!(tile["places"][0]["count"], 2);
+    assert_eq!(
+        tile["tags"],
+        json!([{"tag": "midsummer", "count": 1}, {"tag": "old town", "count": 1}])
+    );
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?after=2025-06-01").await;
+    assert_eq!(names(&tile), ["Solna"]);
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?after=2025-05-31").await;
+    assert_eq!(names(&tile), ["Stockholm", "Solna"]);
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?from=2025-06-03").await;
+    assert_eq!(names(&tile), ["Solna", "Stockholm"]);
+    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?from=2026-12-11").await;
+    assert_eq!(names(&tile), ["Solna"]);
+    assert_eq!(tile["places"][0]["name"], "Solna");
+    assert_eq!(tile["tags"], json!([{"tag": "planned", "count": 1}]));
+    let (_, tile) = get_json(
+        &address,
+        "/places/tiles/0/0/0?from=2025-06-03&to=2025-06-30&tag=midsummer",
+    )
+    .await;
+    assert_eq!(names(&tile), ["Stockholm"]);
+    let (_, tile) = get_json(
+        &address,
+        "/places/tiles/0/0/0?from=2025-06-04&to=2025-06-30",
+    )
+    .await;
+    assert!(names(&tile).is_empty());
+    for days in [
+        "to=tomorrow",
+        "from=2025-02-30",
+        "from=",
+        "to=2025-6-1",
+        "after=soon",
+    ] {
+        let (status, _) = get_json(&address, &format!("/places/tiles/0/0/0?{days}")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{days}");
+    }
+}
+
+#[tokio::test]
 async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

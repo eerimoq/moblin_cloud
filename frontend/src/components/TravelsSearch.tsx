@@ -1,18 +1,20 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { streamerPaths } from "../data/links";
 import {
+  filterSearch,
   findStreamers,
   findTags,
   shownTagsLimit,
   tagKey,
   tagLength,
-  tagSearch,
   tagsStarting,
   type FoundStreamer,
+  type When,
 } from "../data/places";
 import { accentAttributes, shownStreamer } from "../data/remoteControl";
 import { t } from "../i18n";
 import Icon from "./Icon";
+import PlaceDays from "./PlaceDays";
 import PlaceTags from "./PlaceTags";
 import { Avatar } from "./StreamerParts";
 
@@ -20,7 +22,10 @@ export default function TravelsSearch(props: {
   shared: boolean;
   known: string[];
   picked: string[];
+  when: When;
+  planned: boolean;
   onTag: (tag: string) => void;
+  onWhen: (when: When) => void;
   onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
 }) {
   const [query, setQuery] = createSignal("");
@@ -90,6 +95,7 @@ export default function TravelsSearch(props: {
 
   return (
     <>
+      <PlaceDays when={props.when} planned={props.planned} onPick={props.onWhen} />
       <Show when={searchable()}>
         <label class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf">
           <Icon name="search" class="size-4 shrink-0" />
@@ -111,7 +117,7 @@ export default function TravelsSearch(props: {
             {(person) => (
               <li {...accentAttributes(person().accent)}>
                 <a
-                  href={`${person().path}${tagSearch(props.picked)}`}
+                  href={`${person().path}${filterSearch(props.picked, props.when)}`}
                   class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost"
                   onClick={(event) => {
                     if (props.onVisit(event, person().page)) {

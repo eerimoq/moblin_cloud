@@ -4,6 +4,7 @@ import PlaceMap from "../components/PlaceMap";
 import type { Pin } from "../components/placePins";
 import { sharedPlaces } from "../components/sharedPlaces";
 import { pages } from "../data/links";
+import { today } from "../data/places";
 import { t } from "../i18n";
 
 export default function TravelsEmbed() {
@@ -28,7 +29,7 @@ export default function TravelsEmbed() {
           );
         }
       }}
-      onView={(seen, zoom) => shared.ask(seen, zoom, [])}
+      onView={(seen, zoom) => shared.ask(seen, zoom, [], { to: today() })}
       fit={false}
       embedded
       label={t("Map")}

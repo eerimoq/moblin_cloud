@@ -100,14 +100,73 @@ pub fn cell(latitude: f64, longitude: f64) -> i64 {
     cells(20, (x * 1_048_576.0) as u32, (y * 1_048_576.0) as u32)[0]
 }
 
-fn source(tags: usize) -> String {
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Days {
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub after: Option<String>,
+}
+
+impl Days {
+    fn any(&self) -> bool {
+        self.from.is_some() || self.to.is_some() || self.after.is_some()
+    }
+
+    fn soonest_first(&self) -> bool {
+        self.after.is_some()
+    }
+
+    fn kept(&self) -> bool {
+        self.from.is_none() && (self.to.is_none() || self.after.is_none())
+    }
+
+    fn places(&self) -> &'static str {
+        if self.after.is_some() {
+            "places INDEXED BY places_date_cell"
+        } else {
+            "places"
+        }
+    }
+
+    fn values(&self) -> impl Iterator<Item = Value> {
+        [&self.to, &self.from, &self.after]
+            .into_iter()
+            .flatten()
+            .cloned()
+            .map(Value::from)
+    }
+
+    fn within(&self, tags: usize) -> String {
+        let mut parameter = tags + 3;
+        let mut within = String::new();
+        if self.to.is_some() {
+            within += &if self.from.is_some() || self.after.is_some() {
+                format!(" AND date <= ?{parameter}")
+            } else {
+                format!(" AND (date IS NULL OR date <= ?{parameter})")
+            };
+            parameter += 1;
+        }
+        if self.from.is_some() {
+            within += &format!(" AND coalesce(end_date, date) >= ?{parameter}");
+            parameter += 1;
+        }
+        if self.after.is_some() {
+            within += &format!(" AND date > ?{parameter}");
+        }
+        within
+    }
+}
+
+fn source(tags: usize, days: &Days) -> String {
+    let within = days.within(tags);
     if tags == 0 {
-        return "places WHERE cell >= ?1 AND cell < ?2".to_string();
+        return format!("{} WHERE cell >= ?1 AND cell < ?2{within}", days.places());
     }
     let others: String = (1..tags).map(|index| has_tag(index + 3)).collect();
     format!(
         "(SELECT place FROM place_tags WHERE tag = ?3 AND cell >= ?1 AND cell < ?2 LIMIT 1000)
-         JOIN places ON id = place WHERE true{others}"
+         JOIN places ON id = place WHERE true{others}{within}"
     )
 }
 
@@ -308,7 +367,7 @@ pub struct Tile {
     pub tags: Vec<TagCount>,
 }
 
-type Kept = HashMap<(u8, u32, u32, Vec<String>), (Instant, Arc<Tile>)>;
+type Kept = HashMap<(u8, u32, u32, Vec<String>, Days), (Instant, Arc<Tile>)>;
 
 fn set_tags(database: &Connection, id: &str, tags: &[String], cell: i64) -> rusqlite::Result<()> {
     database.execute("DELETE FROM place_tags WHERE place = ?1", [id])?;
@@ -336,7 +395,7 @@ impl Places {
         }
     }
 
-    pub fn tile(&self, z: u8, x: u32, y: u32, tags: &[String]) -> Option<Arc<Tile>> {
+    pub fn tile(&self, z: u8, x: u32, y: u32, tags: &[String], days: &Days) -> Option<Arc<Tile>> {
         if z > 18 || x >= 1 << z || y >= 1 << z {
             return None;
         }
@@ -348,8 +407,9 @@ impl Places {
         tags.sort_unstable();
         tags.dedup();
         tags.truncate(5);
-        let key = (z, x, y, tags);
-        if let Some((at, tile)) = self.tiles.lock().unwrap().get(&key)
+        let key = (z, x, y, tags, days.clone());
+        if days.kept()
+            && let Some((at, tile)) = self.tiles.lock().unwrap().get(&key)
             && at.elapsed() < self.kept
         {
             return Some(tile.clone());
@@ -359,10 +419,11 @@ impl Places {
             params_from_iter(
                 [Value::from(start), Value::from(end)]
                     .into_iter()
-                    .chain(tags.iter().cloned().map(Value::from)),
+                    .chain(tags.iter().cloned().map(Value::from))
+                    .chain(days.values()),
             )
         };
-        let source = source(tags.len());
+        let source = source(tags.len(), days);
         let pins = |database: &Connection, range: [i64; 2], limit: u8| -> Vec<TileEntry> {
             query_all(
                 database,
@@ -428,55 +489,87 @@ impl Places {
             }
         }
         let range = cells(z, x, y);
+        let order = if days.soonest_first() { "" } else { " DESC" };
         let mut latest: Vec<(i64, Pin)> = query_all(
             &database,
             &format!(
                 "SELECT id, page, latitude, longitude, name, picture, date, position, end_date FROM (
                      SELECT places.rowid AS position, places.* FROM {source} LIMIT 1000
-                 ) ORDER BY date DESC, position DESC LIMIT 50"
+                 ) ORDER BY date{order}, position{order} LIMIT 50"
             ),
             within(range),
             dated,
             "read places",
         );
         let tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
+        let within_days = days.within(tags.len());
         latest.extend(query_all::<_, Vec<_>>(
             &database,
             &format!(
                 "SELECT id, page, latitude, longitude, name, picture, date, position, end_date FROM (
-                     SELECT rowid AS position, * FROM places
-                     ORDER BY date DESC, rowid DESC LIMIT 5000
+                     SELECT rowid AS position, * FROM places WHERE true{within_days}
+                     ORDER BY date{order}, rowid{order} LIMIT 5000
                  ) WHERE cell >= ?1 AND cell < ?2{tagged}
-                 ORDER BY date DESC, position DESC LIMIT 50"
+                 ORDER BY date{order}, position{order} LIMIT 50"
             ),
             within(range),
             dated,
             "read places",
         ));
-        latest.sort_by(|first, second| (&second.1.date, second.0).cmp(&(&first.1.date, first.0)));
+        latest.sort_by(|first, second| {
+            let newest = (&second.1.date, second.0).cmp(&(&first.1.date, first.0));
+            if days.soonest_first() {
+                newest.reverse()
+            } else {
+                newest
+            }
+        });
         latest.dedup_by_key(|(position, _)| *position);
         let latest = latest.into_iter().take(50).map(|(_, pin)| pin).collect();
-        let tags = query_all(
-            &database,
-            "SELECT tag, count(*) FROM (
-                 SELECT tag FROM place_tags WHERE cell >= ?1 AND cell < ?2 LIMIT 5000
-             ) GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20",
-            range,
-            |row| {
-                Ok(TagCount {
-                    tag: row.get(0)?,
-                    count: row.get(1)?,
-                })
-            },
-            "read tags",
-        );
+        let counted = |row: &Row| {
+            Ok(TagCount {
+                tag: row.get(0)?,
+                count: row.get(1)?,
+            })
+        };
+        let tags = if days.any() {
+            let within_days = days.within(0);
+            let places = days.places();
+            query_all(
+                &database,
+                &format!(
+                    "SELECT tag, count(*) FROM (
+                         SELECT tag FROM {places} CROSS JOIN place_tags ON place = id
+                         WHERE places.cell >= ?1 AND places.cell < ?2{within_days}
+                         LIMIT 5000
+                     ) GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20"
+                ),
+                params_from_iter(
+                    [Value::from(range[0]), Value::from(range[1])]
+                        .into_iter()
+                        .chain(days.values()),
+                ),
+                counted,
+                "read tags",
+            )
+        } else {
+            query_all(
+                &database,
+                "SELECT tag, count(*) FROM (
+                     SELECT tag FROM place_tags WHERE cell >= ?1 AND cell < ?2 LIMIT 5000
+                 ) GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20",
+                range,
+                counted,
+                "read tags",
+            )
+        };
         drop(database);
         let tile = Arc::new(Tile {
             places,
             latest,
             tags,
         });
-        if !key.3.is_empty() && tile.places.is_empty() {
+        if !days.kept() || (!key.3.is_empty() || days.any()) && tile.places.is_empty() {
             return Some(tile);
         }
         let mut tiles = self.tiles.lock().unwrap();

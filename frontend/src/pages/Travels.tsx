@@ -12,19 +12,25 @@ import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles"
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages } from "../data/links";
 import {
+  byDays,
   dateText,
+  daysOf,
+  filterSearch,
   listedPlace,
+  pickedWhen,
+  planned,
   placePicture,
   placesIn,
   streamerPlaces,
   pickedTags,
   pickedTagsLimit,
   shownTagsLimit,
-  tagSearch,
   tagsOf as usedTags,
+  today,
   type Place,
   type SharedPlace,
   type View,
+  type When,
 } from "../data/places";
 import {
   accentAttributes,
@@ -50,6 +56,8 @@ const whereOf = () =>
 
 const tagsOf = () => pickedTags(location.search);
 
+const whenOf = () => pickedWhen(location.search);
+
 const markOf = (own: boolean, place: Opened | null) =>
   !place
     ? ""
@@ -74,7 +82,9 @@ export default function Travels() {
   const [bounds, setBounds] = createSignal<View | null>(null);
   const [zoomedOut, setZoomedOut] = createSignal(true);
   const [picked, setPicked] = createSignal<string[]>(tagsOf(), { equals: sameData });
+  const [when, setWhen] = createSignal<When>(whenOf(), { equals: sameData });
   const [used, setUsed] = createSignal<string[]>([]);
+  const day = today();
   const shared = sharedPlaces({
     onDraw: ({ pins, latest, tags }) => {
       setFailed(false);
@@ -148,12 +158,13 @@ export default function Travels() {
     const known = paths();
     return found && known && { name: found.name, path: known.travels };
   };
+  const dated = createMemo(() => byDays(own()?.places ?? [], daysOf(when(), day)));
   const tagged = createMemo(() => {
-    const places = own()?.places ?? [];
     const wanted = picked();
-    return places.filter((place) => wanted.every((tag) => place.tags.includes(tag)));
+    return dated().filter((place) => wanted.every((tag) => place.tags.includes(tag)));
   });
-  const every = createMemo(() => usedTags(own()?.places ?? []));
+  const every = createMemo(() => usedTags(dated()));
+  const plans = createMemo(() => (own()?.places ?? []).some((place) => planned(place, day)));
   const showable = createMemo(() =>
     route()
       ? { places: tagged(), title: t("Show all places") }
@@ -207,14 +218,16 @@ export default function Travels() {
     setWhere(at);
     setMark(location.hash.slice(1));
     setPicked(tagsOf());
+    setWhen(whenOf());
     if (at === null) {
       ask();
     }
   };
 
-  const filter = (wanted: string[]) => {
+  const filter = (wanted: string[], days: When = whenOf()) => {
     setPicked(wanted);
-    history.replaceState(null, "", location.pathname + tagSearch(wanted) + location.hash);
+    setWhen(days);
+    history.replaceState(null, "", location.pathname + filterSearch(wanted, days) + location.hash);
     if (whereOf() === null) {
       ask();
     }
@@ -234,14 +247,23 @@ export default function Travels() {
       shared={shared}
       known={shared ? used() : every()}
       picked={picked()}
+      when={when()}
+      planned={shared || plans()}
       onTag={toggle}
+      onWhen={(days) => filter(tagsOf(), days)}
       onVisit={visit}
     />
   );
 
   const listHead = () => (
     <div class="flex items-center gap-2 px-5 sm:px-6">
-      <h2 class="flex-1 text-[15px] font-semibold text-muted">{t("Latest places")}</h2>
+      <h2 class="flex-1 text-[15px] font-semibold text-muted">
+        {when().kind === "visited"
+          ? t("Latest places")
+          : when().kind === "planned"
+            ? t("Planned places")
+            : t("Places")}
+      </h2>
       <Show when={!zoomedOut() && (!route() || seen().length < tagged().length)}>
         <button
           type="button"
@@ -295,7 +317,7 @@ export default function Travels() {
 
   const ask = () => {
     if (rest) {
-      shared.ask(rest.view, rest.zoom, tagsOf());
+      shared.ask(rest.view, rest.zoom, tagsOf(), daysOf(whenOf(), day));
     }
   };
 
@@ -593,7 +615,7 @@ export default function Travels() {
               <Show when={current() && home()}>
                 {(found) => (
                   <a
-                    href={`${found().path}${tagSearch(picked())}${markOf(true, opened())}`}
+                    href={`${found().path}${filterSearch(picked(), when())}${markOf(true, opened())}`}
                     class={linkClass}
                     onClick={go}
                   >
@@ -605,7 +627,7 @@ export default function Travels() {
             }
           >
             <a
-              href={`${asset(pages.travels)}${tagSearch(picked())}${markOf(false, current() && opened())}`}
+              href={`${asset(pages.travels)}${filterSearch(picked(), when())}${markOf(false, current() && opened())}`}
               class={linkClass}
               onClick={go}
             >

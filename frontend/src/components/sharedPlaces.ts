@@ -4,8 +4,9 @@ import {
   groupBox,
   latestIn,
   placeTile,
-  tagSearch,
+  tileSearch,
   tilesIn,
+  type Days,
   type SharedPlace,
   type Streamers,
   type TagCount,
@@ -26,6 +27,7 @@ export function sharedPlaces(options: {
   const streamers: Streamers = {};
   let needed: string[] = [];
   let seen: View | null = null;
+  let range: Days = {};
 
   const draw = () => {
     if (!seen || !needed.every((key) => tiles.has(key))) {
@@ -37,6 +39,7 @@ export function sharedPlaces(options: {
       latest: latestIn(
         seen,
         needed.flatMap((key) => tiles.get(key)?.latest ?? []),
+        range,
       ),
       pins: needed.flatMap((key) =>
         (tiles.get(key)?.places ?? []).map((entry, index): Pin => {
@@ -64,17 +67,18 @@ export function sharedPlaces(options: {
     });
   };
 
-  const ask = (view: View, zoom: number, tags: string[]) => {
+  const ask = (view: View, zoom: number, tags: string[], days: Days) => {
     seen = view;
+    range = days;
     const wanted = tilesIn(view, zoom);
-    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${tagSearch(tags)}`);
+    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${tileSearch(tags, days)}`);
     for (const [index, tile] of wanted.entries()) {
       const key = needed[index];
       if (tiles.has(key) || asked.has(key)) {
         continue;
       }
       asked.add(key);
-      placeTile(tile, tags)
+      placeTile(tile, tags, days)
         .then((answer) => {
           Object.assign(streamers, answer.streamers);
           tiles.set(key, {

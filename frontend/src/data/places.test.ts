@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attachment,
+  byDays,
   cleanTags,
   clipLink,
   clipPictures,
@@ -8,6 +9,14 @@ import {
   countryTag,
   countText,
   dateText,
+  daysOf,
+  filterSearch,
+  inDays,
+  isDay,
+  pickedWhen,
+  planned,
+  soonestFirst,
+  tileSearch,
   listedPlace,
   foundPlaces,
   latestIn,
@@ -566,5 +575,143 @@ describe("groupBox", () => {
 
   it("is missing for a group from a backend that does not send it", () => {
     expect(groupBox({})).toBeUndefined();
+  });
+});
+
+describe("the days filter", () => {
+  it.each([
+    ["", { kind: "visited" }],
+    ["?tag=food", { kind: "visited" }],
+    ["?when=planned", { kind: "planned" }],
+    ["?when=all&tag=food", { kind: "all" }],
+    ["?when=soon", { kind: "visited" }],
+    ["?when=dates", { kind: "dates" }],
+    ["?from=2025-06-01", { kind: "dates", from: "2025-06-01" }],
+    ["?to=2025-06-30&when=planned", { kind: "dates", to: "2025-06-30" }],
+    ["?from=2025-06-01&to=2025-06-30", { kind: "dates", from: "2025-06-01", to: "2025-06-30" }],
+    ["?from=2025-02-30&to=last%20summer", { kind: "visited" }],
+    ["?from=1899-12-31&to=2025-6-1", { kind: "visited" }],
+  ])("reads %s", (search, when) => {
+    expect(pickedWhen(search)).toEqual(when);
+  });
+
+  it.each([
+    [[], { kind: "visited" }, ""],
+    [["old town", "food"], { kind: "visited" }, "?tag=old%20town&tag=food"],
+    [[], { kind: "planned" }, "?when=planned"],
+    [["food"], { kind: "all" }, "?tag=food&when=all"],
+    [[], { kind: "dates" }, "?when=dates"],
+    [[], { kind: "dates", from: "2025-06-01" }, "?from=2025-06-01"],
+    [
+      ["food"],
+      { kind: "dates", from: "2025-06-01", to: "2025-06-30" },
+      "?tag=food&from=2025-06-01&to=2025-06-30",
+    ],
+  ] as const)("writes %j %j as %s and reads it back", (tags, when, search) => {
+    expect(filterSearch([...tags], when)).toBe(search);
+    expect(pickedWhen(search)).toEqual(when);
+  });
+
+  it("knows the days that exist", () => {
+    expect(
+      ["2024-02-29", "2025-02-29", "2025-13-01", "2025-06-31", "25-06-01", ""].map(isDay),
+    ).toEqual([true, false, false, false, false, false]);
+  });
+
+  it("turns a choice into days", () => {
+    expect(daysOf({ kind: "visited" }, "2026-12-10")).toEqual({ to: "2026-12-10" });
+    expect(daysOf({ kind: "planned" }, "2026-12-31")).toEqual({ after: "2026-12-31" });
+    expect(daysOf({ kind: "all" }, "2026-12-10")).toEqual({});
+    expect(daysOf({ kind: "dates" }, "2026-12-10")).toEqual({});
+    expect(daysOf({ kind: "dates", from: "2025-06-01", to: "2025-06-30" }, "2026-12-10")).toEqual({
+      from: "2025-06-01",
+      to: "2025-06-30",
+    });
+  });
+
+  it("asks for a tile's days after its tags", () => {
+    expect(tileSearch([], {})).toBe("");
+    expect(tileSearch(["food"], { to: "2026-12-10" })).toBe("?tag=food&to=2026-12-10");
+    expect(tileSearch([], { after: "2026-12-10" })).toBe("?after=2026-12-10");
+    expect(tileSearch([], { from: "2025-06-01", to: "2025-06-30" })).toBe(
+      "?from=2025-06-01&to=2025-06-30",
+    );
+  });
+
+  const trip = { date: "2025-01-15", endDate: "2025-01-20" };
+
+  it.each([
+    [{ date: "2025-06-01" }, {}, true],
+    [{}, {}, true],
+    [{}, { to: "2025-06-01" }, true],
+    [{}, { from: "2025-06-01" }, false],
+    [{}, { from: "1900-01-01", to: "2025-06-01" }, false],
+    [{ date: "2025-06-01" }, { to: "2025-06-01" }, true],
+    [{ date: "2025-06-02" }, { to: "2025-06-01" }, false],
+    [{ date: "2025-06-01" }, { from: "2025-06-01" }, true],
+    [{ date: "2025-05-31" }, { from: "2025-06-01" }, false],
+    [trip, { to: "2025-01-14" }, false],
+    [trip, { to: "2025-01-15" }, true],
+    [trip, { from: "2025-01-20" }, true],
+    [trip, { from: "2025-01-21" }, false],
+    [trip, { from: "2025-01-17", to: "2025-01-18" }, true],
+    [trip, { after: "2025-01-14" }, true],
+    [trip, { after: "2025-01-15" }, false],
+    [{}, { after: "1900-01-01" }, false],
+    [{ date: "2025-01-15", endDate: "2025-01-10" }, { from: "2025-01-12" }, true],
+  ])("has %j in %j: %s", (place, days, found) => {
+    expect(inDays(place, days)).toBe(found);
+  });
+
+  it("keeps the order, but has what is to come soonest first", () => {
+    const places = [
+      { name: "Later", date: "2031-03-01" },
+      { name: "Soon", date: "2031-02-01" },
+      { name: "Trip", ...trip },
+      { name: "Old", date: "2020-05-01" },
+      { name: "Undated" },
+    ];
+    const names = (days: { from?: string; to?: string; after?: string }) =>
+      byDays(places, days).map((place) => place.name);
+    expect(names({})).toEqual(["Later", "Soon", "Trip", "Old", "Undated"]);
+    expect(names({ to: "2026-12-10" })).toEqual(["Trip", "Old", "Undated"]);
+    expect(names({ from: "2026-12-11" })).toEqual(["Later", "Soon"]);
+    expect(names({ after: "2026-12-10" })).toEqual(["Soon", "Later"]);
+    expect(names({ from: "2025-01-20" })).toEqual(["Later", "Soon", "Trip"]);
+    expect(names({ after: "2025-01-15" })).toEqual(["Soon", "Later"]);
+    expect(names({ after: "2025-01-14" })).toEqual(["Trip", "Soon", "Later"]);
+    expect(names({ from: "2025-01-18", to: "2031-02-01" })).toEqual(["Soon", "Trip"]);
+    expect(places[0].name).toBe("Later");
+    expect(
+      [{}, { to: "2026-12-10" }, { from: "2026-12-11" }, { after: "2026-12-10" }].map(soonestFirst),
+    ).toEqual([false, false, false, true]);
+  });
+
+  it("has what is to come soonest first in a view too", () => {
+    const place = (name: string, date: string) => ({
+      id: name,
+      page: "erik",
+      latitude: 59.33,
+      longitude: 18.07,
+      name,
+      date,
+    });
+    const view = { west: 17.9, south: 59.2, east: 18.2, north: 59.4 };
+    const places = [place("Later", "2031-03-01"), place("Soon", "2031-02-01")];
+    expect(latestIn(view, [...places], { after: "2026-12-10" }).map((found) => found.name)).toEqual(
+      ["Soon", "Later"],
+    );
+    expect(latestIn(view, [...places], { to: "2031-12-11" }).map((found) => found.name)).toEqual([
+      "Later",
+      "Soon",
+    ]);
+  });
+
+  it("plans a place from the day after today", () => {
+    expect(
+      [{ date: "2026-12-11" }, { date: "2026-12-10" }, { date: "2020-01-01" }, {}].map((place) =>
+        planned(place, "2026-12-10"),
+      ),
+    ).toEqual([true, false, false, false]);
   });
 });

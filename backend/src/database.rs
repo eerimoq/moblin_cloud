@@ -240,8 +240,11 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute_batch(
         "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
          WHERE cell IS NULL;
-         CREATE INDEX IF NOT EXISTS places_cell ON places (cell, latitude, longitude);
+         DROP INDEX IF EXISTS places_cell;
+         CREATE INDEX IF NOT EXISTS places_cell_days
+             ON places (cell, latitude, longitude, date, end_date);
          CREATE INDEX IF NOT EXISTS places_date ON places (date);
+         CREATE INDEX IF NOT EXISTS places_date_cell ON places (date, cell);
          CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
          CREATE INDEX IF NOT EXISTS place_tags_cell ON place_tags (cell, tag);",
     )?;

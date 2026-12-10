@@ -11,7 +11,16 @@ import {
   StreamerHeader,
   type DashboardLink,
 } from "../components/StreamerParts";
-import { listedPlace, streamerPlaces, tagSearch, tagsOf, type Place } from "../data/places";
+import {
+  byDays,
+  filterSearch,
+  listedPlace,
+  streamerPlaces,
+  tagsOf,
+  today,
+  type Place,
+  type When,
+} from "../data/places";
 import {
   accentAttributes,
   shownStreamer,
@@ -100,13 +109,14 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const [dashboard, setDashboard] = createSignal<DashboardLink | null>(null);
   const [ways, setWays] = createSignal<Way[] | null>(null);
   const [places, setPlaces] = createSignal<Place[]>([]);
+  const [when, setWhen] = createSignal<When>({ kind: "visited" });
   const [picked, setPicked] = createSignal<string[]>([]);
   const [mapNear, setMapNear] = createSignal(false);
   const tagged = () =>
     places().filter((place) => picked().every((tag) => place.tags.includes(tag)));
   const platform = () => props.platform ?? null;
   const openPlace = (place: string) => {
-    location.href = `${paths()?.travels}${tagSearch(picked())}#${encodeURIComponent(place)}`;
+    location.href = `${paths()?.travels}${filterSearch(picked(), when())}#${encodeURIComponent(place)}`;
   };
   const streamer = () => {
     const current = profile();
@@ -134,7 +144,12 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
           document.title = `${name} – Moblin`;
         }
         if (current.map) {
-          setPlaces(await streamerPlaces(found).catch(() => []));
+          const every = await streamerPlaces(found).catch(() => []);
+          const visited = byDays(every, { to: today() });
+          if (visited.length === 0 && every.length > 0) {
+            setWhen({ kind: "planned" });
+          }
+          setPlaces(visited.length > 0 ? visited : byDays(every, { after: today() }));
         }
       } catch {
         setUnknown(true);
@@ -211,7 +226,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       {t("{name}'s travels", { name: streamer()?.name ?? "" })}
                     </h2>
                     <a
-                      href={`${paths()?.travels}${tagSearch(picked())}`}
+                      href={`${paths()?.travels}${filterSearch(picked(), when())}`}
                       class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]}
                     >
                       <Icon name="map" class="size-4 text-leaf" />
@@ -262,7 +277,9 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       </Loading>
                     </Show>
                   </div>
-                  <h3 class="text-[15px] font-semibold text-muted">{t("Latest places")}</h3>
+                  <h3 class="text-[15px] font-semibold text-muted">
+                    {when().kind === "planned" ? t("Planned places") : t("Latest places")}
+                  </h3>
                   <div class="-mx-5 sm:-mx-6">
                     <Show
                       when={tagged().length > 0}

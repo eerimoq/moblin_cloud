@@ -72,8 +72,97 @@ export const findTags = async (start: string) =>
 export const pickedTags = (search: string) =>
   cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, pickedTagsLimit);
 
-export const tagSearch = (tags: string[]) =>
-  tags.length > 0 ? `?${tags.map((tag) => `tag=${encodeURIComponent(tag)}`).join("&")}` : "";
+export type Days = { from?: string; to?: string; after?: string };
+
+export type When =
+  | { kind: "visited" | "planned" | "all" }
+  | { kind: "dates"; from?: string; to?: string };
+
+export function today(): string {
+  const now = new Date();
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+export const isDay = (day: string) => {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(day) && day >= "1900";
+};
+
+export function pickedWhen(search: string): When {
+  const asked = new URLSearchParams(search);
+  const day = (name: string) => {
+    const value = asked.get(name) ?? "";
+    return isDay(value) ? value : undefined;
+  };
+  const from = day("from");
+  const to = day("to");
+  const kind = asked.get("when");
+  if (from || to || kind === "dates") {
+    return { kind: "dates", ...(from && { from }), ...(to && { to }) };
+  }
+  return { kind: kind === "planned" || kind === "all" ? kind : "visited" };
+}
+
+export function daysOf(when: When, day: string): Days {
+  switch (when.kind) {
+    case "visited":
+      return { to: day };
+    case "planned":
+      return { after: day };
+    case "all":
+      return {};
+    case "dates":
+      return { ...(when.from && { from: when.from }), ...(when.to && { to: when.to }) };
+  }
+}
+
+const searchOf = (pairs: [string, string | undefined][]) => {
+  const kept = pairs.filter(([, value]) => value !== undefined && value !== "");
+  return kept.length > 0
+    ? `?${kept.map(([name, value]) => `${name}=${encodeURIComponent(value ?? "")}`).join("&")}`
+    : "";
+};
+
+const tagPairs = (tags: string[]) => tags.map((tag): [string, string] => ["tag", tag]);
+
+export const tagSearch = (tags: string[]) => searchOf(tagPairs(tags));
+
+export const filterSearch = (tags: string[], when: When) =>
+  searchOf([
+    ...tagPairs(tags),
+    ...(when.kind === "dates"
+      ? when.from || when.to
+        ? ([
+            ["from", when.from],
+            ["to", when.to],
+          ] satisfies [string, string | undefined][])
+        : ([["when", "dates"]] satisfies [string, string][])
+      : when.kind === "visited"
+        ? []
+        : ([["when", when.kind]] satisfies [string, string][])),
+  ]);
+
+export const tileSearch = (tags: string[], days: Days) =>
+  searchOf([...tagPairs(tags), ["from", days.from], ["to", days.to], ["after", days.after]]);
+
+export const soonestFirst = (days: Days) => days.after !== undefined;
+
+export const inDays = (place: { date?: string; endDate?: string }, days: Days) =>
+  (days.to === undefined || place.date === undefined || place.date <= days.to) &&
+  (days.from === undefined ||
+    (place.date !== undefined &&
+      (lastDay(place.date, place.endDate) ?? place.date) >= days.from)) &&
+  (days.after === undefined || (place.date !== undefined && place.date > days.after));
+
+export function byDays<T extends { date?: string; endDate?: string }>(places: T[], days: Days) {
+  const found = places.filter((place) => inDays(place, days));
+  return soonestFirst(days)
+    ? found.sort((first, second) => (first.date ?? "").localeCompare(second.date ?? ""))
+    : found;
+}
+
+export const planned = (place: { date?: string }, day: string) => inDays(place, { after: day });
 
 export type SharedPlace = {
   id: string;
@@ -136,13 +225,13 @@ export const findStreamers = async (start: string) =>
     )
   ).streamers;
 
-export const placeTile = ({ z, x, y }: Tile, tags: string[]) =>
+export const placeTile = ({ z, x, y }: Tile, tags: string[], days: Days) =>
   call<{
     places: TileEntry[];
     latest?: SharedPlace[];
     tags?: TagCount[];
     streamers?: Streamers;
-  }>(`/places/tiles/${z}/${x}/${y}${tagSearch(tags)}`);
+  }>(`/places/tiles/${z}/${x}/${y}${tileSearch(tags, days)}`);
 
 export const placesIn = <T extends { latitude: number; longitude: number }>(
   view: View,
@@ -157,9 +246,13 @@ export const placesIn = <T extends { latitude: number; longitude: number }>(
       place.latitude <= view.north,
   );
 
-export const latestIn = (view: View, places: SharedPlace[]) =>
+export const latestIn = (view: View, places: SharedPlace[], days: Days = {}) =>
   placesIn(view, places)
-    .sort((first, second) => (second.date ?? "").localeCompare(first.date ?? ""))
+    .sort((first, second) =>
+      soonestFirst(days)
+        ? (first.date ?? "").localeCompare(second.date ?? "")
+        : (second.date ?? "").localeCompare(first.date ?? ""),
+    )
     .slice(0, 50);
 
 export function pinTilts(

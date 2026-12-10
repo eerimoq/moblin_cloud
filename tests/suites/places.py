@@ -36,13 +36,13 @@ class PlacesTestCase(TestCase):
         has_map: bool = response.json()["map"]
         return has_map
 
-    def read_tile(self, zoom: int, latitude: float, longitude: float, *tags: str) -> dict:
+    def read_tile(self, zoom: int, latitude: float, longitude: float, *tags: str, **days: str) -> dict:
         size = 2**zoom
         x = int((longitude + 180) / 360 * size)
         y = int((1 - math.asinh(math.tan(math.radians(latitude))) / math.pi) / 2 * size)
         response = requests.get(
             f"{self.backend.url}/places/tiles/{zoom}/{x}/{y}",
-            params={"tag": tags},
+            params={"tag": tags, **days},
             timeout=10,
         )
         response.raise_for_status()
@@ -244,6 +244,47 @@ class PlacesShared(PlacesTestCase):
         )
 
 
+class PlacesDays(PlacesTestCase):
+    """Show only the places of the days asked for in a tile, up to a day for the visited ones and after a day for the planned ones, soonest first."""
+
+    def run(self):
+        streamer = self.sign_in("mapdays")
+        page_id = streamer.page_id()
+        nuuk = {"latitude": 64.18, "longitude": -51.72}
+        for name, date, tags in [
+            ["Visited", "2020-05-01", ["boats"]],
+            ["Later", "2031-03-01", ["trains"]],
+            ["Soon", "2031-02-01", ["trains"]],
+        ]:
+            streamer.add_place(page_id, {**nuuk, "name": name, "date": date, "tags": tags})
+        streamer.add_place(page_id, {**nuuk, "name": "Trip", "date": "2025-01-15", "endDate": "2025-01-20"})
+        streamer.add_place(page_id, {**nuuk, "name": "Undated"})
+
+        def found(*tags: str, **days: str) -> list:
+            tile = self.read_tile(12, 64.18, -51.72, *tags, **days)
+            return [
+                [place["name"] for place in tile["latest"]],
+                [entry.get("count", entry.get("name")) for entry in tile["places"]],
+                [tag["tag"] for tag in tile["tags"]],
+            ]
+
+        self.assert_equal(
+            found(), [["Later", "Soon", "Trip", "Visited", "Undated"], [5], ["trains", "boats"]]
+        )
+        self.assert_equal(found(to="2026-01-01"), [["Trip", "Visited", "Undated"], [3], ["boats"]])
+        self.assert_equal(found(after="2026-01-01"), [["Soon", "Later"], [2], ["trains"]])
+        self.assert_equal(found(after="2025-01-15"), [["Soon", "Later"], [2], ["trains"]])
+        self.assert_equal(found(after="2025-01-14"), [["Trip", "Soon", "Later"], [3], ["trains"]])
+        self.assert_equal(found(**{"from": "2025-01-20"}), [["Later", "Soon", "Trip"], [3], ["trains"]])
+        self.assert_equal(found("trains", to="2026-01-01"), [[], [], ["boats"]])
+        self.assert_equal(found(**{"from": "2025-01-20", "to": "2025-01-31"}), [["Trip"], ["Trip"], []])
+        self.assert_equal(found(**{"from": "2025-01-21", "to": "2025-01-31"}), [[], [], []])
+        for days in [{"to": "tomorrow"}, {"from": "2025-02-30"}, {"after": "2025-13-01"}]:
+            response = requests.get(f"{self.backend.url}/places/tiles/0/0/0", params=days, timeout=10)
+            self.assert_equal(response.status_code, 404)
+        streamer.delete_account()
+
+
 class PlacesTags(PlacesTestCase):
     """Keep a place's tags lowercased and once each, show only the places with every tag asked for in a tile, with the tags used in each tile, and find the tags by how they start."""
 
@@ -393,6 +434,7 @@ def tests(context: Context):
         PlacesInvalid(context),
         PlacesAssistants(context),
         PlacesShared(context),
+        PlacesDays(context),
         PlacesTags(context),
         PlacesStreamers(context),
         PlacesClips(context),
