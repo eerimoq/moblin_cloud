@@ -18,7 +18,7 @@ export default function PlaceDays(props: {
   ];
   const dates = () => (props.when.kind === "dates" ? props.when : null);
   const day = (name: string, value: string | undefined, pick: (day: string) => void) => (
-    <label class="flex min-w-0 flex-1 flex-col gap-1 text-[15px] font-semibold text-muted">
+    <label class="flex min-w-40 flex-1 flex-col gap-1 text-[15px] font-semibold text-muted">
       {name}
       <input
         type="date"
@@ -51,7 +51,7 @@ export default function PlaceDays(props: {
       </div>
       <Show when={dates()}>
         {(range) => (
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             {day(t("From"), range().from, (from) =>
               props.onPick({ kind: "dates", from: from || undefined, to: range().to }),
             )}
