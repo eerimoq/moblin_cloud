@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   attachment,
   byDays,
@@ -16,6 +16,7 @@ import {
   pickedVerified,
   pickedWhen,
   planned,
+  today,
   soonestFirst,
   tileSearch,
   listedPlace,
@@ -719,6 +720,18 @@ describe("the days filter", () => {
       "Later",
       "Soon",
     ]);
+  });
+
+  it("takes today from the earliest time zone", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-10T09:59:59Z"));
+      expect(today()).toBe("2026-12-10");
+      vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+      expect(today()).toBe("2026-12-11");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("plans a place from the day after today", () => {

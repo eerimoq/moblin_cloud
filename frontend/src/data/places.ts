@@ -84,11 +84,7 @@ export type When =
   | { kind: "visited" | "planned" | "all" }
   | { kind: "dates"; from?: string; to?: string };
 
-export function today(): string {
-  const now = new Date();
-  const two = (part: number) => String(part).padStart(2, "0");
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
+export const today = () => new Date(Date.now() + 14 * 3600 * 1000).toISOString().slice(0, 10);
 
 export const isDay = (day: string) => {
   const time = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
