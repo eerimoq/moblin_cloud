@@ -377,14 +377,6 @@ export default function Travels() {
     };
   });
 
-  const detailOf = (place: SharedPlace) =>
-    [
-      streamers[place.page] && shownStreamer(streamers[place.page], null)?.name,
-      place.date && dateText(place.date, language, place.endDate),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-
   const links = () => (
     <Show when={shownMap()?.profile}>
       {(profile) => <ChannelLinks profile={profile()} platform={route()?.platform ?? null} />}
@@ -559,7 +551,10 @@ export default function Travels() {
                 <PlaceList
                   places={found().map((place) => ({
                     ...place,
-                    detail: detailOf(place),
+                    detail: place.date ? dateText(place.date, language, place.endDate) : undefined,
+                    streamer:
+                      (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
+                      undefined,
                     picture: place.picture ?? null,
                     accent: streamers[place.page]?.accent,
                   }))}

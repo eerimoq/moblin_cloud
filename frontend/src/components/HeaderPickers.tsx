@@ -163,9 +163,10 @@ function Picker(props: {
 }
 
 export function Avatar(props: { picked: { name: string; avatar: string | null }; class?: string }) {
+  const [broken, setBroken] = createSignal<string | null>(null);
   return (
     <Show
-      when={props.picked.avatar}
+      when={props.picked.avatar !== broken() && props.picked.avatar}
       fallback={
         <span
           class={[
@@ -181,8 +182,10 @@ export function Avatar(props: { picked: { name: string; avatar: string | null };
         <img
           src={avatar()}
           alt=""
+          loading="lazy"
           referrerpolicy="no-referrer"
           class={["rounded-full bg-ghost object-cover", props.class ?? "size-8"]}
+          onError={() => setBroken(avatar())}
         />
       )}
     </Show>

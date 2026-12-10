@@ -428,6 +428,21 @@
   border-radius: 9999px;
   vertical-align: -3px;
 }
+.place-map .place-preview span b {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  border-radius: 9999px;
+  background: var(--color-moss);
+  color: white;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: 1px;
+}
 .place-map .place-cluster {
   display: grid;
   place-items: center;

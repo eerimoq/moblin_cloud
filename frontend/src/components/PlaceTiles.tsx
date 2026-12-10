@@ -2,6 +2,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
+import { Avatar } from "./HeaderPickers";
 import Icon from "./Icon";
 
 export type PlacesLayout = "list" | "grid";
@@ -37,9 +38,30 @@ export type ListedPlace = {
   id: string;
   name: string;
   detail?: string;
+  streamer?: ListedStreamer;
   picture: string | null;
   accent?: string | null;
 };
+
+type ListedStreamer = { name: string; avatar: string | null };
+
+function Details(props: { streamer?: ListedStreamer; detail?: string }) {
+  return (
+    <>
+      <Show when={props.streamer}>
+        {(streamer) => (
+          <span class="flex min-w-0 items-center gap-1.5 text-[15px] text-muted">
+            <Avatar picked={streamer()} class="size-5 shrink-0 text-[11px]" />
+            <span class="truncate">{streamer().name}</span>
+          </span>
+        )}
+      </Show>
+      <Show when={props.detail}>
+        <span class="truncate text-[15px] text-muted">{props.detail}</span>
+      </Show>
+    </>
+  );
+}
 
 export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
@@ -56,6 +78,7 @@ export function PlaceList<T extends ListedPlace>(props: {
               <PlaceTile
                 name={place().name}
                 detail={place().detail}
+                streamer={place().streamer}
                 picture={place().picture}
                 accent={place().accent}
                 onSelect={() => props.onSelect(place())}
@@ -77,9 +100,7 @@ export function PlaceList<T extends ListedPlace>(props: {
                 <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
                 <span class="flex min-w-0 flex-col">
                   <span class="truncate text-[17px] font-semibold">{place().name}</span>
-                  <Show when={place().detail}>
-                    <span class="truncate text-[15px] text-muted">{place().detail}</span>
-                  </Show>
+                  <Details streamer={place().streamer} detail={place().detail} />
                 </span>
               </button>
             </li>
@@ -93,6 +114,7 @@ export function PlaceList<T extends ListedPlace>(props: {
 function PlaceTile(props: {
   name: string;
   detail?: string;
+  streamer?: ListedStreamer;
   picture: string | null;
   accent?: string | null;
   onSelect: () => void;
@@ -146,9 +168,7 @@ function PlaceTile(props: {
         </span>
         <span class="flex min-w-0 flex-col px-1">
           <span class="truncate text-[17px] font-semibold">{props.name}</span>
-          <Show when={props.detail}>
-            <span class="truncate text-[15px] text-muted">{props.detail}</span>
-          </Show>
+          <Details streamer={props.streamer} detail={props.detail} />
         </span>
       </button>
     </li>

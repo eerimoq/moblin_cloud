@@ -134,13 +134,17 @@ export function placeMarker(
     if (place.detail) {
       const detail = document.createElement("span");
       detail.textContent = place.detail;
+      const initial = document.createElement("b");
+      initial.textContent = place.detail.slice(0, 1).toUpperCase();
       if (place.avatar) {
         const avatar = document.createElement("img");
         avatar.alt = "";
         avatar.referrerPolicy = "no-referrer";
-        avatar.onerror = () => avatar.remove();
+        avatar.onerror = () => avatar.replaceWith(initial);
         avatar.src = place.avatar;
         detail.prepend(avatar);
+      } else {
+        detail.prepend(initial);
       }
       preview.append(detail);
     }
