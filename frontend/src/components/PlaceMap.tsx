@@ -7,6 +7,8 @@ import { pinTilts, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
+type Spot = { latitude: number; longitude: number };
+
 export default function PlaceMap(props: {
   places: Pin[];
   selected: string | null;
@@ -14,7 +16,8 @@ export default function PlaceMap(props: {
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
-  onZoomer?: (zoomOutFully: () => void) => void;
+  onZoomer?: (zoomOutFully: () => void, showPlaces: (places: Spot[]) => void) => void;
+  showable?: { places: Spot[]; title: string };
   fit?: boolean;
   refit?: boolean;
   follow?: boolean;
@@ -28,6 +31,7 @@ export default function PlaceMap(props: {
   let pins: L.LayerGroup | undefined;
   let placed = false;
   let fitted = "";
+  let showButton: HTMLAnchorElement | undefined;
   const embedded = props.embedded === true;
   const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
@@ -36,7 +40,10 @@ export default function PlaceMap(props: {
     selected: string | null;
     movable: boolean;
     onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
-    onZoomer: ((zoomOutFully: () => void) => void) | undefined;
+    onZoomer:
+      | ((zoomOutFully: () => void, showPlaces: (places: Spot[]) => void) => void)
+      | undefined;
+    showable: { places: Spot[]; title: string } | undefined;
     fit: boolean;
     refit: boolean;
     follow: boolean;
@@ -46,6 +53,7 @@ export default function PlaceMap(props: {
     movable: false,
     onView: undefined,
     onZoomer: undefined,
+    showable: undefined,
     fit: true,
     refit: false,
     follow: true,
@@ -66,6 +74,23 @@ export default function PlaceMap(props: {
       if (longitude !== spot.lng) {
         marker.setLatLng([spot.lat, longitude]);
       }
+    }
+  };
+
+  const show = (places: Spot[], maxZoom: number, animate: boolean) => {
+    if (places.length > 0) {
+      map?.fitBounds(
+        L.latLngBounds(places.map((place) => [place.latitude, near(place.longitude)])).pad(0.3),
+        { maxZoom, animate },
+      );
+    }
+  };
+
+  const offer = () => {
+    if (showButton) {
+      showButton.style.display = latest.showable?.places.length ? "" : "none";
+      showButton.title = latest.showable?.title ?? "";
+      showButton.ariaLabel = showButton.title;
     }
   };
 
@@ -120,15 +145,7 @@ export default function PlaceMap(props: {
       }
       placed = true;
     } else if (places.length > 0 && ((!placed && fit) || (refit && fitted !== shown))) {
-      const box = L.latLngBounds(places.map((place) => [place.latitude, place.longitude]));
-      const worlds = near(box.getCenter().lng) - box.getCenter().lng;
-      map.fitBounds(
-        L.latLngBounds(
-          [box.getSouth(), box.getWest() + worlds],
-          [box.getNorth(), box.getEast() + worlds],
-        ).pad(0.3),
-        { maxZoom: 6, animate: placed },
-      );
+      show(places, 6, placed);
       placed = true;
       fitted = shown;
     }
@@ -144,12 +161,14 @@ export default function PlaceMap(props: {
       movable: props.movable === true,
       onView: props.onView,
       onZoomer: props.onZoomer,
+      showable: props.showable,
       fit: props.fit !== false,
       refit: props.refit === true,
       follow: props.follow !== false,
     }),
     (current) => {
       latest = current;
+      offer();
       draw();
     },
   );
@@ -171,7 +190,19 @@ export default function PlaceMap(props: {
       zoomControl: false,
     });
     const zoomBar = L.control.zoom({ position: "bottomright" }).addTo(created).getContainer();
-    const zoomOutFully = L.DomUtil.create("a", "place-zoom-out-fully", zoomBar);
+    const shower = L.DomUtil.create("a", "place-zoom-button", zoomBar);
+    shower.href = "#";
+    shower.role = "button";
+    shower.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" /></svg>';
+    L.DomEvent.disableClickPropagation(shower);
+    L.DomEvent.on(shower, "click", (event) => {
+      L.DomEvent.preventDefault(event);
+      show(latest.showable?.places ?? [], 12, true);
+    });
+    showButton = shower;
+    offer();
+    const zoomOutFully = L.DomUtil.create("a", "place-zoom-button", zoomBar);
     zoomOutFully.href = "#";
     zoomOutFully.title = t("Zoom out fully");
     zoomOutFully.role = "button";
@@ -248,7 +279,7 @@ export default function PlaceMap(props: {
     };
     created.on("moveend zoomlevelschange", view);
     view();
-    latest.onZoomer?.(zoomOut);
+    latest.onZoomer?.(zoomOut, (places) => show(places, 12, true));
 
     return () => {
       stopZoom();
@@ -256,6 +287,7 @@ export default function PlaceMap(props: {
       observer.disconnect();
       created.remove();
       map = undefined;
+      showButton = undefined;
       pins = undefined;
     };
   });

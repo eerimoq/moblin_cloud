@@ -95,6 +95,7 @@ export default function Travels() {
   let needed: string[] = [];
   let rest: { view: View; zoom: number } | null = null;
   let zoomOutFully = () => {};
+  let showPlaces = (_places: { latitude: number; longitude: number }[]) => {};
 
   const route = createMemo(() => {
     const at = where();
@@ -340,6 +341,17 @@ export default function Travels() {
           onClick={() => zoomOutFully()}
         >
           <Icon name="globe" class="size-4" />
+        </button>
+      </Show>
+      <Show when={route() ? tagged().length > 0 : latest()?.length}>
+        <button
+          type="button"
+          title={route() ? t("Show all places") : t("Show the listed places")}
+          aria-label={route() ? t("Show all places") : t("Show the listed places")}
+          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
+          onClick={() => showPlaces(route() ? tagged() : (latest() ?? []))}
+        >
+          <Icon name="maximize" class="size-4" />
         </button>
       </Show>
       <LayoutSwitch layout={placesLayout()} />
@@ -739,7 +751,15 @@ export default function Travels() {
             }}
             onPick={() => select(null)}
             onView={view}
-            onZoomer={(zoomer) => (zoomOutFully = zoomer)}
+            onZoomer={(zoomer, shower) => {
+              zoomOutFully = zoomer;
+              showPlaces = shower;
+            }}
+            showable={
+              route()
+                ? { places: tagged(), title: t("Show all places") }
+                : { places: latest() ?? [], title: t("Show the listed places") }
+            }
             fit={route() !== null}
             follow={landing()}
             label={t("Map")}

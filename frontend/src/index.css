@@ -356,11 +356,11 @@
   background: var(--color-card);
   color: var(--color-muted);
 }
-.place-map .place-zoom-out-fully {
+.place-map .place-zoom-button {
   display: grid;
   place-items: center;
 }
-.place-map .place-zoom-out-fully svg {
+.place-map .place-zoom-button svg {
   width: 16px;
   height: 16px;
 }
