@@ -1361,7 +1361,7 @@
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "啟用覆寫後，無論是否正在錄影，整體耗電量都會增加，直播畫質也會變差。",
   "The page of {name}": "{name}的頁面",
   "The places are unavailable right now. Try again later.": "目前無法取得地點。請稍後再試。",
-  "The places streamers have travelled to, with their videos and images.": "實況主去過的地方，附上他們的影片和圖片。",
+  "The places streamers travel to, with their videos and images.": "實況主去過的地方，附上他們的影片和圖片。",
   "The replacement must be more than one word.": "取代內容必須多於一個詞。",
   "The replacement must not be empty.": "取代內容不能為空。",
   "The replacement must start with !moblin.": "取代內容必須以 !moblin 開頭。",

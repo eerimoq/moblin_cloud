@@ -1361,7 +1361,7 @@
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "La consommation d'énergie globale sera plus élevée et la qualité d'image du live moins bonne quand le remplacement est activé, que tu enregistres ou non.",
   "The page of {name}": "La page de {name}",
   "The places are unavailable right now. Try again later.": "Les lieux sont indisponibles pour le moment. Réessaie plus tard.",
-  "The places streamers have travelled to, with their videos and images.": "Les lieux où les streamers ont voyagé, avec leurs vidéos et images.",
+  "The places streamers travel to, with their videos and images.": "Les lieux où voyagent les streamers, avec leurs vidéos et leurs images.",
   "The replacement must be more than one word.": "Le remplacement doit faire plus d'un mot.",
   "The replacement must not be empty.": "Le remplacement ne doit pas être vide.",
   "The replacement must start with !moblin.": "Le remplacement doit commencer par !moblin.",

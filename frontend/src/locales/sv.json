@@ -1361,7 +1361,7 @@
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Den totala energiförbrukningen blir högre och livestreamens bildkvalitet sämre när åsidosättningen är på, oavsett om du spelar in eller inte.",
   "The page of {name}": "{name}s sida",
   "The places are unavailable right now. Try again later.": "Platserna är inte tillgängliga just nu. Försök igen senare.",
-  "The places streamers have travelled to, with their videos and images.": "Platserna dit streamers har rest, med deras videor och bilder.",
+  "The places streamers travel to, with their videos and images.": "Platserna som streamers reser till, med deras videor och bilder.",
   "The replacement must be more than one word.": "Ersättningen måste vara mer än ett ord.",
   "The replacement must not be empty.": "Ersättningen får inte vara tom.",
   "The replacement must start with !moblin.": "Ersättningen måste börja med !moblin.",

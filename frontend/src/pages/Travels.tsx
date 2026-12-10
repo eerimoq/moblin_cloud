@@ -543,7 +543,7 @@ export default function Travels() {
           </h1>
         </div>
         <p class="text-ink-2">
-          {t("The places streamers have travelled to, with their videos and images.")}
+          {t("The places streamers travel to, with their videos and images.")}
         </p>
         {search(true)}
       </header>
