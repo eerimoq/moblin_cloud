@@ -286,7 +286,7 @@ class PlacesTags(PlacesTestCase):
 
 
 class PlacesStreamers(PlacesTestCase):
-    """Find the streamers with a place by how their name or login starts, and none without a place."""
+    """Find the streamers with a place by how their name, display name or login starts, and none without a place."""
 
     def run(self):
         first = self.sign_in("mapfinder")
@@ -308,6 +308,12 @@ class PlacesStreamers(PlacesTestCase):
         self.assert_equal(self.find_streamers("mapfindert"), [])
         self.assert_equal(self.find_streamers("finder"), [])
         self.assert_equal(self.find_streamers(""), [])
+        first.set_names("mapfinder", "Åsa the Finder")
+        self.backend.restart()
+        named = [{**found[0], "name": "Åsa the Finder"}]
+        self.assert_equal(self.find_streamers("åsa THE f"), named)
+        self.assert_equal(self.find_streamers("mapfind"), named)
+        self.assert_equal(self.find_streamers("the finder"), [])
         first.remove_place(first.page_id(), place["id"])
         self.assert_equal(self.find_streamers("mapfind"), [])
 

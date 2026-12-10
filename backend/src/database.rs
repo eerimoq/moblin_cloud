@@ -80,6 +80,30 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     if display_name.is_none() {
         connection.execute("ALTER TABLE accounts ADD COLUMN display_name TEXT", [])?;
     }
+    let display_name_key = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'display_name_key'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if display_name_key.is_none() {
+        connection.execute("ALTER TABLE accounts ADD COLUMN display_name_key TEXT", [])?;
+        let named: Vec<(String, String)> = connection
+            .prepare("SELECT id, display_name FROM accounts WHERE display_name IS NOT NULL")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (account, display_name) in named {
+            connection.execute(
+                "UPDATE accounts SET display_name_key = ?2 WHERE id = ?1",
+                params![account, display_name.to_lowercase()],
+            )?;
+        }
+    }
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS accounts_display_name_key ON accounts (display_name_key)",
+        [],
+    )?;
     let held = connection
         .query_row(
             "SELECT 1 FROM pragma_table_info('deliveries') WHERE name = 'held'",
@@ -288,7 +312,8 @@ impl Database {
                      stripe_ready INTEGER NOT NULL DEFAULT 0,
                      premium INTEGER NOT NULL DEFAULT 0,
                      handle TEXT,
-                     display_name TEXT
+                     display_name TEXT,
+                     display_name_key TEXT
                  );
                  DROP INDEX IF EXISTS accounts_page_id;
                  CREATE UNIQUE INDEX IF NOT EXISTS accounts_page_id_unique ON accounts (page_id);

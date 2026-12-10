@@ -64,6 +64,7 @@ fn the_old_page_id_index_is_dropped() {
     assert_eq!(
         indexes,
         [
+            "accounts_display_name_key",
             "accounts_handle",
             "accounts_moblin_key",
             "accounts_page_id_unique",
@@ -123,6 +124,32 @@ fn accounts_get_the_display_name_column() {
                 [],
             )
             .unwrap();
+    }
+    remove(&path);
+}
+
+#[test]
+fn accounts_get_the_display_name_key_column() {
+    let path = temporary_path("display-name-key");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, display_name) VALUES ('1', 'p', 'k', 0, 'erik', 'Åsa The WANDERER');
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('2', 'q', 'l', 0, 'other');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(Some(&path)).unwrap();
+        let connection = database.lock();
+        let keys: Vec<Option<String>> = connection
+            .prepare("SELECT display_name_key FROM accounts ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(keys, [Some("åsa the wanderer".to_string()), None]);
     }
     remove(&path);
 }

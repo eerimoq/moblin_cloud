@@ -788,8 +788,14 @@ impl Accounts {
         }
         transaction
             .execute(
-                "UPDATE accounts SET handle = ?2, display_name = ?3 WHERE id = ?1",
-                params![id, handle, display_name],
+                "UPDATE accounts SET handle = ?2, display_name = ?3, display_name_key = ?4
+                 WHERE id = ?1",
+                params![
+                    id,
+                    handle,
+                    display_name,
+                    display_name.map(str::to_lowercase)
+                ],
             )
             .map_err(not_saved)?;
         let account = read(&transaction, id)
@@ -879,6 +885,10 @@ impl Accounts {
                  FROM accounts WHERE id IN (
                      SELECT id FROM (
                          SELECT id FROM accounts WHERE handle >= ?1 AND handle < ?2 LIMIT 5000
+                     )
+                     UNION SELECT id FROM (
+                         SELECT id FROM accounts
+                         WHERE display_name_key >= ?1 AND display_name_key < ?2 LIMIT 5000
                      )
                      UNION SELECT account FROM (
                          SELECT account FROM identities
@@ -1571,7 +1581,7 @@ impl Accounts {
         }
         transaction
             .execute(
-                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"),
+                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
                 params![
                     id,
                     account.page_id,
@@ -1584,6 +1594,7 @@ impl Accounts {
                     account.premium,
                     account.handle,
                     account.display_name,
+                    account.display_name.as_deref().map(str::to_lowercase),
                 ],
             )
             .map_err(not_saved)?;

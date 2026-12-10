@@ -177,9 +177,12 @@ export default function Travels() {
     return people().flatMap((person) => {
       const streamer = shownStreamer(person, null);
       const paths = streamerPaths(person.handle, streamer);
-      const starts = [person.handle, person.twitch?.login, person.kick?.login].some((name) =>
-        name?.startsWith(start),
-      );
+      const starts = [
+        person.handle,
+        person.name?.toLowerCase(),
+        person.twitch?.login,
+        person.kick?.login,
+      ].some((name) => name?.startsWith(start));
       return streamer && paths && starts
         ? [{ page: person.page, streamer, path: paths.travels, accent: person.accent }]
         : [];

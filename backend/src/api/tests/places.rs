@@ -466,7 +466,8 @@ async fn tiles_are_filtered_by_tag() {
 async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
-    create_account(&api, "2", "Erika", "erika");
+    let other = create_account(&api, "2", "Erika", "erika");
+    let other_session = api.auth.session("2", 0);
     api.accounts
         .set_names("1", "wanderer", Some("Erik the Wanderer"))
         .unwrap();
@@ -500,6 +501,37 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     assert_eq!(found("erik").await, expected);
     assert_eq!(found("erika").await, json!({"streamers": []}));
     assert_eq!(found("rik").await, json!({"streamers": []}));
+    assert_eq!(found("ERIK%20the%20w").await, expected);
+    assert_eq!(found("the%20w").await, json!({"streamers": []}));
+    api.accounts.set_premium("1", true).unwrap();
+    assert_eq!(found("erik%20the%20w").await, expected);
+    api.accounts
+        .set_names("2", "erika", Some("Åsa Эрик"))
+        .unwrap();
+    let (_, named) = post(
+        &address,
+        Some(&other_session),
+        &format!("{}/places", other.page_id),
+        &stockholm(),
+    )
+    .await;
+    assert_eq!(
+        found("%C3%A5sa%20%D1%8D").await["streamers"][0]["name"],
+        "Åsa Эрик"
+    );
+    api.accounts.set_names("2", "erika", None).unwrap();
+    assert_eq!(found("%C3%A5sa").await, json!({"streamers": []}));
+    post(
+        &address,
+        Some(&other_session),
+        &format!(
+            "{}/places/{}/remove",
+            other.page_id,
+            named["id"].as_str().unwrap()
+        ),
+        &json!({}),
+    )
+    .await;
     assert_eq!(found("").await, json!({"streamers": []}));
     let (status, _) = get_json(&address, "/places/streamers").await;
     assert_eq!(status, StatusCode::OK);
