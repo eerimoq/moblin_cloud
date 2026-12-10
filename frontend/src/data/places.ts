@@ -38,6 +38,16 @@ export const cleanTags = (tags: string[]) => [
   ...new Set(tags.map(tagKey).filter((tag) => tag !== "")),
 ];
 
+export const placeTagsLimit = 10;
+
+export const placeLinksLimit = 10;
+
+export const pickedTagsLimit = 5;
+
+export const shownTagsLimit = 20;
+
+export const tagLength = 30;
+
 export function commonTags(counts: TagCount[]): string[] {
   const sums = new Map<string, number>();
   for (const { tag, count } of counts) {
@@ -60,7 +70,7 @@ export const findTags = async (start: string) =>
   );
 
 export const pickedTags = (search: string) =>
-  cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, 5);
+  cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, pickedTagsLimit);
 
 export const tagSearch = (tags: string[]) =>
   tags.length > 0 ? `?${tags.map((tag) => `tag=${encodeURIComponent(tag)}`).join("&")}` : "";
@@ -87,6 +97,8 @@ export type TileEntry =
       north?: number;
       east?: number;
     };
+
+export const countText = (count: number) => (count < 100 ? String(count) : "100+");
 
 export function groupBox(group: {
   south?: number;
@@ -209,6 +221,15 @@ export type Attachment =
   | { kind: "image"; link: string }
   | { kind: "link"; link: string; host: string };
 
+const imageExtensions = "jpe?g|png|webp|gif|avif";
+
+const imagePath = new RegExp(`\\.(${imageExtensions})$`, "i");
+
+export const imagePattern = `https://[^?#]+\\.(${imageExtensions.replace(
+  /[a-z]/g,
+  (letter) => `[${letter}${letter.toUpperCase()}]`,
+)})([?#].*)?`;
+
 export function attachment(link: string): Attachment | null {
   let url: URL;
   try {
@@ -233,7 +254,7 @@ export function attachment(link: string): Attachment | null {
       link: url.href,
     };
   }
-  if (/\.(jpe?g|png|webp|gif|avif)$/i.test(url.pathname)) {
+  if (imagePath.test(url.pathname)) {
     return { kind: "image", link: url.href };
   }
   return { kind: "link", link: url.href, host: url.hostname.replace(/^www\./, "") };
@@ -252,6 +273,13 @@ export function placePicture(place: PlaceDetails): string | null {
   }
   return null;
 }
+
+export const listedPlace = (place: Place, language: string) => ({
+  id: place.id,
+  name: place.name,
+  detail: place.date && dateText(place.date, language, place.endDate),
+  picture: placePicture(place),
+});
 
 export type PlacePicture = { url: string; title: string };
 
@@ -362,7 +390,7 @@ export function countryTag(answer: unknown): string | null {
   const name = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(
     code.toUpperCase(),
   );
-  return name ? tagKey(name).slice(0, 30) : null;
+  return name ? tagKey(name).slice(0, tagLength) : null;
 }
 
 export async function placeCountry(latitude: number, longitude: number): Promise<string | null> {

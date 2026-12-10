@@ -6,11 +6,15 @@ import {
   attachment,
   cleanTags,
   dateText,
+  imagePattern,
   lastDay,
   placeCountry,
+  placeLinksLimit,
+  placeTagsLimit,
   removePlace,
   searchPlaces,
   streamerPlaces,
+  tagLength,
   tagsOf,
   updatePlace,
   type Found,
@@ -48,7 +52,7 @@ function inCountry(current: Editing, country: string | null): Editing {
     country,
     form: {
       ...current.form,
-      tags: kept && country ? cleanTags([...tags, country]).slice(0, 10) : tags,
+      tags: kept && country ? cleanTags([...tags, country]).slice(0, placeTagsLimit) : tags,
     },
   };
 }
@@ -67,7 +71,7 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
       description: link.description?.trim() || undefined,
     }))
     .filter((link) => link.url !== ""),
-  tags: cleanTags(form.tags).slice(0, 10),
+  tags: cleanTags(form.tags).slice(0, placeTagsLimit),
 });
 
 const formOf = (current: Editing) =>
@@ -139,7 +143,10 @@ export default function TravelsSettings(props: {
         current && {
           ...current,
           tag: rest,
-          form: { ...current.form, tags: cleanTags([...current.form.tags, ...texts]).slice(0, 10) },
+          form: {
+            ...current.form,
+            tags: cleanTags([...current.form.tags, ...texts]).slice(0, placeTagsLimit),
+          },
         },
     );
 
@@ -159,7 +166,7 @@ export default function TravelsSettings(props: {
       <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
         <input
           type="url"
-          pattern="https://[^?#]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF]|[aA][vV][iI][fF])([?#].*)?"
+          pattern={imagePattern}
           title={t("A link to an image, starting with https://")}
           maxlength={500}
           value={editing()?.form.picture ?? ""}
@@ -738,7 +745,7 @@ export default function TravelsSettings(props: {
                       <button
                         type="button"
                         class={ghostButtonClass}
-                        disabled={current().form.links.length >= 10}
+                        disabled={current().form.links.length >= placeLinksLimit}
                         onClick={() => change({ links: [...current().form.links, { url: "" }] })}
                       >
                         {t("Add link")}
@@ -783,10 +790,10 @@ export default function TravelsSettings(props: {
                   id={tagId}
                   type="text"
                   list={tagsId}
-                  maxlength={30}
+                  maxlength={tagLength}
                   autocomplete="off"
                   value={current().tag}
-                  disabled={current().form.tags.length >= 10}
+                  disabled={current().form.tags.length >= placeTagsLimit}
                   onInput={(event) => {
                     const parts = event.currentTarget.value.split(",");
                     addTags(parts.slice(0, -1), parts[parts.length - 1]);

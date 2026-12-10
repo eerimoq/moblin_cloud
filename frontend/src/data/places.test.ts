@@ -6,7 +6,10 @@ import {
   clipPictures,
   commonTags,
   countryTag,
+  countText,
   dateText,
+  imagePattern,
+  listedPlace,
   foundPlaces,
   latestIn,
   linkedClips,
@@ -255,6 +258,47 @@ describe("dateText", () => {
   it("keeps what is not a date", () => {
     expect(dateText("someday", "en")).toBe("someday");
     expect(dateText("someday", "en", "2025-06-05")).toBe("someday");
+  });
+});
+
+describe("listedPlace", () => {
+  it("lists a place with its days and picture", () => {
+    expect(
+      listedPlace(
+        {
+          id: "a",
+          latitude: 1,
+          longitude: 2,
+          name: "Oslo",
+          date: "2025-06-01",
+          endDate: "2025-06-05",
+          picture: "https://example.com/oslo.jpg",
+          links: [],
+          tags: [],
+        },
+        "en",
+      ),
+    ).toEqual({
+      id: "a",
+      name: "Oslo",
+      detail: "Jun 1\u2009–\u20095, 2025",
+      picture: "https://example.com/oslo.jpg",
+    });
+  });
+});
+
+describe("imagePattern", () => {
+  it("takes the image links attachment takes", () => {
+    expect(imagePattern).toBe(
+      "https://[^?#]+\\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF]|[aA][vV][iI][fF])([?#].*)?",
+    );
+  });
+});
+
+describe("countText", () => {
+  it("stops counting at a hundred", () => {
+    expect(countText(99)).toBe("99");
+    expect(countText(100)).toBe("100+");
   });
 });
 

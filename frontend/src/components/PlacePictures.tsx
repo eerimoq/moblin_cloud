@@ -7,6 +7,7 @@ import {
   linkedClips,
   linkedPictures,
   newPictures,
+  placeLinksLimit,
   placeClips,
   type PlaceClip,
   type PlaceLink,
@@ -126,7 +127,7 @@ export default function PlacePictures(props: {
       .slice(0, 8),
   );
 
-  const full = () => props.links.length >= 10;
+  const full = () => props.links.length >= placeLinksLimit;
 
   return (
     <>

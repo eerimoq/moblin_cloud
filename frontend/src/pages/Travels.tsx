@@ -7,32 +7,29 @@ import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
 import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
+import { sharedPlaces } from "../components/sharedPlaces";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages, streamerPaths } from "../data/links";
 import {
-  commonTags,
   findStreamers,
   findTags,
-  groupBox,
   dateText,
-  latestIn,
+  listedPlace,
   placePicture,
   placesIn,
-  placeTile,
   streamerPlaces,
   pickedTags,
+  pickedTagsLimit,
+  shownTagsLimit,
   tagKey,
+  tagLength,
   tagSearch,
   tagsOf as usedTags,
   tagsStarting,
-  tilesIn,
   type FoundStreamer,
   type Place,
   type SharedPlace,
-  type Streamers,
-  type TagCount,
-  type TileEntry,
   type View,
 } from "../data/places";
 import {
@@ -66,6 +63,8 @@ const markOf = (own: boolean, place: Opened | null) =>
       ? `#${place.id}`
       : `#${encodeURIComponent(place.page)}/${encodeURIComponent(place.id)}`;
 
+const pinOf = (place: Place): Pin => ({ ...place, picture: placePicture(place) ?? undefined });
+
 const linkClass =
   "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
 
@@ -86,13 +85,18 @@ export default function Travels() {
   const [matches, setMatches] = createSignal<string[]>([]);
   const [people, setPeople] = createSignal<FoundStreamer[]>([]);
   const [searched, setSearched] = createSignal("");
-  const tiles = new Map<string, { places: TileEntry[]; latest: SharedPlace[]; tags: TagCount[] }>();
-  const asked = new Set<string>();
-  const owners = new Map<string, string>();
-  const streamers: Streamers = {};
+  const shared = sharedPlaces({
+    onDraw: ({ pins, latest, tags }) => {
+      setFailed(false);
+      setUsed(tags.slice(0, shownTagsLimit));
+      setLatest(latest);
+      setPins(pins);
+    },
+    onFail: () => setFailed(true),
+  });
+  const { owners, streamers } = shared;
   const resolved = new Set<string>();
   const loaded = new Set<string>();
-  let needed: string[] = [];
   let rest: { view: View; zoom: number } | null = null;
   let zoomOutFully = () => {};
   let showPlaces = (_places: { latitude: number; longitude: number }[]) => {};
@@ -163,12 +167,14 @@ export default function Travels() {
   const tags = createMemo(() => {
     const start = typed();
     if (start !== "") {
-      return route() ? tagsStarting(every(), start).slice(0, 20) : tagsStarting(matches(), start);
+      return route()
+        ? tagsStarting(every(), start).slice(0, shownTagsLimit)
+        : tagsStarting(matches(), start);
     }
-    const found = route() ? every().slice(0, 20) : used();
+    const found = route() ? every().slice(0, shownTagsLimit) : used();
     return [...picked().filter((tag) => !found.includes(tag)), ...found];
   });
-  const searchable = () => query() !== "" || !route() || every().length > 20;
+  const searchable = () => query() !== "" || !route() || every().length > shownTagsLimit;
   const found = createMemo(() => {
     const start = typed();
     if (start === "" || route()) {
@@ -193,31 +199,14 @@ export default function Travels() {
     const view = bounds();
     return view ? placesIn(view, places) : places;
   });
-  const listed = createMemo(() =>
-    seen().map((place) => ({
-      id: place.id,
-      name: place.name,
-      detail: place.date && dateText(place.date, language, place.endDate),
-      picture: placePicture(place),
-    })),
-  );
+  const listed = createMemo(() => seen().map((place) => listedPlace(place, language)));
   const shown = createMemo((): Pin[] => {
     if (route()) {
-      return tagged().map((place) => ({
-        ...place,
-        picture: placePicture(place) ?? undefined,
-      }));
+      return tagged().map(pinOf);
     }
     const place = current();
     return place && !pins().some((pin) => pin.id === place.id)
-      ? [
-          ...pins(),
-          {
-            ...place,
-            picture: placePicture(place) ?? undefined,
-            accent: openedMap()?.profile?.accent ?? undefined,
-          },
-        ]
+      ? [...pins(), { ...pinOf(place), accent: openedMap()?.profile?.accent ?? undefined }]
       : pins();
   });
 
@@ -278,7 +267,7 @@ export default function Travels() {
             placeholder={route() ? t("Search tags") : t("Search streamers and tags")}
             aria-label={route() ? t("Search tags") : t("Search streamers and tags")}
             autocomplete="off"
-            maxlength={30}
+            maxlength={tagLength}
             class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
           />
         </label>
@@ -324,7 +313,9 @@ export default function Travels() {
             const now = tagsOf();
             setQuery("");
             filter(
-              now.includes(tag) ? now.filter((other) => other !== tag) : [...now, tag].slice(-5),
+              now.includes(tag)
+                ? now.filter((other) => other !== tag)
+                : [...now, tag].slice(-pickedTagsLimit),
             );
           }}
         />
@@ -386,77 +377,10 @@ export default function Travels() {
   const go = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) =>
     void visit(event, opened()?.page);
 
-  const draw = () => {
-    if (!rest || !needed.every((key) => tiles.has(key))) {
-      return;
-    }
-    owners.clear();
-    setFailed(false);
-    setUsed(commonTags(needed.flatMap((key) => tiles.get(key)?.tags ?? [])).slice(0, 20));
-    setLatest(
-      latestIn(
-        rest.view,
-        needed.flatMap((key) => tiles.get(key)?.latest ?? []),
-      ),
-    );
-    setPins(
-      needed.flatMap((key) =>
-        (tiles.get(key)?.places ?? []).map((entry, index): Pin => {
-          if ("count" in entry) {
-            return {
-              id: `${key}/${index}`,
-              latitude: entry.latitude,
-              longitude: entry.longitude,
-              name: t("{count} places", { count: entry.count < 100 ? entry.count : "100+" }),
-              count: entry.count,
-              box: groupBox(entry),
-            };
-          }
-          owners.set(entry.id, entry.page);
-          const found = streamers[entry.page];
-          const streamer = found && shownStreamer(found, null);
-          return {
-            ...entry,
-            detail: streamer?.name,
-            avatar: streamer?.avatar ?? undefined,
-            accent: found?.accent ?? undefined,
-          };
-        }),
-      ),
-    );
-  };
-
   const ask = () => {
-    if (!rest) {
-      return;
+    if (rest) {
+      shared.ask(rest.view, rest.zoom, tagsOf());
     }
-    const wanted = tilesIn(rest.view, rest.zoom);
-    const only = tagsOf();
-    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${tagSearch(only)}`);
-    for (const [index, tile] of wanted.entries()) {
-      const key = needed[index];
-      if (tiles.has(key) || asked.has(key)) {
-        continue;
-      }
-      asked.add(key);
-      placeTile(tile, only)
-        .then((answer) => {
-          Object.assign(streamers, answer.streamers);
-          tiles.set(key, {
-            places: answer.places,
-            latest: answer.latest ?? [],
-            tags: answer.tags ?? [],
-          });
-          draw();
-        })
-        .catch(() => {
-          if (needed.includes(key)) {
-            setFailed(true);
-          }
-        })
-        .finally(() => asked.delete(key));
-    }
-    draw();
   };
 
   const view = (seenNow: View, zoom: number, out: boolean) => {

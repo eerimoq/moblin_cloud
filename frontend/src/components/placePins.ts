@@ -1,4 +1,5 @@
 import L from "leaflet";
+import { countText } from "../data/places";
 import { isColor } from "../data/remoteControl";
 
 export type Pin = {
@@ -18,7 +19,7 @@ const clusterIcon = (count: number) => {
   const size = count < 10 ? 32 : count < 100 ? 38 : 44;
   return L.divIcon({
     className: "place-cluster",
-    html: `<span>${count < 100 ? count : "100+"}</span>`,
+    html: `<span>${countText(count)}</span>`,
     iconSize: [size, size],
   });
 };

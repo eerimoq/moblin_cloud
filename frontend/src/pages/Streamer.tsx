@@ -11,14 +11,7 @@ import {
   StreamerHeader,
   type DashboardLink,
 } from "../components/StreamerParts";
-import {
-  dateText,
-  placePicture,
-  streamerPlaces,
-  tagSearch,
-  tagsOf,
-  type Place,
-} from "../data/places";
+import { listedPlace, streamerPlaces, tagSearch, tagsOf, type Place } from "../data/places";
 import {
   accentAttributes,
   shownStreamer,
@@ -278,12 +271,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       <PlaceList
                         places={tagged()
                           .slice(0, 6)
-                          .map((place) => ({
-                            id: place.id,
-                            name: place.name,
-                            detail: place.date && dateText(place.date, language),
-                            picture: placePicture(place),
-                          }))}
+                          .map((place) => listedPlace(place, language))}
                         layout="grid"
                         onSelect={(place) => {
                           openPlace(place.id);
