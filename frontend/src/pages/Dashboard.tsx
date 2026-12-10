@@ -3047,51 +3047,82 @@ function AssistedDevices(props: { account: Account; onOpen: (device: string) => 
   );
 }
 
-function GoPremium(props: { ref: (dialog: HTMLDialogElement) => void }) {
+function DiscordRequest(props: {
+  ref: (dialog: HTMLDialogElement) => void;
+  title: string;
+  description: string;
+  request: JSX.Element;
+}) {
   let dialog: HTMLDialogElement | undefined;
 
   return (
-    <>
-      <Modal
-        ref={(element) => {
-          dialog = element;
-          props.ref(element);
-        }}
-      >
-        <div class="flex flex-col gap-5">
-          <h2 class="font-display text-2xl font-bold">{t("Go premium")}</h2>
-          <p class="text-[17px] text-ink-2">
-            {t(
-              "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page.",
-            )}
-          </p>
-          <p class="text-[17px] text-ink-2">
-            {tRich("To go premium, join the {discord} and request it in the {channel} channel.", {
-              discord: (
-                <a
-                  href={links.discordPremium}
-                  target="_blank"
-                  rel="noopener"
-                  class="text-leaf hover:text-leaf-bright"
-                >
-                  {t("Moblin Discord")}
-                </a>
-              ),
-              channel: <span class="font-semibold text-ink">#dev-cave</span>,
-            })}
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <a href={links.discordPremium} target="_blank" rel="noopener" class={buttonClass}>
-              <Icon name="discord" class="size-5" />
-              {t("Join Discord")}
-            </a>
-            <button type="button" class={ghostButtonClass} onClick={() => dialog?.close()}>
-              {t("Close")}
-            </button>
-          </div>
+    <Modal
+      ref={(element) => {
+        dialog = element;
+        props.ref(element);
+      }}
+    >
+      <div class="flex flex-col gap-5">
+        <h2 class="font-display text-2xl font-bold">{props.title}</h2>
+        <p class="text-[17px] text-ink-2">{props.description}</p>
+        <p class="text-[17px] text-ink-2">{props.request}</p>
+        <div class="flex flex-wrap gap-3">
+          <a href={links.discordPremium} target="_blank" rel="noopener" class={buttonClass}>
+            <Icon name="discord" class="size-5" />
+            {t("Join Discord")}
+          </a>
+          <button type="button" class={ghostButtonClass} onClick={() => dialog?.close()}>
+            {t("Close")}
+          </button>
         </div>
-      </Modal>
-    </>
+      </div>
+    </Modal>
+  );
+}
+
+const discordRequestParts = () => ({
+  discord: (
+    <a
+      href={links.discordPremium}
+      target="_blank"
+      rel="noopener"
+      class="text-leaf hover:text-leaf-bright"
+    >
+      {t("Moblin Discord")}
+    </a>
+  ),
+  channel: <span class="font-semibold text-ink">#dev-cave</span>,
+});
+
+function GoPremium(props: { ref: (dialog: HTMLDialogElement) => void }) {
+  return (
+    <DiscordRequest
+      ref={props.ref}
+      title={t("Go premium")}
+      description={t(
+        "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page.",
+      )}
+      request={tRich(
+        "To go premium, join the {discord} and request it in the {channel} channel.",
+        discordRequestParts(),
+      )}
+    />
+  );
+}
+
+function GetVerified(props: { ref: (dialog: HTMLDialogElement) => void }) {
+  return (
+    <DiscordRequest
+      ref={props.ref}
+      title={t("Get verified")}
+      description={t(
+        "A verified account has a blue check on its tip page and its travel page, and by its name on the map of all streamers' travels.",
+      )}
+      request={tRich(
+        "To get verified, join the {discord} and request it in the {channel} channel.",
+        discordRequestParts(),
+      )}
+    />
   );
 }
 
@@ -3251,6 +3282,7 @@ function SignedIn(props: {
   };
 
   let premiumDialog: HTMLDialogElement | undefined;
+  let verifiedDialog: HTMLDialogElement | undefined;
 
   const monitor = () => device() === monitorPage;
   const copyTargets = () => [
@@ -3403,6 +3435,9 @@ function SignedIn(props: {
               <Show when={!props.account.premium}>
                 <GoPremium ref={(element) => (premiumDialog = element)} />
               </Show>
+              <Show when={!props.account.verified}>
+                <GetVerified ref={(element) => (verifiedDialog = element)} />
+              </Show>
               <Show when={monitor() && fullscreenOffered()}>
                 <button
                   type="button"
@@ -3439,6 +3474,15 @@ function SignedIn(props: {
                           label: t("Go premium"),
                           icon: "star" as const,
                           onClick: () => premiumDialog?.showModal(),
+                        },
+                      ]),
+                  ...(props.account.verified
+                    ? []
+                    : [
+                        {
+                          label: t("Get verified"),
+                          icon: "check" as const,
+                          onClick: () => verifiedDialog?.showModal(),
                         },
                       ]),
                   {
