@@ -1,6 +1,6 @@
 import { call, post } from "./backend";
 import { links } from "./links";
-import type { Identity } from "./remoteControl";
+import { shownStreamer, type Identity } from "./remoteControl";
 import { mediaLink, youTubeThumbnail } from "./youtube";
 
 export type PlaceDetails = {
@@ -106,10 +106,22 @@ export type View = { west: number; south: number; east: number; north: number };
 
 export type Streamers = Record<
   string,
-  { twitch: Identity | null; kick: Identity | null; name?: string | null; accent?: string | null }
+  {
+    twitch: Identity | null;
+    kick: Identity | null;
+    name?: string | null;
+    handle?: string | null;
+    accent?: string | null;
+  }
 >;
 
-export type FoundStreamer = Streamers[string] & { page: string; handle?: string | null };
+export const streamerLabel = (streamer: Streamers[string]) => {
+  const name = shownStreamer(streamer, null)?.name;
+  const handle = streamer.handle;
+  return name && handle && name.toLowerCase() !== handle ? `${name} (@${handle})` : name;
+};
+
+export type FoundStreamer = Streamers[string] & { page: string };
 
 export const findStreamers = async (start: string) =>
   (

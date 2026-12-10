@@ -115,7 +115,7 @@ async fn kick_assistants_are_an_allow_list() {
         json!([{
             "id": id,
             "platform": "kick",
-            "name": "KickErik",
+            "name": "kickerik",
             "login": "kickerik",
             "avatar": "https://files.kick.com/erik.png",
             "twitch": null,
@@ -361,7 +361,7 @@ async fn assistants_have_access_while_listed() {
         json!([{
             "id": page_id,
             "platform": "twitch",
-            "name": "Erik",
+            "name": "erik",
             "login": "erik",
             "avatar": null,
             "twitch": {"login": "erik", "name": "Erik", "avatar": null},
@@ -483,7 +483,7 @@ async fn assistants_use_the_streamers_dashboard() {
         .unwrap();
     assert_eq!(own["settings"]["merchantId"], "MERCHANT00001");
     let account: Value = get(&mod1, "").await.json().await.unwrap();
-    assert_eq!(account["name"], "Erik");
+    assert_eq!(account["name"], "erik");
     assert_eq!(account["twitch"]["login"], "erik");
     assert_eq!(account["kick"], Value::Null);
     assert_eq!(account["key"], Value::Null);

@@ -78,7 +78,6 @@ pub(super) async fn handle_place_streamers(
         .map(|(account, accent)| {
             let mut streamer = streamer(&account, accent);
             streamer["page"] = json!(account.page_id);
-            streamer["handle"] = json!(account.handle);
             streamer
         })
         .collect();
@@ -140,6 +139,7 @@ fn streamer(account: &Account, accent: Option<String>) -> Value {
         "twitch": public_identity(account, Platform::Twitch),
         "kick": public_identity(account, Platform::Kick),
         "name": account.shown_name(),
+        "handle": account.handle,
         "accent": accent,
     })
 }

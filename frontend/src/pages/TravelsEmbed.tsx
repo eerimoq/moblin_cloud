@@ -6,12 +6,12 @@ import { pages } from "../data/links";
 import {
   groupBox,
   placeTile,
+  streamerLabel,
   tilesIn,
   type Streamers,
   type TileEntry,
   type View,
 } from "../data/places";
-import { shownStreamer } from "../data/remoteControl";
 import { t } from "../i18n";
 
 export default function TravelsEmbed() {
@@ -47,7 +47,7 @@ export default function TravelsEmbed() {
             latitude: entry.latitude,
             longitude: entry.longitude,
             name: entry.name,
-            detail: found && shownStreamer(found, null)?.name,
+            detail: found && streamerLabel(found),
             accent: found?.accent ?? undefined,
             picture: entry.picture,
           };

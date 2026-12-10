@@ -165,7 +165,7 @@ async fn streamers_sign_in_and_manage_their_page() {
     let moblin_cloud_key = moblin_cloud_key_of(&account);
     let page_id = account["settings"]["id"].as_str().unwrap().to_string();
     assert_eq!(page_id.len(), 16);
-    assert_eq!(account["name"], "Erik");
+    assert_eq!(account["name"], "erik");
     assert_eq!(account["avatar"], "https://static-cdn.jtvnw.net/erik.png");
     assert_eq!(
         account["twitch"],
@@ -315,7 +315,7 @@ async fn kick_streamers_sign_in_with_pkce() {
     assert_eq!(token["grant_type"], "authorization_code");
     assert_eq!(token["redirect_uri"], "http://localhost/auth/kick/callback");
     let account = account_of(&address, &session).await;
-    assert_eq!(account["name"], "KickErik");
+    assert_eq!(account["name"], "kickerik");
     assert_eq!(account["avatar"], "https://files.kick.com/erik.png");
     assert_eq!(account["twitch"], Value::Null);
     assert_eq!(
@@ -526,7 +526,7 @@ async fn linked_platforms_share_one_account() {
     let account: Value = link(&token, &session).await.unwrap().json().await.unwrap();
     assert_eq!(account["twitch"]["login"], "erik");
     assert_eq!(account["kick"]["login"], "kickerik");
-    assert_eq!(account["name"], "Erik");
+    assert_eq!(account["name"], "erik");
     assert_eq!(account["settings"]["id"], id);
     assert_eq!(moblin_cloud_key_of(&account), moblin_cloud_key);
     let kick_session = session_of(&flow.sign_in("kick", "kick-a").await);
@@ -595,7 +595,7 @@ async fn linked_platforms_share_one_account() {
         .unwrap();
     assert_eq!(account["twitch"], Value::Null);
     assert_eq!(account["kick"]["login"], "kickerik");
-    assert_eq!(account["name"], "KickErik");
+    assert_eq!(account["name"], "erik");
     assert_eq!(account["settings"]["id"], id);
     let (status, _) = get_json(&address, "/pages/twitch/erik").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -699,7 +699,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
     let account = account_of(&address, &session).await;
     assert_eq!(account["settings"]["id"], "oldpage");
     assert_eq!(account["settings"]["message"], "Old");
-    assert_eq!(account["name"], "Erik");
+    assert_eq!(account["name"], "erik");
     assert_eq!(moblin_cloud_key_of(&account), "k");
     assert_eq!(account["admin"], true);
     let (_, name) = get_json(&address, "/pages/twitch/erik").await;

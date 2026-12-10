@@ -82,7 +82,7 @@ pub(super) fn assisting(api: &Api, account: &Account) -> Vec<AssistingResponse> 
         assisting.push(AssistingResponse {
             id: streamer.page_id.clone(),
             platform,
-            name: channel.name.clone(),
+            name: streamer.shown_name().to_string(),
             login: channel.login.clone(),
             avatar: channel.avatar.clone(),
             twitch: public_identity(&streamer, Platform::Twitch),
@@ -193,7 +193,7 @@ pub(super) fn account_response(api: &Api, account: Account) -> Json<AccountRespo
     let look = api.pages.look(&account.page_id);
     let (twitch_assistants, kick_assistants) = api.accounts.assistants_of(user_ids(&account));
     Json(AccountResponse {
-        name: account.name().to_string(),
+        name: account.shown_name().to_string(),
         handle: account.handle.clone(),
         display_name: account.display_name.clone(),
         avatar: account.avatar().map(str::to_string),

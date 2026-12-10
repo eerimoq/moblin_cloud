@@ -297,6 +297,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
                 "name": "erik",
+                "handle": "erik",
                 "accent": null
             }
         }})
@@ -332,6 +333,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
                 "name": "erik",
+                "handle": "erik",
                 "accent": null
             }
         })
@@ -358,12 +360,14 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
                 "name": "erik",
+                "handle": "erik",
                 "accent": null
             },
             other.page_id: {
                 "twitch": {"login": "anna", "name": "Anna", "avatar": null},
                 "kick": null,
                 "name": "anna",
+                "handle": "anna",
                 "accent": "pink"
             }
         })

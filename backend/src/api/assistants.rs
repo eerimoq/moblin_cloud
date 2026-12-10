@@ -209,7 +209,7 @@ pub(super) async fn handle_assistant_account(
     Ok(Json(AccountResponse {
         twitch: public_identity(account, Platform::Twitch),
         kick: public_identity(account, Platform::Kick),
-        name: account.name().to_string(),
+        name: account.shown_name().to_string(),
         handle: account.handle.clone(),
         display_name: account.display_name.clone(),
         avatar: account.avatar().map(str::to_string),

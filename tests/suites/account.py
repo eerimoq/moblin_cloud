@@ -78,7 +78,7 @@ class AccountSignIn(AccountTestCase):
         self.assert_equal(
             {key: account[key] for key in account if key != "settings"},
             {
-                "name": "signin",
+                "name": "signin2",
                 "handle": "signin2",
                 "displayName": None,
                 "avatar": None,

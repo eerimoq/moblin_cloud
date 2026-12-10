@@ -107,7 +107,7 @@ class RemoteControlTestDeliveries(RemoteControlTestCase):
         self.moblin.connect_to_backend(self.dashboard.moblin_cloud_key(), WHEEL)
         self.wait_until(lambda: self.viewer.spin()["wheel"] is not None, "the wheel to be on the page")
         account = self.dashboard.account()
-        name = account["name"]
+        name = account["twitch"]["name"]
         tips = account["settings"]["tips"]
         amount = tips["amounts"][0] if tips is not None and tips["enabled"] else 500
         start = self.moblin.backend_requests_position()
