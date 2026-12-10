@@ -286,6 +286,17 @@ export const identityOf = (
   return null;
 };
 
+export const identitiesOf = (
+  profile: { twitch: Identity | null; kick: Identity | null },
+  platform: Platform | null,
+): (Identity & { platform: Platform })[] =>
+  [...platforms]
+    .sort((first, second) => Number(second === platform) - Number(first === platform))
+    .flatMap((name) => {
+      const identity = profile[name];
+      return identity ? [{ ...identity, platform: name }] : [];
+    });
+
 export const pageImageUrl = (id: string, version: string) =>
   `${backendUrl}/pages/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`;
 

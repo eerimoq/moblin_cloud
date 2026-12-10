@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { asset } from "../asset";
 import { fetchAccount, readSession, type Account } from "../data/account";
 import { moblinIconUrl } from "../data/backend";
@@ -6,6 +6,7 @@ import { pages, streamerPaths, type StreamerPaths } from "../data/links";
 import {
   channelText,
   channelUrl,
+  identitiesOf,
   identityOf,
   pageImageUrl,
   type Identity,
@@ -64,7 +65,7 @@ export function Avatar(props: {
   );
 }
 
-export function ChannelLink(props: { streamer: Streamer }) {
+function ChannelLink(props: { streamer: Streamer }) {
   return (
     <a
       href={channelUrl(props.streamer.platform, props.streamer.login)}
@@ -74,10 +75,18 @@ export function ChannelLink(props: { streamer: Streamer }) {
     >
       <Icon
         name={props.streamer.platform}
-        class={`size-5 shrink-0 ${props.streamer.platform === "twitch" ? "text-twitch" : "text-kick"}`}
+        class={`size-5 shrink-0 ${props.streamer.platform === "twitch" ? "text-twitch" : "scale-85 text-kick"}`}
       />
       <span class="truncate">{channelText(props.streamer.platform, props.streamer.login)}</span>
     </a>
+  );
+}
+
+export function ChannelLinks(props: { profile: Profile; platform: Platform | null }) {
+  return (
+    <For each={identitiesOf(props.profile, props.platform)} keyed={false}>
+      {(streamer) => <ChannelLink streamer={streamer()} />}
+    </For>
   );
 }
 
@@ -203,7 +212,9 @@ export function StreamerHeader(props: {
                     class="size-29 text-5xl sm:size-33"
                     href={home()}
                   />
-                  <ChannelLink streamer={current().streamer} />
+                  <div class="flex max-w-full flex-wrap justify-center gap-x-4 gap-y-1">
+                    <ChannelLinks profile={current().profile} platform={props.platform} />
+                  </div>
                   <MoblinIcon icon={current().profile.icon} class="h-8" />
                   <Greeting profile={current().profile} />
                 </>
@@ -233,7 +244,7 @@ export function StreamerHeader(props: {
                 />
               </div>
               <div class="mt-3 flex min-w-0 flex-col items-end gap-1">
-                <ChannelLink streamer={banner().streamer} />
+                <ChannelLinks profile={banner().profile} platform={props.platform} />
               </div>
             </div>
             <Show when={banner().profile.message}>

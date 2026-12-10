@@ -8,7 +8,7 @@ import PlaceMap from "../components/PlaceMap";
 import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
-import { Avatar, ChannelLink, pathsOf } from "../components/StreamerParts";
+import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { pages, streamerPaths } from "../data/links";
 import {
   commonTags,
@@ -549,7 +549,9 @@ export default function Travels() {
   };
 
   const links = () => (
-    <Show when={streamer()}>{(found) => <ChannelLink streamer={found()} />}</Show>
+    <Show when={shownMap()?.profile}>
+      {(profile) => <ChannelLinks profile={profile()} platform={route()?.platform ?? null} />}
+    </Show>
   );
 
   const head = (titled: boolean) => (
@@ -563,7 +565,7 @@ export default function Travels() {
                 <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" href={overview()} />
               )}
             </Show>
-            <div class="flex min-w-0">{links()}</div>
+            <div class="flex min-w-0 flex-col gap-1">{links()}</div>
           </div>
         }
       >
@@ -584,7 +586,7 @@ export default function Travels() {
                   </>
                 )}
               </Show>
-              <div class="flex min-w-0 rounded-lg bg-page px-1.5 empty:hidden lg:mt-3 lg:justify-end lg:rounded-none lg:bg-transparent lg:p-0">
+              <div class="flex min-w-0 flex-col rounded-lg bg-page px-1.5 empty:hidden lg:mt-3 lg:items-end lg:gap-1 lg:rounded-none lg:bg-transparent lg:p-0">
                 {links()}
               </div>
             </div>
