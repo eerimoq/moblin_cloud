@@ -1332,7 +1332,13 @@ function Loaded(props: {
             ],
           ]
         : []),
-    ] as [string, string, number][];
+      [
+        "Most travel places",
+        "The travel places of the account with the most. An account takes at most 500, and turns amber from 450.",
+        props.stats.places.most,
+        props.stats.places.most >= 450,
+      ],
+    ] as [string, string, number, boolean?][];
 
   const sections: (MenuItem & { shown: () => boolean })[] = [
     {
@@ -1450,7 +1456,12 @@ function Loaded(props: {
           <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <For keyed={false} each={accounts()}>
               {(account) => (
-                <Tile label={account()[0]} value={format(account()[2])} hint={account()[1]} />
+                <Tile
+                  label={account()[0]}
+                  value={format(account()[2])}
+                  hint={account()[1]}
+                  attention={account()[3]}
+                />
               )}
             </For>
           </div>

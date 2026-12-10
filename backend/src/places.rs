@@ -549,6 +549,20 @@ impl Places {
             })
     }
 
+    pub fn most(&self) -> u64 {
+        self.database
+            .read()
+            .query_row(
+                "SELECT coalesce(max(count), 0) FROM (SELECT count(*) AS count FROM places GROUP BY page)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or_else(|error| {
+                warn!("failed to count places: {error:#}");
+                0
+            })
+    }
+
     pub fn add(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
         let cell = cell(details.latitude, details.longitude);

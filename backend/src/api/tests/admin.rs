@@ -37,6 +37,21 @@ async fn admin_stats() {
     assert_eq!(account["admin"], true);
     api.counters.bump("tipOrders");
     api.counters.bump("tipOrders");
+    for (page, name) in [
+        ("first", "Home"),
+        ("second", "Harbour"),
+        ("second", "Station"),
+    ] {
+        api.places
+            .add(
+                page,
+                crate::places::NewPlace {
+                    name: name.to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
     let _socket = connect(&address, &moblin_cloud_key).await;
     let response = client.get(&url).bearer_auth(&admin).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -93,6 +108,7 @@ async fn admin_stats() {
         stats,
         json!({
             "accounts": {"total": 2, "paypal": 0, "stripe": 0, "premium": 0},
+            "places": {"most": 2},
             "moblin": {"connectedDevices": 1},
             "pending": {"orders": 0, "deliveries": 0},
             "database": {"bytes": 0, "files": []},

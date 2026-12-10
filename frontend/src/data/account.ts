@@ -388,6 +388,7 @@ export type AdminStats = {
     };
   };
   accounts: { total: number; paypal: number; stripe: number; premium: number };
+  places: { most: number };
   moblin: {
     connectedDevices: number;
     messages: Record<"sent" | "received", { kind: string; messages: number; bytes: number }[]>;

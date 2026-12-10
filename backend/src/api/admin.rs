@@ -21,6 +21,7 @@ use super::*;
 pub(super) struct AdminStatsResponse {
     server: ServerStats,
     accounts: AccountStats,
+    places: PlaceStats,
     moblin: MoblinStats,
     pending: PendingStats,
     database: DatabaseStats,
@@ -131,6 +132,11 @@ pub(super) struct MoblinStats {
 }
 
 #[derive(Serialize)]
+pub(super) struct PlaceStats {
+    most: u64,
+}
+
+#[derive(Serialize)]
 pub(super) struct PendingStats {
     orders: usize,
     deliveries: usize,
@@ -160,6 +166,9 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
             requests: api.requests.stats(),
         },
         accounts: api.accounts.stats(),
+        places: PlaceStats {
+            most: api.places.most(),
+        },
         moblin: MoblinStats {
             connected_devices: api.remote_control.connected_count(),
             messages: api.remote_control.traffic.stats(),

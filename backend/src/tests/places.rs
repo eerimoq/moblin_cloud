@@ -297,6 +297,19 @@ fn a_page_has_at_most_500_places() {
 }
 
 #[test]
+fn the_most_places_of_a_page_are_counted() {
+    let places = Places::new(Database::memory());
+    assert_eq!(places.most(), 0);
+    places.add("page", place("First", None)).unwrap();
+    let second = places.add("page", place("Second", None)).unwrap();
+    places.add("page", place("Third", None)).unwrap();
+    places.add("other", place("Elsewhere", None)).unwrap();
+    assert_eq!(places.most(), 3);
+    places.remove("page", &second.id).unwrap();
+    assert_eq!(places.most(), 2);
+}
+
+#[test]
 fn positions_are_web_mercator() {
     assert_eq!(mercator(0.0, 0.0), (0.5, 0.5));
     let (x, y) = mercator(59.33, 18.07);
