@@ -18,14 +18,14 @@ export default function PlaceDays(props: {
   ];
   const dates = () => (props.when.kind === "dates" ? props.when : null);
   const day = (name: string, value: string | undefined, pick: (day: string) => void) => (
-    <label class="flex min-w-40 flex-1 flex-col gap-1 text-[15px] font-semibold text-muted">
+    <label class="flex min-w-48 flex-1 flex-col gap-1 text-[15px] font-semibold text-muted">
       {name}
       <input
         type="date"
         value={value ?? ""}
         min="1900-01-01"
         max="9999-12-31"
-        class="h-10 w-full min-w-0 rounded-xl border-[1.5px] border-line bg-well px-3 text-base font-normal text-ink focus:border-leaf focus:outline-none"
+        class="h-10 w-full min-w-0 appearance-none rounded-xl border-[1.5px] border-line bg-well px-3 text-left text-base font-normal text-ink focus:border-leaf focus:outline-none"
         onChange={(event) => pick(event.currentTarget.value)}
       />
     </label>
