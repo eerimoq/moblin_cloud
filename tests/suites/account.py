@@ -527,8 +527,19 @@ class AccountAdmin(AccountTestCase):
         stats = admin.admin_stats()
         self.assert_equal(
             sorted(stats),
-            ["accounts", "counters", "database", "moblin", "pending", "premium", "server", "signIn"],
+            [
+                "accounts",
+                "counters",
+                "database",
+                "moblin",
+                "pending",
+                "places",
+                "premium",
+                "server",
+                "signIn",
+            ],
         )
+        self.assert_equal(sorted(stats["places"]), ["most"])
         server = stats["server"]
         self.assert_equal(sorted(server), ["integrations", "memory", "now", "requests", "started", "version"])
         self.assert_true(0 < server["started"] <= server["now"])
