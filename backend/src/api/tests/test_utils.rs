@@ -101,7 +101,7 @@ pub(crate) fn build_api(
         access: SignInAccess::new(database.clone()),
         counters: Counters::new(database.clone()),
         database,
-        admins: vec!["twitch:admin".to_string()],
+        admins: vec!["twitch:admin".to_string(), "kick:absent".to_string()],
         started: 0,
         tests: Mutex::default(),
         connect_tries: Mutex::default(),

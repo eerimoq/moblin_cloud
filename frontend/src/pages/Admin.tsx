@@ -1527,6 +1527,29 @@ function Loaded(props: {
               onBanned={props.onBanned}
             />
           </Part>
+          <Rows
+            title="Admins"
+            hint="Who may open this page. They are set with the backend's ADMINS, so changing them takes a restart."
+            empty="There are no admins."
+            items={props.stats.admins}
+          >
+            {(admin) => (
+              <Show
+                when={admin.account}
+                fallback={
+                  <Row
+                    name={`${platformNames[admin.platform]} ${admin.userId}`}
+                    avatar={null}
+                    detail="Has not signed in."
+                  >
+                    {null}
+                  </Row>
+                }
+              >
+                {(account) => <AccountRow account={account()}>{null}</AccountRow>}
+              </Show>
+            )}
+          </Rows>
         </Section>
         <Section shown={active() === "server"} title="Server" hint="The backend, right now.">
           <div class="grid gap-4 sm:grid-cols-3">

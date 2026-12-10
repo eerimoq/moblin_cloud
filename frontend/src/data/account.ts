@@ -400,6 +400,7 @@ export type AdminStats = {
   signIn: SignInAccess;
   premium: AccountSummary[];
   banned: AccountSummary[];
+  admins: { platform: Platform; userId: string; account: AccountSummary | null }[];
 };
 
 const sessionKey = "session";

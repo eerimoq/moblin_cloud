@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -29,6 +30,7 @@ pub(super) struct AdminStatsResponse {
     sign_in: SignInState,
     premium: Vec<AccountSummary>,
     banned: Vec<AccountSummary>,
+    admins: Vec<AdminSummary>,
 }
 
 #[derive(Serialize)]
@@ -84,6 +86,39 @@ fn banned_accounts(api: &Api) -> Vec<AccountSummary> {
         .banned()
         .into_iter()
         .map(account_summary)
+        .collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdminSummary {
+    platform: Platform,
+    user_id: String,
+    account: Option<AccountSummary>,
+}
+
+fn admins(api: &Api) -> Vec<AdminSummary> {
+    let mut listed = HashSet::new();
+    api.admins
+        .iter()
+        .filter_map(|key| {
+            let (platform, user_id) = key.split_once(':')?;
+            let platform = Platform::parse(platform)?;
+            let account = api
+                .accounts
+                .account_of_identity(platform, user_id)
+                .and_then(|id| api.accounts.get(&id));
+            if let Some(account) = &account
+                && !listed.insert(account.id.clone())
+            {
+                return None;
+            }
+            Some(AdminSummary {
+                platform,
+                user_id: user_id.to_string(),
+                account: account.map(account_summary),
+            })
+        })
         .collect()
 }
 
@@ -193,6 +228,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         sign_in: api.access.state(),
         premium: premium_accounts(api),
         banned: banned_accounts(api),
+        admins: admins(api),
     }
 }
 

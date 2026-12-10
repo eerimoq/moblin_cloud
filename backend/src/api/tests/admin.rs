@@ -121,6 +121,24 @@ async fn admin_stats() {
             "signIn": {"restricted": false, "allowed": [], "requests": []},
             "premium": [],
             "banned": [],
+            "admins": [
+                {
+                    "platform": "twitch",
+                    "userId": "admin",
+                    "account": {
+                        "id": "admin",
+                        "name": "admin2",
+                        "handle": "admin2",
+                        "avatar": null,
+                        "identities": [
+                            {"platform": "twitch", "userId": "admin", "login": "admin"},
+                        ],
+                        "premium": false,
+                        "banned": false,
+                    },
+                },
+                {"platform": "kick", "userId": "absent", "account": null},
+            ],
         })
     );
 }
