@@ -259,7 +259,7 @@ export default function Travels() {
     <div class="flex items-center gap-2 px-5 sm:px-6">
       <h2 class="flex-1 text-[15px] font-semibold text-muted">
         {when().kind === "visited"
-          ? t("Latest places")
+          ? t("Visited places")
           : when().kind === "planned"
             ? t("Planned places")
             : t("Places")}
