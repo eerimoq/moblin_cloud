@@ -13,6 +13,7 @@ import {
   filterSearch,
   inDays,
   isDay,
+  pickedVerified,
   pickedWhen,
   planned,
   soonestFirst,
@@ -612,6 +613,16 @@ describe("the days filter", () => {
     expect(pickedWhen(search)).toEqual(when);
   });
 
+  it("keeps only verified streamers in the address", () => {
+    expect(filterSearch(["food"], { kind: "planned" }, true)).toBe(
+      "?tag=food&when=planned&verified=true",
+    );
+    expect(filterSearch([], { kind: "visited" }, true)).toBe("?verified=true");
+    expect(pickedVerified("?tag=food&verified=true")).toBe(true);
+    expect(pickedVerified("?verified=1")).toBe(false);
+    expect(pickedVerified("")).toBe(false);
+  });
+
   it("knows the days that exist", () => {
     expect(
       ["2024-02-29", "2025-02-29", "2025-13-01", "2025-06-31", "25-06-01", ""].map(isDay),
@@ -633,6 +644,9 @@ describe("the days filter", () => {
     expect(tileSearch([], {})).toBe("");
     expect(tileSearch(["food"], { to: "2026-12-10" })).toBe("?tag=food&to=2026-12-10");
     expect(tileSearch([], { after: "2026-12-10" })).toBe("?after=2026-12-10");
+    expect(tileSearch(["food"], { to: "2026-12-10" }, true)).toBe(
+      "?tag=food&to=2026-12-10&verified=true",
+    );
     expect(tileSearch([], { from: "2025-06-01", to: "2025-06-30" })).toBe(
       "?from=2025-06-01&to=2025-06-30",
     );

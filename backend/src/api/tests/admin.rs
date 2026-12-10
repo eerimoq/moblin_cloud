@@ -289,6 +289,9 @@ async fn admins_verify_accounts() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_eq!(response.text().await.unwrap(), "No such account.");
     let page = format!("/pages/{page_id}");
+    let only_verified = "/places/tiles/0/0/0?verified=true";
+    let (_, world) = get_json(&address, only_verified).await;
+    assert_eq!(world["places"], json!([]));
     assert_eq!(get_json(&address, &page).await.1["verified"], false);
     assert_eq!(account_of(&address, &session).await["verified"], false);
     let url = format!("http://{address}/account/pages/{page_id}/events");
@@ -307,6 +310,9 @@ async fn admins_verify_accounts() {
     assert_eq!(account_of(&address, &session).await["verified"], true);
     let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
     assert_eq!(world["streamers"][&page_id]["verified"], true);
+    let (_, world) = get_json(&address, only_verified).await;
+    assert_eq!(world["places"][0]["name"], "Sydney");
+    assert_eq!(world["latest"][0]["name"], "Sydney");
     let (_, found) = get_json(&address, "/places/streamers?prefix=eri").await;
     assert_eq!(found["streamers"][0]["verified"], true);
     let stats_now = stats().await;
@@ -331,6 +337,8 @@ async fn admins_verify_accounts() {
     assert_eq!(get_json(&address, &page).await.1["verified"], false);
     assert_eq!(account_of(&address, &session).await["verified"], false);
     assert_eq!(stats().await["accounts"]["verified"], 0);
+    let (_, world) = get_json(&address, only_verified).await;
+    assert_eq!(world["places"], json!([]));
 }
 
 #[tokio::test]

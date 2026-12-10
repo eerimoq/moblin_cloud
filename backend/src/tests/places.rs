@@ -37,7 +37,7 @@ fn tile_of(latitude: f64, longitude: f64, z: u8) -> (u32, u32) {
 
 fn names(places: &Places, z: u8, x: u32, y: u32) -> Vec<String> {
     let mut names: Vec<String> = places
-        .tile(z, x, y, &[], &Days::default())
+        .tile(z, x, y, &[], &Days::default(), false)
         .unwrap()
         .places
         .iter()
@@ -343,7 +343,7 @@ fn a_tile_counts_at_most_100_places_in_a_cell() {
     assert_eq!(names(&places, 0, 0, 0), ["100", "Sydney"]);
     let (x, y) = tile_of(59.33, 18.07, 18);
     assert_eq!(names(&places, 18, x, y).len(), 100);
-    let tile = places.tile(0, 0, 0, &[], &Days::default()).unwrap();
+    let tile = places.tile(0, 0, 0, &[], &Days::default(), false).unwrap();
     assert_eq!(tile.latest.len(), 50);
     assert_eq!(tile.latest[0].name, "Sydney");
     assert_eq!(tile.latest[1].name, "Place 149");
@@ -365,7 +365,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
         east,
         ..
     } = places
-        .tile(0, 0, 0, &[], &Days::default())
+        .tile(0, 0, 0, &[], &Days::default(), false)
         .unwrap()
         .places
         .iter()
@@ -385,7 +385,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
     assert_eq!(names(&places, 8, x, y), ["Solna", "Stockholm"]);
     let (x, y) = tile_of(59.33, 18.07, 14);
     assert_eq!(names(&places, 14, x, y), ["Stockholm"]);
-    let stockholm = places.tile(14, x, y, &[], &Days::default()).unwrap();
+    let stockholm = places.tile(14, x, y, &[], &Days::default(), false).unwrap();
     let TileEntry::Place(pin) = &stockholm.places[0] else {
         unreachable!()
     };
@@ -404,10 +404,14 @@ fn the_deepest_tiles_have_every_place() {
     assert_eq!(names(&places, 17, x, y), ["2"]);
     let (x, y) = tile_of(59.33, 18.07, 18);
     assert_eq!(names(&places, 18, x, y), ["Here", "Here too"]);
-    assert!(places.tile(19, 0, 0, &[], &Days::default()).is_none());
-    assert!(places.tile(2, 4, 0, &[], &Days::default()).is_none());
-    assert!(places.tile(2, 0, 4, &[], &Days::default()).is_none());
-    assert!(places.tile(2, 3, 3, &[], &Days::default()).is_some());
+    assert!(
+        places
+            .tile(19, 0, 0, &[], &Days::default(), false)
+            .is_none()
+    );
+    assert!(places.tile(2, 4, 0, &[], &Days::default(), false).is_none());
+    assert!(places.tile(2, 0, 4, &[], &Days::default(), false).is_none());
+    assert!(places.tile(2, 3, 3, &[], &Days::default(), false).is_some());
 }
 
 #[test]
@@ -430,7 +434,7 @@ fn tiles_are_kept_a_while() {
     assert!(names(&places, 0, 0, 0).is_empty());
     assert!(
         places
-            .tile(0, 0, 0, &[], &Days::default())
+            .tile(0, 0, 0, &[], &Days::default(), false)
             .unwrap()
             .latest
             .is_empty()
@@ -439,7 +443,7 @@ fn tiles_are_kept_a_while() {
     assert!(names(&places, 0, 0, 0).is_empty());
     assert!(
         places
-            .tile(0, 0, 0, &[], &Days::default())
+            .tile(0, 0, 0, &[], &Days::default(), false)
             .unwrap()
             .latest
             .is_empty()
@@ -458,7 +462,7 @@ fn a_tiles_latest_places_are_newest_first_from_every_page() {
         .add("anna", between("New", Some("2025-01-15"), "2025-01-20"))
         .unwrap();
     places.add("erik", at("Elsewhere", -33.87, 151.21)).unwrap();
-    let tile = places.tile(1, 1, 0, &[], &Days::default()).unwrap();
+    let tile = places.tile(1, 1, 0, &[], &Days::default(), false).unwrap();
     let found: Vec<(&str, &str, Option<&str>, Option<&str>)> = tile
         .latest
         .iter()
@@ -484,7 +488,7 @@ fn a_tiles_latest_places_are_newest_first_from_every_page() {
             .add("many", place(&format!("Place {index}"), Some("2026-01-01")))
             .unwrap();
     }
-    let tile = places.tile(1, 1, 0, &[], &Days::default()).unwrap();
+    let tile = places.tile(1, 1, 0, &[], &Days::default(), false).unwrap();
     assert_eq!(tile.latest.len(), 50);
     assert_eq!(tile.latest[0].name, "Place 59");
 }
@@ -581,7 +585,11 @@ fn a_linked_image_is_not_the_picture() {
         .unwrap();
     assert_eq!(places.list("erik")[0].details.picture, None);
     assert_eq!(
-        places.tile(0, 0, 0, &[], &Days::default()).unwrap().latest[0].picture,
+        places
+            .tile(0, 0, 0, &[], &Days::default(), false)
+            .unwrap()
+            .latest[0]
+            .picture,
         None
     );
 }
@@ -647,7 +655,7 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
     assert_eq!(
         pictures(
             places
-                .tile(0, 0, 0, &[], &Days::default())
+                .tile(0, 0, 0, &[], &Days::default(), false)
                 .unwrap()
                 .latest
                 .clone()
@@ -655,7 +663,7 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
         expected
     );
     let shallow = places
-        .tile(0, 0, 0, &[], &Days::default())
+        .tile(0, 0, 0, &[], &Days::default(), false)
         .unwrap()
         .places
         .iter()
@@ -666,7 +674,10 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
         .collect();
     assert_eq!(pictures(shallow), expected);
     let (x, y) = tile_of(59.33, 18.07, 18);
-    let TileEntry::Place(pin) = &places.tile(18, x, y, &[], &Days::default()).unwrap().places[0]
+    let TileEntry::Place(pin) = &places
+        .tile(18, x, y, &[], &Days::default(), false)
+        .unwrap()
+        .places[0]
     else {
         unreachable!()
     };
@@ -767,7 +778,7 @@ fn a_tile_only_has_the_places_with_the_tag_asked_for() {
     let named = |z: u8, x: u32, y: u32, tags: &str| -> Vec<String> {
         let tags: Vec<String> = tags.split(',').map(str::to_string).collect();
         let mut names: Vec<String> = places
-            .tile(z, x, y, &tags, &Days::default())
+            .tile(z, x, y, &tags, &Days::default(), false)
             .unwrap()
             .places
             .iter()
@@ -794,7 +805,7 @@ fn a_tile_only_has_the_places_with_the_tag_asked_for() {
     let (x, y) = tile_of(59.33, 18.07, 18);
     assert_eq!(named(18, x, y, "boats"), ["Stockholm"]);
     let tile = places
-        .tile(1, 1, 0, &["boats".to_string()], &Days::default())
+        .tile(1, 1, 0, &["boats".to_string()], &Days::default(), false)
         .unwrap();
     let latest: Vec<&str> = tile.latest.iter().map(|pin| pin.name.as_str()).collect();
     assert_eq!(latest, ["Stockholm"]);
@@ -804,7 +815,7 @@ fn a_tile_only_has_the_places_with_the_tag_asked_for() {
         .map(|tag| (tag.tag.as_str(), tag.count))
         .collect();
     assert_eq!(counts, [("food", 2), ("boats", 1)]);
-    let world = places.tile(0, 0, 0, &[], &Days::default()).unwrap();
+    let world = places.tile(0, 0, 0, &[], &Days::default(), false).unwrap();
     assert_eq!(world.tags[0].count + world.tags[1].count, 4);
 }
 
@@ -817,7 +828,7 @@ fn a_tile_names_its_20_most_used_tags() {
             .unwrap();
     }
     places.add("anna", tagged("Place", &["tag 24"])).unwrap();
-    let tile = places.tile(0, 0, 0, &[], &Days::default()).unwrap();
+    let tile = places.tile(0, 0, 0, &[], &Days::default(), false).unwrap();
     assert_eq!(tile.tags.len(), 20);
     assert_eq!(
         (tile.tags[0].tag.as_str(), tile.tags[0].count),
@@ -831,7 +842,7 @@ fn only_filtered_tiles_with_places_are_kept() {
     let places = Places::new(Database::memory());
     assert!(
         places
-            .tile(0, 0, 0, &["food".to_string()], &Days::default())
+            .tile(0, 0, 0, &["food".to_string()], &Days::default(), false)
             .unwrap()
             .places
             .is_empty()
@@ -839,7 +850,7 @@ fn only_filtered_tiles_with_places_are_kept() {
     places.add("erik", tagged("Stockholm", &["food"])).unwrap();
     assert_eq!(
         places
-            .tile(0, 0, 0, &["food".to_string()], &Days::default())
+            .tile(0, 0, 0, &["food".to_string()], &Days::default(), false)
             .unwrap()
             .places
             .len(),
@@ -848,7 +859,7 @@ fn only_filtered_tiles_with_places_are_kept() {
     places.add("anna", tagged("Solna", &["food"])).unwrap();
     assert_eq!(
         places
-            .tile(0, 0, 0, &["Food".to_string()], &Days::default())
+            .tile(0, 0, 0, &["Food".to_string()], &Days::default(), false)
             .unwrap()
             .places
             .len(),
@@ -861,7 +872,7 @@ fn only_filtered_tiles_with_places_are_kept() {
         .unwrap();
     assert_eq!(
         places
-            .tile(0, 0, 0, &both, &Days::default())
+            .tile(0, 0, 0, &both, &Days::default(), false)
             .unwrap()
             .places
             .len(),
@@ -872,7 +883,7 @@ fn only_filtered_tiles_with_places_are_kept() {
         .unwrap();
     assert_eq!(
         places
-            .tile(0, 0, 0, &swapped, &Days::default())
+            .tile(0, 0, 0, &swapped, &Days::default(), false)
             .unwrap()
             .places
             .len(),
@@ -888,7 +899,7 @@ fn only_filtered_tiles_with_places_are_kept() {
         .unwrap();
     assert_eq!(
         places
-            .tile(0, 0, 0, &six, &Days::default())
+            .tile(0, 0, 0, &six, &Days::default(), false)
             .unwrap()
             .places
             .len(),
@@ -955,7 +966,7 @@ fn after(day: &str) -> Days {
 }
 
 fn in_days(places: &Places, from: Option<&str>, to: Option<&str>) -> (Vec<String>, Vec<String>) {
-    let tile = places.tile(1, 1, 0, &[], &days(from, to)).unwrap();
+    let tile = places.tile(1, 1, 0, &[], &days(from, to), false).unwrap();
     let mut pins: Vec<String> = tile
         .places
         .iter()
@@ -1006,7 +1017,7 @@ fn a_tile_only_has_the_places_of_the_days_asked_for() {
     assert_eq!(latest(Some("2025-01-21"), None), ["Later", "Soon"]);
     assert_eq!(latest(Some("2025-01-20"), None), ["Later", "Soon", "Trip"]);
     let planned = |day: &str| -> Vec<String> {
-        let tile = places.tile(1, 1, 0, &[], &after(day)).unwrap();
+        let tile = places.tile(1, 1, 0, &[], &after(day), false).unwrap();
         tile.latest.iter().map(|pin| pin.name.clone()).collect()
     };
     assert_eq!(planned("2025-01-14"), ["Trip", "Soon", "Later"]);
@@ -1015,7 +1026,7 @@ fn a_tile_only_has_the_places_of_the_days_asked_for() {
     assert!(planned("2031-03-01").is_empty());
     assert_eq!(
         places
-            .tile(1, 1, 0, &[], &after("2025-01-15"))
+            .tile(1, 1, 0, &[], &after("2025-01-15"), false)
             .unwrap()
             .places
             .len(),
@@ -1053,10 +1064,12 @@ fn a_tiles_limits_only_count_the_places_of_the_days_asked_for() {
     );
     let (x, y) = tile_of(59.33, 18.07, 18);
     let tile = places
-        .tile(18, x, y, &[], &days(None, Some("2026-01-01")))
+        .tile(18, x, y, &[], &days(None, Some("2026-01-01")), false)
         .unwrap();
     assert_eq!(tile.places.len(), 1);
-    let planned = places.tile(1, 1, 0, &[], &after("2026-01-01")).unwrap();
+    let planned = places
+        .tile(1, 1, 0, &[], &after("2026-01-01"), false)
+        .unwrap();
     assert_eq!(planned.latest.len(), 50);
     assert_eq!(planned.latest[0].name, "Planned 0");
 }
@@ -1084,7 +1097,7 @@ fn a_tiles_tags_are_those_of_the_days_asked_for() {
         .unwrap();
     let tags = |from, to, tags: &[String]| -> Vec<(String, u32)> {
         places
-            .tile(0, 0, 0, tags, &days(from, to))
+            .tile(0, 0, 0, tags, &days(from, to), false)
             .unwrap()
             .tags
             .iter()
@@ -1111,7 +1124,7 @@ fn a_tiles_tags_are_those_of_the_days_asked_for() {
     );
     let food = ["food".to_string()];
     let tile = places
-        .tile(0, 0, 0, &food, &days(Some("2026-01-02"), None))
+        .tile(0, 0, 0, &food, &days(Some("2026-01-02"), None), false)
         .unwrap();
     let latest: Vec<&str> = tile.latest.iter().map(|pin| pin.name.as_str()).collect();
     assert_eq!(latest, ["Soon"]);
@@ -1119,7 +1132,7 @@ fn a_tiles_tags_are_those_of_the_days_asked_for() {
     let boats = ["boats".to_string()];
     assert!(
         places
-            .tile(0, 0, 0, &boats, &days(Some("2026-01-02"), None))
+            .tile(0, 0, 0, &boats, &days(Some("2026-01-02"), None), false)
             .unwrap()
             .places
             .is_empty()
@@ -1137,7 +1150,9 @@ fn tiles_of_different_days_are_kept_apart() {
         .unwrap();
     assert_eq!(in_days(&places, None, Some("2026-01-01")).1, ["Old"]);
     let planned = |places: &Places| -> Vec<String> {
-        let tile = places.tile(1, 1, 0, &[], &after("2026-01-01")).unwrap();
+        let tile = places
+            .tile(1, 1, 0, &[], &after("2026-01-01"), false)
+            .unwrap();
         tile.latest.iter().map(|pin| pin.name.clone()).collect()
     };
     assert_eq!(planned(&places), ["Soon"]);

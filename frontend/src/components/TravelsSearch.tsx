@@ -25,6 +25,8 @@ export default function TravelsSearch(props: {
   picked: string[];
   when: When;
   planned: boolean;
+  verified: boolean;
+  onVerified: (verified: boolean) => void;
   onTag: (tag: string) => void;
   onWhen: (when: When) => void;
   onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
@@ -96,7 +98,20 @@ export default function TravelsSearch(props: {
 
   return (
     <>
-      <PlaceDays when={props.when} planned={props.planned} onPick={props.onWhen} />
+      <PlaceDays when={props.when} planned={props.planned} onPick={props.onWhen}>
+        <Show when={props.shared}>
+          <button
+            type="button"
+            aria-pressed={props.verified ? "true" : "false"}
+            title={t("Only show verified streamers")}
+            class="flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-line pr-4 pl-3 text-base text-ink-2 transition-colors hover:text-ink aria-pressed:border-leaf aria-pressed:bg-ghost aria-pressed:text-ink"
+            onClick={() => props.onVerified(!props.verified)}
+          >
+            <VerifiedBadge class="size-[18px]" decorative />
+            {t("Verified")}
+          </button>
+        </Show>
+      </PlaceDays>
       <Show when={searchable()}>
         <label class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf">
           <Icon name="search" class="size-4 shrink-0" />
@@ -118,7 +133,7 @@ export default function TravelsSearch(props: {
             {(person) => (
               <li {...accentAttributes(person().accent)}>
                 <a
-                  href={`${person().path}${filterSearch(props.picked, props.when)}`}
+                  href={`${person().path}${filterSearch(props.picked, props.when, props.verified)}`}
                   class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost"
                   onClick={(event) => {
                     if (props.onVisit(event, person().page)) {

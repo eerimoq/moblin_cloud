@@ -1,4 +1,5 @@
 import { For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { When } from "../data/places";
 import { t } from "../i18n";
 import Icon from "./Icon";
@@ -7,6 +8,7 @@ export default function PlaceDays(props: {
   when: When;
   planned: boolean;
   onPick: (when: When) => void;
+  children?: JSX.Element;
 }) {
   const kinds = (): { kind: When["kind"]; name: string }[] => [
     { kind: "visited", name: t("Visited") },
@@ -34,21 +36,24 @@ export default function PlaceDays(props: {
 
   return (
     <div class="flex flex-col gap-2">
-      <div class="relative w-fit max-w-full self-end">
-        <select
-          aria-label={t("Dates")}
-          value={props.when.kind}
-          class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 text-base text-ink focus:border-leaf focus:outline-none"
-          onChange={(event) => props.onPick({ kind: event.currentTarget.value as When["kind"] })}
-        >
-          <For each={kinds()} keyed={(entry) => entry.kind}>
-            {(entry) => <option value={entry().kind}>{entry().name}</option>}
-          </For>
-        </select>
-        <Icon
-          name="chevron-down"
-          class="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted"
-        />
+      <div class="flex max-w-full flex-wrap items-center justify-end gap-2">
+        {props.children}
+        <div class="relative w-fit max-w-full">
+          <select
+            aria-label={t("Dates")}
+            value={props.when.kind}
+            class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 text-base text-ink focus:border-leaf focus:outline-none"
+            onChange={(event) => props.onPick({ kind: event.currentTarget.value as When["kind"] })}
+          >
+            <For each={kinds()} keyed={(entry) => entry.kind}>
+              {(entry) => <option value={entry().kind}>{entry().name}</option>}
+            </For>
+          </select>
+          <Icon
+            name="chevron-down"
+            class="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted"
+          />
+        </div>
       </div>
       <Show when={props.when.kind === "dates"}>
         <div class="flex flex-wrap gap-2">

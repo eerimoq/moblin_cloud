@@ -811,6 +811,7 @@
   "Only accounts the admin allowed can sign in to this Moblin Cloud. The admin can see your request.": "只有管理员允许的账号才能登录这个 Moblin Cloud。管理员可以看到你的请求。",
   "Only needed for chat.": "仅聊天需要。",
   "Only say messages when a Bluetooth speaker or headset is the audio output.": "仅在音频输出为蓝牙音箱或耳机时朗读消息。",
+  "Only show verified streamers": "仅显示已认证主播",
   "Only show when spinning": "仅在旋转时显示",
   "Only the settings Moblin shares over remote control are here.": "这里只有 Moblin 通过远程控制共享的设置。",
   "Only when live": "仅在直播时",

@@ -95,6 +95,7 @@ pub(super) async fn handle_place_tile(
 ) -> Result<Response, StatusCode> {
     let mut tags = Vec::new();
     let mut days = Days::default();
+    let mut verified = false;
     for (name, value) in filter {
         match name.as_str() {
             "tag" => tags.push(value),
@@ -102,12 +103,13 @@ pub(super) async fn handle_place_tile(
             "from" => days.from = Some(value),
             "to" => days.to = Some(value),
             "after" => days.after = Some(value),
+            "verified" => verified = value == "true",
             _ => {}
         }
     }
     let tile = api
         .places
-        .tile(z, x, y, &tags, &days)
+        .tile(z, x, y, &tags, &days, verified)
         .ok_or(StatusCode::NOT_FOUND)?;
     let pages = tile
         .places

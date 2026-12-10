@@ -1245,10 +1245,29 @@ impl Accounts {
     }
 
     pub fn set_verified(&self, id: &str, verified: bool) -> Result<Account, AccountError> {
-        self.change(id, |account| {
-            account.verified = verified;
-            Ok(())
-        })
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let mut account = read(&transaction, id)
+            .map_err(not_saved)?
+            .ok_or(AccountError::Unknown)?;
+        if account.verified == verified {
+            return Ok(account);
+        }
+        transaction
+            .execute(
+                "UPDATE accounts SET verified = ?2 WHERE id = ?1",
+                params![id, verified],
+            )
+            .map_err(not_saved)?;
+        transaction
+            .execute(
+                "UPDATE places SET verified = ?2 WHERE page = ?1",
+                params![account.page_id, verified],
+            )
+            .map_err(not_saved)?;
+        transaction.commit().map_err(not_saved)?;
+        account.verified = verified;
+        Ok(account)
     }
 
     pub fn verified(&self) -> Vec<Account> {

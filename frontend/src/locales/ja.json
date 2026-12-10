@@ -811,6 +811,7 @@
   "Only accounts the admin allowed can sign in to this Moblin Cloud. The admin can see your request.": "管理者が許可したアカウントだけがこのMoblin Cloudにサインインできます。管理者にはあなたのリクエストが表示されます。",
   "Only needed for chat.": "チャットにのみ必要です。",
   "Only say messages when a Bluetooth speaker or headset is the audio output.": "オーディオ出力がBluetoothスピーカーまたはヘッドセットのときだけメッセージを読み上げます。",
+  "Only show verified streamers": "認証済みストリーマーのみ表示",
   "Only show when spinning": "回転中のみ表示",
   "Only the settings Moblin shares over remote control are here.": "ここにはMoblinがリモコンで共有する設定だけが表示されます。",
   "Only when live": "ライブ中のみ",

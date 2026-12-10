@@ -486,12 +486,23 @@ class AccountVerified(AccountTestCase):
         self.assert_true(admin.search_accounts("verifiedstreamer")[0]["verified"])
         self.assert_true(viewer.profile()["verified"])
         self.assert_true(streamer.account()["verified"])
+        place = streamer.add_place(
+            streamer.page_id(), {"latitude": -77.85, "longitude": 166.67, "name": "McMurdo"}
+        )
+        self.assert_in(place["id"], self.verified_places())
         streamer.set_names("verifiedrenamed", "Verified Renamed")
         self.assert_true(viewer.profile()["verified"])
         listed = admin.set_verified(account_id, False)
         self.assert_not_in(account_id, [account["id"] for account in listed])
         self.assert_false(viewer.profile()["verified"])
         self.assert_false(streamer.account()["verified"])
+        self.assert_not_in(place["id"], self.verified_places())
+        streamer.remove_place(streamer.page_id(), place["id"])
+
+    def verified_places(self) -> list:
+        response = requests.get(f"{self.backend.url}/places/tiles/0/0/0?verified=true", timeout=10)
+        response.raise_for_status()
+        return [place["id"] for place in response.json()["latest"]]
 
 
 class AccountBanned(AccountTestCase):

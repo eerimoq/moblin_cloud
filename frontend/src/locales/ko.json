@@ -811,6 +811,7 @@
   "Only accounts the admin allowed can sign in to this Moblin Cloud. The admin can see your request.": "관리자가 허용한 계정만 이 Moblin Cloud에 로그인할 수 있어요. 관리자가 내 요청을 볼 수 있어요.",
   "Only needed for chat.": "채팅에만 필요합니다.",
   "Only say messages when a Bluetooth speaker or headset is the audio output.": "오디오 출력이 블루투스 스피커나 헤드셋일 때만 메시지를 읽어 줘요.",
+  "Only show verified streamers": "인증된 스트리머만 보기",
   "Only show when spinning": "회전 중에만 표시",
   "Only the settings Moblin shares over remote control are here.": "Moblin이 원격 제어로 공유하는 설정만 여기에 있어요.",
   "Only when live": "라이브 중에만",

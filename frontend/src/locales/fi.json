@@ -811,6 +811,7 @@
   "Only accounts the admin allowed can sign in to this Moblin Cloud. The admin can see your request.": "Vain ylläpitäjän sallimat tilit voivat kirjautua tähän Moblin Cloudiin. Ylläpitäjä näkee pyyntösi.",
   "Only needed for chat.": "Tarvitaan vain chattiin.",
   "Only say messages when a Bluetooth speaker or headset is the audio output.": "Lue viestit vain, kun äänilähtönä on Bluetooth-kaiutin tai -kuulokkeet.",
+  "Only show verified streamers": "Näytä vain vahvistetut striimaajat",
   "Only show when spinning": "Näytä vain pyöriessä",
   "Only the settings Moblin shares over remote control are here.": "Täällä on vain ne asetukset, jotka Moblin jakaa etähallinnan kautta.",
   "Only when live": "Vain livenä",

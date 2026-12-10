@@ -72,6 +72,12 @@ export const findTags = async (start: string) =>
 export const pickedTags = (search: string) =>
   cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, pickedTagsLimit);
 
+export const pickedVerified = (search: string) =>
+  new URLSearchParams(search).get("verified") === "true";
+
+const verifiedPairs = (verified: boolean): [string, string][] =>
+  verified ? [["verified", "true"]] : [];
+
 export type Days = { from?: string; to?: string; after?: string };
 
 export type When =
@@ -128,7 +134,7 @@ const tagPairs = (tags: string[]) => tags.map((tag): [string, string] => ["tag",
 
 export const tagSearch = (tags: string[]) => searchOf(tagPairs(tags));
 
-export const filterSearch = (tags: string[], when: When) =>
+export const filterSearch = (tags: string[], when: When, verified = false) =>
   searchOf([
     ...tagPairs(tags),
     ...(when.kind === "dates"
@@ -141,10 +147,17 @@ export const filterSearch = (tags: string[], when: When) =>
       : when.kind === "visited"
         ? []
         : ([["when", when.kind]] satisfies [string, string][])),
+    ...verifiedPairs(verified),
   ]);
 
-export const tileSearch = (tags: string[], days: Days) =>
-  searchOf([...tagPairs(tags), ["from", days.from], ["to", days.to], ["after", days.after]]);
+export const tileSearch = (tags: string[], days: Days, verified = false) =>
+  searchOf([
+    ...tagPairs(tags),
+    ["from", days.from],
+    ["to", days.to],
+    ["after", days.after],
+    ...verifiedPairs(verified),
+  ]);
 
 export const soonestFirst = (days: Days) => days.after !== undefined;
 
@@ -226,13 +239,13 @@ export const findStreamers = async (start: string) =>
     )
   ).streamers;
 
-export const placeTile = ({ z, x, y }: Tile, tags: string[], days: Days) =>
+export const placeTile = ({ z, x, y }: Tile, tags: string[], days: Days, verified = false) =>
   call<{
     places: TileEntry[];
     latest?: SharedPlace[];
     tags?: TagCount[];
     streamers?: Streamers;
-  }>(`/places/tiles/${z}/${x}/${y}${tileSearch(tags, days)}`);
+  }>(`/places/tiles/${z}/${x}/${y}${tileSearch(tags, days, verified)}`);
 
 export const placesIn = <T extends { latitude: number; longitude: number }>(
   view: View,

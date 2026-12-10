@@ -238,7 +238,7 @@ export function AccountMenu(props: {
         aria-label={t("Account")}
         aria-haspopup="menu"
         aria-expanded={open() ? "true" : "false"}
-        class="flex size-11 items-center justify-center rounded-full transition-shadow hover:ring-2 hover:ring-ghost-line aria-expanded:ring-2 aria-expanded:ring-ghost-line"
+        class="relative flex size-11 items-center justify-center rounded-full transition-shadow hover:ring-2 hover:ring-ghost-line aria-expanded:ring-2 aria-expanded:ring-ghost-line"
         onClick={() => setOpen(!open())}
       >
         <Show
@@ -257,6 +257,9 @@ export function AccountMenu(props: {
               class="size-11 rounded-full bg-ghost object-cover"
             />
           )}
+        </Show>
+        <Show when={props.verified}>
+          <VerifiedBadge class="absolute -right-0.5 -bottom-0.5 size-4 rounded-full bg-page ring-2 ring-page" />
         </Show>
       </button>
       <Show when={open()}>

@@ -23,6 +23,7 @@ import {
   placesIn,
   streamerPlaces,
   pickedTags,
+  pickedVerified,
   pickedTagsLimit,
   shownTagsLimit,
   tagsOf as usedTags,
@@ -58,6 +59,8 @@ const tagsOf = () => pickedTags(location.search);
 
 const whenOf = () => pickedWhen(location.search);
 
+const verifiedOf = () => pickedVerified(location.search);
+
 const markOf = (own: boolean, place: Opened | null) =>
   !place
     ? ""
@@ -83,6 +86,7 @@ export default function Travels() {
   const [zoomedOut, setZoomedOut] = createSignal(true);
   const [picked, setPicked] = createSignal<string[]>(tagsOf(), { equals: sameData });
   const [when, setWhen] = createSignal<When>(whenOf(), { equals: sameData });
+  const [verified, setVerified] = createSignal(verifiedOf());
   const [used, setUsed] = createSignal<string[]>([]);
   const day = today();
   const shared = sharedPlaces({
@@ -219,15 +223,21 @@ export default function Travels() {
     setMark(location.hash.slice(1));
     setPicked(tagsOf());
     setWhen(whenOf());
+    setVerified(verifiedOf());
     if (at === null) {
       ask();
     }
   };
 
-  const filter = (wanted: string[], days: When = whenOf()) => {
+  const filter = (wanted: string[], days: When = whenOf(), only = verifiedOf()) => {
     setPicked(wanted);
     setWhen(days);
-    history.replaceState(null, "", location.pathname + filterSearch(wanted, days) + location.hash);
+    setVerified(only);
+    history.replaceState(
+      null,
+      "",
+      location.pathname + filterSearch(wanted, days, only) + location.hash,
+    );
     if (whereOf() === null) {
       ask();
     }
@@ -249,6 +259,8 @@ export default function Travels() {
       picked={picked()}
       when={when()}
       planned={shared || plans()}
+      verified={verified()}
+      onVerified={(only) => filter(tagsOf(), whenOf(), only)}
       onTag={toggle}
       onWhen={(days) => filter(tagsOf(), days)}
       onVisit={visit}
@@ -317,7 +329,7 @@ export default function Travels() {
 
   const ask = () => {
     if (rest) {
-      shared.ask(rest.view, rest.zoom, tagsOf(), daysOf(whenOf(), day));
+      shared.ask(rest.view, rest.zoom, tagsOf(), daysOf(whenOf(), day), verifiedOf());
     }
   };
 
@@ -604,7 +616,7 @@ export default function Travels() {
               <Show when={current() && home()}>
                 {(found) => (
                   <a
-                    href={`${found().path}${filterSearch(picked(), when())}${markOf(true, opened())}`}
+                    href={`${found().path}${filterSearch(picked(), when(), verified())}${markOf(true, opened())}`}
                     class={linkClass}
                     onClick={go}
                   >
@@ -616,7 +628,7 @@ export default function Travels() {
             }
           >
             <a
-              href={`${asset(pages.travels)}${filterSearch(picked(), when())}${markOf(false, current() && opened())}`}
+              href={`${asset(pages.travels)}${filterSearch(picked(), when(), verified())}${markOf(false, current() && opened())}`}
               class={linkClass}
               onClick={go}
             >

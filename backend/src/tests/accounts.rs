@@ -1,5 +1,6 @@
 use super::*;
 use crate::database;
+use crate::places::{Days, NewPlace, Places, TileEntry};
 
 fn sign_in(
     accounts: &Accounts,
@@ -950,6 +951,91 @@ fn accounts_are_verified_until_it_is_taken_away() {
     assert!(!accounts.set_verified("1", false).unwrap().verified);
     assert_eq!(ids(accounts.verified()), ["2"]);
     assert_eq!(accounts.stats().verified, 1);
+}
+
+#[test]
+fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
+    let database = Database::memory();
+    let accounts = Accounts::new(database.clone());
+    let places = Places::new(database);
+    sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
+    sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
+    let place = |name: &str, date: &str, tags: &[&str]| NewPlace {
+        latitude: 59.33,
+        longitude: 18.07,
+        name: name.to_string(),
+        date: Some(date.to_string()),
+        end_date: None,
+        text: None,
+        picture: None,
+        links: Vec::new(),
+        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+    };
+    places
+        .add("p", place("Old", "2020-05-01", &["food"]))
+        .unwrap();
+    places.add("p", place("Soon", "2031-02-01", &[])).unwrap();
+    places
+        .add("q", place("Other", "2020-06-01", &["food"]))
+        .unwrap();
+    places.add("q", place("Later", "2031-03-01", &[])).unwrap();
+    let found = |tags: &[&str], days: Days| {
+        let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
+        let world = places.tile(0, 0, 0, &tags, &days, true).unwrap();
+        let count: u32 = world
+            .places
+            .iter()
+            .map(|entry| match entry {
+                TileEntry::Place(_) => 1,
+                TileEntry::Cluster { count, .. } => *count,
+            })
+            .sum();
+        let latest: Vec<String> = world.latest.iter().map(|pin| pin.name.clone()).collect();
+        (count, latest)
+    };
+    let all = Days::default;
+    let to = |day: &str| Days {
+        to: Some(day.to_string()),
+        ..Days::default()
+    };
+    let after = |day: &str| Days {
+        after: Some(day.to_string()),
+        ..Days::default()
+    };
+    assert_eq!(found(&[], all()), (0, vec![]));
+    accounts.set_verified("1", true).unwrap();
+    places.forget_tiles();
+    let names = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(found(&[], all()), (2, names(&["Soon", "Old"])));
+    assert_eq!(found(&["food"], all()), (1, names(&["Old"])));
+    assert_eq!(found(&[], to("2026-01-01")), (1, names(&["Old"])));
+    assert_eq!(found(&[], after("2026-01-01")), (1, names(&["Soon"])));
+    assert_eq!(
+        places
+            .tile(0, 0, 0, &[], &all(), false)
+            .unwrap()
+            .latest
+            .len(),
+        4
+    );
+    places.add("p", place("New", "2021-01-01", &[])).unwrap();
+    places
+        .add("q", place("Unverified", "2021-01-02", &[]))
+        .unwrap();
+    places.forget_tiles();
+    assert_eq!(found(&[], all()), (3, names(&["Soon", "New", "Old"])));
+    accounts.set_verified("2", true).unwrap();
+    accounts.set_verified("1", false).unwrap();
+    places.forget_tiles();
+    assert_eq!(
+        found(&[], all()),
+        (3, names(&["Later", "Unverified", "Other"]))
+    );
 }
 
 #[test]

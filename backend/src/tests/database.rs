@@ -124,6 +124,35 @@ fn accounts_get_the_verified_column() {
 }
 
 #[test]
+fn places_get_the_verified_column_from_their_account() {
+    let path = temporary_path("verified-places");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, verified) VALUES ('1', 'p', 'k', 0, 'erik', 1), ('2', 'q', 'l', 0, 'adam', 0);
+             CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT);
+             INSERT INTO places (id, page, latitude, longitude, name, links) VALUES ('a', 'p', 1, 2, 'Home', '[]'), ('b', 'q', 1, 2, 'Away', '[]');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(Some(&path)).unwrap();
+        let verified: Vec<(String, bool)> = query_all(
+            &database.lock(),
+            "SELECT id, verified FROM places ORDER BY id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read places",
+        );
+        assert_eq!(
+            verified,
+            [("a".to_string(), true), ("b".to_string(), false)]
+        );
+    }
+    remove(&path);
+}
+
+#[test]
 fn accounts_get_the_banned_column() {
     let path = temporary_path("banned");
     Connection::open(&path)

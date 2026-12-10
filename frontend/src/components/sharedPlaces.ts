@@ -68,18 +68,18 @@ export function sharedPlaces(options: {
     });
   };
 
-  const ask = (view: View, zoom: number, tags: string[], days: Days) => {
+  const ask = (view: View, zoom: number, tags: string[], days: Days, verified = false) => {
     seen = view;
     range = days;
     const wanted = tilesIn(view, zoom);
-    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${tileSearch(tags, days)}`);
+    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${tileSearch(tags, days, verified)}`);
     for (const [index, tile] of wanted.entries()) {
       const key = needed[index];
       if (tiles.has(key) || asked.has(key)) {
         continue;
       }
       asked.add(key);
-      placeTile(tile, tags, days)
+      placeTile(tile, tags, days, verified)
         .then((answer) => {
           Object.assign(streamers, answer.streamers);
           tiles.set(key, {

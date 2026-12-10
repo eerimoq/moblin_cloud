@@ -811,6 +811,7 @@
   "Only accounts the admin allowed can sign in to this Moblin Cloud. The admin can see your request.": "Seuls les comptes autorisés par l'admin peuvent se connecter à ce Moblin Cloud. L'admin peut voir ta demande.",
   "Only needed for chat.": "Nécessaire uniquement pour le chat.",
   "Only say messages when a Bluetooth speaker or headset is the audio output.": "Lire les messages uniquement quand une enceinte ou un casque Bluetooth est la sortie audio.",
+  "Only show verified streamers": "Afficher uniquement les streamers vérifiés",
   "Only show when spinning": "Afficher seulement pendant le tirage",
   "Only the settings Moblin shares over remote control are here.": "Seuls les réglages que Moblin partage via la télécommande sont ici.",
   "Only when live": "Seulement en direct",

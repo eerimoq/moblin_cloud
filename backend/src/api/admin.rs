@@ -467,6 +467,7 @@ pub(super) async fn handle_admin_account_verified(
             "stopped verifying"
         }
     );
+    api.places.forget_tiles();
     api.remote_control
         .changes
         .notify(&account.page_id, Change::Page);

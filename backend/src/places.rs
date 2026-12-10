@@ -120,9 +120,11 @@ impl Days {
         self.from.is_none() && (self.to.is_none() || self.after.is_none())
     }
 
-    fn places(&self) -> &'static str {
+    fn places(&self, verified: bool) -> &'static str {
         if self.after.is_some() {
             "places INDEXED BY places_date_cell"
+        } else if verified {
+            "places INDEXED BY places_verified_cell"
         } else {
             "places"
         }
@@ -158,10 +160,13 @@ impl Days {
     }
 }
 
-fn source(tags: usize, days: &Days) -> String {
-    let within = days.within(tags);
+fn source(tags: usize, days: &Days, verified: bool) -> String {
+    let within = days.within(tags) + if verified { " AND verified = 1" } else { "" };
     if tags == 0 {
-        return format!("{} WHERE cell >= ?1 AND cell < ?2{within}", days.places());
+        return format!(
+            "{} WHERE cell >= ?1 AND cell < ?2{within}",
+            days.places(verified)
+        );
     }
     let others: String = (1..tags).map(|index| has_tag(index + 3)).collect();
     format!(
@@ -367,7 +372,7 @@ pub struct Tile {
     pub tags: Vec<TagCount>,
 }
 
-type Kept = HashMap<(u8, u32, u32, Vec<String>, Days), (Instant, Arc<Tile>)>;
+type Kept = HashMap<(u8, u32, u32, Vec<String>, Days, bool), (Instant, Arc<Tile>)>;
 
 fn set_tags(database: &Connection, id: &str, tags: &[String], cell: i64) -> rusqlite::Result<()> {
     database.execute("DELETE FROM place_tags WHERE place = ?1", [id])?;
@@ -395,7 +400,15 @@ impl Places {
         }
     }
 
-    pub fn tile(&self, z: u8, x: u32, y: u32, tags: &[String], days: &Days) -> Option<Arc<Tile>> {
+    pub fn tile(
+        &self,
+        z: u8,
+        x: u32,
+        y: u32,
+        tags: &[String],
+        days: &Days,
+        verified: bool,
+    ) -> Option<Arc<Tile>> {
         if z > 18 || x >= 1 << z || y >= 1 << z {
             return None;
         }
@@ -407,7 +420,7 @@ impl Places {
         tags.sort_unstable();
         tags.dedup();
         tags.truncate(5);
-        let key = (z, x, y, tags, days.clone());
+        let key = (z, x, y, tags, days.clone(), verified);
         if days.kept()
             && let Some((at, tile)) = self.tiles.lock().unwrap().get(&key)
             && at.elapsed() < self.kept
@@ -423,7 +436,7 @@ impl Places {
                     .chain(days.values()),
             )
         };
-        let source = source(tags.len(), days);
+        let source = source(tags.len(), days, verified);
         let pins = |database: &Connection, range: [i64; 2], limit: u8| -> Vec<TileEntry> {
             query_all(
                 database,
@@ -501,7 +514,10 @@ impl Places {
             dated,
             "read places",
         );
-        let tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
+        let mut tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
+        if verified {
+            tagged += " AND verified = 1";
+        }
         let within_days = days.within(tags.len());
         latest.extend(query_all::<_, Vec<_>>(
             &database,
@@ -534,7 +550,7 @@ impl Places {
         };
         let tags = if days.any() {
             let within_days = days.within(0);
-            let places = days.places();
+            let places = days.places(false);
             query_all(
                 &database,
                 &format!(
@@ -569,7 +585,7 @@ impl Places {
             latest,
             tags,
         });
-        if !days.kept() || (!key.3.is_empty() || days.any()) && tile.places.is_empty() {
+        if !days.kept() || (!key.3.is_empty() || days.any() || verified) && tile.places.is_empty() {
             return Some(tile);
         }
         let mut tiles = self.tiles.lock().unwrap();
@@ -679,8 +695,9 @@ impl Places {
         transaction
             .execute(
                 "INSERT INTO places
-                 (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                 (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, verified)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
+                         coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0))",
                 params![
                     id,
                     page,

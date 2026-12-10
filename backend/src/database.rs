@@ -253,6 +253,20 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             connection.execute_batch(&format!("ALTER TABLE places DROP COLUMN {column};"))?;
         }
     }
+    let verified = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'verified'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if verified.is_none() {
+        connection.execute_batch(
+            "ALTER TABLE places ADD COLUMN verified INTEGER NOT NULL DEFAULT 0;
+             UPDATE places SET verified = 1
+             WHERE page IN (SELECT page_id FROM accounts WHERE verified);",
+        )?;
+    }
     let unplaced: Vec<(String, f64, f64)> = connection
         .prepare("SELECT id, latitude, longitude FROM places WHERE cell IS NULL")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
@@ -269,6 +283,8 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          DROP INDEX IF EXISTS places_cell;
          CREATE INDEX IF NOT EXISTS places_cell_days
              ON places (cell, latitude, longitude, date, end_date);
+         CREATE INDEX IF NOT EXISTS places_verified_cell
+             ON places (cell, latitude, longitude, date, end_date) WHERE verified = 1;
          CREATE INDEX IF NOT EXISTS places_date ON places (date);
          CREATE INDEX IF NOT EXISTS places_date_cell ON places (date, cell);
          CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
@@ -401,7 +417,8 @@ impl Database {
                      links TEXT NOT NULL,
                      cell INTEGER,
                      picture TEXT,
-                     end_date TEXT
+                     end_date TEXT,
+                     verified INTEGER NOT NULL DEFAULT 0
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS place_tags (
