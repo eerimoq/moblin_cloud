@@ -1,38 +1,41 @@
-import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import {
   addPlace,
-  attachment,
   cleanTags,
   dateText,
-  imagePattern,
   lastDay,
   placeCountry,
-  placeLinksLimit,
   placeTagsLimit,
   removePlace,
-  searchPlaces,
   streamerPlaces,
-  tagLength,
   tagsOf,
   updatePlace,
   type Found,
   type Place,
   type PlaceDetails,
-  type PlaceLink,
 } from "../data/places";
 import { pageEventsUrl } from "../data/remoteControl";
-import { links, pages } from "../data/links";
+import { pages } from "../data/links";
 import { language, t, tRich } from "../i18n";
 import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
 import Icon from "./Icon";
 import { ask } from "./Modal";
-import { buttonClass, cardClass, ghostButtonClass, inputClass, Notice, Spinner } from "./PageParts";
-import { PlaceAttachment } from "./PlaceCard";
+import {
+  buttonClass,
+  cardClass,
+  ghostButtonClass,
+  inputClass,
+  labelClass,
+  Notice,
+  Spinner,
+} from "./PageParts";
 import PlaceMap from "./PlaceMap";
-import PlacePictures from "./PlacePictures";
+import PlaceMediaFields from "./PlaceMediaFields";
+import PlaceSearch from "./PlaceSearch";
+import PlaceTagsField from "./PlaceTagsField";
 
 const newPlace = "new";
 
@@ -80,22 +83,6 @@ const formOf = (current: Editing) =>
 const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
 
-const labelClass = "text-[15px] font-semibold text-ink-2";
-
-function LinkPreview(props: { link: string }) {
-  const [shown, setShown] = createSignal("");
-
-  createEffect(
-    () => props.link,
-    (link) => {
-      const timer = setTimeout(() => setShown(link), shown() === "" ? 0 : 600);
-      return () => clearTimeout(timer);
-    },
-  );
-
-  return <PlaceAttachment link={shown()} />;
-}
-
 export default function TravelsSettings(props: {
   session: string;
   page: string;
@@ -106,16 +93,8 @@ export default function TravelsSettings(props: {
 }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
   const [editing, setEditing] = createSignal<Editing | null>(null);
-  const [dragging, setDragging] = createSignal<number | null>(null);
-  const [dropAt, setDropAt] = createSignal<number | null>(null);
   const [working, setWorking] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  const searchId = createUniqueId();
-  const tagId = createUniqueId();
-  const tagsId = createUniqueId();
-  const [query, setQuery] = createSignal("");
-  const [found, setFound] = createSignal<Found[] | "failed" | null>(null);
-  const [searching, setSearching] = createSignal(false);
 
   const refresh = () =>
     streamerPlaces(props.page)
@@ -130,67 +109,9 @@ export default function TravelsSettings(props: {
   const change = (changes: Partial<PlaceDetails>) =>
     setEditing((current) => current && { ...current, form: { ...current.form, ...changes } });
 
-  const changeLink = (index: number, changes: Partial<PlaceLink>) =>
-    change({
-      links: (editing()?.form.links ?? []).map((link, at) =>
-        at === index ? { ...link, ...changes } : link,
-      ),
-    });
-
-  const addTags = (texts: string[], rest: string) =>
-    setEditing(
-      (current) =>
-        current && {
-          ...current,
-          tag: rest,
-          form: {
-            ...current.form,
-            tags: cleanTags([...current.form.tags, ...texts]).slice(0, placeTagsLimit),
-          },
-        },
-    );
-
   const suggested = () => {
     const taken = editing()?.form.tags ?? [];
     return tagsOf(places() ?? []).filter((tag) => !taken.includes(tag));
-  };
-
-  const pictureField = () => (
-    <label class="flex flex-col gap-2">
-      <span class={labelClass}>{t("Picture (optional)")}</span>
-      <span class="text-sm text-muted">
-        {t(
-          "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.",
-        )}
-      </span>
-      <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
-        <input
-          type="url"
-          pattern={imagePattern}
-          title={t("A link to an image, starting with https://")}
-          maxlength={500}
-          value={editing()?.form.picture ?? ""}
-          onInput={(event) => change({ picture: event.currentTarget.value })}
-          placeholder="https://"
-          class={[inputClass, "min-w-0 flex-1"]}
-        />
-        <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
-          <LinkPreview
-            link={
-              attachment(editing()?.form.picture ?? "")?.kind === "image"
-                ? (editing()?.form.picture ?? "")
-                : ""
-            }
-          />
-        </div>
-      </div>
-    </label>
-  );
-
-  const moveLink = (from: number, to: number) => {
-    const moved = [...(editing()?.form.links ?? [])];
-    moved.splice(to, 0, ...moved.splice(from, 1));
-    change({ links: moved });
   };
 
   let countryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -258,25 +179,7 @@ export default function TravelsSettings(props: {
     }
   };
 
-  const search = async () => {
-    const text = query().trim();
-    if (text === "" || searching()) {
-      return;
-    }
-    setSearching(true);
-    setFound(null);
-    try {
-      setFound(await searchPlaces(text, language));
-    } catch {
-      setFound("failed");
-    } finally {
-      setSearching(false);
-    }
-  };
-
   const pickFound = ({ name, latitude, longitude, country }: Found) => {
-    setQuery("");
-    setFound(null);
     forgetCountry();
     const current = editing();
     if (current && current.id === null) {
@@ -388,83 +291,7 @@ export default function TravelsSettings(props: {
         </p>
       </div>
       <fieldset disabled={props.readOnly} class="contents">
-        <form
-          class="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void search();
-          }}
-        >
-          <label for={searchId} class={labelClass}>
-            {t("Search for a place")}
-          </label>
-          <div class="flex gap-3">
-            <input
-              id={searchId}
-              type="search"
-              value={query()}
-              onInput={(event) => setQuery(event.currentTarget.value)}
-              placeholder={t("A city, an address or a landmark")}
-              autocomplete="off"
-              maxlength={200}
-              class={inputClass}
-            />
-            <button type="submit" class={ghostButtonClass} disabled={searching()}>
-              <Icon name="search" class="size-5" />
-              <span aria-live="polite">{searching() ? t("Searching…") : t("Search")}</span>
-            </button>
-          </div>
-          <Show when={found()}>
-            {(answer) => (
-              <Show
-                when={answer() !== "failed" && (answer() as Found[])}
-                fallback={
-                  <p class="text-[15px] text-muted">
-                    {t("The search is unavailable right now. Click the map instead.")}
-                  </p>
-                }
-              >
-                {(list) => (
-                  <Show
-                    when={list().length > 0}
-                    fallback={<p class="text-[15px] text-muted">{t("No places found.")}</p>}
-                  >
-                    <ul class="flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-line bg-well">
-                      <For each={list()}>
-                        {(place) => (
-                          <li>
-                            <button
-                              type="button"
-                              class="flex w-full flex-col px-4 py-2.5 text-left hover:bg-ghost"
-                              onClick={() => pickFound(place)}
-                            >
-                              <span class="font-semibold">{place.name}</span>
-                              <span class="truncate text-[15px] text-muted">{place.detail}</span>
-                            </button>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                    <p class="text-sm text-muted">
-                      {tRich("Search results from {link}.", {
-                        link: (
-                          <a
-                            href={links.osmCopyright}
-                            target="_blank"
-                            rel="noopener"
-                            class="underline hover:text-ink"
-                          >
-                            © OpenStreetMap
-                          </a>
-                        ),
-                      })}
-                    </p>
-                  </Show>
-                )}
-              </Show>
-            )}
-          </Show>
-        </form>
+        <PlaceSearch onPick={pickFound} />
         <PlaceMap
           places={pins()}
           selected={selected()}
@@ -603,7 +430,7 @@ export default function TravelsSettings(props: {
                   )}
                 </span>
               </label>
-              <PlacePictures
+              <PlaceMediaFields
                 suggest={!props.readOnly}
                 session={props.session}
                 page={props.page}
@@ -611,205 +438,17 @@ export default function TravelsSettings(props: {
                 endDate={current().form.endDate}
                 links={current().form.links}
                 picture={current().form.picture ?? ""}
-                onAdd={(link) => change({ links: [...current().form.links, link] })}
+                onLinks={(links) => change({ links })}
                 onPicture={(picture) => change({ picture })}
-                linksField={
-                  <fieldset class="flex flex-col gap-3">
-                    <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
-                    <span class="text-sm text-muted">
-                      {t(
-                        "Videos, clips and images are shown on your travel page, anything else as a link.",
-                      )}
-                    </span>
-                    <For keyed={false} each={current().form.links}>
-                      {(link, index) => (
-                        <div
-                          class={[
-                            "relative flex items-start gap-3 rounded-2xl transition-opacity",
-                            {
-                              "opacity-35 outline-2 outline-dashed outline-offset-4 outline-leaf":
-                                dragging() === index,
-                            },
-                          ]}
-                          onDragOver={(event) => {
-                            if (dragging() !== null) {
-                              event.preventDefault();
-                              setDropAt(index);
-                            }
-                          }}
-                          onDragLeave={(event) => {
-                            if (
-                              dropAt() === index &&
-                              !event.currentTarget.contains(event.relatedTarget as Node | null)
-                            ) {
-                              setDropAt(null);
-                            }
-                          }}
-                          onDrop={(event) => {
-                            const from = dragging();
-                            if (from === null) {
-                              return;
-                            }
-                            event.preventDefault();
-                            setDragging(null);
-                            setDropAt(null);
-                            if (from !== index) {
-                              moveLink(from, index);
-                            }
-                          }}
-                        >
-                          <Show
-                            when={dropAt() === index && dragging() !== null && dragging() !== index}
-                          >
-                            <span
-                              class={[
-                                "pointer-events-none absolute inset-x-0 h-1 rounded-full bg-leaf",
-                                (dragging() ?? 0) > index ? "-top-2" : "-bottom-2",
-                              ]}
-                            />
-                          </Show>
-                          <Show when={current().form.links.length > 1}>
-                            <span
-                              class="flex w-6 shrink-0 cursor-grab items-center justify-center self-stretch text-muted hover:text-ink active:cursor-grabbing"
-                              draggable="true"
-                              onDragStart={(event) => {
-                                setDragging(index);
-                                event.dataTransfer?.setData("text/plain", link().url);
-                                const row = event.currentTarget.parentElement;
-                                if (row) {
-                                  const box = row.getBoundingClientRect();
-                                  event.dataTransfer?.setDragImage(
-                                    row,
-                                    event.clientX - box.left,
-                                    event.clientY - box.top,
-                                  );
-                                }
-                              }}
-                              onDragEnd={() => {
-                                setDragging(null);
-                                setDropAt(null);
-                              }}
-                            >
-                              <Icon name="menu" class="size-5" />
-                            </span>
-                          </Show>
-                          <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-3">
-                            <div class="flex min-w-0 flex-1 flex-col gap-2">
-                              <input
-                                type="url"
-                                required
-                                pattern="https://.+"
-                                maxlength={500}
-                                value={link().url}
-                                onInput={(event) =>
-                                  changeLink(index, { url: event.currentTarget.value })
-                                }
-                                placeholder="https://"
-                                aria-label={t("Link {number}", { number: index + 1 })}
-                                class={inputClass}
-                              />
-                              <input
-                                type="text"
-                                maxlength={100}
-                                value={link().description ?? ""}
-                                onInput={(event) =>
-                                  changeLink(index, { description: event.currentTarget.value })
-                                }
-                                placeholder={t("Description (optional)")}
-                                aria-label={t("Description of link {number}", {
-                                  number: index + 1,
-                                })}
-                                class={inputClass}
-                              />
-                            </div>
-                            <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_figure]:items-center [&_iframe]:rounded-xl [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
-                              <LinkPreview link={link().url} />
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
-                            aria-label={t("Remove link {number}", { number: index + 1 })}
-                            onClick={() =>
-                              change({
-                                links: current().form.links.filter((_, at) => at !== index),
-                              })
-                            }
-                          >
-                            <Icon name="close" class="size-5" />
-                          </button>
-                        </div>
-                      )}
-                    </For>
-                    <div>
-                      <button
-                        type="button"
-                        class={ghostButtonClass}
-                        disabled={current().form.links.length >= placeLinksLimit}
-                        onClick={() => change({ links: [...current().form.links, { url: "" }] })}
-                      >
-                        {t("Add link")}
-                      </button>
-                    </div>
-                  </fieldset>
+              />
+              <PlaceTagsField
+                tags={current().form.tags}
+                typed={current().tag}
+                suggested={suggested()}
+                onChange={(tags, tag) =>
+                  setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
                 }
-              >
-                {pictureField()}
-              </PlacePictures>
-              <div class="flex flex-col gap-2">
-                <label for={tagId} class={labelClass}>
-                  {t("Tags (optional)")}
-                </label>
-                <span class="text-sm text-muted">
-                  {t("Viewers can filter places by tag. Press Enter after each tag.")}
-                </span>
-                <Show when={current().form.tags.length > 0}>
-                  <ul class="flex flex-wrap gap-1.5">
-                    <For each={current().form.tags}>
-                      {(tag) => (
-                        <li class="inline-flex min-w-0 items-center gap-1 rounded-full border-[1.5px] border-line py-1 pr-1 pl-3 text-[15px] font-semibold">
-                          <span class="truncate">{tag}</span>
-                          <button
-                            type="button"
-                            class="flex size-6 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ghost hover:text-ink"
-                            aria-label={t("Remove tag {name}", { name: tag })}
-                            onClick={() =>
-                              change({
-                                tags: current().form.tags.filter((other) => other !== tag),
-                              })
-                            }
-                          >
-                            <Icon name="close" class="size-4" />
-                          </button>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </Show>
-                <input
-                  id={tagId}
-                  type="text"
-                  list={tagsId}
-                  maxlength={tagLength}
-                  autocomplete="off"
-                  value={current().tag}
-                  disabled={current().form.tags.length >= placeTagsLimit}
-                  onInput={(event) => {
-                    const parts = event.currentTarget.value.split(",");
-                    addTags(parts.slice(0, -1), parts[parts.length - 1]);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      addTags([event.currentTarget.value], "");
-                    }
-                  }}
-                  class={[inputClass, "sm:w-60"]}
-                />
-                <datalist id={tagsId}>
-                  <For each={suggested()}>{(tag) => <option value={tag} />}</For>
-                </datalist>
-              </div>
+              />
               <div class="flex flex-wrap items-center gap-3">
                 <button
                   type="submit"

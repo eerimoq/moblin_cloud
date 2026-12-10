@@ -1,19 +1,17 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
 import { Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
-import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
 import { sharedPlaces } from "../components/sharedPlaces";
+import TravelsSearch from "../components/TravelsSearch";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
-import { cloudName, pages, streamerPaths } from "../data/links";
+import { cloudName, pages } from "../data/links";
 import {
-  findStreamers,
-  findTags,
   dateText,
   listedPlace,
   placePicture,
@@ -22,12 +20,8 @@ import {
   pickedTags,
   pickedTagsLimit,
   shownTagsLimit,
-  tagKey,
-  tagLength,
   tagSearch,
   tagsOf as usedTags,
-  tagsStarting,
-  type FoundStreamer,
   type Place,
   type SharedPlace,
   type View,
@@ -81,10 +75,6 @@ export default function Travels() {
   const [zoomedOut, setZoomedOut] = createSignal(true);
   const [picked, setPicked] = createSignal<string[]>(tagsOf(), { equals: sameData });
   const [used, setUsed] = createSignal<string[]>([]);
-  const [query, setQuery] = createSignal("");
-  const [matches, setMatches] = createSignal<string[]>([]);
-  const [people, setPeople] = createSignal<FoundStreamer[]>([]);
-  const [searched, setSearched] = createSignal("");
   const shared = sharedPlaces({
     onDraw: ({ pins, latest, tags }) => {
       setFailed(false);
@@ -151,11 +141,12 @@ export default function Travels() {
     return profile ? shownStreamer(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
-  const overview = () => pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null)?.overview;
+  const paths = () => pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null);
+  const overview = () => paths()?.overview;
   const home = () => {
     const found = streamer();
-    const paths = pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null);
-    return found && paths && { name: found.name, path: paths.travels };
+    const known = paths();
+    return found && known && { name: found.name, path: known.travels };
   };
   const tagged = createMemo(() => {
     const places = own()?.places ?? [];
@@ -163,37 +154,11 @@ export default function Travels() {
     return places.filter((place) => wanted.every((tag) => place.tags.includes(tag)));
   });
   const every = createMemo(() => usedTags(own()?.places ?? []));
-  const typed = createMemo(() => tagKey(query()));
-  const tags = createMemo(() => {
-    const start = typed();
-    if (start !== "") {
-      return route()
-        ? tagsStarting(every(), start).slice(0, shownTagsLimit)
-        : tagsStarting(matches(), start);
-    }
-    const found = route() ? every().slice(0, shownTagsLimit) : used();
-    return [...picked().filter((tag) => !found.includes(tag)), ...found];
-  });
-  const searchable = () => query() !== "" || !route() || every().length > shownTagsLimit;
-  const found = createMemo(() => {
-    const start = typed();
-    if (start === "" || route()) {
-      return [];
-    }
-    return people().flatMap((person) => {
-      const streamer = shownStreamer(person, null);
-      const paths = streamerPaths(person.handle, streamer);
-      const starts = [
-        person.handle,
-        person.name?.toLowerCase(),
-        person.twitch?.login,
-        person.kick?.login,
-      ].some((name) => name?.startsWith(start));
-      return streamer && paths && starts
-        ? [{ page: person.page, streamer, path: paths.travels, accent: person.accent }]
-        : [];
-    });
-  });
+  const showable = createMemo(() =>
+    route()
+      ? { places: tagged(), title: t("Show all places") }
+      : { places: latest() ?? [], title: t("Show the listed places") },
+  );
   const seen = createMemo(() => {
     const places = tagged();
     const view = bounds();
@@ -255,72 +220,23 @@ export default function Travels() {
     }
   };
 
-  const tagRow = () => (
-    <>
-      <Show when={searchable()}>
-        <label class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf">
-          <Icon name="search" class="size-4 shrink-0" />
-          <input
-            type="search"
-            value={query()}
-            onInput={(event) => setQuery(event.currentTarget.value)}
-            placeholder={route() ? t("Search tags") : t("Search streamers and tags")}
-            aria-label={route() ? t("Search tags") : t("Search streamers and tags")}
-            autocomplete="off"
-            maxlength={tagLength}
-            class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
-          />
-        </label>
-      </Show>
-      <Show when={found().length > 0}>
-        <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
-          <For each={found()} keyed={(person) => person.page}>
-            {(person) => (
-              <li {...accentAttributes(person().accent)}>
-                <a
-                  href={`${person().path}${tagSearch(picked())}`}
-                  class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost"
-                  onClick={(event) => {
-                    if (visit(event, person().page)) {
-                      setQuery("");
-                    }
-                  }}
-                >
-                  <Avatar streamer={person().streamer} class="m-1.5 size-8 text-base" />
-                  <span class="truncate text-[17px] font-semibold">{person().streamer.name}</span>
-                </a>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
-      <Show
-        when={tags().length > 0}
-        fallback={
-          <Show
-            when={typed() !== "" && found().length === 0 && (route() || searched() === typed())}
-          >
-            <p class="text-[15px] text-muted">
-              {route() ? t("No tags found.") : t("Nothing found.")}
-            </p>
-          </Show>
-        }
-      >
-        <PlaceTags
-          tags={tags()}
-          selected={picked()}
-          onPick={(tag) => {
-            const now = tagsOf();
-            setQuery("");
-            filter(
-              now.includes(tag)
-                ? now.filter((other) => other !== tag)
-                : [...now, tag].slice(-pickedTagsLimit),
-            );
-          }}
-        />
-      </Show>
-    </>
+  const toggle = (tag: string) => {
+    const now = tagsOf();
+    filter(
+      now.includes(tag)
+        ? now.filter((other) => other !== tag)
+        : [...now, tag].slice(-pickedTagsLimit),
+    );
+  };
+
+  const search = (shared: boolean) => (
+    <TravelsSearch
+      shared={shared}
+      known={shared ? used() : every()}
+      picked={picked()}
+      onTag={toggle}
+      onVisit={visit}
+    />
   );
 
   const listHead = () => (
@@ -337,13 +253,13 @@ export default function Travels() {
           <Icon name="globe" class="size-4" />
         </button>
       </Show>
-      <Show when={route() ? tagged().length > 0 : latest()?.length}>
+      <Show when={showable().places.length > 0}>
         <button
           type="button"
-          title={route() ? t("Show all places") : t("Show the listed places")}
-          aria-label={route() ? t("Show all places") : t("Show the listed places")}
+          title={showable().title}
+          aria-label={showable().title}
           class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
-          onClick={() => showPlaces(route() ? tagged() : (latest() ?? []))}
+          onClick={() => showPlaces(showable().places)}
         >
           <Icon name="maximize" class="size-4" />
         </button>
@@ -402,34 +318,6 @@ export default function Travels() {
       idOfAddress(found.platform, found.login)
         .then((id) => setIds((known) => ({ ...known, [at]: id })))
         .catch(() => setIds((known) => ({ ...known, [at]: null })));
-    },
-  );
-
-  createEffect(
-    () => (route() ? "" : typed()),
-    (start) => {
-      if (start === "") {
-        return;
-      }
-      let current = true;
-      const timer = setTimeout(
-        () =>
-          void Promise.all([
-            findTags(start).catch(() => []),
-            findStreamers(start).catch(() => []),
-          ]).then(([tags, streamers]) => {
-            if (current) {
-              setMatches(tags);
-              setPeople(streamers);
-              setSearched(start);
-            }
-          }),
-        250,
-      );
-      return () => {
-        current = false;
-        clearTimeout(timer);
-      };
     },
   );
 
@@ -524,7 +412,7 @@ export default function Travels() {
         <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
           {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
         </h1>
-        {tagRow()}
+        {search(false)}
       </Show>
     </header>
   );
@@ -635,7 +523,7 @@ export default function Travels() {
         <p class="text-ink-2">
           {t("The places streamers have travelled to, with their videos and images.")}
         </p>
-        {tagRow()}
+        {search(true)}
       </header>
       <Show
         when={latest()}
@@ -693,11 +581,7 @@ export default function Travels() {
               zoomOutFully = zoomer;
               showPlaces = shower;
             }}
-            showable={
-              route()
-                ? { places: tagged(), title: t("Show all places") }
-                : { places: latest() ?? [], title: t("Show the listed places") }
-            }
+            showable={showable()}
             fit={route() !== null}
             follow={landing()}
             label={t("Map")}

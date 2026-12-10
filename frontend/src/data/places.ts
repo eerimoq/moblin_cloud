@@ -221,15 +221,6 @@ export type Attachment =
   | { kind: "image"; link: string }
   | { kind: "link"; link: string; host: string };
 
-const imageExtensions = "jpe?g|png|webp|gif|avif";
-
-const imagePath = new RegExp(`\\.(${imageExtensions})$`, "i");
-
-export const imagePattern = `https://[^?#]+\\.(${imageExtensions.replace(
-  /[a-z]/g,
-  (letter) => `[${letter}${letter.toUpperCase()}]`,
-)})([?#].*)?`;
-
 export function attachment(link: string): Attachment | null {
   let url: URL;
   try {
@@ -254,7 +245,7 @@ export function attachment(link: string): Attachment | null {
       link: url.href,
     };
   }
-  if (imagePath.test(url.pathname)) {
+  if (/\.(jpe?g|png|webp|gif|avif)$/i.test(url.pathname)) {
     return { kind: "image", link: url.href };
   }
   return { kind: "link", link: url.href, host: url.hostname.replace(/^www\./, "") };

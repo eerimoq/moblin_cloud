@@ -1,6 +1,6 @@
-import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
+  attachment,
   clipLink,
   clipPictures,
   lastDay,
@@ -13,11 +13,13 @@ import {
   type PlaceLink,
 } from "../data/places";
 import { t } from "../i18n";
+import { inputClass, labelClass } from "./PageParts";
+import PlaceLinksField, { LinkPreview } from "./PlaceLinksField";
 
 const suggestionClass =
   "block overflow-hidden rounded-xl outline-offset-2 hover:outline-2 hover:outline-leaf disabled:opacity-50";
 
-export default function PlacePictures(props: {
+export default function PlaceMediaFields(props: {
   suggest: boolean;
   session: string;
   page: string;
@@ -25,10 +27,8 @@ export default function PlacePictures(props: {
   endDate: string | undefined;
   links: PlaceLink[];
   picture: string;
-  onAdd: (link: PlaceLink) => void;
+  onLinks: (links: PlaceLink[]) => void;
   onPicture: (picture: string) => void;
-  linksField: JSX.Element;
-  children: JSX.Element;
 }) {
   const dated = new Map<string, PlaceClip[]>();
   const known = new Map<string, PlaceClip | null>();
@@ -131,7 +131,29 @@ export default function PlacePictures(props: {
 
   return (
     <>
-      {props.children}
+      <label class="flex flex-col gap-2">
+        <span class={labelClass}>{t("Picture (optional)")}</span>
+        <span class="text-sm text-muted">
+          {t(
+            "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.",
+          )}
+        </span>
+        <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
+          <input
+            type="url"
+            pattern="https://[^?#]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF]|[aA][vV][iI][fF])([?#].*)?"
+            title={t("A link to an image, starting with https://")}
+            maxlength={500}
+            value={props.picture}
+            onInput={(event) => props.onPicture(event.currentTarget.value)}
+            placeholder="https://"
+            class={[inputClass, "min-w-0 flex-1"]}
+          />
+          <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
+            <LinkPreview link={attachment(props.picture)?.kind === "image" ? props.picture : ""} />
+          </div>
+        </div>
+      </label>
       <Show when={pictures().length > 0}>
         <div class="flex flex-col gap-2">
           <span class="text-sm text-muted">
@@ -162,7 +184,7 @@ export default function PlacePictures(props: {
           </ul>
         </div>
       </Show>
-      {props.linksField}
+      <PlaceLinksField links={props.links} onChange={props.onLinks} />
       <Show when={found().clips.length > 0}>
         <div class="flex flex-col gap-2">
           <span class="text-sm text-muted">
@@ -178,7 +200,7 @@ export default function PlacePictures(props: {
                     title={clip.title}
                     aria-label={t("Add the clip {title}", { title: clip.title })}
                     disabled={full()}
-                    onClick={() => props.onAdd(clipLink(clip))}
+                    onClick={() => props.onLinks([...props.links, clipLink(clip)])}
                   >
                     <Show when={clip.thumbnail && !broken().includes(clip.thumbnail)}>
                       <img

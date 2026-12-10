@@ -8,7 +8,6 @@ import {
   countryTag,
   countText,
   dateText,
-  imagePattern,
   listedPlace,
   foundPlaces,
   latestIn,
@@ -284,14 +283,6 @@ describe("listedPlace", () => {
       detail: "Jun 1\u2009–\u20095, 2025",
       picture: "https://example.com/oslo.jpg",
     });
-  });
-});
-
-describe("imagePattern", () => {
-  it("takes the image links attachment takes", () => {
-    expect(imagePattern).toBe(
-      "https://[^?#]+\\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF]|[aA][vV][iI][fF])([?#].*)?",
-    );
   });
 });
 

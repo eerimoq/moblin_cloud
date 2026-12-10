@@ -11,6 +11,8 @@ import { t } from "../i18n";
 export const inputClass =
   "h-13 w-full rounded-2xl border-[1.5px] border-line bg-well px-4 text-[17px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none";
 
+export const labelClass = "text-[15px] font-semibold text-ink-2";
+
 export const buttonClass =
   "inline-flex h-13 items-center justify-center gap-2.5 rounded-full bg-moss px-6 font-display text-lg font-semibold whitespace-nowrap text-white transition-colors hover:bg-moss-bright disabled:opacity-60";
 
