@@ -45,7 +45,7 @@ export default function DeviceView(props: {
   const sections: Section[] = [
     {
       id: "phone",
-      label: t("Phone"),
+      label: t("Device"),
       icon: "screen",
       status: () => connectedOrNot(online()),
     },
@@ -101,7 +101,7 @@ export default function DeviceView(props: {
             <div hidden={active() !== "phone"}>
               <div class={cardClass}>
                 <div class="flex items-center justify-between gap-3">
-                  <h2 class="text-[23px] font-semibold">{t("Phone")}</h2>
+                  <h2 class="text-[23px] font-semibold">{t("Device")}</h2>
                   <div class="flex flex-wrap justify-end gap-2">
                     <button
                       type="button"

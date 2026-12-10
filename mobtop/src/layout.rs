@@ -43,7 +43,7 @@ impl Panel {
 
     pub fn title(self) -> &'static str {
         match self {
-            Panel::Phone => "Phone",
+            Panel::Phone => "Device",
             Panel::Activity => "Activity",
             Panel::Graphs => "Graphs",
             Panel::Status => "Status",

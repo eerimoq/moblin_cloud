@@ -55,7 +55,7 @@ const defaultLayout = (): Pane => ({
 });
 
 const panelNames = (): Record<PanelKind, string> => ({
-  phone: t("Phone"),
+  phone: t("Device"),
   activity: t("Activity"),
   graphs: t("Graphs"),
   status: t("Status"),
