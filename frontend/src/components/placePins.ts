@@ -10,6 +10,7 @@ export type Pin = {
   box?: [number, number, number, number];
   picture?: string;
   detail?: string;
+  avatar?: string;
   accent?: string;
 };
 
@@ -132,6 +133,14 @@ export function placeMarker(
     if (place.detail) {
       const detail = document.createElement("span");
       detail.textContent = place.detail;
+      if (place.avatar) {
+        const avatar = document.createElement("img");
+        avatar.alt = "";
+        avatar.referrerPolicy = "no-referrer";
+        avatar.onerror = () => avatar.remove();
+        avatar.src = place.avatar;
+        detail.prepend(avatar);
+      }
       preview.append(detail);
     }
     return preview;

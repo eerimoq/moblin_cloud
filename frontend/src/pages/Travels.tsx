@@ -414,9 +414,11 @@ export default function Travels() {
           }
           owners.set(entry.id, entry.page);
           const found = streamers[entry.page];
+          const streamer = found && shownStreamer(found, null);
           return {
             ...entry,
-            detail: found && shownStreamer(found, null)?.name,
+            detail: streamer?.name,
+            avatar: streamer?.avatar ?? undefined,
             accent: found?.accent ?? undefined,
           };
         }),

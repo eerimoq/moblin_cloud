@@ -420,6 +420,14 @@
   font-size: 13px;
   font-weight: 400;
 }
+.place-map .place-preview span img {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  border-radius: 9999px;
+  vertical-align: -3px;
+}
 .place-map .place-cluster {
   display: grid;
   place-items: center;
