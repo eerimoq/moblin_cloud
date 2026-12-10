@@ -9,7 +9,7 @@ import PlaceTags from "../components/PlaceTags";
 import type { Pin } from "../components/placePins";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
-import { pages, streamerPaths } from "../data/links";
+import { cloudName, pages, streamerPaths } from "../data/links";
 import {
   commonTags,
   findStreamers,
@@ -700,9 +700,18 @@ export default function Travels() {
   const latestSide = () => (
     <>
       <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
-        <h1 class="font-title text-[28px] leading-tight font-bold text-balance">
-          {t("All streamers' travels")}
-        </h1>
+        <div class="flex items-center gap-4">
+          <a
+            href={asset(pages.dashboard)}
+            class="shrink-0 transition-opacity hover:opacity-80"
+            aria-label={cloudName()}
+          >
+            <img src={asset("logos/logo-cloud.png")} alt="" class="h-14 w-auto" />
+          </a>
+          <h1 class="min-w-0 font-title text-[28px] leading-tight font-bold text-balance">
+            {t("All streamers' travels")}
+          </h1>
+        </div>
         <p class="text-ink-2">
           {t("The places streamers have travelled to, with their videos and images.")}
         </p>
