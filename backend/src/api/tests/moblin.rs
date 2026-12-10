@@ -149,6 +149,39 @@ async fn the_frontends_origin_is_allowed() {
 }
 
 #[tokio::test]
+async fn the_twitch_extensions_origin_is_allowed_when_configured() {
+    let mut api = build_api(None, None, None, None, None, Duration::ZERO);
+    api.twitch_extension_client_id = Some("abc123".to_string());
+    let (address, api) = start_api_built(api).await;
+    let (_, _, page_id) = streamer(&api);
+    let allowed = async |origin: &str| {
+        let response = reqwest::Client::new()
+            .get(format!("http://{address}/pages/twitch-id/1"))
+            .header("origin", origin)
+            .send()
+            .await
+            .unwrap();
+        let allowed = response
+            .headers()
+            .get("access-control-allow-origin")
+            .map(|value| value.to_str().unwrap().to_string());
+        assert_eq!(
+            response.json::<Value>().await.unwrap(),
+            json!({"id": page_id})
+        );
+        allowed
+    };
+    for origin in ["https://abc123.ext-twitch.tv", "https://cloud.moblin.app"] {
+        assert_eq!(allowed(origin).await, Some(origin.to_string()));
+    }
+    for origin in ["https://other.ext-twitch.tv", "https://example.com"] {
+        assert_eq!(allowed(origin).await, None);
+    }
+    let (status, _) = get_json(&address, "/pages/twitch-id/2").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn preflights_allow_the_session_and_are_cached() {
     let mut api = build_api(None, None, None, None, None, Duration::ZERO);
     api.auth.frontend_url = "https://example.com".to_string();

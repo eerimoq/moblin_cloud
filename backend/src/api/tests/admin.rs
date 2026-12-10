@@ -379,6 +379,7 @@ async fn admins_ban_accounts_and_lift_the_ban() {
         format!("/pages/{page_id}"),
         "/pages/named/erik".to_string(),
         "/pages/twitch/erik".to_string(),
+        "/pages/twitch-id/1".to_string(),
         format!("/pages/{page_id}/places"),
     ];
     let pinned = async || {

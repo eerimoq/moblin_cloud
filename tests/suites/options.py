@@ -1,5 +1,6 @@
 import requests
 
+from ..utils.config import FRONTEND_URL
 from ..utils.context import Context
 from ..utils.fake_kick import user_id_of as kick_user_id_of
 from ..utils.fake_twitch import user_id_of
@@ -119,10 +120,44 @@ class OptionsAdmins(OptionsTestCase):
         self.assert_in("expected a Twitch user ID, twitch:<ID> or kick:<ID>", refused.stderr)
 
 
+class OptionsTwitchExtension(OptionsTestCase):
+    """Find a streamer's page by their Twitch user ID, and let the Twitch extension's pages read it from a browser only when its client ID is given."""
+
+    def allowed(self, path: str, origin: str) -> str | None:
+        response = requests.get(f"{self.backend.url}{path}", headers={"origin": origin}, timeout=10)
+        response.raise_for_status()
+        return response.headers.get("access-control-allow-origin")
+
+    def run(self):
+        streamer = self.sign_in("optionsextension")
+        page_id = streamer.page_id()
+        place = streamer.add_place(page_id, {"latitude": 60.39, "longitude": 5.32, "name": "Bergen"})
+        extension = "https://extensionclient.ext-twitch.tv"
+        path = f"/pages/twitch-id/{user_id_of('optionsextension')}"
+        response = requests.get(f"{self.backend.url}{path}", timeout=10)
+        self.assert_equal(response.json(), {"id": page_id})
+        for unknown in ["optionsextension", "1"]:
+            response = requests.get(f"{self.backend.url}/pages/twitch-id/{unknown}", timeout=10)
+            self.assert_equal(response.status_code, 404)
+        self.assert_equal(self.allowed(path, extension), FRONTEND_URL)
+        self.backend.restart(extra=["--twitch-extension-client-id", "ExtensionClient"])
+        for origin in [extension, FRONTEND_URL]:
+            for allowed in [path, f"/pages/{page_id}", f"/pages/{page_id}/places"]:
+                self.assert_equal(self.allowed(allowed, origin), origin)
+        for origin in ["https://other.ext-twitch.tv", "https://evil.example"]:
+            self.assert_is_none(self.allowed(path, origin))
+        response = requests.get(f"{self.backend.url}/pages/{page_id}/places", timeout=10)
+        self.assert_equal([found["id"] for found in response.json()["places"]], [place["id"]])
+        refused = self.backend.run(extra=["--twitch-extension-client-id", "evil.example/"])
+        self.assert_not_equal(refused.returncode, 0)
+        self.assert_in("a Twitch extension client ID is letters and digits", refused.stderr)
+
+
 def tests(context: Context):
     return [
         OptionsWithoutPayments(context),
         OptionsWithoutSignIn(context),
         OptionsWithoutSessionSecret(context),
         OptionsAdmins(context),
+        OptionsTwitchExtension(context),
     ]

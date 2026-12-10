@@ -8,9 +8,18 @@ declare global {
       instanceName?: string;
       mapTilesUrl?: string;
       mapTilesAttribution?: string;
+      frontendUrl?: string;
+    };
+    Twitch?: {
+      ext: { onAuthorized: (callback: (auth: { channelId: string }) => void) => void };
     };
   }
 }
+
+export const cloudTravelsUrl = (handle: string | null | undefined, login: string, place?: string) =>
+  `${(window.config.frontendUrl?.trim() || "https://cloud.moblin.app").replace(/\/+$/, "")}/${
+    handle ? encodeURIComponent(handle) : `twitch/${encodeURIComponent(login)}`
+  }/travels${place ? `#${encodeURIComponent(place)}` : ""}`;
 
 export const isCompactLanding = () => window.config.landingPage === "compact";
 

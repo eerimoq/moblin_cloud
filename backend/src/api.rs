@@ -12,7 +12,7 @@ use axum::{Json, Router, middleware};
 use log::warn;
 use serde_json::Value;
 use tokio::sync::watch;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::access::SignInAccess;
 use crate::accounts::{Access, Account, Accounts, Permission, Platform, Rights};
@@ -116,6 +116,7 @@ pub struct Api {
     pub counters: Counters,
     pub database: Arc<Database>,
     pub admins: Vec<String>,
+    pub twitch_extension_client_id: Option<String>,
     pub started: u64,
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub connect_tries: Mutex<HashMap<String, Vec<Instant>>>,
@@ -130,8 +131,17 @@ pub fn router(api: Arc<Api>) -> Router {
         .expect("the frontend URL is not a URL")
         .origin()
         .ascii_serialization();
+    let origin = HeaderValue::from_str(&origin).expect("the frontend URL is not an origin");
+    let origins = match &api.twitch_extension_client_id {
+        Some(client_id) => AllowOrigin::list([
+            origin,
+            HeaderValue::from_str(&format!("https://{client_id}.ext-twitch.tv"))
+                .expect("the Twitch extension client ID is not part of an origin"),
+        ]),
+        None => AllowOrigin::exact(origin),
+    };
     let cors = CorsLayer::new()
-        .allow_origin(HeaderValue::from_str(&origin).expect("the frontend URL is not an origin"))
+        .allow_origin(origins)
         .allow_methods([Method::GET, Method::POST])
         .allow_headers([AUTHORIZATION, CONTENT_TYPE])
         .max_age(Duration::from_secs(7200));
@@ -141,6 +151,7 @@ pub fn router(api: Arc<Api>) -> Router {
             get(handle_remote_control_streamer),
         )
         .route("/pages/twitch/{login}", get(handle_twitch_page))
+        .route("/pages/twitch-id/{user_id}", get(handle_twitch_id_page))
         .route("/pages/kick/{login}", get(handle_kick_page))
         .route("/pages/named/{handle}", get(handle_named_page))
         .route("/pages/addresses", get(handle_page_addresses))

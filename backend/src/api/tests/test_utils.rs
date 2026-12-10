@@ -102,6 +102,7 @@ pub(crate) fn build_api(
         counters: Counters::new(database.clone()),
         database,
         admins: vec!["twitch:admin".to_string(), "kick:absent".to_string()],
+        twitch_extension_client_id: None,
         started: 0,
         tests: Mutex::default(),
         connect_tries: Mutex::default(),

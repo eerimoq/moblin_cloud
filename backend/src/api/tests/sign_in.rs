@@ -657,6 +657,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         counters: Counters::new(database.clone()),
         database,
         admins: vec!["twitch:42".to_string()],
+        twitch_extension_client_id: None,
         started: 0,
         tests: Mutex::default(),
         connect_tries: Mutex::default(),

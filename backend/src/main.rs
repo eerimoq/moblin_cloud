@@ -75,6 +75,9 @@ struct Cli {
         requires = "twitch_client_id"
     )]
     twitch_client_secret: Option<String>,
+    /// Client ID of the Twitch extension showing travels, whose pages may call this backend.
+    #[arg(long, env = "TWITCH_EXTENSION_CLIENT_ID", value_parser = extension_client_id)]
+    twitch_extension_client_id: Option<String>,
     /// Kick application client ID.
     #[arg(long, env = "KICK_CLIENT_ID", requires = "kick_client_secret")]
     kick_client_id: Option<String>,
@@ -170,6 +173,14 @@ struct Cli {
     access_recheck_interval: u64,
     #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().moblin_answer.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
     moblin_answer_timeout: u64,
+}
+
+fn extension_client_id(value: &str) -> Result<String, String> {
+    if !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        Ok(value.to_ascii_lowercase())
+    } else {
+        Err("a Twitch extension client ID is letters and digits".to_string())
+    }
 }
 
 fn http_client() -> Client {
@@ -363,6 +374,7 @@ async fn main() -> Result<()> {
         counters,
         database,
         admins: cli.admins,
+        twitch_extension_client_id: cli.twitch_extension_client_id,
         started: crate::deliveries::now(),
         tests: Mutex::default(),
         connect_tries: Mutex::default(),

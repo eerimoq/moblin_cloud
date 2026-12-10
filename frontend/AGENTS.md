@@ -73,6 +73,15 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - A click on a group zooms until its places come apart: the map fits the group's box, which puts them in different cells, and goes to the last zoom level when the box is too small for that, since only there are places at the same spot sent as pins. A page deployed before its backend gets groups without the box and zooms two levels.
 - `PlaceMap` creates the map in `onSettled`, where Solid forbids creating memos, and the compiler makes one for a ternary in a JSX prop. So it only reads its props in its effect's compute, never in `onSettled`.
 
+## Twitch extension
+
+- `extension/panel.html` is a Twitch panel and mobile extension showing the channel's travels, built apart with `vite.extension.config.ts` (`just extension`) and uploaded by hand in Twitch's console. It is not part of the site: neither the Pages build nor the Docker image has it.
+- Twitch serves the zip from `https://<extension client id>.ext-twitch.tv` and refuses inline scripts and absolute paths, so the build's base is `./` and its `config.js` is written at build time from `BACKEND_URL`, `FRONTEND_URL`, `MAP_TILES_URL` and `MAP_TILES_ATTRIBUTION`. `frontendUrl` is only in that `config.js`, for the links to Moblin Cloud, since `asset()` answers paths inside the extension.
+- Twitch only lets the page reach hosts listed in the extension's settings in its console: the backend under URL fetching and the map tiles' host under images. So the panel shows no pictures, players or avatars, and a new host needs the list changed and Twitch's review again. Links have to open a new tab.
+- The channel is the Twitch user id of `onAuthorized`, looked up with `GET /pages/twitch-id/{user id}`, which needs the backend started with the extension's client id to allow its origin. Outside Twitch `?channel=<Twitch user id>` names it, for the dev server (`just dev-extension`).
+- It follows the page's changes, unlike the map pages, since a panel stays open for a whole stream.
+- The theme follows the browser's setting like the site, not Twitch's own theme.
+
 ## Monitor
 
 - `components/Tiles.tsx` and mobtop's `layout.rs` share one format. `sizes` are exact fractions of the split, and the gaps are each pane's padding with the dividers lying over the boundaries, so splitting or removing a pane never moves its neighbours.

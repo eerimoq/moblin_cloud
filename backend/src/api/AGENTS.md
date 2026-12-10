@@ -16,6 +16,11 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - An assistant's answers go through `without_payments`, and items in their recent list have no `provider`. `payable` is kept, so the dashboard can tell whether the page takes payments.
 - An assistant saving settings keeps the page's currency, whatever the request says.
 
+## Twitch extension
+
+- Browsers may only call from the frontend's origin, and from the Twitch extension's `https://<client id>.ext-twitch.tv` when `--twitch-extension-client-id` is given. Never allow every origin.
+- `GET /pages/twitch-id/{user id}` is for the extension, which only knows the channel's Twitch user id. The extension's JWT is not checked, since everything it reads is public.
+
 ## Streams
 
 - The device, preview and `/account/pages/{id}/events` streams check the caller again every minute and close when it fails, so signing out everywhere, being removed or losing access ends an open stream. Those rechecks also keep the assistant active.

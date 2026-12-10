@@ -454,5 +454,8 @@ export const orderSpin = (
     }),
   );
 
+export const idOfTwitchId = async (userId: string) =>
+  (await call<{ id: string }>(`/twitch-id/${encodeURIComponent(userId)}`)).id;
+
 export const idOfAddress = async (platform: Platform | null, name: string) =>
   (await call<{ id: string }>(`/${platform ?? "named"}/${encodeURIComponent(name)}`)).id;

@@ -7,3 +7,4 @@ __pycache__/
 backend/database.sqlite
 backend/database.sqlite-shm
 backend/database.sqlite-wal
+frontend/extension/moblin-travels.zip

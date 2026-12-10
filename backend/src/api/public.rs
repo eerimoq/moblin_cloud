@@ -128,6 +128,17 @@ pub(super) async fn handle_twitch_page(
     page_of_login(&api, Platform::Twitch, &login)
 }
 
+pub(super) async fn handle_twitch_id_page(
+    State(api): State<Arc<Api>>,
+    Path(user_id): Path<String>,
+) -> Result<Json<NameResponse>, StatusCode> {
+    let id = api
+        .accounts
+        .page_of_twitch_id(&user_id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(NameResponse { id }))
+}
+
 pub(super) async fn handle_kick_page(
     State(api): State<Arc<Api>>,
     Path(login): Path<String>,

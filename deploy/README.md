@@ -95,6 +95,14 @@ Everything is optional, but nobody can sign in without Twitch or Kick.
 - Twitch: create an application at https://dev.twitch.tv/console with the
   OAuth redirect URL `https://example.com/api/auth/twitch/callback`, and set
   `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`.
+- Twitch extension: to show streamers' travels in a panel on their channels,
+  create a Panel and Mobile extension in the same console, build its files
+  with `BACKEND_URL=https://example.com/api FRONTEND_URL=https://example.com just extension`
+  and upload `frontend/extension/moblin-travels.zip`, with
+  `extension/panel.html` as the panel and mobile viewer paths. Allow
+  `https://example.com` under URL fetching domains and the map tiles' host
+  (`https://tile.openstreetmap.org` unless `MAP_TILES_URL` is set) under image
+  domains, and set `TWITCH_EXTENSION_CLIENT_ID` to the extension's client ID.
 - Kick: the same at https://kick.com/settings/developer with
   `https://example.com/api/auth/kick/callback`, and `KICK_CLIENT_ID` and
   `KICK_CLIENT_SECRET`.

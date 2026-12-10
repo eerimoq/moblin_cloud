@@ -759,6 +759,22 @@ impl Accounts {
             })
     }
 
+    pub fn page_of_twitch_id(&self, user_id: &str) -> Option<String> {
+        self.database
+            .read()
+            .query_row(
+                "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
+                 WHERE platform = 'twitch' AND user_id = ?1 AND NOT banned",
+                [user_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .unwrap_or_else(|error| {
+                warn!("failed to read identities: {error:#}");
+                None
+            })
+    }
+
     pub fn page_of_handle(&self, handle: &str) -> Option<String> {
         self.database
             .read()
