@@ -1177,17 +1177,8 @@ impl Accounts {
             .replace('%', "\\%")
             .replace('_', "\\_");
         self.list(
-            "id IN (SELECT account FROM identities
-                     WHERE login LIKE ?1 ESCAPE '\\' OR name LIKE ?1 ESCAPE '\\' OR user_id = ?3)
-             ORDER BY NOT EXISTS (SELECT 1 FROM identities
-                                  WHERE account = accounts.id AND login LIKE ?2 ESCAPE '\\'),
-                      (SELECT min(login) FROM identities WHERE account = accounts.id)
-             LIMIT 20",
-            [
-                format!("%{escaped}%"),
-                format!("{escaped}%"),
-                text.to_string(),
-            ],
+            "handle LIKE ?1 ESCAPE '\\' ORDER BY handle NOT LIKE ?2 ESCAPE '\\', handle LIMIT 20",
+            [format!("%{escaped}%"), format!("{escaped}%")],
         )
     }
 

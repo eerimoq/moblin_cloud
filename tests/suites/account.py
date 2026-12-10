@@ -436,6 +436,15 @@ class AccountPremium(AccountTestCase):
             [found[0]["identities"][0]["login"], found[0]["premium"]],
             ["premiumsearch", False],
         )
+        self.assert_equal([found[0]["handle"], found[0]["name"]], ["premiumsearch", "premiumsearch"])
+        streamer.set_names("premiumfound", "Premium Finder")
+        self.assert_equal(admin.search_accounts("premium finder"), [])
+        self.assert_equal(admin.search_accounts("premiumsearch"), [])
+        found = admin.search_accounts("MIUMFO")
+        self.assert_equal(
+            [[account["id"], account["handle"], account["name"]] for account in found],
+            [[account_id, "premiumfound", "Premium Finder"]],
+        )
         self.assert_false(admin.search_accounts("admin")[0]["premium"])
         self.assert_backend_error(403, lambda: streamer.set_premium(account_id, True), "not an admin")
         self.assert_backend_error(404, lambda: admin.set_premium("unknown", True), "No such account.")
@@ -446,7 +455,7 @@ class AccountPremium(AccountTestCase):
         self.assert_in(account_id, [account["id"] for account in listed])
         self.assert_equal(admin.admin_stats()["premium"], listed)
         self.assert_true(streamer.account()["premium"])
-        self.assert_true(admin.search_accounts("premiumsearch")[0]["premium"])
+        self.assert_true(admin.search_accounts("premiumfound")[0]["premium"])
         self.assert_equal(streamer.save_settings(font="serif")["font"], "serif")
         listed = admin.set_premium(account_id, False)
         self.assert_not_in(account_id, [account["id"] for account in listed])

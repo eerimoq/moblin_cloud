@@ -42,6 +42,7 @@ pub(super) struct IdentitySummary {
 pub(super) struct AccountSummary {
     id: String,
     name: String,
+    handle: String,
     avatar: Option<String>,
     identities: Vec<IdentitySummary>,
     premium: bool,
@@ -50,7 +51,7 @@ pub(super) struct AccountSummary {
 fn account_summary(account: Account) -> AccountSummary {
     AccountSummary {
         premium: account.premium,
-        name: account.name().to_string(),
+        name: account.shown_name().to_string(),
         avatar: account.avatar().map(str::to_string),
         identities: account
             .identities
@@ -62,6 +63,7 @@ fn account_summary(account: Account) -> AccountSummary {
             })
             .collect(),
         id: account.id,
+        handle: account.handle,
     }
 }
 

@@ -1072,9 +1072,12 @@ function SignIn(props: {
 }
 
 const identitiesText = (account: AccountSummary) =>
-  account.identities
-    .map((identity) => `${platformNames[identity.platform]} ${identity.login || identity.userId}`)
-    .join(", ");
+  [
+    ...(account.handle && account.handle !== account.name ? [`@${account.handle}`] : []),
+    ...account.identities.map(
+      (identity) => `${platformNames[identity.platform]} ${identity.login || identity.userId}`,
+    ),
+  ].join(", ");
 
 function AccountRow(props: { account: AccountSummary; children: JSX.Element }) {
   return (
@@ -1124,8 +1127,8 @@ function Premium(props: {
           type="search"
           value={text()}
           onInput={(event) => setText(event.currentTarget.value)}
-          placeholder="Twitch or Kick login or name"
-          aria-label="Twitch or Kick login or name"
+          placeholder="Handle"
+          aria-label="Handle"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -1140,7 +1143,7 @@ function Premium(props: {
         {(searched) => (
           <Rows
             title="Found"
-            hint="Accounts whose login or name contains the text, or whose user ID is the text. At most 20 are shown."
+            hint="Accounts whose handle contains the text. At most 20 are shown."
             empty={`No account matches ${searched()}.`}
             items={found()}
           >

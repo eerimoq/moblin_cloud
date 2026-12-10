@@ -936,18 +936,26 @@ fn accounts_are_searched() {
     accounts
         .link("3", &Identity::kick("9", "Kicker", "kickerik"))
         .unwrap();
-    assert_eq!(ids("erik"), ["1", "2", "3"]);
-    assert_eq!(ids(" ERIK "), ["1", "2", "3"]);
-    assert_eq!(ids("kick"), ["3"]);
+    assert_eq!(ids("erik"), ["1", "2"]);
+    assert_eq!(ids(" ERIK "), ["1", "2"]);
+    assert_eq!(ids("der"), ["2", "3"]);
     assert_eq!(ids("derik"), ["2"]);
-    assert_eq!(ids("fourth"), ["4"]);
     assert_eq!(ids("n_"), ["3"]);
-    assert_eq!(ids("r%"), ["4"]);
-    assert_eq!(ids("9"), ["3"]);
-    assert_eq!(ids("1"), ["1"]);
+    assert_eq!(ids("r_"), ["4"]);
+    assert!(ids("r%").is_empty());
+    assert!(ids("kick").is_empty());
+    assert!(ids("fourth").is_empty());
+    assert!(ids("9").is_empty());
     assert!(ids("").is_empty());
     assert!(ids(" ").is_empty());
     assert!(ids("nobody").is_empty());
+    accounts
+        .set_names("4", "wanderer", Some("Globe Trotter"))
+        .unwrap();
+    assert_eq!(ids("Wand"), ["4"]);
+    assert_eq!(ids("anderer"), ["4"]);
+    assert!(ids("trotter").is_empty());
+    assert!(ids("per").is_empty());
     for id in 10..40 {
         let id = id.to_string();
         sign_in(

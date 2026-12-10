@@ -358,6 +358,7 @@ export type SignInAccess = {
 export type AccountSummary = {
   id: string;
   name: string;
+  handle?: string | null;
   avatar: string | null;
   identities: { platform: Platform; userId: string; login: string }[];
   premium: boolean;

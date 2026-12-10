@@ -150,7 +150,8 @@ async fn admins_make_accounts_premium() {
         found,
         json!([{
             "id": "1",
-            "name": "Erik",
+            "name": "erik",
+            "handle": "erik",
             "avatar": null,
             "identities": [{"platform": "twitch", "userId": "1", "login": "erik"}],
             "premium": false,
