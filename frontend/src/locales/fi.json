@@ -1513,6 +1513,7 @@
   "Value": "Arvo",
   "Variables": "Muuttujat",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Tapahtuman asettamat muuttujat. Seuraavat toiminnot voivat käyttää niitä tekstissä. Napauta muuttujaa kopioidaksesi sen leikepöydälle.",
+  "Verified": "Vahvistettu",
   "Version history": "Versiohistoria",
   "Version {version}": "Versio {version}",
   "Versions": "Versiot",

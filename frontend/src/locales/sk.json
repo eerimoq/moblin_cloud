@@ -1513,6 +1513,7 @@
   "Value": "Hodnota",
   "Variables": "Premenné",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Premenné nastavené udalosťou. Nasledujúce akcie ich môžu použiť v texte. Ťukni na premennú a skopíruješ ju do schránky.",
+  "Verified": "Overené",
   "Version history": "História verzií",
   "Version {version}": "Verzia {version}",
   "Versions": "Verzie",

@@ -358,6 +358,9 @@ class Dashboard(Client):
     def set_premium(self, account_id: str, premium: bool) -> list:
         return self.post(f"/admin/accounts/{quote(account_id, safe='')}/premium", {"premium": premium})
 
+    def set_verified(self, account_id: str, verified: bool) -> list:
+        return self.post(f"/admin/accounts/{quote(account_id, safe='')}/verified", {"verified": verified})
+
     def set_banned(self, account_id: str, banned: bool) -> list:
         return self.post(f"/admin/accounts/{quote(account_id, safe='')}/banned", {"banned": banned})
 

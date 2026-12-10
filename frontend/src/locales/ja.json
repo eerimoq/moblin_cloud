@@ -1513,6 +1513,7 @@
   "Value": "値",
   "Variables": "変数",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "イベントで設定される変数です。後続のアクションのテキストで使用できます。変数をタップするとクリップボードにコピーされます。",
+  "Verified": "認証済み",
   "Version history": "バージョン履歴",
   "Version {version}": "バージョン {version}",
   "Versions": "バージョン",

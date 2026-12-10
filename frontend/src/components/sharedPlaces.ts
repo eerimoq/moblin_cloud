@@ -60,6 +60,7 @@ export function sharedPlaces(options: {
             ...entry,
             detail: streamer?.name,
             avatar: streamer?.avatar ?? undefined,
+            verified: streamer?.verified,
             accent: found?.accent ?? undefined,
           };
         }),

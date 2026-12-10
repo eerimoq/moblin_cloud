@@ -1513,6 +1513,7 @@
   "Value": "Nilai",
   "Variables": "Variabel",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Variabel yang diatur oleh event. Aksi berikutnya bisa memakainya dalam teks. Ketuk variabel untuk menyalinnya ke clipboard.",
+  "Verified": "Terverifikasi",
   "Version history": "Riwayat versi",
   "Version {version}": "Versi {version}",
   "Versions": "Versi",

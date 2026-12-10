@@ -34,6 +34,7 @@ pub(super) struct ProfileResponse {
     image: Option<String>,
     icon: Option<String>,
     map: bool,
+    verified: bool,
 }
 
 #[derive(Serialize)]
@@ -77,6 +78,7 @@ pub(super) async fn handle_page(
         twitch: public_identity(&account, Platform::Twitch),
         kick: public_identity(&account, Platform::Kick),
         name: account.shown_name().to_string(),
+        verified: account.verified,
         handle: account.handle,
         message: look.settings.message,
         accent: look.settings.accent,

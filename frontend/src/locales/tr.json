@@ -1513,6 +1513,7 @@
   "Value": "Değer",
   "Variables": "Değişkenler",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Etkinliğin ayarladığı değişkenler. Sonraki eylemler bunları metinde kullanabilir. Panoya kopyalamak için bir değişkene dokun.",
+  "Verified": "Doğrulanmış",
   "Version history": "Sürüm geçmişi",
   "Version {version}": "Sürüm {version}",
   "Versions": "Sürümler",

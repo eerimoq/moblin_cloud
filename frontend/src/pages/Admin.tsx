@@ -23,6 +23,7 @@ import {
   searchAccounts,
   setBanned,
   setPremium,
+  setVerified,
   type AccountSummary,
   type AdminStats,
   type SignInAccess,
@@ -1096,8 +1097,10 @@ function Accounts(props: {
   session: string;
   premium: AccountSummary[];
   banned: AccountSummary[];
+  verified: AccountSummary[];
   onPremium: (accounts: AccountSummary[]) => void;
   onBanned: (accounts: AccountSummary[]) => void;
+  onVerified: (accounts: AccountSummary[]) => void;
 }) {
   const [text, setText] = createSignal("");
   const [searched, setSearched] = createSignal<string | null>(null);
@@ -1120,6 +1123,11 @@ function Accounts(props: {
 
   const change = (account: AccountSummary, premium: boolean) => async () => {
     props.onPremium(await setPremium(props.session, account.id, premium));
+    await again();
+  };
+
+  const verify = (account: AccountSummary, verified: boolean) => async () => {
+    props.onVerified(await setVerified(props.session, account.id, verified));
     await again();
   };
 
@@ -1171,6 +1179,12 @@ function Accounts(props: {
                   {action("Make premium", false, change(account, true))}
                 </Show>
                 <Show
+                  when={!account.verified}
+                  fallback={<span class="text-[15px] font-semibold text-verified">Verified</span>}
+                >
+                  {action("Verify", false, verify(account, true))}
+                </Show>
+                <Show
                   when={!account.banned}
                   fallback={<span class="text-[15px] font-semibold text-danger">Banned</span>}
                 >
@@ -1204,6 +1218,18 @@ function Accounts(props: {
         )}
       </Rows>
       <Rows
+        title="Verified accounts"
+        hint="Visitors see a blue check on their pages and by their name on the map of all streamers. It stays when they change their name, so remove it from an account that misuses it."
+        empty="No one is verified."
+        items={props.verified}
+      >
+        {(account) => (
+          <AccountRow account={account}>
+            {action("Remove", true, verify(account, false))}
+          </AccountRow>
+        )}
+      </Rows>
+      <Rows
         title="Banned accounts"
         hint="They can't sign in, their pages are not found, their places are off the map of all streamers, they take no payments and their Moblin can't connect. Everything they have is kept, so lifting the ban brings it back, but they have to sign in again."
         empty="No one is banned."
@@ -1225,6 +1251,7 @@ function Loaded(props: {
   onSignIn: (access: SignInAccess) => void;
   onPremium: (premium: AccountSummary[]) => void;
   onBanned: (banned: AccountSummary[]) => void;
+  onVerified: (verified: AccountSummary[]) => void;
 }) {
   const counters = () => new Counters(props.stats.counters);
   const offered = () => providerRows.filter(({ slug }) => props.stats.server.integrations[slug]);
@@ -1358,6 +1385,7 @@ function Loaded(props: {
     [
       ["Accounts", "Twitch users who have signed in to Moblin Cloud.", props.stats.accounts.total],
       ["Premium", "Signed in accounts with the premium features.", props.stats.accounts.premium],
+      ["Verified", "Accounts shown with a blue check.", props.stats.accounts.verified],
       ...(props.stats.server.integrations.paypal
         ? [
             [
@@ -1516,15 +1544,17 @@ function Loaded(props: {
             <SignIn session={props.session} access={props.stats.signIn} onChange={props.onSignIn} />
           </Part>
           <Part
-            title="Premium and bans"
-            hint="Find an account to give it the premium features or to ban it, or take either away below."
+            title="Premium, verified and bans"
+            hint="Find an account to give it the premium features, to verify it or to ban it, or take any of them away below."
           >
             <Accounts
               session={props.session}
               premium={props.stats.premium}
               banned={props.stats.banned}
+              verified={props.stats.verified}
               onPremium={props.onPremium}
               onBanned={props.onBanned}
+              onVerified={props.onVerified}
             />
           </Part>
           <Rows
@@ -1722,6 +1752,7 @@ function Stats(props: { session: string; onSignOut: () => void }) {
               onSignIn={(signIn) => setStats((stats) => stats && { ...stats, signIn })}
               onPremium={(premium) => setStats((stats) => stats && { ...stats, premium })}
               onBanned={(banned) => setStats((stats) => stats && { ...stats, banned })}
+              onVerified={(verified) => setStats((stats) => stats && { ...stats, verified })}
             />
           )}
         </Show>

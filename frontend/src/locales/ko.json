@@ -1513,6 +1513,7 @@
   "Value": "값",
   "Variables": "변수",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "이벤트에서 설정되는 변수예요. 이어지는 액션의 텍스트에서 쓸 수 있어요. 변수를 탭하면 클립보드에 복사돼요.",
+  "Verified": "인증됨",
   "Version history": "버전 기록",
   "Version {version}": "버전 {version}",
   "Versions": "버전",

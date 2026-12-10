@@ -1513,6 +1513,7 @@
   "Value": "वैल्यू",
   "Variables": "वेरिएबल",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "इवेंट द्वारा सेट किए गए वेरिएबल। अगले एक्शन इन्हें टेक्स्ट में इस्तेमाल कर सकते हैं। किसी वेरिएबल को क्लिपबोर्ड पर कॉपी करने के लिए उस पर टैप करें।",
+  "Verified": "सत्यापित",
   "Version history": "वर्ज़न इतिहास",
   "Version {version}": "वर्ज़न {version}",
   "Versions": "वर्ज़न",

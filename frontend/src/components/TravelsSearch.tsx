@@ -17,6 +17,7 @@ import Icon from "./Icon";
 import PlaceDays from "./PlaceDays";
 import PlaceTags from "./PlaceTags";
 import { Avatar } from "./StreamerParts";
+import { VerifiedBadge } from "./VerifiedBadge";
 
 export default function TravelsSearch(props: {
   shared: boolean;
@@ -125,8 +126,14 @@ export default function TravelsSearch(props: {
                     }
                   }}
                 >
-                  <Avatar streamer={person().streamer} class="m-1.5 size-8 text-base" />
+                  <Avatar
+                    streamer={{ ...person().streamer, verified: false }}
+                    class="m-1.5 size-8 text-base"
+                  />
                   <span class="truncate text-[17px] font-semibold">{person().streamer.name}</span>
+                  <Show when={person().streamer.verified}>
+                    <VerifiedBadge class="-ml-1.5 size-[18px]" />
+                  </Show>
                 </a>
               </li>
             )}

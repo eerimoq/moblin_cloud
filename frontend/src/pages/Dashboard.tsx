@@ -3430,6 +3430,7 @@ function SignedIn(props: {
               <AccountMenu
                 name={props.account.name}
                 avatar={props.account.avatar}
+                verified={props.account.verified}
                 items={[
                   ...(props.account.premium
                     ? []

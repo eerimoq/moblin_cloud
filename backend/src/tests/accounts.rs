@@ -920,6 +920,39 @@ fn accounts_are_made_premium() {
 }
 
 #[test]
+fn accounts_are_verified_until_it_is_taken_away() {
+    let accounts = Accounts::new(Database::memory());
+    assert_eq!(accounts.set_verified("1", true), Err(AccountError::Unknown));
+    sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
+    sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
+    assert!(accounts.verified().is_empty());
+    assert_eq!(accounts.stats().verified, 0);
+    assert!(accounts.set_verified("1", true).unwrap().verified);
+    assert!(accounts.set_verified("2", true).unwrap().verified);
+    assert!(accounts.of_page("p").unwrap().verified);
+    let ids = |list: Vec<Account>| {
+        list.into_iter()
+            .map(|account| account.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(accounts.verified()), ["2", "1"]);
+    assert_eq!(accounts.stats().verified, 2);
+    accounts.set_premium("1", true).unwrap();
+    accounts
+        .set_names("1", "traveler", Some("Traveler"))
+        .unwrap();
+    sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
+    let account = accounts.get("1").unwrap();
+    assert!(account.verified && account.premium && !account.banned);
+    accounts.set_banned("1", true).unwrap();
+    accounts.set_banned("1", false).unwrap();
+    assert!(accounts.get("1").unwrap().verified);
+    assert!(!accounts.set_verified("1", false).unwrap().verified);
+    assert_eq!(ids(accounts.verified()), ["2"]);
+    assert_eq!(accounts.stats().verified, 1);
+}
+
+#[test]
 fn accounts_are_searched() {
     let accounts = Accounts::new(Database::memory());
     let ids = |text: &str| {

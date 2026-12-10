@@ -88,6 +88,7 @@ class AccountSignIn(AccountTestCase):
                 "devices": [],
                 "admin": False,
                 "premium": False,
+                "verified": False,
                 "preview": True,
                 "goLive": True,
                 "editSettings": True,
@@ -467,6 +468,32 @@ class AccountPremium(AccountTestCase):
         )
 
 
+class AccountVerified(AccountTestCase):
+    """Let an admin verify an account, which its page tells visitors, also after it is renamed."""
+
+    def run(self):
+        streamer = self.sign_in("verifiedstreamer")
+        admin = self.sign_in("admin")
+        account_id = admin.search_accounts("verifiedstreamer")[0]["id"]
+        viewer = self.frontend.viewer(streamer.page_id())
+        self.assert_backend_error(403, lambda: streamer.set_verified(account_id, True), "not an admin")
+        self.assert_backend_error(404, lambda: admin.set_verified("unknown", True), "No such account.")
+        self.assert_false(viewer.profile()["verified"])
+        self.assert_false(streamer.account()["verified"])
+        listed = admin.set_verified(account_id, True)
+        self.assert_in(account_id, [account["id"] for account in listed])
+        self.assert_equal(admin.admin_stats()["verified"], listed)
+        self.assert_true(admin.search_accounts("verifiedstreamer")[0]["verified"])
+        self.assert_true(viewer.profile()["verified"])
+        self.assert_true(streamer.account()["verified"])
+        streamer.set_names("verifiedrenamed", "Verified Renamed")
+        self.assert_true(viewer.profile()["verified"])
+        listed = admin.set_verified(account_id, False)
+        self.assert_not_in(account_id, [account["id"] for account in listed])
+        self.assert_false(viewer.profile()["verified"])
+        self.assert_false(streamer.account()["verified"])
+
+
 class AccountBanned(AccountTestCase):
     """Let an admin ban an account, which signs it out, hides its pages and places, refuses its Moblin and tells it so when it signs in, and lift the ban again."""
 
@@ -586,6 +613,7 @@ class AccountAdmin(AccountTestCase):
             sorted(stats),
             [
                 "accounts",
+                "admins",
                 "banned",
                 "counters",
                 "database",
@@ -595,6 +623,7 @@ class AccountAdmin(AccountTestCase):
                 "premium",
                 "server",
                 "signIn",
+                "verified",
             ],
         )
         self.assert_equal(sorted(stats["places"]), ["most"])
@@ -614,7 +643,7 @@ class AccountAdmin(AccountTestCase):
         before = served["total"]
         self.assert_true(admin.admin_stats()["server"]["requests"]["total"] > before)
         self.assert_equal(sorted(server["integrations"]), ["kick", "paypal", "stripe", "twitch"])
-        self.assert_equal(sorted(stats["accounts"]), ["paypal", "premium", "stripe", "total"])
+        self.assert_equal(sorted(stats["accounts"]), ["paypal", "premium", "stripe", "total", "verified"])
         self.assert_true(stats["accounts"]["total"] >= 2)
         self.assert_true(stats["accounts"]["premium"] >= 1)
         self.assert_in("connectedDevices", stats["moblin"])
@@ -658,6 +687,7 @@ def tests(context: Context):
         AccountName(context),
         AccountPageLook(context),
         AccountPremium(context),
+        AccountVerified(context),
         AccountBanned(context),
         AccountCurrency(context),
         AccountPaidFeaturesNeedPayments(context),

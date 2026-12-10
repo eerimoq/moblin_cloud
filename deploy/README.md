@@ -108,7 +108,7 @@ Everything is optional, but nobody can sign in without Twitch or Kick.
   `STRIPE_PUBLISHABLE_KEY`. A test mode key takes test payments.
 - `ADMINS`: comma separated `twitch:<Twitch user ID>` or `kick:<Kick user ID>`
   (a bare ID is a Twitch one) of the accounts that see the admin page. The
-  admin page makes accounts premium, admins included, bans accounts and can
+  admin page makes accounts premium, admins included, verifies and bans accounts and can
   limit sign in to the accounts an admin allows. `PREMIUM_ACCOUNTS` is deprecated and
   ignored.
 

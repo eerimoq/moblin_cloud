@@ -37,6 +37,7 @@ describe("shownStreamer", () => {
       name: "Erik Moqvist",
       avatar: null,
       platform: "kick",
+      verified: false,
     });
   });
 
@@ -46,8 +47,13 @@ describe("shownStreamer", () => {
       name: "Erik",
       avatar: "t.png",
       platform: "twitch",
+      verified: false,
     });
     expect(shownStreamer({ twitch: null, kick, name: null }, null)?.name).toBe("ErikKick");
+  });
+
+  it("says when the account is verified", () => {
+    expect(shownStreamer({ twitch, kick, verified: true }, null)?.verified).toBe(true);
   });
 
   it("is nothing without a linked platform", () => {

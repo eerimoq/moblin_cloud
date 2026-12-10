@@ -221,6 +221,7 @@ class PlacesShared(PlacesTestCase):
                     "handle": "mapshared",
                     "kick": None,
                     "accent": None,
+                    "verified": False,
                 }
             },
         )
@@ -343,6 +344,7 @@ class PlacesStreamers(PlacesTestCase):
                 "name": "mapfinder",
                 "kick": None,
                 "accent": None,
+                "verified": False,
             }
         ]
         self.assert_equal(self.find_streamers(" MapFind"), found)

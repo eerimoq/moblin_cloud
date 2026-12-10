@@ -1513,6 +1513,7 @@
   "Value": "Waarde",
   "Variables": "Variabelen",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Variabelen ingesteld door het event. Volgende acties kunnen ze in tekst gebruiken. Tik op een variabele om die naar het klembord te kopiëren.",
+  "Verified": "Geverifieerd",
   "Version history": "Versiegeschiedenis",
   "Version {version}": "Versie {version}",
   "Versions": "Versies",

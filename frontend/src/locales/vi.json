@@ -1513,6 +1513,7 @@
   "Value": "Giá trị",
   "Variables": "Biến",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Các biến do sự kiện đặt. Các hành động sau có thể dùng chúng trong văn bản. Chạm vào một biến để sao chép vào bộ nhớ tạm.",
+  "Verified": "Đã xác minh",
   "Version history": "Lịch sử phiên bản",
   "Version {version}": "Phiên bản {version}",
   "Versions": "Phiên bản",

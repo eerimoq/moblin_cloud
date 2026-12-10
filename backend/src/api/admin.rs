@@ -30,6 +30,7 @@ pub(super) struct AdminStatsResponse {
     sign_in: SignInState,
     premium: Vec<AccountSummary>,
     banned: Vec<AccountSummary>,
+    verified: Vec<AccountSummary>,
     admins: Vec<AdminSummary>,
 }
 
@@ -51,12 +52,14 @@ pub(super) struct AccountSummary {
     identities: Vec<IdentitySummary>,
     premium: bool,
     banned: bool,
+    verified: bool,
 }
 
 fn account_summary(account: Account) -> AccountSummary {
     AccountSummary {
         premium: account.premium,
         banned: account.banned,
+        verified: account.verified,
         name: account.shown_name().to_string(),
         avatar: account.avatar().map(str::to_string),
         identities: account
@@ -84,6 +87,14 @@ fn premium_accounts(api: &Api) -> Vec<AccountSummary> {
 fn banned_accounts(api: &Api) -> Vec<AccountSummary> {
     api.accounts
         .banned()
+        .into_iter()
+        .map(account_summary)
+        .collect()
+}
+
+fn verified_accounts(api: &Api) -> Vec<AccountSummary> {
+    api.accounts
+        .verified()
         .into_iter()
         .map(account_summary)
         .collect()
@@ -228,6 +239,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         sign_in: api.access.state(),
         premium: premium_accounts(api),
         banned: banned_accounts(api),
+        verified: verified_accounts(api),
         admins: admins(api),
     }
 }
@@ -425,6 +437,40 @@ pub(super) async fn handle_admin_account_banned(
         .changes
         .notify(&account.page_id, Change::Account);
     Ok(Json(banned_accounts(&api)))
+}
+
+#[derive(Deserialize)]
+pub(super) struct VerifiedRequest {
+    verified: bool,
+}
+
+pub(super) async fn handle_admin_account_verified(
+    State(api): State<Arc<Api>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(request): Json<VerifiedRequest>,
+) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
+    let admin = admin(&api, &headers)?;
+    let account =
+        api.accounts
+            .set_verified(&id, request.verified)
+            .map_err(|error| match error {
+                AccountError::Unknown => (StatusCode::NOT_FOUND, "No such account.".to_string()),
+                error => account_error(error),
+            })?;
+    info!(
+        "account {} {} account {id}",
+        admin.account.id,
+        if request.verified {
+            "verified"
+        } else {
+            "stopped verifying"
+        }
+    );
+    api.remote_control
+        .changes
+        .notify(&account.page_id, Change::Page);
+    Ok(Json(verified_accounts(&api)))
 }
 
 #[cfg(test)]

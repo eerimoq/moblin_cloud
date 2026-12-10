@@ -16,8 +16,9 @@ import {
 } from "../data/remoteControl";
 import { t } from "../i18n";
 import Icon from "./Icon";
+import { VerifiedBadge } from "./VerifiedBadge";
 
-export type Streamer = Identity & { platform: Platform };
+export type Streamer = Identity & { platform: Platform; verified?: boolean };
 
 export function Avatar(props: {
   streamer: Streamer;
@@ -51,15 +52,31 @@ export function Avatar(props: {
       )}
     </Show>
   );
+  const badge = () => (
+    <Show when={props.streamer.verified}>
+      <VerifiedBadge class="absolute right-0 bottom-0 size-[28%] min-h-4 min-w-4 rounded-full bg-page ring-2 ring-page" />
+    </Show>
+  );
   return (
-    <Show when={props.href} fallback={picture(() => props.class)}>
+    <Show
+      when={props.href}
+      fallback={
+        <Show when={props.streamer.verified} fallback={picture(() => props.class)}>
+          <span class={["relative block shrink-0 rounded-full", props.class]}>
+            {picture(() => "size-full")}
+            {badge()}
+          </span>
+        </Show>
+      }
+    >
       {(href) => (
         <a
           href={href()}
           aria-label={props.streamer.name}
-          class={["block shrink-0 rounded-full", props.class]}
+          class={["relative block shrink-0 rounded-full", props.class]}
         >
           {picture(() => "size-full")}
+          {badge()}
         </a>
       )}
     </Show>

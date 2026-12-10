@@ -41,6 +41,7 @@
   --color-stripe: #635bff;
   --color-stripe-bright: #7a73ff;
   --color-live: #eb0400;
+  --color-verified: #2b8ff5;
   --color-wheel-1: #0a84ff;
   --color-wheel-2: #ff453a;
   --color-wheel-3: #ffd60a;
@@ -117,6 +118,7 @@
     --color-danger-line: #f0a39a;
     --color-danger-ink: #7a1a12;
     --color-danger: #c8291b;
+    --color-verified: #1677e0;
   }
 }
 
@@ -427,6 +429,14 @@
   margin-right: 5px;
   border-radius: 9999px;
   vertical-align: -3px;
+}
+.place-map .place-preview span svg {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  color: var(--color-verified);
+  vertical-align: -2px;
 }
 .place-map .place-preview span b {
   display: inline-block;

@@ -1513,6 +1513,7 @@
   "Value": "值",
   "Variables": "變數",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "由事件設定的變數。後續動作可在文字中使用。點一下變數即可複製到剪貼簿。",
+  "Verified": "已驗證",
   "Version history": "版本記錄",
   "Version {version}": "版本 {version}",
   "Versions": "版本",

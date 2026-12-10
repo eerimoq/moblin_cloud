@@ -300,6 +300,10 @@ pub fn router(api: Arc<Api>) -> Router {
             "/admin/accounts/{id}/premium",
             post(handle_admin_account_premium),
         )
+        .route(
+            "/admin/accounts/{id}/verified",
+            post(handle_admin_account_verified),
+        )
         .route("/pages/{id}", get(handle_page))
         .route("/pages/{id}/image", get(handle_page_image))
         .route("/pages/{id}/events", get(handle_public_page_events))

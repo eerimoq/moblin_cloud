@@ -7,6 +7,7 @@ import { type Platform, platformNames } from "../data/remoteControl";
 import CopyButton from "./CopyButton";
 import Icon, { type IconName } from "./Icon";
 import { t } from "../i18n";
+import { VerifiedBadge } from "./VerifiedBadge";
 
 export const inputClass =
   "h-13 w-full rounded-2xl border-[1.5px] border-line bg-well px-4 text-[17px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none";
@@ -201,6 +202,7 @@ const menuItemClass =
 export function AccountMenu(props: {
   name: string;
   avatar: string | null;
+  verified?: boolean;
   items?: ({ label: string; icon: IconName } & ({ onClick: () => void } | { href: string }))[];
   onSignOut: () => void | Promise<void>;
 }) {
@@ -262,8 +264,11 @@ export function AccountMenu(props: {
           role="menu"
           class="absolute top-full right-0 z-10 mt-2 w-max min-w-48 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border-[1.5px] border-line bg-card py-2 shadow-xl"
         >
-          <p class="truncate border-b border-line px-4 pt-1.5 pb-3 font-display text-base font-semibold">
-            {props.name}
+          <p class="flex items-center gap-1.5 border-b border-line px-4 pt-1.5 pb-3 font-display text-base font-semibold">
+            <span class="truncate">{props.name}</span>
+            <Show when={props.verified}>
+              <VerifiedBadge class="size-[18px]" />
+            </Show>
           </p>
           <For each={props.items ?? []}>
             {(item) =>

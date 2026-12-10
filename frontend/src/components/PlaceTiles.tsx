@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { readStored, store } from "../storage";
 import { Avatar } from "./HeaderPickers";
 import Icon from "./Icon";
+import { VerifiedBadge } from "./VerifiedBadge";
 
 export type PlacesLayout = "list" | "grid";
 
@@ -43,7 +44,7 @@ export type ListedPlace = {
   accent?: string | null;
 };
 
-type ListedStreamer = { name: string; avatar: string | null };
+type ListedStreamer = { name: string; avatar: string | null; verified?: boolean };
 
 function Details(props: { streamer?: ListedStreamer; detail?: string }) {
   return (
@@ -53,6 +54,9 @@ function Details(props: { streamer?: ListedStreamer; detail?: string }) {
           <span class="flex min-w-0 items-center gap-1.5 text-[15px] text-muted">
             <Avatar picked={streamer()} class="size-5 shrink-0 text-[11px]" />
             <span class="truncate">{streamer().name}</span>
+            <Show when={streamer().verified}>
+              <VerifiedBadge class="size-4" />
+            </Show>
           </span>
         )}
       </Show>

@@ -247,6 +247,7 @@ async fn streamers_sign_in_and_manage_their_page() {
             "image": null,
             "icon": null,
             "map": false,
+            "verified": false,
         })
     );
     let response = client

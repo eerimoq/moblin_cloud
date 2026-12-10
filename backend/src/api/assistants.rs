@@ -218,6 +218,7 @@ pub(super) async fn handle_assistant_account(
         settings: settings_for(&user, settings_response(&api, account, look)).0,
         admin: false,
         premium: account.premium,
+        verified: account.verified,
         preview: user.rights.preview,
         go_live: user.rights.go_live,
         edit_settings: user.rights.edit_settings,

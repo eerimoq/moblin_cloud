@@ -298,7 +298,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "kick": null,
                 "name": "erik",
                 "handle": "erik",
-                "accent": null
+                "accent": null,
+                "verified": false
             }
         }})
     );
@@ -334,7 +335,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "kick": null,
                 "name": "erik",
                 "handle": "erik",
-                "accent": null
+                "accent": null,
+                "verified": false
             }
         })
     );
@@ -361,14 +363,16 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "kick": null,
                 "name": "erik",
                 "handle": "erik",
-                "accent": null
+                "accent": null,
+                "verified": false
             },
             other.page_id: {
                 "twitch": {"login": "anna", "name": "Anna", "avatar": null},
                 "kick": null,
                 "name": "anna",
                 "handle": "anna",
-                "accent": "pink"
+                "accent": "pink",
+                "verified": false
             }
         })
     );
@@ -565,7 +569,8 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
         "name": "Erik the Wanderer",
         "twitch": {"login": "erik", "name": "Erik", "avatar": null},
         "kick": null,
-        "accent": null
+        "accent": null,
+        "verified": false
     }]});
     assert_eq!(response.json::<Value>().await.unwrap(), expected);
     assert_eq!(found("Wand").await, expected);

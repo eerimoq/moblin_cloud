@@ -98,6 +98,32 @@ fn accounts_get_the_premium_column() {
 }
 
 #[test]
+fn accounts_get_the_verified_column() {
+    let path = temporary_path("verified");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');",
+        )
+        .unwrap();
+    for verified in [false, true] {
+        let database = Database::open(Some(&path)).unwrap();
+        let connection = database.lock();
+        let saved: bool = connection
+            .query_row("SELECT verified FROM accounts WHERE id = '1'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(saved, verified);
+        connection
+            .execute("UPDATE accounts SET verified = 1 WHERE id = '1'", [])
+            .unwrap();
+    }
+    remove(&path);
+}
+
+#[test]
 fn accounts_get_the_banned_column() {
     let path = temporary_path("banned");
     Connection::open(&path)

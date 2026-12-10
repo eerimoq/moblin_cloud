@@ -1513,6 +1513,7 @@
   "Value": "Значение",
   "Variables": "Переменные",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Переменные, заданные событием. Следующие действия могут использовать их в тексте. Нажми на переменную, чтобы скопировать её в буфер обмена.",
+  "Verified": "Подтверждено",
   "Version history": "История версий",
   "Version {version}": "Версия {version}",
   "Versions": "Версии",

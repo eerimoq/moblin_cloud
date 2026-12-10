@@ -149,6 +149,7 @@ fn streamer(account: &Account, accent: Option<String>) -> Value {
         "name": account.shown_name(),
         "handle": account.handle,
         "accent": accent,
+        "verified": account.verified,
     })
 }
 

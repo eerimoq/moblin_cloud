@@ -1513,6 +1513,7 @@
   "Value": "Wartość",
   "Variables": "Zmienne",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Zmienne ustawione przez zdarzenie. Kolejne akcje mogą ich używać w tekście. Stuknij zmienną, aby skopiować ją do schowka.",
+  "Verified": "Zweryfikowano",
   "Version history": "Historia wersji",
   "Version {version}": "Wersja {version}",
   "Versions": "Wersje",

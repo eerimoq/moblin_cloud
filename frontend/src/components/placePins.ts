@@ -1,6 +1,8 @@
 import L from "leaflet";
 import { countText } from "../data/places";
 import { isColor } from "../data/remoteControl";
+import { t } from "../i18n";
+import { verifiedCheck, verifiedDisc } from "./VerifiedBadge";
 
 export type Pin = {
   id: string;
@@ -12,7 +14,31 @@ export type Pin = {
   picture?: string;
   detail?: string;
   avatar?: string;
+  verified?: boolean;
   accent?: string;
+};
+
+const verifiedMark = () => {
+  const shape = (name: string, attributes: Record<string, string>) => {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attributes)) {
+      element.setAttribute(key, value);
+    }
+    return element;
+  };
+  const mark = shape("svg", { viewBox: "0 0 24 24", role: "img", "aria-label": t("Verified") });
+  mark.append(
+    shape("circle", { ...verifiedDisc, fill: "currentColor" }),
+    shape("path", {
+      d: verifiedCheck,
+      fill: "none",
+      stroke: "white",
+      "stroke-width": "2.6",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    }),
+  );
+  return mark;
 };
 
 const clusterIcon = (count: number) => {
@@ -145,6 +171,9 @@ export function placeMarker(
         detail.prepend(avatar);
       } else {
         detail.prepend(initial);
+      }
+      if (place.verified) {
+        detail.append(verifiedMark());
       }
       preview.append(detail);
     }

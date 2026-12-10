@@ -1513,6 +1513,7 @@
   "Value": "Значення",
   "Variables": "Змінні",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Змінні, задані подією. Наступні дії можуть використовувати їх у тексті. Торкнись змінної, щоб скопіювати її в буфер обміну.",
+  "Verified": "Підтверджено",
   "Version history": "Історія версій",
   "Version {version}": "Версія {version}",
   "Versions": "Версії",

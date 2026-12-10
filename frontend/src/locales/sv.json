@@ -1513,6 +1513,7 @@
   "Value": "Värde",
   "Variables": "Variabler",
   "Variables set by the event. Following actions can use them in text. Tap a variable to copy it to the clipboard.": "Variabler som sätts av händelsen. Följande åtgärder kan använda dem i text. Tryck på en variabel för att kopiera den till urklipp.",
+  "Verified": "Verifierad",
   "Version history": "Versionshistorik",
   "Version {version}": "Version {version}",
   "Versions": "Versioner",

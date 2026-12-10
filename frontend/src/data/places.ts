@@ -213,6 +213,7 @@ export type Streamers = Record<
     name?: string | null;
     handle?: string | null;
     accent?: string | null;
+    verified?: boolean;
   }
 >;
 

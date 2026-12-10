@@ -272,6 +272,7 @@ export type Profile = Page & {
   image: string | null;
   icon: string | null;
   map: boolean;
+  verified?: boolean;
 };
 
 export const identityOf = (
@@ -288,11 +289,22 @@ export const identityOf = (
 };
 
 export const shownStreamer = (
-  profile: { twitch: Identity | null; kick: Identity | null; name?: string | null },
+  profile: {
+    twitch: Identity | null;
+    kick: Identity | null;
+    name?: string | null;
+    verified?: boolean;
+  },
   platform: Platform | null,
-): (Identity & { platform: Platform }) | null => {
+): (Identity & { platform: Platform; verified: boolean }) | null => {
   const identity = identityOf(profile, platform);
-  return identity && { ...identity, name: profile.name || identity.name };
+  return (
+    identity && {
+      ...identity,
+      name: profile.name || identity.name,
+      verified: profile.verified ?? false,
+    }
+  );
 };
 
 export const identitiesOf = (

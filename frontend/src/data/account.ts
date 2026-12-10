@@ -38,6 +38,7 @@ export type Account = {
   settings: Settings;
   admin: boolean;
   premium: boolean;
+  verified?: boolean;
   preview: boolean;
   goLive: boolean;
   editSettings: boolean;
@@ -363,6 +364,7 @@ export type AccountSummary = {
   identities: { platform: Platform; userId: string; login: string }[];
   premium: boolean;
   banned: boolean;
+  verified: boolean;
 };
 
 export type AdminStats = {
@@ -388,7 +390,7 @@ export type AdminStats = {
       }[];
     };
   };
-  accounts: { total: number; paypal: number; stripe: number; premium: number };
+  accounts: { total: number; paypal: number; stripe: number; premium: number; verified: number };
   places: { most: number };
   moblin: {
     connectedDevices: number;
@@ -400,6 +402,7 @@ export type AdminStats = {
   signIn: SignInAccess;
   premium: AccountSummary[];
   banned: AccountSummary[];
+  verified: AccountSummary[];
   admins: { platform: Platform; userId: string; account: AccountSummary | null }[];
 };
 
@@ -579,6 +582,13 @@ export const setBanned = (session: string, id: string, banned: boolean) =>
     `/admin/accounts/${encodeURIComponent(id)}/banned`,
     session,
     post({ banned }),
+  );
+
+export const setVerified = (session: string, id: string, verified: boolean) =>
+  call<AccountSummary[]>(
+    `/admin/accounts/${encodeURIComponent(id)}/verified`,
+    session,
+    post({ verified }),
   );
 
 export const pageEventsUrl = (page: string) => `${backendUrl}${accountPath(page)}/events`;

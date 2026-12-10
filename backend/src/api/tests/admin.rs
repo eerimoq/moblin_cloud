@@ -110,7 +110,7 @@ async fn admin_stats() {
     assert_eq!(
         stats,
         json!({
-            "accounts": {"total": 2, "paypal": 0, "stripe": 0, "premium": 0},
+            "accounts": {"total": 2, "paypal": 0, "stripe": 0, "premium": 0, "verified": 0},
             "places": {"most": 2},
             "moblin": {"connectedDevices": 1},
             "pending": {"orders": 0, "deliveries": 0},
@@ -121,6 +121,7 @@ async fn admin_stats() {
             "signIn": {"restricted": false, "allowed": [], "requests": []},
             "premium": [],
             "banned": [],
+            "verified": [],
             "admins": [
                 {
                     "platform": "twitch",
@@ -135,6 +136,7 @@ async fn admin_stats() {
                         ],
                         "premium": false,
                         "banned": false,
+                        "verified": false,
                     },
                 },
                 {"platform": "kick", "userId": "absent", "account": null},
@@ -194,6 +196,7 @@ async fn admins_make_accounts_premium() {
             "identities": [{"platform": "twitch", "userId": "1", "login": "erik"}],
             "premium": false,
             "banned": false,
+            "verified": false,
         }])
     );
     let found: Value = search(admin.clone(), "admin")
@@ -245,6 +248,89 @@ async fn admins_make_accounts_premium() {
     assert_eq!(account["settings"]["font"], "handwritten");
     let response = save_font("serif").await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn admins_verify_accounts() {
+    let (address, api) = start_api(None).await;
+    let client = reqwest::Client::new();
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "admin", "Admin", "admin");
+    let admin = api.auth.session("admin", 0);
+    let verify = |session: String, id: &'static str, verified: bool| {
+        client
+            .post(format!("http://{address}/admin/accounts/{id}/verified"))
+            .bearer_auth(session)
+            .json(&json!({"verified": verified}))
+            .send()
+    };
+    let stats = || async {
+        client
+            .get(format!("http://{address}/admin/overview"))
+            .bearer_auth(&admin)
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()
+    };
+    let response = client
+        .post(format!("http://{address}/account/pages/{page_id}/places"))
+        .bearer_auth(&session)
+        .json(&json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = verify(session.clone(), "1", true).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let response = verify(admin.clone(), "2", true).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(response.text().await.unwrap(), "No such account.");
+    let page = format!("/pages/{page_id}");
+    assert_eq!(get_json(&address, &page).await.1["verified"], false);
+    assert_eq!(account_of(&address, &session).await["verified"], false);
+    let url = format!("http://{address}/account/pages/{page_id}/events");
+    let mut events = Events::open(&client, &url, &session).await;
+    let listed: Value = verify(admin.clone(), "1", true)
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["id"], "1");
+    assert_eq!(listed[0]["verified"], true);
+    assert_eq!(events.next().await.0, "account");
+    assert_eq!(get_json(&address, &page).await.1["verified"], true);
+    assert_eq!(account_of(&address, &session).await["verified"], true);
+    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    assert_eq!(world["streamers"][&page_id]["verified"], true);
+    let (_, found) = get_json(&address, "/places/streamers?prefix=eri").await;
+    assert_eq!(found["streamers"][0]["verified"], true);
+    let stats_now = stats().await;
+    assert_eq!(stats_now["verified"], listed);
+    assert_eq!(stats_now["accounts"]["verified"], 1);
+    let response = client
+        .post(format!("http://{address}/account/names"))
+        .bearer_auth(&session)
+        .json(&json!({"handle": "traveler", "displayName": "Traveler"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(get_json(&address, &page).await.1["verified"], true);
+    let listed: Value = verify(admin.clone(), "1", false)
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listed, json!([]));
+    assert_eq!(get_json(&address, &page).await.1["verified"], false);
+    assert_eq!(account_of(&address, &session).await["verified"], false);
+    assert_eq!(stats().await["accounts"]["verified"], 0);
 }
 
 #[tokio::test]
