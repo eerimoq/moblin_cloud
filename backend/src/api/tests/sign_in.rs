@@ -1126,3 +1126,41 @@ async fn only_allowed_accounts_sign_in_while_restricted() {
     assert_eq!(status_of(&erik).await, StatusCode::OK);
     assert_eq!(status_of(&premium).await, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn banned_accounts_are_told_so_when_they_sign_in() {
+    let twitch = start_twitch().await;
+    let (kick, fake) = start_kick().await;
+    let (address, api) = start_api_with(
+        None,
+        None,
+        Some(twitch_app(&twitch)),
+        Some(kick_app(&kick)),
+        None,
+    )
+    .await;
+    let flow = SignInFlow::new(&address, fake);
+    session_of(&flow.sign_in("twitch", "c").await);
+    let id = api
+        .accounts
+        .account_of_identity(Platform::Twitch, "42")
+        .unwrap();
+    api.accounts.set_banned(&id, true).unwrap();
+    assert_eq!(
+        flow.sign_in("twitch", "c").await,
+        "https://cloud.moblin.app/dashboard/#signInBanned"
+    );
+    let challenge = crate::auth::challenge_of("verifier");
+    let (query, cookie) = flow
+        .start(&format!(
+            "/auth/twitch/login?port=1234&challenge={challenge}"
+        ))
+        .await;
+    assert_eq!(
+        flow.finish("twitch", "c", &query["state"], &cookie).await,
+        "http://127.0.0.1:1234/?signInBanned"
+    );
+    assert_eq!(api.access.state().requests, []);
+    api.accounts.set_banned(&id, false).unwrap();
+    session_of(&flow.sign_in("twitch", "c").await);
+}

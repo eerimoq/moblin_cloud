@@ -311,6 +311,10 @@ async fn capture_order(api: &Api, id: &str, order_id: &str, kind: &str) -> Resul
         )),
         _ => None,
     };
+    let gone = match api.accounts.of_page(id) {
+        Some(_) => gone,
+        None => Some(expired()),
+    };
     if let Some(gone) = gone {
         if let Payee::Stripe(_) = &order.payee
             && let Some(provider) = Provider::of(api, &order.payee)

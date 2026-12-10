@@ -1396,6 +1396,7 @@
   "Thermal state normal": "Температурное состояние в норме",
   "This Moblin can't be configured remotely.": "Этот Moblin нельзя настроить удалённо.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Этот Moblin не передаёт свои настройки Moblin Cloud. Обнови Moblin.",
+  "This account is banned from this Moblin Cloud.": "Этот аккаунт забанен в этом Moblin Cloud.",
   "This device": "Это устройство",
   "This is what the wheel looks like. It only spins on stream, not here.": "Вот как выглядит колесо. Оно крутится только на стриме, а не здесь.",
   "This page updates as soon as it connects again.": "Страница обновится, как только подключение восстановится.",

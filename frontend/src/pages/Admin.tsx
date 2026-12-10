@@ -21,6 +21,7 @@ import {
   removeSignIn,
   restrictSignIn,
   searchAccounts,
+  setBanned,
   setPremium,
   type AccountSummary,
   type AdminStats,
@@ -1091,10 +1092,12 @@ function AccountRow(props: { account: AccountSummary; children: JSX.Element }) {
   );
 }
 
-function Premium(props: {
+function Accounts(props: {
   session: string;
-  accounts: AccountSummary[];
-  onChange: (accounts: AccountSummary[]) => void;
+  premium: AccountSummary[];
+  banned: AccountSummary[];
+  onPremium: (accounts: AccountSummary[]) => void;
+  onBanned: (accounts: AccountSummary[]) => void;
 }) {
   const [text, setText] = createSignal("");
   const [searched, setSearched] = createSignal<string | null>(null);
@@ -1106,12 +1109,24 @@ function Premium(props: {
     setSearched(search);
   };
 
-  const change = (account: AccountSummary, premium: boolean) => async () => {
-    props.onChange(await setPremium(props.session, account.id, premium));
+  const [banning, setBanning] = createSignal<string | null>(null);
+
+  const again = async () => {
     const last = searched();
     if (last !== null) {
       await search(last);
     }
+  };
+
+  const change = (account: AccountSummary, premium: boolean) => async () => {
+    props.onPremium(await setPremium(props.session, account.id, premium));
+    await again();
+  };
+
+  const ban = (account: AccountSummary, banned: boolean) => async () => {
+    setBanning(null);
+    props.onBanned(await setBanned(props.session, account.id, banned));
+    await again();
   };
 
   return (
@@ -1155,6 +1170,22 @@ function Premium(props: {
                 >
                   {action("Make premium", false, change(account, true))}
                 </Show>
+                <Show
+                  when={!account.banned}
+                  fallback={<span class="text-[15px] font-semibold text-danger">Banned</span>}
+                >
+                  <Show
+                    when={banning() === account.id}
+                    fallback={action("Ban", true, async () => {
+                      setBanning(account.id);
+                    })}
+                  >
+                    {action("Yes, ban", true, ban(account, true))}
+                    {action("Cancel", false, async () => {
+                      setBanning(null);
+                    })}
+                  </Show>
+                </Show>
               </AccountRow>
             )}
           </Rows>
@@ -1164,11 +1195,23 @@ function Premium(props: {
         title="Premium accounts"
         hint="They can add a banner image, pick any color and choose a font. Removing one keeps the banner, color and font it has and only stops new choices."
         empty="No one is premium."
-        items={props.accounts}
+        items={props.premium}
       >
         {(account) => (
           <AccountRow account={account}>
             {action("Remove", true, change(account, false))}
+          </AccountRow>
+        )}
+      </Rows>
+      <Rows
+        title="Banned accounts"
+        hint="They can't sign in, their pages are not found, their places are off the map of all streamers, they take no payments and their Moblin can't connect. Everything they have is kept, so lifting the ban brings it back, but they have to sign in again."
+        empty="No one is banned."
+        items={props.banned}
+      >
+        {(account) => (
+          <AccountRow account={account}>
+            {action("Lift ban", false, ban(account, false))}
           </AccountRow>
         )}
       </Rows>
@@ -1181,6 +1224,7 @@ function Loaded(props: {
   session: string;
   onSignIn: (access: SignInAccess) => void;
   onPremium: (premium: AccountSummary[]) => void;
+  onBanned: (banned: AccountSummary[]) => void;
 }) {
   const counters = () => new Counters(props.stats.counters);
   const offered = () => providerRows.filter(({ slug }) => props.stats.server.integrations[slug]);
@@ -1472,13 +1516,15 @@ function Loaded(props: {
             <SignIn session={props.session} access={props.stats.signIn} onChange={props.onSignIn} />
           </Part>
           <Part
-            title="Premium"
-            hint="Find an account to give it the premium features, or take them away below."
+            title="Premium and bans"
+            hint="Find an account to give it the premium features or to ban it, or take either away below."
           >
-            <Premium
+            <Accounts
               session={props.session}
-              accounts={props.stats.premium}
-              onChange={props.onPremium}
+              premium={props.stats.premium}
+              banned={props.stats.banned}
+              onPremium={props.onPremium}
+              onBanned={props.onBanned}
             />
           </Part>
         </Section>
@@ -1652,6 +1698,7 @@ function Stats(props: { session: string; onSignOut: () => void }) {
               session={props.session}
               onSignIn={(signIn) => setStats((stats) => stats && { ...stats, signIn })}
               onPremium={(premium) => setStats((stats) => stats && { ...stats, premium })}
+              onBanned={(banned) => setStats((stats) => stats && { ...stats, banned })}
             />
           )}
         </Show>

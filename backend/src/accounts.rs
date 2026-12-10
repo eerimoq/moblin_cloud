@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
 use crate::pages::Look;
+use crate::places::cell;
 
 #[derive(Clone, Copy, Debug, PartialEq, Hash, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -315,6 +316,7 @@ pub struct Account {
     pub premium: bool,
     pub handle: String,
     pub display_name: Option<String>,
+    pub banned: bool,
 }
 
 impl Account {
@@ -521,14 +523,14 @@ pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     )
 }
 
-const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name";
+const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned";
 
 const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform) FROM identities WHERE account = accounts.id)";
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
-    let identities: String = row.get(11)?;
+    let identities: String = row.get(12)?;
     let identities = serde_json::from_str(&identities).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(11, rusqlite::types::Type::Text, error.into())
+        rusqlite::Error::FromSqlConversionFailure(12, rusqlite::types::Type::Text, error.into())
     })?;
     Ok(Account {
         id: row.get(0)?,
@@ -543,6 +545,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
         premium: row.get(8)?,
         handle: row.get(9)?,
         display_name: row.get(10)?,
+        banned: row.get(11)?,
     })
 }
 
@@ -663,7 +666,7 @@ impl Accounts {
                 let handle = free_handle(&transaction, &identity.login).map_err(not_saved)?;
                 transaction
                     .execute(
-                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL)"),
+                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0)"),
                         params![id, page_id, moblin_cloud_key, handle],
                     )
                     .map_err(not_saved)?;
@@ -741,7 +744,8 @@ impl Accounts {
             .read()
             .query_row(
                 "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
-                 WHERE platform = ?1 AND identities.login != '' AND identities.login = lower(trim(?2))",
+                 WHERE platform = ?1 AND identities.login != '' AND identities.login = lower(trim(?2))
+                 AND NOT banned",
                 [platform.name(), login],
                 |row| row.get(0),
             )
@@ -756,7 +760,7 @@ impl Accounts {
         self.database
             .read()
             .query_row(
-                "SELECT page_id FROM accounts WHERE handle = lower(trim(?1))",
+                "SELECT page_id FROM accounts WHERE handle = lower(trim(?1)) AND NOT banned",
                 [handle],
                 |row| row.get(0),
             )
@@ -806,7 +810,7 @@ impl Accounts {
     }
 
     pub fn of_page(&self, page_id: &str) -> Option<Account> {
-        self.find("page_id = ?1", page_id)
+        self.find("page_id = ?1 AND NOT banned", page_id)
     }
 
     pub fn page(&self, page_id: &str) -> Option<(Account, Look)> {
@@ -817,14 +821,14 @@ impl Accounts {
                         (SELECT settings FROM pages WHERE id = accounts.page_id),
                         (SELECT version FROM page_images WHERE id = accounts.page_id),
                         (SELECT icon FROM page_icons WHERE id = accounts.page_id)
-                 FROM accounts WHERE page_id = ?1 LIMIT 1"
+                 FROM accounts WHERE page_id = ?1 AND NOT banned LIMIT 1"
             ))
             .and_then(|mut statement| {
                 statement
                     .query_row([page_id], |row| {
                         Ok((
                             account(row)?,
-                            Look::new(page_id, row.get(12)?, row.get(13)?, row.get(14)?),
+                            Look::new(page_id, row.get(13)?, row.get(14)?, row.get(15)?),
                         ))
                     })
                     .optional()
@@ -865,7 +869,7 @@ impl Accounts {
             [pages],
             |row| {
                 let account = account(row)?;
-                Ok((account.page_id.clone(), (account, row.get(12)?)))
+                Ok((account.page_id.clone(), (account, row.get(13)?)))
             },
             "read accounts",
         )
@@ -898,11 +902,11 @@ impl Accounts {
                          SELECT account FROM identities
                          WHERE platform = 'kick' AND login >= ?1 AND login < ?2 LIMIT 5000
                      )
-                 ) AND EXISTS (SELECT 1 FROM places WHERE page = accounts.page_id)
+                 ) AND NOT banned AND EXISTS (SELECT 1 FROM places WHERE page = accounts.page_id)
                  ORDER BY handle LIMIT 10"
             ),
             [&start, &format!("{start}\u{10FFFF}")],
-            |row| Ok((account(row)?, row.get(12)?)),
+            |row| Ok((account(row)?, row.get(13)?)),
             "read accounts",
         )
     }
@@ -911,7 +915,7 @@ impl Accounts {
         self.database
             .read()
             .query_row(
-                "SELECT page_id FROM accounts WHERE moblin_key = ?1",
+                "SELECT page_id FROM accounts WHERE moblin_key = ?1 AND NOT banned",
                 [moblin_cloud_key],
                 |row| row.get(0),
             )
@@ -1177,6 +1181,66 @@ impl Accounts {
         )
     }
 
+    pub fn set_banned(&self, id: &str, banned: bool) -> Result<Account, AccountError> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let old = read(&transaction, id)
+            .map_err(not_saved)?
+            .ok_or(AccountError::Unknown)?;
+        if old.banned == banned {
+            return Ok(old);
+        }
+        transaction
+            .execute(
+                "UPDATE accounts SET banned = ?2, sessions = sessions + 1 WHERE id = ?1",
+                params![id, banned],
+            )
+            .map_err(not_saved)?;
+        if banned {
+            transaction
+                .execute(
+                    "UPDATE places SET cell = -1 WHERE page = ?1",
+                    [&old.page_id],
+                )
+                .map_err(not_saved)?;
+        } else {
+            let places: Vec<(String, f64, f64)> = transaction
+                .prepare("SELECT id, latitude, longitude FROM places WHERE page = ?1")
+                .and_then(|mut statement| {
+                    statement
+                        .query_map([&old.page_id], |row| {
+                            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                        })?
+                        .collect()
+                })
+                .map_err(not_saved)?;
+            for (place, latitude, longitude) in places {
+                transaction
+                    .execute(
+                        "UPDATE places SET cell = ?2 WHERE id = ?1",
+                        params![place, cell(latitude, longitude)],
+                    )
+                    .map_err(not_saved)?;
+            }
+        }
+        transaction
+            .execute(
+                "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
+                 WHERE place IN (SELECT id FROM places WHERE page = ?1)",
+                [&old.page_id],
+            )
+            .map_err(not_saved)?;
+        let account = read(&transaction, id)
+            .map_err(not_saved)?
+            .ok_or(AccountError::Unknown)?;
+        transaction.commit().map_err(not_saved)?;
+        Ok(account)
+    }
+
+    pub fn banned(&self) -> Vec<Account> {
+        self.list("banned ORDER BY handle", [])
+    }
+
     pub fn search(&self, text: &str) -> Vec<Account> {
         let text = text.trim();
         if text.is_empty() {
@@ -1414,7 +1478,7 @@ impl Accounts {
                 "SELECT {COLUMNS}, {IDENTITIES}, '{name}' AS platform,
                         (SELECT name FROM identities WHERE account = accounts.id AND platform = '{name}') AS channel
                  FROM accounts
-                 WHERE id IN (SELECT identities.account FROM {table}
+                 WHERE NOT banned AND id IN (SELECT identities.account FROM {table}
                               JOIN identities ON identities.platform = '{name}' AND identities.user_id = broadcaster
                               WHERE assistant = {assistant})"
             )
@@ -1427,7 +1491,7 @@ impl Accounts {
                 arm(Platform::Kick, "?2")
             ),
             assistants,
-            |row| Ok((row.get(12)?, account(row)?)),
+            |row| Ok((row.get(13)?, account(row)?)),
             "read assistants",
         )
         .into_iter()
@@ -1464,7 +1528,7 @@ impl Accounts {
             &self.database.read(),
             "SELECT platform, identities.login, page_id, handle FROM identities
              JOIN accounts ON accounts.id = identities.account
-             WHERE identities.login != '' AND (platform, identities.login) IN
+             WHERE NOT banned AND identities.login != '' AND (platform, identities.login) IN
                  (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?1))",
             [logins],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
@@ -1581,7 +1645,7 @@ impl Accounts {
         }
         transaction
             .execute(
-                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
+                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
                 params![
                     id,
                     account.page_id,
@@ -1594,6 +1658,7 @@ impl Accounts {
                     account.premium,
                     account.handle,
                     account.display_name,
+                    account.banned,
                     account.display_name.as_deref().map(str::to_lowercase),
                 ],
             )

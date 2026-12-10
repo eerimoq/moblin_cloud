@@ -1396,6 +1396,7 @@
   "Thermal state normal": "발열 상태 정상",
   "This Moblin can't be configured remotely.": "이 Moblin은 원격으로 설정할 수 없습니다.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "이 Moblin은 Moblin Cloud 설정을 공유하지 않아요. Moblin을 업데이트하세요.",
+  "This account is banned from this Moblin Cloud.": "이 계정은 이 Moblin Cloud에서 차단되었어요.",
   "This device": "이 기기",
   "This is what the wheel looks like. It only spins on stream, not here.": "룰렛은 이렇게 생겼어요. 방송에서만 돌아가고 여기서는 돌아가지 않아요.",
   "This page updates as soon as it connects again.": "다시 연결되면 이 페이지가 바로 업데이트돼요.",

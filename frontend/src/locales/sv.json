@@ -1396,6 +1396,7 @@
   "Thermal state normal": "Termiskt tillstånd normalt",
   "This Moblin can't be configured remotely.": "Den här Moblin kan inte konfigureras på distans.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Den här Moblin delar inte sina Moblin Cloud-inställningar. Uppdatera Moblin.",
+  "This account is banned from this Moblin Cloud.": "Det här kontot är bannat från denna Moblin Cloud.",
   "This device": "Den här enheten",
   "This is what the wheel looks like. It only spins on stream, not here.": "Så här ser hjulet ut. Det snurrar bara i streamen, inte här.",
   "This page updates as soon as it connects again.": "Den här sidan uppdateras så fort den ansluter igen.",

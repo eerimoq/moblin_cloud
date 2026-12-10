@@ -1396,6 +1396,7 @@
   "Thermal state normal": "Trạng thái nhiệt bình thường",
   "This Moblin can't be configured remotely.": "Không thể cấu hình Moblin này từ xa.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Moblin này không chia sẻ cài đặt Moblin Cloud của nó. Hãy cập nhật Moblin.",
+  "This account is banned from this Moblin Cloud.": "Tài khoản này đã bị cấm khỏi Moblin Cloud này.",
   "This device": "Thiết bị này",
   "This is what the wheel looks like. It only spins on stream, not here.": "Vòng quay trông như thế này. Nó chỉ quay trên stream, không quay ở đây.",
   "This page updates as soon as it connects again.": "Trang này sẽ cập nhật ngay khi kết nối lại.",

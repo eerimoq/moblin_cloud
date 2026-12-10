@@ -362,6 +362,7 @@ export type AccountSummary = {
   avatar: string | null;
   identities: { platform: Platform; userId: string; login: string }[];
   premium: boolean;
+  banned: boolean;
 };
 
 export type AdminStats = {
@@ -398,6 +399,7 @@ export type AdminStats = {
   counters: { name: string; today: number; week: number; total: number }[];
   signIn: SignInAccess;
   premium: AccountSummary[];
+  banned: AccountSummary[];
 };
 
 const sessionKey = "session";
@@ -406,7 +408,7 @@ export const readSession = () => readStored(sessionKey);
 
 const saveSession = (session: string | null) => store(sessionKey, session || null);
 
-export type SignInFailure = "failed" | "refused";
+export type SignInFailure = "failed" | "refused" | "banned";
 
 function takeSignInResult(): {
   session: string | null;
@@ -418,7 +420,14 @@ function takeSignInResult(): {
   const params = new URLSearchParams(hash);
   const session = params.get("session");
   const link = params.get("link");
-  const failed = hash === "signInFailed" ? "failed" : hash === "signInRefused" ? "refused" : null;
+  const failed =
+    hash === "signInFailed"
+      ? "failed"
+      : hash === "signInRefused"
+        ? "refused"
+        : hash === "signInBanned"
+          ? "banned"
+          : null;
   const linkFailed = hash === "linkFailed";
   if (session || failed || link || linkFailed) {
     history.replaceState(
@@ -562,6 +571,13 @@ export const setPremium = (session: string, id: string, premium: boolean) =>
     `/admin/accounts/${encodeURIComponent(id)}/premium`,
     session,
     post({ premium }),
+  );
+
+export const setBanned = (session: string, id: string, banned: boolean) =>
+  call<AccountSummary[]>(
+    `/admin/accounts/${encodeURIComponent(id)}/banned`,
+    session,
+    post({ banned }),
   );
 
 export const pageEventsUrl = (page: string) => `${backendUrl}${accountPath(page)}/events`;

@@ -1396,6 +1396,7 @@
   "Thermal state normal": "Status termal normal",
   "This Moblin can't be configured remotely.": "Moblin ini tidak dapat dikonfigurasi dari jarak jauh.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Moblin ini tidak membagikan pengaturan Moblin Cloud-nya. Perbarui Moblin.",
+  "This account is banned from this Moblin Cloud.": "Akun ini diblokir dari Moblin Cloud ini.",
   "This device": "Perangkat ini",
   "This is what the wheel looks like. It only spins on stream, not here.": "Beginilah tampilan rodanya. Roda hanya berputar di stream, bukan di sini.",
   "This page updates as soon as it connects again.": "Halaman ini akan diperbarui begitu terhubung lagi.",

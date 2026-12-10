@@ -1396,6 +1396,7 @@
   "Thermal state normal": "Tepelný stav v norme",
   "This Moblin can't be configured remotely.": "Tento Moblin sa nedá konfigurovať na diaľku.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Tento Moblin nezdieľa svoje nastavenia Moblin Cloud. Aktualizuj Moblin.",
+  "This account is banned from this Moblin Cloud.": "Tento účet má v tomto Moblin Cloud ban.",
   "This device": "Toto zariadenie",
   "This is what the wheel looks like. It only spins on stream, not here.": "Takto vyzerá koleso. Točí sa iba na streame, nie tu.",
   "This page updates as soon as it connects again.": "Táto stránka sa aktualizuje hneď, ako sa znova pripojí.",

@@ -17,6 +17,12 @@ fn the_code_is_taken_from_the_redirect() {
                 .to_string()
         ))
     );
+    assert_eq!(
+        result_of("GET /?signInBanned HTTP/1.1\r\n\r\n"),
+        Some(Err(
+            "This account is banned from this Moblin Cloud.".to_string()
+        ))
+    );
     assert_eq!(result_of("GET /favicon.ico HTTP/1.1\r\n\r\n"), None);
     assert_eq!(result_of("GET / HTTP/1.1\r\n\r\n"), None);
     assert_eq!(result_of("GET /?session=a HTTP/1.1\r\n\r\n"), None);

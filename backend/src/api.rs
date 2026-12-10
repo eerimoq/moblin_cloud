@@ -293,6 +293,10 @@ pub fn router(api: Arc<Api>) -> Router {
         )
         .route("/admin/accounts", get(handle_admin_accounts))
         .route(
+            "/admin/accounts/{id}/banned",
+            post(handle_admin_account_banned),
+        )
+        .route(
             "/admin/accounts/{id}/premium",
             post(handle_admin_account_premium),
         )
@@ -376,7 +380,7 @@ pub(super) fn signed_in(api: &Api, headers: &HeaderMap) -> Result<SignedIn, (Sta
             api.accounts.get(&id).ok_or_else(not_signed_in)?
         }
     };
-    if account.sessions != session.generation || !may_sign_in(api, &account) {
+    if account.sessions != session.generation || account.banned || !may_sign_in(api, &account) {
         return Err(not_signed_in());
     }
     Ok(SignedIn { fresh, account })

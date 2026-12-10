@@ -104,6 +104,9 @@ pub(super) async fn handle_page_image(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,
 ) -> Result<Response, StatusCode> {
+    api.accounts
+        .of_page(&page_id)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let (_, image) = api.pages.image(&page_id).ok_or(StatusCode::NOT_FOUND)?;
     Ok((
         [

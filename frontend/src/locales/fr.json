@@ -1396,6 +1396,7 @@
   "Thermal state normal": "État thermique normal",
   "This Moblin can't be configured remotely.": "Ce Moblin ne peut pas être configuré à distance.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Ce Moblin ne partage pas ses réglages Moblin Cloud. Mets Moblin à jour.",
+  "This account is banned from this Moblin Cloud.": "Ce compte est banni de ce Moblin Cloud.",
   "This device": "Cet appareil",
   "This is what the wheel looks like. It only spins on stream, not here.": "Voilà à quoi ressemble la roue. Elle ne tourne que sur le stream, pas ici.",
   "This page updates as soon as it connects again.": "Cette page se met à jour dès que la connexion revient.",

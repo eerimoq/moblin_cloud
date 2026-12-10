@@ -467,6 +467,63 @@ class AccountPremium(AccountTestCase):
         )
 
 
+class AccountBanned(AccountTestCase):
+    """Let an admin ban an account, which signs it out, hides its pages and places, refuses its Moblin and tells it so when it signs in, and lift the ban again."""
+
+    def sign_in_ends_at(self, login: str) -> str:
+        callback_url, browser = self.frontend.start_sign_in(login)
+        return self.frontend.finish_sign_in(callback_url, browser)
+
+    def pinned(self) -> int:
+        return len(self.frontend.get("/places/tiles/0/0/0?tag=bannedtag")["places"])
+
+    def run(self):
+        streamer = self.sign_in("bannedstreamer")
+        admin = self.sign_in("admin")
+        page_id = streamer.page_id()
+        key = streamer.moblin_cloud_key()
+        port = self.backend.port
+        account_id = self.account_id_of(admin, "bannedstreamer")
+        place = streamer.add_place(
+            page_id, {"latitude": -33.87, "longitude": 151.21, "name": "Sydney", "tags": ["bannedtag"]}
+        )
+        self.assert_equal(self.pinned(), 1)
+        moblin = identified(port, key, "A")
+        assert moblin is not None
+        self.assert_backend_error(403, lambda: streamer.set_banned(account_id, True), "not an admin")
+        self.assert_backend_error(404, lambda: admin.set_banned("unknown", True), "No such account.")
+        self.assert_backend_error(
+            409,
+            lambda: admin.set_banned(self.account_id_of(admin, "admin"), True),
+            "An admin can't be banned.",
+        )
+        listed = admin.set_banned(account_id, True)
+        self.assert_in(account_id, [account["id"] for account in listed])
+        self.assert_equal(admin.admin_stats()["banned"], listed)
+        self.assert_true(admin.search_accounts("bannedstreamer")[0]["banned"])
+        self.assert_signed_out(streamer)
+        with self.assert_raises(ConnectionClosed):
+            while True:
+                moblin.recv(timeout=10)
+        self.assert_false(streamer_connects(port, key))
+        self.assert_backend_error(404, self.frontend.viewer(page_id).profile)
+        self.assert_backend_error(404, lambda: self.frontend.id_of_name("bannedstreamer"))
+        self.assert_backend_error(404, lambda: self.frontend.id_of_twitch_login("bannedstreamer"))
+        self.assert_equal(self.pinned(), 0)
+        self.assert_equal(self.sign_in_ends_at("bannedstreamer"), f"{FRONTEND_URL}/dashboard/#signInBanned")
+        waiting = admin.admin_stats()["signIn"]["requests"]
+        self.assert_not_in("bannedstreamer", [person["login"] for person in waiting])
+        listed = admin.set_banned(account_id, False)
+        self.assert_not_in(account_id, [account["id"] for account in listed])
+        self.assert_signed_out(streamer)
+        streamer = self.sign_in("bannedstreamer")
+        self.assert_equal(streamer.page_id(), page_id)
+        self.assert_equal(self.frontend.id_of_name("bannedstreamer"), page_id)
+        self.assert_equal(self.pinned(), 1)
+        self.assert_true(streamer_connects(port, key))
+        streamer.remove_place(page_id, place["id"])
+
+
 class AccountCurrency(AccountTestCase):
     """Change the currency of a page without paid features, which needs no PayPal."""
 
@@ -529,6 +586,7 @@ class AccountAdmin(AccountTestCase):
             sorted(stats),
             [
                 "accounts",
+                "banned",
                 "counters",
                 "database",
                 "moblin",
@@ -600,6 +658,7 @@ def tests(context: Context):
         AccountName(context),
         AccountPageLook(context),
         AccountPremium(context),
+        AccountBanned(context),
         AccountCurrency(context),
         AccountPaidFeaturesNeedPayments(context),
         AccountTestDeliveriesNeedMoblin(context),

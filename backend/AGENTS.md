@@ -99,6 +99,12 @@ Stripe:
 - Only allowed accounts (`access.rs`) is turned on from the admin page, not by an option, so a self-hosted copy changes it without a restart. While on, an account signs in when any of its identities is allowed. Admins always can, so the admin is never locked out. Premium accounts are not allowed automatically.
 - The first time it is turned on, every identity that exists then is allowed, so turning it on cuts no one off. Later times allow no one new, so turning it off and on again doesn't bring back people the admin removed.
 - A refused sign in creates no account, only a request the admin page lists. Removing an identity ends its account's sessions through `signed_in`, but the page, its orders and its Moblin keep working, so it never breaks a stream in progress.
+- A ban is the account's `banned`, set on the admin page, and never an admin's, so the admin is never locked out. It is on the account rather than on its identities since a banned owner can't sign in, so can neither delete the account nor unlink an identity to start over with it. An identity that was never linked can still make a new account.
+- A banned account is only found by its id (`get`), for the admin page and `signed_in`: every lookup by page, handle, login or Moblin Cloud key leaves it out, so its pages are not found, it takes no orders, its assistants are refused and its Moblin's socket is answered like an unknown key. A new lookup of accounts for anyone but the admin needs `NOT banned` too. The handle stays taken.
+- `banned` has to be in `COLUMNS`, or `change`'s `INSERT OR REPLACE` clears it, for example when PayPal's webhook disconnects a banned account.
+- Banning and lifting a ban both end the account's sessions, so a session from before the ban never comes back.
+- A banned account's places and their tags have `cell` -1, which no tile's range has, so they leave the shared map without the tiles joining the accounts. Not `NULL`, which `migrate` fills in at every start. Lifting the ban sets the cells again. The places still count in `tag_counts`, so the tag search can suggest a tag that only a banned account has.
+- An order of a banned page that is not yet `capturing` is refused as expired, so no money moves after the ban. One already `capturing` settles as always: money the provider took becomes a delivery, which waits for a Moblin that can't connect and is given up after 7 days, or delivered if the ban is lifted before.
 
 ## Subscribers
 

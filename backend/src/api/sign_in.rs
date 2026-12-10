@@ -197,6 +197,18 @@ async fn signed_in_redirect(
         .accounts
         .account_of_identity(platform, &identity.user_id)
         .and_then(|id| api.accounts.get(&id));
+    if existing.as_ref().is_some_and(|account| account.banned) {
+        info!(
+            "{} user {} ({}) is banned",
+            platform.title(),
+            identity.user_id,
+            identity.login
+        );
+        return Redirect::to(&match port {
+            Some(port) => format!("http://127.0.0.1:{port}/?signInBanned"),
+            None => format!("{dashboard}#signInBanned"),
+        });
+    }
     let candidate = Account {
         identities: existing
             .map(|account| account.identities)

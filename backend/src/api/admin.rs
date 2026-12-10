@@ -28,6 +28,7 @@ pub(super) struct AdminStatsResponse {
     counters: Vec<Counter>,
     sign_in: SignInState,
     premium: Vec<AccountSummary>,
+    banned: Vec<AccountSummary>,
 }
 
 #[derive(Serialize)]
@@ -47,11 +48,13 @@ pub(super) struct AccountSummary {
     avatar: Option<String>,
     identities: Vec<IdentitySummary>,
     premium: bool,
+    banned: bool,
 }
 
 fn account_summary(account: Account) -> AccountSummary {
     AccountSummary {
         premium: account.premium,
+        banned: account.banned,
         name: account.shown_name().to_string(),
         avatar: account.avatar().map(str::to_string),
         identities: account
@@ -71,6 +74,14 @@ fn account_summary(account: Account) -> AccountSummary {
 fn premium_accounts(api: &Api) -> Vec<AccountSummary> {
     api.accounts
         .premium()
+        .into_iter()
+        .map(account_summary)
+        .collect()
+}
+
+fn banned_accounts(api: &Api) -> Vec<AccountSummary> {
+    api.accounts
+        .banned()
         .into_iter()
         .map(account_summary)
         .collect()
@@ -181,6 +192,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         counters: api.counters.all(),
         sign_in: api.access.state(),
         premium: premium_accounts(api),
+        banned: banned_accounts(api),
     }
 }
 
@@ -330,6 +342,53 @@ pub(super) async fn handle_admin_account_premium(
         .changes
         .notify(&account.page_id, Change::Account);
     Ok(Json(premium_accounts(&api)))
+}
+
+#[derive(Deserialize)]
+pub(super) struct BannedRequest {
+    banned: bool,
+}
+
+pub(super) async fn handle_admin_account_banned(
+    State(api): State<Arc<Api>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(request): Json<BannedRequest>,
+) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
+    let admin = admin(&api, &headers)?;
+    let unknown = || (StatusCode::NOT_FOUND, "No such account.".to_string());
+    let account = api.accounts.get(&id).ok_or_else(unknown)?;
+    if request.banned && is_admin(&api, &account) {
+        return Err((
+            StatusCode::CONFLICT,
+            "An admin can't be banned.".to_string(),
+        ));
+    }
+    let account = api
+        .accounts
+        .set_banned(&id, request.banned)
+        .map_err(|error| match error {
+            AccountError::Unknown => unknown(),
+            error => account_error(error),
+        })?;
+    info!(
+        "account {} {} account {id}",
+        admin.account.id,
+        if request.banned {
+            "banned"
+        } else {
+            "lifted the ban of"
+        }
+    );
+    api.remote_control.disconnect(&account.page_id);
+    api.places.forget_tiles();
+    api.remote_control
+        .changes
+        .notify(&account.page_id, Change::Page);
+    api.remote_control
+        .changes
+        .notify(&account.page_id, Change::Account);
+    Ok(Json(banned_accounts(&api)))
 }
 
 #[cfg(test)]

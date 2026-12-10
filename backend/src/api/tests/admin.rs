@@ -1,4 +1,7 @@
+use std::time::Duration;
+
 use axum::http::StatusCode;
+use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::api::test_utils::*;
@@ -117,6 +120,7 @@ async fn admin_stats() {
             ],
             "signIn": {"restricted": false, "allowed": [], "requests": []},
             "premium": [],
+            "banned": [],
         })
     );
 }
@@ -171,6 +175,7 @@ async fn admins_make_accounts_premium() {
             "avatar": null,
             "identities": [{"platform": "twitch", "userId": "1", "login": "erik"}],
             "premium": false,
+            "banned": false,
         }])
     );
     let found: Value = search(admin.clone(), "admin")
@@ -222,4 +227,122 @@ async fn admins_make_accounts_premium() {
     assert_eq!(account["settings"]["font"], "handwritten");
     let response = save_font("serif").await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn admins_ban_accounts_and_lift_the_ban() {
+    let (address, api, fake) = start_paid_fake().await;
+    let client = reqwest::Client::new();
+    let (session, capture_url) = paypal_tip_order_in(&address, &api, "USD").await;
+    let account = api.accounts.get("1").unwrap();
+    let (key, page_id) = (account.moblin_cloud_key, account.page_id);
+    create_account(&api, "admin", "Admin", "admin");
+    let admin = api.auth.session("admin", 0);
+    let response = client
+        .post(format!("http://{address}/account/pages/{page_id}/places"))
+        .bearer_auth(&session)
+        .json(&json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let ban = |session: String, id: &'static str, banned: bool| {
+        client
+            .post(format!("http://{address}/admin/accounts/{id}/banned"))
+            .bearer_auth(session)
+            .json(&json!({"banned": banned}))
+            .send()
+    };
+    let status_of = async |session: &str| {
+        client
+            .get(format!("http://{address}/account"))
+            .bearer_auth(session)
+            .send()
+            .await
+            .unwrap()
+            .status()
+    };
+    let socket_url = format!("ws://{address}/remote-control/streamer/{key}");
+    let public = [
+        format!("/pages/{page_id}"),
+        "/pages/named/erik".to_string(),
+        "/pages/twitch/erik".to_string(),
+        format!("/pages/{page_id}/places"),
+    ];
+    let pinned = async || {
+        let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+        world["places"].as_array().unwrap().len()
+    };
+    let mut socket = connect(&address, &key).await;
+    assert_eq!(pinned().await, 1);
+    let response = ban(session.clone(), "1", true).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let response = ban(admin.clone(), "2", true).await.unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(response.text().await.unwrap(), "No such account.");
+    let response = ban(admin.clone(), "admin", true).await.unwrap();
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(response.text().await.unwrap(), "An admin can't be banned.");
+    assert_eq!(status_of(&admin).await, StatusCode::OK);
+    let listed: Value = ban(admin.clone(), "1", true)
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listed[0]["id"], "1");
+    assert_eq!(listed[0]["banned"], true);
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(Ok(message)) = socket.next().await {
+            if message.is_close() {
+                break;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(tokio_tungstenite::connect_async(&socket_url).await.is_err());
+    assert_eq!(status_of(&session).await, StatusCode::UNAUTHORIZED);
+    for path in &public {
+        assert_eq!(
+            get_json(&address, path).await.0,
+            StatusCode::NOT_FOUND,
+            "{path}"
+        );
+    }
+    assert_eq!(pinned().await, 0);
+    let response = client.post(&capture_url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::GONE);
+    assert!(!*fake.captured.lock().unwrap());
+    let response = client
+        .post(format!("http://{address}/pages/{page_id}/tips/orders"))
+        .json(&json!({"amount": 700, "user": "Viewer"}))
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_client_error() || response.status().is_server_error());
+    let stats: Value = client
+        .get(format!("http://{address}/admin/overview"))
+        .bearer_auth(&admin)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(stats["banned"], listed);
+    let listed: Value = ban(admin, "1", false).await.unwrap().json().await.unwrap();
+    assert_eq!(listed, json!([]));
+    assert_eq!(status_of(&session).await, StatusCode::UNAUTHORIZED);
+    let sessions = api.accounts.get("1").unwrap().sessions;
+    assert_eq!(
+        status_of(&api.auth.session("1", sessions)).await,
+        StatusCode::OK
+    );
+    for path in &public {
+        assert_eq!(get_json(&address, path).await.0, StatusCode::OK, "{path}");
+    }
+    assert_eq!(pinned().await, 1);
+    connect(&address, &key).await;
 }

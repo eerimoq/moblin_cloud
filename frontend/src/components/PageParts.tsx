@@ -136,7 +136,9 @@ export function SignInNotices(props: { failed: SignInFailure | null; connecting:
             ? t(
                 "Only accounts the admin allowed can sign in to this Moblin Cloud. The admin can see your request.",
               )
-            : t("Signing in did not work. Try again.")}
+            : props.failed === "banned"
+              ? t("This account is banned from this Moblin Cloud.")
+              : t("Signing in did not work. Try again.")}
         </Notice>
       </Show>
       <Show when={props.connecting}>

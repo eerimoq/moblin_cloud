@@ -30,6 +30,19 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    let banned = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'banned'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if banned.is_none() {
+        connection.execute(
+            "ALTER TABLE accounts ADD COLUMN banned INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
     let handle = connection
         .query_row(
             "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'handle'",
@@ -316,7 +329,8 @@ impl Database {
                      premium INTEGER NOT NULL DEFAULT 0,
                      handle TEXT,
                      display_name TEXT,
-                     display_name_key TEXT
+                     display_name_key TEXT,
+                     banned INTEGER NOT NULL DEFAULT 0
                  );
                  DROP INDEX IF EXISTS accounts_page_id;
                  CREATE UNIQUE INDEX IF NOT EXISTS accounts_page_id_unique ON accounts (page_id);

@@ -1084,3 +1084,64 @@ impl Accounts {
         .collect()
     }
 }
+
+#[test]
+fn banned_accounts_are_only_found_by_id_until_the_ban_is_lifted() {
+    let database = Database::memory();
+    let accounts = Accounts::new(database.clone());
+    sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
+    sign_in(&accounts, "2", "Other", "other", "q", "l").unwrap();
+    database
+        .lock()
+        .execute_batch(
+            "INSERT INTO places (id, page, latitude, longitude, name, links, cell)
+             VALUES ('a', 'p', 59.33, 18.07, 'Stockholm', '[]', 7);
+             INSERT INTO place_tags (place, tag, position, cell) VALUES ('a', 'sweden', 0, 7);",
+        )
+        .unwrap();
+    let cells = || -> (i64, i64) {
+        database
+            .lock()
+            .query_row(
+                "SELECT places.cell, place_tags.cell FROM places JOIN place_tags ON place = id",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(accounts.set_banned("3", true), Err(AccountError::Unknown));
+    assert_eq!(accounts.banned(), []);
+    let banned = accounts.set_banned("1", true).unwrap();
+    assert!(banned.banned);
+    assert_eq!(banned.sessions, 1);
+    assert_eq!(accounts.set_banned("1", true).unwrap().sessions, 1);
+    assert_eq!(accounts.get("1").as_ref(), Some(&banned));
+    assert_eq!(accounts.banned(), [banned]);
+    assert_eq!(accounts.of_page("p"), None);
+    assert!(accounts.page("p").is_none());
+    assert_eq!(accounts.page_of_handle("erik"), None);
+    assert_eq!(accounts.page_of_login(Platform::Twitch, "erik"), None);
+    assert_eq!(
+        accounts.pages_of_logins(&[(Platform::Twitch, "erik".to_string())]),
+        []
+    );
+    assert_eq!(accounts.page_of_moblin_cloud_key("k"), None);
+    assert_eq!(accounts.mapped("erik"), []);
+    assert_eq!(cells(), (-1, -1));
+    assert_eq!(accounts.of_page("q").unwrap().id, "2");
+    assert_eq!(
+        accounts.set_names("2", "erik", None),
+        Err(AccountError::HandleTaken)
+    );
+    assert!(accounts.set_premium("1", true).unwrap().banned);
+    assert!(accounts.get("1").unwrap().banned);
+    let lifted = accounts.set_banned("1", false).unwrap();
+    assert!(!lifted.banned);
+    assert_eq!(lifted.sessions, 2);
+    assert_eq!(accounts.banned(), []);
+    assert_eq!(accounts.of_page("p").unwrap().id, "1");
+    assert_eq!(accounts.page_of_handle("erik").as_deref(), Some("p"));
+    assert_eq!(accounts.page_of_moblin_cloud_key("k").as_deref(), Some("p"));
+    assert_eq!(accounts.mapped("erik").len(), 1);
+    assert_eq!(cells(), (cell(59.33, 18.07), cell(59.33, 18.07)));
+}

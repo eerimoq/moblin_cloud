@@ -580,6 +580,10 @@ impl Places {
         Some(tile)
     }
 
+    pub fn forget_tiles(&self) {
+        self.tiles.lock().unwrap().clear();
+    }
+
     pub fn tags(&self, prefix: &str) -> Vec<TagCount> {
         let prefix = tag_key(prefix);
         query_all(

@@ -1396,6 +1396,7 @@
   "Thermal state normal": "溫度狀態正常",
   "This Moblin can't be configured remotely.": "此 Moblin 無法遠端設定。",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "這個 Moblin 不會分享它的 Moblin Cloud 設定。請更新 Moblin。",
+  "This account is banned from this Moblin Cloud.": "此帳號已被這個 Moblin Cloud 停權。",
   "This device": "此裝置",
   "This is what the wheel looks like. It only spins on stream, not here.": "轉盤長這個樣子。它只會在直播中轉動,這裡不會轉。",
   "This page updates as soon as it connects again.": "重新連線後，此頁面會立即更新。",

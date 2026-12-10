@@ -1396,6 +1396,7 @@
   "Thermal state normal": "Lämpötila normaali",
   "This Moblin can't be configured remotely.": "Tätä Moblinia ei voi määrittää etänä.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Tämä Moblin ei jaa Moblin Cloud -asetuksiaan. Päivitä Moblin.",
+  "This account is banned from this Moblin Cloud.": "Tämä tili on saanut porttikiellon tähän Moblin Cloudiin.",
   "This device": "Tämä laite",
   "This is what the wheel looks like. It only spins on stream, not here.": "Tältä pyörä näyttää. Se pyörii vain striimissä, ei täällä.",
   "This page updates as soon as it connects again.": "Tämä sivu päivittyy heti, kun yhteys palaa.",

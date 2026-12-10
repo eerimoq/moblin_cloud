@@ -143,6 +143,11 @@ fn result_of(request: &str) -> Option<Result<String, String>> {
                         .to_string(),
                 ));
             }
+            "signInBanned" => {
+                return Some(Err(
+                    "This account is banned from this Moblin Cloud.".to_string()
+                ));
+            }
             _ => {}
         }
     }
