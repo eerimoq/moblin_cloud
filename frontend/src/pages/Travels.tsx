@@ -34,7 +34,6 @@ import {
   type TagCount,
   type TileEntry,
   type View,
-  streamerLabel,
 } from "../data/places";
 import {
   accentAttributes,
@@ -182,15 +181,7 @@ export default function Travels() {
         name?.startsWith(start),
       );
       return streamer && paths && starts
-        ? [
-            {
-              page: person.page,
-              streamer,
-              label: streamerLabel(person),
-              path: paths.travels,
-              accent: person.accent,
-            },
-          ]
+        ? [{ page: person.page, streamer, path: paths.travels, accent: person.accent }]
         : [];
     });
   });
@@ -304,7 +295,7 @@ export default function Travels() {
                   }}
                 >
                   <Avatar streamer={person().streamer} class="m-1.5 size-8 text-base" />
-                  <span class="truncate text-[17px] font-semibold">{person().label}</span>
+                  <span class="truncate text-[17px] font-semibold">{person().streamer.name}</span>
                 </a>
               </li>
             )}
@@ -422,7 +413,7 @@ export default function Travels() {
           const found = streamers[entry.page];
           return {
             ...entry,
-            detail: found && streamerLabel(found),
+            detail: found && shownStreamer(found, null)?.name,
             accent: found?.accent ?? undefined,
           };
         }),
@@ -549,7 +540,7 @@ export default function Travels() {
 
   const detailOf = (place: SharedPlace) =>
     [
-      streamers[place.page] && streamerLabel(streamers[place.page]),
+      streamers[place.page] && shownStreamer(streamers[place.page], null)?.name,
       place.date && dateText(place.date, language, place.endDate),
     ]
       .filter(Boolean)

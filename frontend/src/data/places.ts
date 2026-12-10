@@ -1,6 +1,6 @@
 import { call, post } from "./backend";
 import { links } from "./links";
-import { shownStreamer, type Identity } from "./remoteControl";
+import type { Identity } from "./remoteControl";
 import { mediaLink, youTubeThumbnail } from "./youtube";
 
 export type PlaceDetails = {
@@ -114,12 +114,6 @@ export type Streamers = Record<
     accent?: string | null;
   }
 >;
-
-export const streamerLabel = (streamer: Streamers[string]) => {
-  const name = shownStreamer(streamer, null)?.name;
-  const handle = streamer.handle;
-  return name && handle && name.toLowerCase() !== handle ? `${name} (@${handle})` : name;
-};
 
 export type FoundStreamer = Streamers[string] & { page: string };
 

@@ -25,7 +25,6 @@ import {
   tilesIn,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
-  streamerLabel,
 } from "./places";
 
 describe("attachment", () => {
@@ -532,28 +531,5 @@ describe("groupBox", () => {
 
   it("is missing for a group from a backend that does not send it", () => {
     expect(groupBox({})).toBeUndefined();
-  });
-});
-
-describe("streamerLabel", () => {
-  const twitch = { login: "erik", name: "Erik", avatar: null };
-
-  it("adds the handle to a display name", () => {
-    expect(
-      streamerLabel({ twitch, kick: null, name: "Erik the Wanderer", handle: "wanderer" }),
-    ).toBe("Erik the Wanderer (@wanderer)");
-  });
-
-  it("leaves the handle out when the name is the handle", () => {
-    expect(streamerLabel({ twitch, kick: null, name: "wanderer", handle: "wanderer" })).toBe(
-      "wanderer",
-    );
-    expect(streamerLabel({ twitch, kick: null, name: "Wanderer", handle: "wanderer" })).toBe(
-      "Wanderer",
-    );
-  });
-
-  it("is the channel's name when the backend gave neither", () => {
-    expect(streamerLabel({ twitch, kick: null })).toBe("Erik");
   });
 });
