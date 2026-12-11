@@ -440,6 +440,34 @@ fn places_get_a_last_day() {
 }
 
 #[test]
+fn places_get_no_spots() {
+    let path = temporary_path("place-spots");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '[]', 0, NULL, NULL, 0);",
+        )
+        .unwrap();
+    let spots = || -> Vec<String> {
+        query_all(
+            &Database::open(Some(&path)).unwrap().lock(),
+            "SELECT spots FROM places",
+            [],
+            |row| row.get(0),
+            "read spots",
+        )
+    };
+    assert_eq!(spots(), ["[]"]);
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("UPDATE places SET spots = '[{}]'")
+        .unwrap();
+    assert_eq!(spots(), ["[{}]"]);
+    remove(&path);
+}
+
+#[test]
 fn places_and_their_tags_get_their_cells() {
     let path = temporary_path("place-cells");
     Connection::open(&path)

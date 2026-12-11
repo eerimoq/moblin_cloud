@@ -9,6 +9,8 @@ import {
   placeCountry,
   placeTagsLimit,
   removePlace,
+  spotId,
+  spotIndex,
   streamerPlaces,
   planned,
   tagsOf,
@@ -17,6 +19,9 @@ import {
   type Found,
   type Place,
   type PlaceDetails,
+  movedSpot,
+  withoutSpot,
+  type Spot,
 } from "../data/places";
 import { pageEventsUrl } from "../data/remoteControl";
 import { pages } from "../data/links";
@@ -37,6 +42,8 @@ import {
 import PlaceMap from "./PlaceMap";
 import PlaceMediaFields from "./PlaceMediaFields";
 import PlaceSearch from "./PlaceSearch";
+import PlaceSpotPicker from "./PlaceSpotPicker";
+import PlaceSpotsField, { spotName, type Locating } from "./PlaceSpotsField";
 import PlaceTagsField from "./PlaceTagsField";
 
 const newPlace = "new";
@@ -47,6 +54,7 @@ type Editing = {
   tag: string;
   country: string | null;
   saved: PlaceDetails | null;
+  locating: Locating;
 };
 
 function inCountry(current: Editing, country: string | null): Editing {
@@ -74,8 +82,14 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
     .map((link) => ({
       url: link.url.trim(),
       description: link.description?.trim() || undefined,
+      spot: form.spots[link.spot ?? -1] === undefined ? undefined : link.spot,
     }))
     .filter((link) => link.url !== ""),
+  spots: form.spots.map((spot) => ({
+    latitude: spot.latitude,
+    longitude: spot.longitude,
+    name: spot.name?.trim() || undefined,
+  })),
   tags: cleanTags(form.tags).slice(0, placeTagsLimit),
 });
 
@@ -100,8 +114,11 @@ export default function TravelsSettings(props: {
 
   const refresh = () =>
     streamerPlaces(props.page)
-      .then(setPlaces)
-      .catch(() => {});
+      .then((found) => {
+        setPlaces(found);
+        return found;
+      })
+      .catch(() => null);
 
   onSettled(() => {
     void refresh();
@@ -150,12 +167,15 @@ export default function TravelsSettings(props: {
     setError(null);
     setEditing({
       id: null,
-      form: { latitude, longitude, name, links: [], tags: country ? [country] : [] },
+      form: { latitude, longitude, name, links: [], spots: [], tags: country ? [country] : [] },
       tag: "",
       country,
       saved: null,
+      locating: null,
     });
   };
+
+  let showPlaces = (_places: Spot[], _zoom?: boolean | "in") => {};
 
   const open = (id: string) => {
     const place = places()?.find((place) => place.id === id);
@@ -163,9 +183,31 @@ export default function TravelsSettings(props: {
       const { id: _, ...form } = place;
       setError(null);
       forgetCountry();
-      setEditing({ id, form, tag: "", country: null, saved: form });
+      setEditing({ id, form, tag: "", country: null, saved: form, locating: null });
+      showPlaces([place, ...place.spots], "in");
     }
   };
+
+  const locate = (locating: Locating) =>
+    setEditing((current) => current && { ...current, locating });
+
+  const put = (index: number | "new", latitude: number, longitude: number) =>
+    setEditing(
+      (current) =>
+        current && {
+          ...current,
+          locating: null,
+          form: {
+            ...current.form,
+            spots:
+              index === "new"
+                ? [...current.form.spots, { latitude, longitude }]
+                : current.form.spots.map((spot, at) =>
+                    at === index ? { ...spot, latitude, longitude } : spot,
+                  ),
+          },
+        },
+    );
 
   const pick = (latitude: number, longitude: number) => {
     const current = editing();
@@ -211,7 +253,7 @@ export default function TravelsSettings(props: {
       await action();
       forgetCountry();
       setEditing(null);
-      await refresh();
+      showPlaces((await refresh()) ?? []);
     } catch (error) {
       if (isSignedOut(error)) {
         props.onSignOut();
@@ -251,11 +293,27 @@ export default function TravelsSettings(props: {
     const saved = (places() ?? []).map((place) =>
       current?.id === place.id ? { ...place, ...current.form } : place,
     );
-    return (
+    const pinned = (
       current && current.id === null
         ? [...saved, { id: newPlace, ...current.form, name: current.form.name || t("New place") }]
         : saved
-    ).map((place) => ({ ...place, picture: undefined }));
+    ).map((place) => ({
+      id: place.id,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      name: place.name,
+      spot: false,
+    }));
+    return [
+      ...pinned,
+      ...(current?.form.spots ?? []).map((spot, index) => ({
+        id: spotId(index),
+        latitude: spot.latitude,
+        longitude: spot.longitude,
+        name: spotName(spot, index),
+        spot: true,
+      })),
+    ];
   };
 
   return (
@@ -298,17 +356,25 @@ export default function TravelsSettings(props: {
           places={pins()}
           selected={selected()}
           onSelect={(id) => {
-            if (id !== newPlace && !working()) {
+            if (spotIndex(id) !== null) {
+              return;
+            } else if (id !== newPlace && !working()) {
               open(id);
             }
           }}
           onPick={pick}
-          onMove={(_, latitude, longitude) => {
+          onMove={(id, latitude, longitude) => {
+            const spot = spotIndex(id);
+            if (spot !== null) {
+              put(spot, latitude, longitude);
+              return;
+            }
             change({ latitude, longitude });
             if (editing()?.id === null) {
               findCountry(latitude, longitude);
             }
           }}
+          onZoomer={(_, shower) => (showPlaces = shower)}
           movable={!props.readOnly}
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border-[1.5px] border-line"
@@ -386,7 +452,7 @@ export default function TravelsSettings(props: {
                   : t("Drag the pin to move the place.")}
               </p>
               <label class="flex flex-col gap-2">
-                <span class={labelClass}>{t("Name")}</span>
+                <span class={labelClass}>{t("Name (required)")}</span>
                 <input
                   type="text"
                   required
@@ -398,7 +464,7 @@ export default function TravelsSettings(props: {
               </label>
               <div class="flex flex-col gap-5 sm:flex-row">
                 <label class="flex flex-col gap-2">
-                  <span class={labelClass}>{t("Date (optional)")}</span>
+                  <span class={labelClass}>{t("Date")}</span>
                   <input
                     type="date"
                     min="1900-01-01"
@@ -409,7 +475,7 @@ export default function TravelsSettings(props: {
                   />
                 </label>
                 <label class="flex flex-col gap-2">
-                  <span class={labelClass}>{t("End date (optional)")}</span>
+                  <span class={labelClass}>{t("End date")}</span>
                   <input
                     type="date"
                     min={current().form.date || "1900-01-01"}
@@ -422,7 +488,7 @@ export default function TravelsSettings(props: {
                 </label>
               </div>
               <label class="flex flex-col gap-2">
-                <span class={labelClass}>{t("Description (optional)")}</span>
+                <span class={labelClass}>{t("Description")}</span>
                 <textarea
                   maxlength={1000}
                   rows={4}
@@ -444,9 +510,39 @@ export default function TravelsSettings(props: {
                 endDate={current().form.endDate}
                 links={current().form.links}
                 picture={current().form.picture ?? ""}
+                spots={current().form.spots}
                 onLinks={(links) => change({ links })}
                 onPicture={(picture) => change({ picture })}
-              />
+              >
+                {(clips) => (
+                  <>
+                    <PlaceSpotsField
+                      spots={current().form.spots}
+                      links={current().form.links}
+                      onLinks={(links) => change({ links })}
+                      clips={clips}
+                      onChange={(spots) => change({ spots })}
+                      onRemove={(index) => {
+                        locate(null);
+                        change(withoutSpot(current().form, index));
+                      }}
+                      onMove={(from, to) => change(movedSpot(current().form, from, to))}
+                      onLocate={locate}
+                    />
+                    <PlaceSpotPicker
+                      place={{
+                        latitude: current().form.latitude,
+                        longitude: current().form.longitude,
+                        name: current().form.name || t("New place"),
+                      }}
+                      spots={current().form.spots}
+                      locating={current().locating}
+                      onPut={put}
+                      onClose={() => locate(null)}
+                    />
+                  </>
+                )}
+              </PlaceMediaFields>
               <PlaceTagsField
                 tags={current().form.tags}
                 typed={current().tag}
@@ -471,6 +567,7 @@ export default function TravelsSettings(props: {
                     setError(null);
                     forgetCountry();
                     setEditing(null);
+                    showPlaces(places() ?? []);
                   }}
                 >
                   {t("Cancel")}

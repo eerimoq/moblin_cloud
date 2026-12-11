@@ -19,7 +19,7 @@ export default function PlaceTagsField(props: {
   return (
     <div class="flex flex-col gap-2">
       <label for={inputId} class={labelClass}>
-        {t("Tags (optional)")}
+        {t("Tags")}
       </label>
       <span class="text-sm text-muted">
         {t("Viewers can filter places by tag. Press Enter after each tag.")}

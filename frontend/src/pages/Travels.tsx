@@ -5,6 +5,7 @@ import MapSplit from "../components/MapSplit";
 import { Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap from "../components/PlaceMap";
+import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../components/placePins";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
@@ -26,10 +27,13 @@ import {
   pickedVerified,
   pickedTagsLimit,
   shownTagsLimit,
+  spotId,
+  spotIndex,
   tagsOf as usedTags,
   today,
   type Place,
   type SharedPlace,
+  type Spot,
   type View,
   type When,
 } from "../data/places";
@@ -88,6 +92,7 @@ export default function Travels() {
   const [when, setWhen] = createSignal<When>(whenOf(), { equals: sameData });
   const [verified, setVerified] = createSignal(verifiedOf());
   const [used, setUsed] = createSignal<string[]>([]);
+  const [focused, setFocused] = createSignal<{ spot: number } | null>(null);
   const day = today();
   const shared = sharedPlaces({
     onDraw: ({ pins, latest, tags }) => {
@@ -103,7 +108,7 @@ export default function Travels() {
   const loaded = new Set<string>();
   let rest: { view: View; zoom: number } | null = null;
   let zoomOutFully = () => {};
-  let showPlaces = (_places: { latitude: number; longitude: number }[]) => {};
+  let showPlaces = (_places: Spot[], _zoom?: boolean) => {};
 
   const route = createMemo(() => {
     const at = where();
@@ -181,13 +186,23 @@ export default function Travels() {
   });
   const listed = createMemo(() => seen().map((place) => listedPlace(place, language)));
   const shown = createMemo((): Pin[] => {
-    if (route()) {
-      return tagged().map(pinOf);
-    }
     const place = current();
+    const accent = route() ? undefined : (openedMap()?.profile?.accent ?? undefined);
+    const spots = (place?.spots ?? []).map((spot, index): Pin => ({
+      id: spotId(index),
+      latitude: spot.latitude,
+      longitude: spot.longitude,
+      name: spotName(spot, index),
+      spot: true,
+      marked: focused()?.spot === index,
+      accent,
+    }));
+    if (route()) {
+      return [...tagged().map(pinOf), ...spots];
+    }
     return place && !pins().some((pin) => pin.id === place.id)
-      ? [...pins(), { ...pinOf(place), accent: openedMap()?.profile?.accent ?? undefined }]
-      : pins();
+      ? [...pins(), { ...pinOf(place), accent }, ...spots]
+      : [...pins(), ...spots];
   });
 
   const load = (page: string) => {
@@ -212,6 +227,7 @@ export default function Travels() {
 
   const select = (wanted: Opened | null) => {
     setLanding(false);
+    setFocused(null);
     const hash = markOf(where() !== null, wanted);
     setMark(hash.slice(1));
     history.replaceState(null, "", hash || location.pathname + location.search);
@@ -462,6 +478,11 @@ export default function Travels() {
           <PlaceCard
             place={place()}
             onBack={() => select(null)}
+            focused={focused()}
+            onSpot={(index, spot) => {
+              setFocused({ spot: index });
+              showPlaces([spot], false);
+            }}
             onTag={(tag) => {
               select(null);
               filter([tag]);
@@ -593,6 +614,11 @@ export default function Travels() {
             places={shown()}
             selected={current()?.id ?? null}
             onSelect={(id) => {
+              const spot = spotIndex(id);
+              if (spot !== null) {
+                setFocused({ spot });
+                return;
+              }
               const page = where() !== null ? only() : owners.get(id);
               if (page) {
                 select({ page, id });

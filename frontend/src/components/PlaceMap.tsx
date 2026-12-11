@@ -3,11 +3,11 @@ import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
 import { t } from "../i18n";
-import { pinTilts, type View } from "../data/places";
+import { pinTilts, type Spot, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
-type Spot = { latitude: number; longitude: number };
+type Shower = (places: Spot[], zoom?: boolean | "in") => void;
 
 export default function PlaceMap(props: {
   places: Pin[];
@@ -16,10 +16,11 @@ export default function PlaceMap(props: {
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
-  onZoomer?: (zoomOutFully: () => void, showPlaces: (places: Spot[]) => void) => void;
+  onZoomer?: (zoomOutFully: () => void, showPlaces: Shower) => void;
   showable?: { places: Spot[]; title: string };
   fit?: boolean;
   refit?: boolean;
+  fitZoom?: number;
   follow?: boolean;
   movable?: boolean;
   embedded?: boolean;
@@ -40,9 +41,7 @@ export default function PlaceMap(props: {
     selected: string | null;
     movable: boolean;
     onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
-    onZoomer:
-      | ((zoomOutFully: () => void, showPlaces: (places: Spot[]) => void) => void)
-      | undefined;
+    onZoomer: ((zoomOutFully: () => void, showPlaces: Shower) => void) | undefined;
     showable: { places: Spot[]; title: string } | undefined;
     fit: boolean;
     refit: boolean;
@@ -104,7 +103,8 @@ export default function PlaceMap(props: {
     for (const place of places) {
       const picked = place.id === selected;
       const tilt = tilts.get(place.id) ?? 0;
-      const drawn = JSON.stringify([place, picked, picked && movable, tilt]);
+      const dragged = movable && !place.fixed && (picked || place.spot === true);
+      const drawn = JSON.stringify([place, picked, dragged, tilt]);
       const known = markers.get(place.id);
       kept.add(place.id);
       if (known?.drawn === drawn) {
@@ -117,7 +117,7 @@ export default function PlaceMap(props: {
       if (place.count !== undefined) {
         marker = clusterMarker(map, place, place.count);
       } else {
-        marker = placeMarker(map, place, picked, picked && movable, tilt);
+        marker = placeMarker(map, place, picked, dragged, tilt);
         marker.on("click", () => props.onSelect(place.id));
         marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       }
@@ -145,7 +145,7 @@ export default function PlaceMap(props: {
       }
       placed = true;
     } else if (places.length > 0 && ((!placed && fit) || (refit && fitted !== shown))) {
-      show(places, 6, placed);
+      show(places, props.fitZoom ?? 6, placed);
       placed = true;
       fitted = shown;
     }
@@ -279,7 +279,19 @@ export default function PlaceMap(props: {
     };
     created.on("moveend zoomlevelschange", view);
     view();
-    latest.onZoomer?.(zoomOut, (places) => show(places, 12, true));
+    latest.onZoomer?.(zoomOut, (places, zoom = true) => {
+      if (zoom === "in") {
+        show(places, Math.max(12, created.getZoom()), true);
+      } else if (zoom) {
+        show(places, 12, true);
+      } else if (places.length > 0) {
+        created.panTo(
+          L.latLngBounds(
+            places.map((place) => [place.latitude, near(place.longitude)]),
+          ).getCenter(),
+        );
+      }
+    });
 
     return () => {
       stopZoom();

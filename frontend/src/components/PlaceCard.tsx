@@ -1,19 +1,22 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   attachment,
   cardPicture,
   dateText,
+  spotGroups,
   twitchClipEmbedUrl,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
   type Attachment,
   type PlaceDetails,
+  type PlaceSpot,
 } from "../data/places";
 import { youTubeStart } from "../data/youtube";
 import { language, t } from "../i18n";
 import Icon from "./Icon";
 import Markdown from "./Markdown";
+import { spotName } from "./PlaceSpotsField";
 import PlaceTags from "./PlaceTags";
 
 const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:underline";
@@ -135,8 +138,22 @@ export default function PlaceCard(props: {
   place: PlaceDetails;
   onBack: () => void;
   onTag: (tag: string) => void;
+  onSpot?: (index: number, spot: PlaceSpot) => void;
+  focused?: { spot: number } | null;
   children?: JSX.Element;
 }) {
+  const holders: HTMLElement[] = [];
+  const groups = createMemo(() => spotGroups(props.place.links, props.place.spots));
+
+  createEffect(
+    () => props.focused ?? null,
+    (focused) => {
+      if (focused) {
+        holders[focused.spot]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    },
+  );
+
   return (
     <article class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
       <button
@@ -164,8 +181,33 @@ export default function PlaceCard(props: {
         {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>
       <Show when={cardPicture(props.place)}>{(link) => <Picture link={link()} />}</Show>
-      <For each={props.place.links}>
+      <For each={groups().loose}>
         {(link) => <PlaceAttachment link={link.url} description={link.description} />}
+      </For>
+      <For each={groups().spots}>
+        {(group) => (
+          <section ref={(element) => (holders[group.index] = element)} class="flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-3 border-t-[1.5px] border-line pt-4">
+              <h3 class="flex min-w-0 items-center gap-1.5 text-[19px] font-semibold">
+                <Icon name="location" class="size-5 shrink-0 text-leaf" />
+                <span class="truncate">{spotName(group.spot, group.index)}</span>
+              </h3>
+              <Show when={props.onSpot}>
+                <button
+                  type="button"
+                  class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold whitespace-nowrap text-ink-2 transition-colors hover:text-ink"
+                  onClick={() => props.onSpot?.(group.index, group.spot)}
+                >
+                  <Icon name="map" class="size-4" />
+                  {t("Show on the map")}
+                </button>
+              </Show>
+            </div>
+            <For each={group.links}>
+              {(link) => <PlaceAttachment link={link.url} description={link.description} />}
+            </For>
+          </section>
+        )}
       </For>
       <Show when={props.place.tags.length > 0}>
         <PlaceTags tags={props.place.tags} onPick={(tag) => props.onTag(tag)} />

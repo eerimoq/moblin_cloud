@@ -237,6 +237,17 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     if ended.is_none() {
         connection.execute_batch("ALTER TABLE places ADD COLUMN end_date TEXT;")?;
     }
+    let spotted = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'spots'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if spotted.is_none() {
+        connection
+            .execute_batch("ALTER TABLE places ADD COLUMN spots TEXT NOT NULL DEFAULT '[]';")?;
+    }
     connection.execute_batch(
         "DROP INDEX IF EXISTS places_x_y;
          DROP INDEX IF EXISTS place_tags_tag;",
@@ -418,7 +429,8 @@ impl Database {
                      cell INTEGER,
                      picture TEXT,
                      end_date TEXT,
-                     verified INTEGER NOT NULL DEFAULT 0
+                     verified INTEGER NOT NULL DEFAULT 0,
+                     spots TEXT NOT NULL DEFAULT '[]'
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS place_tags (

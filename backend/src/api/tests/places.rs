@@ -41,9 +41,10 @@ fn stockholm() -> Value {
         "text": "Midsummer",
         "picture": "https://example.com/square.jpg",
         "links": [
-            {"url": "https://youtu.be/dQw4w9WgXcQ"},
+            {"url": "https://youtu.be/dQw4w9WgXcQ", "spot": 0},
             {"url": "https://example.com/harbour.jpg", "description": "The harbour"}
         ],
+        "spots": [{"latitude": 59.32, "longitude": 18.09, "name": "Skeppsholmen"}],
         "tags": ["midsummer", "old town"]
     })
 }
@@ -89,7 +90,7 @@ async fn places_are_added_updated_and_removed() {
     assert_eq!(events.next().await.0, "page");
     assert_eq!(
         updated,
-        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "picture": null, "links": [], "tags": []})
+        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "picture": null, "links": [], "spots": [], "tags": []})
     );
     assert_eq!(places(&address, &page_id).await, json!([updated]));
     let (status, _) = post(
@@ -130,11 +131,13 @@ async fn invalid_places_are_refused() {
     unnamed["name"] = json!("  ");
     let mut plain = stockholm();
     plain["links"] = json!([{"url": "http://example.com/a.jpg"}]);
+    let mut halved = stockholm();
+    halved["links"] = json!([{"url": "https://example.com/a.jpg", "spot": 1}]);
     let mut far = stockholm();
     far["latitude"] = json!(91);
     let mut filmed = stockholm();
     filmed["picture"] = json!("https://youtu.be/dQw4w9WgXcQ");
-    for body in [unnamed, plain, far, filmed] {
+    for body in [unnamed, plain, halved, far, filmed] {
         let (status, text) = post(&address, Some(&session), &path, &body).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(

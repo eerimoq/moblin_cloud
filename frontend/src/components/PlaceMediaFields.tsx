@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   attachment,
@@ -9,8 +10,11 @@ import {
   newPictures,
   placeLinksLimit,
   placeClips,
+  spotGroups,
+  withSpotLinks,
   type PlaceClip,
   type PlaceLink,
+  type PlaceSpot,
 } from "../data/places";
 import { t } from "../i18n";
 import { inputClass, labelClass } from "./PageParts";
@@ -18,6 +22,8 @@ import PlaceLinksField, { LinkPreview } from "./PlaceLinksField";
 
 const suggestionClass =
   "block overflow-hidden rounded-xl outline-offset-2 hover:outline-2 hover:outline-leaf disabled:opacity-50";
+
+export type ClipAdder = (add: (link: PlaceLink) => void) => JSX.Element;
 
 export default function PlaceMediaFields(props: {
   suggest: boolean;
@@ -27,8 +33,10 @@ export default function PlaceMediaFields(props: {
   endDate: string | undefined;
   links: PlaceLink[];
   picture: string;
+  spots: PlaceSpot[];
   onLinks: (links: PlaceLink[]) => void;
   onPicture: (picture: string) => void;
+  children: (clips: ClipAdder) => JSX.Element;
 }) {
   const dated = new Map<string, PlaceClip[]>();
   const known = new Map<string, PlaceClip | null>();
@@ -129,10 +137,47 @@ export default function PlaceMediaFields(props: {
 
   const full = () => props.links.length >= placeLinksLimit;
 
+  const clips = (add: (link: PlaceLink) => void) => (
+    <Show when={found().clips.length > 0}>
+      <div class="flex flex-col gap-2">
+        <span class="text-sm text-muted">
+          {t("Your Twitch clips of that day. Click one to add it.")}
+        </span>
+        <ul class="flex flex-wrap gap-2">
+          <For each={found().clips}>
+            {(clip) => (
+              <li>
+                <button
+                  type="button"
+                  class={[suggestionClass, "w-36 bg-ghost text-left"]}
+                  title={clip.title}
+                  aria-label={t("Add the clip {title}", { title: clip.title })}
+                  disabled={full()}
+                  onClick={() => add(clipLink(clip))}
+                >
+                  <Show when={clip.thumbnail && !broken().includes(clip.thumbnail)}>
+                    <img
+                      src={clip.thumbnail ?? ""}
+                      alt=""
+                      referrerpolicy="no-referrer"
+                      onError={() => setBroken([...broken(), clip.thumbnail ?? ""])}
+                      class="h-20 w-36 object-cover"
+                    />
+                  </Show>
+                  <span class="block truncate px-2 py-1 text-sm text-ink">{clip.title}</span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+    </Show>
+  );
+
   return (
     <>
       <label class="flex flex-col gap-2">
-        <span class={labelClass}>{t("Picture (optional)")}</span>
+        <span class={labelClass}>{t("Picture")}</span>
         <span class="text-sm text-muted">
           {t(
             "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.",
@@ -190,41 +235,12 @@ export default function PlaceMediaFields(props: {
           </ul>
         </div>
       </Show>
-      <PlaceLinksField links={props.links} onChange={props.onLinks} />
-      <Show when={found().clips.length > 0}>
-        <div class="flex flex-col gap-2">
-          <span class="text-sm text-muted">
-            {t("Your Twitch clips of that day. Click one to add it.")}
-          </span>
-          <ul class="flex flex-wrap gap-2">
-            <For each={found().clips}>
-              {(clip) => (
-                <li>
-                  <button
-                    type="button"
-                    class={[suggestionClass, "w-36 bg-ghost text-left"]}
-                    title={clip.title}
-                    aria-label={t("Add the clip {title}", { title: clip.title })}
-                    disabled={full()}
-                    onClick={() => props.onLinks([...props.links, clipLink(clip)])}
-                  >
-                    <Show when={clip.thumbnail && !broken().includes(clip.thumbnail)}>
-                      <img
-                        src={clip.thumbnail ?? ""}
-                        alt=""
-                        referrerpolicy="no-referrer"
-                        onError={() => setBroken([...broken(), clip.thumbnail ?? ""])}
-                        class="h-20 w-36 object-cover"
-                      />
-                    </Show>
-                    <span class="block truncate px-2 py-1 text-sm text-ink">{clip.title}</span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </div>
-      </Show>
+      <PlaceLinksField
+        links={spotGroups(props.links, props.spots).loose}
+        full={full()}
+        clips={clips}
+        onChange={(links) => props.onLinks(withSpotLinks(props, null, links))}
+      />
       <Show when={failed()}>
         <div class="flex items-center gap-3 text-sm text-muted">
           <span>{t("Twitch did not answer.")}</span>
@@ -237,6 +253,7 @@ export default function PlaceMediaFields(props: {
           </button>
         </div>
       </Show>
+      {props.children(clips)}
     </>
   );
 }

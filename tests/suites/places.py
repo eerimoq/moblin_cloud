@@ -15,9 +15,10 @@ STOCKHOLM = {
     "text": "Midsummer",
     "picture": "https://example.com/square.jpg",
     "links": [
-        {"url": "https://youtu.be/dQw4w9WgXcQ"},
+        {"url": "https://youtu.be/dQw4w9WgXcQ", "spot": 0},
         {"url": "https://example.com/harbour.jpg", "description": "The harbour"},
     ],
+    "spots": [{"latitude": 59.32, "longitude": 18.09, "name": "Skeppsholmen"}],
     "tags": ["midsummer", "old town"],
 }
 INVALID = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters."
@@ -106,7 +107,7 @@ class PlacesMap(PlacesTestCase):
 
 
 class PlacesInvalid(PlacesTestCase):
-    """Refuse places without a name, off the map, with days that do not exist or end before they start, links that are not https, pictures that are not links to images or too many or too long tags."""
+    """Refuse places without a name, off the map, with days that do not exist or end before they start, links that are not https or in a spot the place does not have, spots off the map, with too long names or too many, pictures that are not links to images or too many or too long tags."""
 
     def run(self):
         streamer = self.sign_in("mapinvalid")
@@ -127,6 +128,10 @@ class PlacesInvalid(PlacesTestCase):
             {"links": [{"url": "https://example.com"}] * 11},
             {"links": [{"url": "https://example.com", "description": "x" * 101}]},
             {"links": [{"url": "http://example.com", "description": "Plain"}]},
+            {"links": [{"url": "https://example.com", "spot": 1}]},
+            {"spots": [{"latitude": 59.32, "longitude": 180.5}]},
+            {"spots": [{"latitude": 59.32, "longitude": 18.09, "name": "x" * 101}]},
+            {"spots": [{"latitude": 59.32, "longitude": 18.09}] * 11},
             {"picture": "http://example.com/a.jpg"},
             {"picture": "https://youtu.be/dQw4w9WgXcQ"},
             {"picture": "https://example.com/a.gif"},

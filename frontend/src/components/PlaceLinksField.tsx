@@ -1,9 +1,12 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { placeLinksLimit, type PlaceLink } from "../data/places";
+import type { PlaceLink } from "../data/places";
 import { t } from "../i18n";
 import Icon from "./Icon";
-import { ghostButtonClass, inputClass, labelClass } from "./PageParts";
+import Modal from "./Modal";
+import { buttonClass, ghostButtonClass, inputClass, labelClass } from "./PageParts";
 import { PlaceAttachment } from "./PlaceCard";
+import type { ClipAdder } from "./PlaceMediaFields";
+import { DragHandle, DropMark, rowDrag } from "./rowDrag";
 
 export function LinkPreview(props: { link: string }) {
   const [shown, setShown] = createSignal("");
@@ -21,95 +24,69 @@ export function LinkPreview(props: { link: string }) {
 
 export default function PlaceLinksField(props: {
   links: PlaceLink[];
+  full: boolean;
+  clips: ClipAdder;
+  nested?: boolean;
   onChange: (links: PlaceLink[]) => void;
 }) {
-  const [dragging, setDragging] = createSignal<number | null>(null);
-  const [dropAt, setDropAt] = createSignal<number | null>(null);
-
   const change = (index: number, changes: Partial<PlaceLink>) =>
     props.onChange(props.links.map((link, at) => (at === index ? { ...link, ...changes } : link)));
 
-  const move = (from: number, to: number) => {
+  let dialog: HTMLDialogElement | undefined;
+  const [open, setOpen] = createSignal(false);
+  const [url, setUrl] = createSignal("");
+  const [description, setDescription] = createSignal("");
+
+  const typed = (): PlaceLink | null => {
+    const link = url().trim();
+    const text = description().trim();
+    return /^https:\/\/.+/.test(link)
+      ? { url: link, ...(text ? { description: text } : {}) }
+      : null;
+  };
+
+  const add = (link: PlaceLink) => {
+    props.onChange([...props.links, link]);
+    dialog?.close();
+  };
+
+  const addTyped = () => {
+    const link = typed();
+    if (link) {
+      add(link);
+    }
+  };
+
+  const enter = (event: KeyboardEvent) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      addTyped();
+    }
+  };
+
+  const drag = rowDrag((from, to) => {
     const moved = [...props.links];
     moved.splice(to, 0, ...moved.splice(from, 1));
     props.onChange(moved);
-  };
+  });
 
   return (
-    <fieldset class="flex flex-col gap-3">
-      <legend class={`mb-2 ${labelClass}`}>{t("Links (optional)")}</legend>
-      <span class="text-sm text-muted">
-        {t("Videos, clips and images are shown on your travel page, anything else as a link.")}
-      </span>
+    <fieldset class="flex min-w-0 flex-col gap-3">
+      <legend class={`mb-2 ${labelClass}`}>{t("Links")}</legend>
+      <Show when={!props.nested}>
+        <span class="text-sm text-muted">
+          {t("Videos, clips and images are shown on your travel page, anything else as a link.")}
+        </span>
+      </Show>
       <For keyed={false} each={props.links}>
         {(link, index) => (
           <div
-            class={[
-              "relative flex items-start gap-3 rounded-2xl transition-opacity",
-              {
-                "opacity-35 outline-2 outline-dashed outline-offset-4 outline-leaf":
-                  dragging() === index,
-              },
-            ]}
-            onDragOver={(event) => {
-              if (dragging() !== null) {
-                event.preventDefault();
-                setDropAt(index);
-              }
-            }}
-            onDragLeave={(event) => {
-              if (
-                dropAt() === index &&
-                !event.currentTarget.contains(event.relatedTarget as Node | null)
-              ) {
-                setDropAt(null);
-              }
-            }}
-            onDrop={(event) => {
-              const from = dragging();
-              if (from === null) {
-                return;
-              }
-              event.preventDefault();
-              setDragging(null);
-              setDropAt(null);
-              if (from !== index) {
-                move(from, index);
-              }
-            }}
+            class={[...drag.rowClass(index), "border-[1.5px] border-line bg-card p-3"]}
+            {...drag.row(index)}
           >
-            <Show when={dropAt() === index && dragging() !== null && dragging() !== index}>
-              <span
-                class={[
-                  "pointer-events-none absolute inset-x-0 h-1 rounded-full bg-leaf",
-                  (dragging() ?? 0) > index ? "-top-2" : "-bottom-2",
-                ]}
-              />
-            </Show>
+            <DropMark drag={drag} index={index} />
             <Show when={props.links.length > 1}>
-              <span
-                class="flex w-6 shrink-0 cursor-grab items-center justify-center self-stretch text-muted hover:text-ink active:cursor-grabbing"
-                draggable="true"
-                onDragStart={(event) => {
-                  setDragging(index);
-                  event.dataTransfer?.setData("text/plain", link().url);
-                  const row = event.currentTarget.parentElement;
-                  if (row) {
-                    const box = row.getBoundingClientRect();
-                    event.dataTransfer?.setDragImage(
-                      row,
-                      event.clientX - box.left,
-                      event.clientY - box.top,
-                    );
-                  }
-                }}
-                onDragEnd={() => {
-                  setDragging(null);
-                  setDropAt(null);
-                }}
-              >
-                <Icon name="menu" class="size-5" />
-              </span>
+              <DragHandle drag={drag} index={index} text={link().url} />
             </Show>
             <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-3">
               <div class="flex min-w-0 flex-1 flex-col gap-2">
@@ -153,12 +130,55 @@ export default function PlaceLinksField(props: {
         <button
           type="button"
           class={ghostButtonClass}
-          disabled={props.links.length >= placeLinksLimit}
-          onClick={() => props.onChange([...props.links, { url: "" }])}
+          disabled={props.full}
+          onClick={() => {
+            setUrl("");
+            setDescription("");
+            setOpen(true);
+            dialog?.showModal();
+          }}
         >
           {t("Add link")}
         </button>
       </div>
+      <Modal
+        ref={(element) => (dialog = element)}
+        class="max-w-2xl p-6 sm:p-8"
+        onClose={() => setOpen(false)}
+      >
+        <div class="flex flex-col gap-4">
+          <h3 class="text-[19px] font-semibold">{t("Add link")}</h3>
+          <input
+            type="url"
+            maxlength={500}
+            value={url()}
+            onInput={(event) => setUrl(event.currentTarget.value)}
+            onKeyDown={enter}
+            placeholder="https://"
+            aria-label={t("Link {number}", { number: props.links.length + 1 })}
+            class={inputClass}
+          />
+          <input
+            type="text"
+            maxlength={100}
+            value={description()}
+            onInput={(event) => setDescription(event.currentTarget.value)}
+            onKeyDown={enter}
+            placeholder={t("Description (optional)")}
+            aria-label={t("Description of link {number}", { number: props.links.length + 1 })}
+            class={inputClass}
+          />
+          <Show when={open()}>{props.clips(add)}</Show>
+          <div class="flex flex-wrap justify-end gap-3">
+            <button type="button" class={ghostButtonClass} onClick={() => dialog?.close()}>
+              {t("Cancel")}
+            </button>
+            <button type="button" class={buttonClass} disabled={!typed()} onClick={addTyped}>
+              {t("Add link")}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </fieldset>
   );
 }

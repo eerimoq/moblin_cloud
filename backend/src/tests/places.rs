@@ -10,6 +10,7 @@ fn place(name: &str, date: Option<&str>) -> NewPlace {
         text: None,
         picture: None,
         links: Vec::new(),
+        spots: Vec::new(),
         tags: Vec::new(),
     }
 }
@@ -63,6 +64,7 @@ fn link(url: &str) -> Link {
     Link {
         url: url.to_string(),
         description: None,
+        ..Link::default()
     }
 }
 
@@ -77,14 +79,17 @@ fn places_are_trimmed_and_checked() {
             Link {
                 url: " https://youtu.be/dQw4w9WgXcQ ".to_string(),
                 description: Some("  The harbour ".to_string()),
+                ..Link::default()
             },
             Link {
                 url: String::new(),
                 description: Some("Nowhere".to_string()),
+                ..Link::default()
             },
             Link {
                 url: "https://example.com".to_string(),
                 description: Some("  ".to_string()),
+                ..Link::default()
             },
         ],
         ..place("", None)
@@ -115,6 +120,7 @@ fn places_are_trimmed_and_checked() {
             Link {
                 url: "https://youtu.be/dQw4w9WgXcQ".to_string(),
                 description: Some("The harbour".to_string()),
+                ..Link::default()
             },
             link("https://example.com"),
         ]
@@ -167,6 +173,7 @@ fn places_are_trimmed_and_checked() {
             links: vec![Link {
                 url: "https://example.com".to_string(),
                 description: Some("x".repeat(101)),
+                ..Link::default()
             }],
             ..place("Stockholm", None)
         },
@@ -185,6 +192,7 @@ fn places_are_trimmed_and_checked() {
                 Link {
                     url: "https://example.com".to_string(),
                     description: Some("å".repeat(100)),
+                    ..Link::default()
                 };
                 10
             ],
@@ -192,6 +200,125 @@ fn places_are_trimmed_and_checked() {
             latitude: -90.0,
             longitude: 180.0,
             ..place("Stockholm", None)
+        }
+        .normalize()
+        .is_ok()
+    );
+}
+
+fn spot(name: Option<&str>, latitude: f64, longitude: f64) -> Spot {
+    Spot {
+        latitude,
+        longitude,
+        name: name.map(String::from),
+    }
+}
+
+fn in_spot(url: &str, spot: usize) -> Link {
+    Link {
+        spot: Some(spot),
+        ..link(url)
+    }
+}
+
+#[test]
+fn a_place_has_named_spots_its_links_are_in() {
+    let places = Places::new(Database::memory());
+    let added = places
+        .add(
+            "page",
+            NewPlace {
+                links: vec![
+                    in_spot("https://clips.twitch.tv/First", 1),
+                    link("https://example.com"),
+                    in_spot("https://clips.twitch.tv/Second", 0),
+                    in_spot("https://clips.twitch.tv/Third", 1),
+                ],
+                spots: vec![
+                    spot(Some("  Senso-ji "), 35.71, 139.8),
+                    spot(Some("  "), -90.0, 180.0),
+                    spot(None, 35.66, 139.7),
+                ],
+                ..place("Tokyo", None)
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&added.details).unwrap(),
+        serde_json::json!({
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "name": "Tokyo",
+            "picture": null,
+            "links": [
+                {"url": "https://clips.twitch.tv/First", "spot": 1},
+                {"url": "https://example.com"},
+                {"url": "https://clips.twitch.tv/Second", "spot": 0},
+                {"url": "https://clips.twitch.tv/Third", "spot": 1}
+            ],
+            "spots": [
+                {"latitude": 35.71, "longitude": 139.8, "name": "Senso-ji"},
+                {"latitude": -90.0, "longitude": 180.0},
+                {"latitude": 35.66, "longitude": 139.7}
+            ],
+            "tags": []
+        })
+    );
+    assert_eq!(places.list("page"), std::slice::from_ref(&added));
+    let moved = places
+        .update(
+            "page",
+            &added.id,
+            NewPlace {
+                links: vec![in_spot("https://example.com", 0)],
+                spots: vec![spot(Some("Shibuya"), 1.5, -2.5)],
+                ..place("Tokyo", None)
+            },
+        )
+        .unwrap();
+    assert_eq!(places.list("page"), [moved]);
+    let invalid = [
+        NewPlace {
+            links: vec![in_spot("https://example.com", 0)],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            links: vec![in_spot("https://example.com", 1)],
+            spots: vec![spot(None, 0.0, 0.0)],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![spot(None, 90.1, 0.0)],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![spot(None, 0.0, -180.1)],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![spot(None, f64::NAN, 0.0)],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![spot(Some(&"x".repeat(101)), 0.0, 0.0)],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![spot(None, 0.0, 0.0); 11],
+            ..place("Tokyo", None)
+        },
+    ];
+    for place in invalid {
+        assert_eq!(
+            place.clone().normalize(),
+            Err(PlaceError::Invalid),
+            "{place:?}"
+        );
+    }
+    assert!(
+        NewPlace {
+            spots: vec![spot(Some(&"å".repeat(100)), 0.0, 0.0); 10],
+            ..place("Tokyo", None)
         }
         .normalize()
         .is_ok()
@@ -268,6 +395,7 @@ fn places_are_updated_and_removed_only_on_their_page() {
                     Link {
                         url: "https://youtu.be/dQw4w9WgXcQ".to_string(),
                         description: Some("The ferry".to_string()),
+                        ..Link::default()
                     },
                 ],
                 ..place("Oslo", Some("2024-06-01"))
@@ -500,6 +628,7 @@ fn linked(name: &str, urls: &[&str]) -> NewPlace {
             .map(|url| Link {
                 url: url.to_string(),
                 description: None,
+                ..Link::default()
             })
             .collect(),
         ..place(name, None)

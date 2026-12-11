@@ -12,10 +12,99 @@ export type PlaceDetails = {
   text?: string;
   picture?: string | null;
   links: PlaceLink[];
+  spots: PlaceSpot[];
   tags: string[];
 };
 
-export type PlaceLink = { url: string; description?: string };
+export type PlaceLink = { url: string; description?: string; spot?: number };
+
+export type Spot = { latitude: number; longitude: number };
+
+export type PlaceSpot = Spot & { name?: string };
+
+export const placeSpotsLimit = 10;
+
+export const spotPrefix = "spot:";
+
+export const spotId = (index: number) => `${spotPrefix}${index}`;
+
+export const spotIndex = (id: string) =>
+  id.startsWith(spotPrefix) ? Number(id.slice(spotPrefix.length)) : null;
+
+export function tileAt(latitude: number, longitude: number, zoom: number) {
+  const tiles = 2 ** zoom;
+  return {
+    x: ((longitude + 180) / 360) * tiles,
+    y: ((1 - Math.asinh(Math.tan((latitude * Math.PI) / 180)) / Math.PI) / 2) * tiles,
+  };
+}
+
+export function withoutSpot(
+  place: { links: PlaceLink[]; spots: PlaceSpot[] },
+  index: number,
+): { links: PlaceLink[]; spots: PlaceSpot[] } {
+  return {
+    spots: place.spots.filter((_, at) => at !== index),
+    links: place.links.map(({ spot, ...link }) =>
+      spot === undefined || spot === index
+        ? link
+        : { ...link, spot: spot > index ? spot - 1 : spot },
+    ),
+  };
+}
+
+export function movedSpot(
+  place: { links: PlaceLink[]; spots: PlaceSpot[] },
+  from: number,
+  to: number,
+): { links: PlaceLink[]; spots: PlaceSpot[] } {
+  const order = place.spots.map((_, index) => index);
+  order.splice(to, 0, ...order.splice(from, 1));
+  return {
+    spots: order.map((index) => place.spots[index]),
+    links: place.links.map((link) => {
+      const at = order.indexOf(link.spot ?? -1);
+      return at === -1 ? link : { ...link, spot: at };
+    }),
+  };
+}
+
+export function withSpotLinks(
+  place: { links: PlaceLink[]; spots: PlaceSpot[] },
+  index: number | null,
+  changed: PlaceLink[],
+): PlaceLink[] {
+  const groups = spotGroups(place.links, place.spots);
+  return [
+    ...(index === null ? changed : groups.loose).map((loose) => {
+      const { spot: _, ...link } = loose;
+      return link;
+    }),
+    ...groups.spots.flatMap((group) =>
+      (group.index === index ? changed : group.links).map((link) => ({
+        ...link,
+        spot: group.index,
+      })),
+    ),
+  ];
+}
+
+export type SpotGroup = { index: number; spot: PlaceSpot; links: PlaceLink[] };
+
+export function spotGroups(
+  links: PlaceLink[],
+  spots: PlaceSpot[],
+): { loose: PlaceLink[]; spots: SpotGroup[] } {
+  const inSpot = (link: PlaceLink) => link.spot !== undefined && spots[link.spot] !== undefined;
+  return {
+    loose: links.filter((link) => !inSpot(link)),
+    spots: spots.map((spot, index) => ({
+      index,
+      spot,
+      links: links.filter((link) => inSpot(link) && link.spot === index),
+    })),
+  };
+}
 
 export type Place = PlaceDetails & { id: string };
 
@@ -24,10 +113,10 @@ const placesPath = (page: string, rest = "") =>
 
 export const streamerPlaces = async (id: string): Promise<Place[]> =>
   (
-    await call<{ places: (Omit<Place, "tags"> & { tags?: string[] })[] }>(
-      `/pages/${encodeURIComponent(id)}/places`,
-    )
-  ).places.map((place) => ({ ...place, tags: place.tags ?? [] }));
+    await call<{
+      places: (Omit<Place, "tags" | "spots"> & { tags?: string[]; spots?: PlaceSpot[] })[];
+    }>(`/pages/${encodeURIComponent(id)}/places`)
+  ).places.map((place) => ({ ...place, tags: place.tags ?? [], spots: place.spots ?? [] }));
 
 export type TagCount = { tag: string; count: number };
 

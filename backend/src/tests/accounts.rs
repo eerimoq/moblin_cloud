@@ -969,6 +969,7 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
         text: None,
         picture: None,
         links: Vec::new(),
+        spots: Vec::new(),
         tags: tags.iter().map(|tag| tag.to_string()).collect(),
     };
     places

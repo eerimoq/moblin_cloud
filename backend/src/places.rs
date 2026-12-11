@@ -36,7 +36,17 @@ pub struct NewPlace {
     #[serde(default)]
     pub links: Vec<Link>,
     #[serde(default)]
+    pub spots: Vec<Spot>,
+    #[serde(default)]
     pub tags: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub latitude: f64,
+    pub longitude: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -44,6 +54,8 @@ pub struct Link {
     pub url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spot: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -268,9 +280,13 @@ pub fn is_date(date: &str) -> bool {
     year >= 1900 && (1..=days).contains(&day)
 }
 
+fn on_map(latitude: f64, longitude: f64) -> bool {
+    (-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude)
+}
+
 impl NewPlace {
     pub fn normalize(self) -> Result<Self, PlaceError> {
-        if !(-90.0..=90.0).contains(&self.latitude) || !(-180.0..=180.0).contains(&self.longitude) {
+        if !on_map(self.latitude, self.longitude) {
             return Err(PlaceError::Invalid);
         }
         let name = text(Some(self.name), 100)?.ok_or(PlaceError::Invalid)?;
@@ -294,13 +310,33 @@ impl NewPlace {
         }) {
             return Err(PlaceError::Invalid);
         }
+        let spots = self
+            .spots
+            .into_iter()
+            .map(|spot| {
+                if !on_map(spot.latitude, spot.longitude) {
+                    return Err(PlaceError::Invalid);
+                }
+                Ok(Spot {
+                    name: text(spot.name, 100)?,
+                    ..spot
+                })
+            })
+            .collect::<Result<Vec<Spot>, PlaceError>>()?;
+        if spots.len() > 10 {
+            return Err(PlaceError::Invalid);
+        }
         let links = self
             .links
             .into_iter()
             .map(|link| {
+                if link.spot.is_some_and(|spot| spot >= spots.len()) {
+                    return Err(PlaceError::Invalid);
+                }
                 Ok(Link {
                     url: link.url.trim().to_string(),
                     description: text(link.description, 100)?,
+                    spot: link.spot,
                 })
             })
             .filter(|link| link.as_ref().map_or(true, |link| !link.url.is_empty()))
@@ -321,6 +357,7 @@ impl NewPlace {
             text: text(self.text, 1000)?,
             picture,
             links,
+            spots,
             tags: tags(self.tags)?,
         })
     }
@@ -626,7 +663,7 @@ impl Places {
                  SELECT json_group_array(tag) FROM (
                      SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
                  )
-             ), end_date FROM places
+             ), end_date, spots FROM places
              WHERE page = ?1 ORDER BY date IS NULL, date DESC, rowid DESC",
             [page],
             |row| {
@@ -641,6 +678,7 @@ impl Places {
                         text: row.get(5)?,
                         picture: row.get(7)?,
                         links: links(row, 6)?,
+                        spots: serde_json::from_str(&row.get::<_, String>(10)?).unwrap_or_default(),
                         tags: serde_json::from_str(&row.get::<_, String>(8)?).unwrap_or_default(),
                     },
                 })
@@ -696,8 +734,9 @@ impl Places {
         transaction
             .execute(
                 "INSERT INTO places
-                 (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, verified)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
+                 (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
+                  verified)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12,
                          coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0))",
                 params![
                     id,
@@ -710,7 +749,8 @@ impl Places {
                     serde_json::to_string(&details.links).unwrap(),
                     cell,
                     details.picture,
-                    details.end_date
+                    details.end_date,
+                    serde_json::to_string(&details.spots).unwrap()
                 ],
             )
             .map_err(not_saved)?;
@@ -727,7 +767,8 @@ impl Places {
         let changed = transaction
             .execute(
                 "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
-                 links = ?8, cell = ?9, picture = ?10, end_date = ?11 WHERE page = ?1 AND id = ?2",
+                 links = ?8, cell = ?9, picture = ?10, end_date = ?11, spots = ?12
+                 WHERE page = ?1 AND id = ?2",
                 params![
                     page,
                     id,
@@ -739,7 +780,8 @@ impl Places {
                     serde_json::to_string(&details.links).unwrap(),
                     cell,
                     details.picture,
-                    details.end_date
+                    details.end_date,
+                    serde_json::to_string(&details.spots).unwrap()
                 ],
             )
             .map_err(not_saved)?;

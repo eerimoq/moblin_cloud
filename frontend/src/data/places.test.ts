@@ -23,6 +23,13 @@ import {
   foundPlaces,
   latestIn,
   linkedClips,
+  spotGroups,
+  spotId,
+  spotIndex,
+  movedSpot,
+  tileAt,
+  withoutSpot,
+  withSpotLinks,
   linkedPictures,
   newPictures,
   groupBox,
@@ -76,6 +83,7 @@ describe("placePicture", () => {
     longitude: 2,
     name: "Tokyo",
     links: urls.map((url) => ({ url })),
+    spots: [],
     tags: [],
   });
 
@@ -126,6 +134,7 @@ describe("cardPicture", () => {
     name: "Tokyo",
     picture,
     links: urls.map((url) => ({ url })),
+    spots: [],
     tags: [],
   });
 
@@ -284,6 +293,7 @@ describe("listedPlace", () => {
           endDate: "2025-06-05",
           picture: "https://example.com/oslo.jpg",
           links: [],
+          spots: [],
           tags: [],
         },
         "en",
@@ -740,5 +750,114 @@ describe("the days filter", () => {
         planned(place, "2026-12-10"),
       ),
     ).toEqual([true, false, false, false]);
+  });
+});
+
+describe("the spots", () => {
+  const links = [
+    { url: "https://clips.twitch.tv/First", spot: 1 },
+    { url: "https://example.com" },
+    { url: "https://clips.twitch.tv/Second", description: "Tower", spot: 2 },
+    { url: "https://clips.twitch.tv/Third", spot: 1 },
+    { url: "https://example.com/lost", spot: 7 },
+  ];
+  const spots = [
+    { latitude: 35.71, longitude: 139.8, name: "Senso-ji" },
+    { latitude: 35.66, longitude: 139.7 },
+    { latitude: 35.68, longitude: 139.76, name: "Tower" },
+  ];
+
+  it("names a spot's pin by its position", () => {
+    expect([spotId(0), spotId(9)]).toEqual(["spot:0", "spot:9"]);
+    expect(["spot:0", "spot:9", "7b0c", ""].map(spotIndex)).toEqual([0, 9, null, null]);
+  });
+
+  it("lists the links outside the spots first and then each spot's", () => {
+    expect(spotGroups(links, spots)).toEqual({
+      loose: [{ url: "https://example.com" }, { url: "https://example.com/lost", spot: 7 }],
+      spots: [
+        { index: 0, spot: { latitude: 35.71, longitude: 139.8, name: "Senso-ji" }, links: [] },
+        {
+          index: 1,
+          spot: { latitude: 35.66, longitude: 139.7 },
+          links: [
+            { url: "https://clips.twitch.tv/First", spot: 1 },
+            { url: "https://clips.twitch.tv/Third", spot: 1 },
+          ],
+        },
+        {
+          index: 2,
+          spot: { latitude: 35.68, longitude: 139.76, name: "Tower" },
+          links: [{ url: "https://clips.twitch.tv/Second", description: "Tower", spot: 2 }],
+        },
+      ],
+    });
+    expect(spotGroups([], [])).toEqual({ loose: [], spots: [] });
+  });
+
+  it("finds where on the tiles a coordinate is", () => {
+    expect(tileAt(0, 0, 1)).toEqual({ x: 1, y: 1 });
+    expect(tileAt(0, 90, 2)).toEqual({ x: 3, y: 2 });
+    const tokyo = tileAt(35.68, 139.76, 15);
+    expect([Math.floor(tokyo.x), Math.floor(tokyo.y)]).toEqual([29105, 12903]);
+  });
+
+  it("moves a spot and keeps its links in it", () => {
+    expect(movedSpot({ links, spots }, 2, 0)).toEqual({
+      links: [
+        { url: "https://clips.twitch.tv/First", spot: 2 },
+        { url: "https://example.com" },
+        { url: "https://clips.twitch.tv/Second", description: "Tower", spot: 0 },
+        { url: "https://clips.twitch.tv/Third", spot: 2 },
+        { url: "https://example.com/lost", spot: 7 },
+      ],
+      spots: [
+        { latitude: 35.68, longitude: 139.76, name: "Tower" },
+        { latitude: 35.71, longitude: 139.8, name: "Senso-ji" },
+        { latitude: 35.66, longitude: 139.7 },
+      ],
+    });
+    expect(movedSpot({ links, spots }, 0, 1).spots.map((spot) => spot.name)).toEqual([
+      undefined,
+      "Senso-ji",
+      "Tower",
+    ]);
+  });
+
+  it("changes the links of a spot or of the place", () => {
+    expect(
+      withSpotLinks({ links, spots }, 1, [
+        { url: "https://clips.twitch.tv/Third", spot: 1 },
+        { url: "https://example.com/new" },
+      ]),
+    ).toEqual([
+      { url: "https://example.com" },
+      { url: "https://example.com/lost" },
+      { url: "https://clips.twitch.tv/Third", spot: 1 },
+      { url: "https://example.com/new", spot: 1 },
+      { url: "https://clips.twitch.tv/Second", description: "Tower", spot: 2 },
+    ]);
+    expect(withSpotLinks({ links, spots }, null, [{ url: "https://example.com/only" }])).toEqual([
+      { url: "https://example.com/only" },
+      { url: "https://clips.twitch.tv/First", spot: 1 },
+      { url: "https://clips.twitch.tv/Third", spot: 1 },
+      { url: "https://clips.twitch.tv/Second", description: "Tower", spot: 2 },
+    ]);
+  });
+
+  it("removes a spot and takes its links out of it", () => {
+    expect(withoutSpot({ links, spots }, 1)).toEqual({
+      links: [
+        { url: "https://clips.twitch.tv/First" },
+        { url: "https://example.com" },
+        { url: "https://clips.twitch.tv/Second", description: "Tower", spot: 1 },
+        { url: "https://clips.twitch.tv/Third" },
+        { url: "https://example.com/lost", spot: 6 },
+      ],
+      spots: [
+        { latitude: 35.71, longitude: 139.8, name: "Senso-ji" },
+        { latitude: 35.68, longitude: 139.76, name: "Tower" },
+      ],
+    });
   });
 });
