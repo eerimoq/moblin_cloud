@@ -148,9 +148,18 @@ export default function PlaceCard(props: {
   createEffect(
     () => props.focused ?? null,
     (focused) => {
-      if (focused) {
-        holders[focused.spot]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const holder = focused ? holders[focused.spot] : undefined;
+      if (!holder) {
+        return;
       }
+      let pane = holder.parentElement;
+      while (pane && getComputedStyle(pane).overflowY !== "auto") {
+        pane = pane.parentElement;
+      }
+      holder.scrollIntoView({
+        behavior: "smooth",
+        block: pane && holder.offsetHeight > pane.clientHeight ? "start" : "nearest",
+      });
     },
   );
 
