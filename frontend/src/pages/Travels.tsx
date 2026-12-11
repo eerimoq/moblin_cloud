@@ -18,7 +18,11 @@ import {
   daysOf,
   filterSearch,
   listedPlace,
+  markedPlace,
+  pickedView,
   pickedWhen,
+  placeMark,
+  viewSearch,
   planned,
   placePicture,
   placesIn,
@@ -31,8 +35,10 @@ import {
   spotIndex,
   tagsOf as usedTags,
   today,
+  type MapView,
   type Place,
   type SharedPlace,
+  type Spot,
   type View,
   type When,
 } from "../data/places";
@@ -64,12 +70,7 @@ const whenOf = () => pickedWhen(location.search);
 
 const verifiedOf = () => pickedVerified(location.search);
 
-const markOf = (own: boolean, place: Opened | null) =>
-  !place
-    ? ""
-    : own
-      ? `#${place.id}`
-      : `#${encodeURIComponent(place.page)}/${encodeURIComponent(place.id)}`;
+const markedOf = () => markedPlace(whereOf() !== null, location.hash.slice(1));
 
 const pinOf = (place: Place): Pin => ({ ...place, picture: placePicture(place) ?? undefined });
 
@@ -79,7 +80,9 @@ const linkClass =
 export default function Travels() {
   const [where, setWhere] = createSignal(whereOf());
   const [mark, setMark] = createSignal(location.hash.slice(1));
-  const [landing, setLanding] = createSignal(true);
+  const linked = pickedView(location.search);
+  const [landing, setLanding] = createSignal(linked === null);
+  const [centred, setCentred] = createSignal<MapView | null>(linked);
   const [ids, setIds] = createSignal<Record<string, string | null>>({});
   const [maps, setMaps] = createSignal<Record<string, StreamerMap | null>>({});
   const [latest, setLatest] = createSignal<SharedPlace[] | null>(null);
@@ -91,7 +94,10 @@ export default function Travels() {
   const [when, setWhen] = createSignal<When>(whenOf(), { equals: sameData });
   const [verified, setVerified] = createSignal(verifiedOf());
   const [used, setUsed] = createSignal<string[]>([]);
-  const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(null);
+  const linkedSpot = markedOf()?.spot ?? null;
+  const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(
+    linkedSpot === null ? null : { spot: linkedSpot, scroll: true },
+  );
   const day = today();
   const shared = sharedPlaces({
     onDraw: ({ pins, latest, tags }) => {
@@ -105,7 +111,7 @@ export default function Travels() {
   const { owners, streamers } = shared;
   const resolved = new Set<string>();
   const loaded = new Set<string>();
-  let rest: { view: View; zoom: number } | null = null;
+  let rest: { view: View; zoom: number; centre: Spot } | null = null;
   let controls: MapControls | undefined;
 
   const route = createMemo(() => {
@@ -129,18 +135,14 @@ export default function Travels() {
   });
   const unknown = () => only() === null;
   const opened = createMemo((): Opened | null => {
-    const hash = mark();
-    if (where() !== null) {
-      const page = only();
-      return page && hash ? { page, id: hash } : null;
-    }
-    const [page, id] = hash.split("/");
-    try {
-      return page && id ? { page: decodeURIComponent(page), id: decodeURIComponent(id) } : null;
-    } catch {
-      return null;
-    }
+    const found = markedPlace(where() !== null, mark());
+    const page = where() !== null ? only() : found?.page;
+    return found && page ? { page, id: found.id } : null;
   });
+  const marked = () => {
+    const place = opened();
+    return place && { ...place, spot: focused()?.spot ?? null };
+  };
   const own = () => {
     const page = only();
     return page ? maps()[page] : undefined;
@@ -230,9 +232,32 @@ export default function Travels() {
   const select = (wanted: Opened | null) => {
     setLanding(false);
     setFocused(null);
-    const hash = markOf(where() !== null, wanted);
+    const hash = placeMark(whereOf() !== null, wanted && { ...wanted, spot: null });
     setMark(hash.slice(1));
-    history.replaceState(null, "", hash || location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + location.search + hash);
+  };
+
+  const focus = (spot: number, scroll: boolean) => {
+    setFocused({ spot, scroll });
+    const place = markedOf();
+    if (place) {
+      const hash = placeMark(whereOf() !== null, { ...place, spot });
+      setMark(hash.slice(1));
+      history.replaceState(null, "", location.pathname + location.search + hash);
+    }
+  };
+
+  const address = (search = filterSearch(tagsOf(), whenOf(), verifiedOf())) =>
+    location.pathname +
+    viewSearch(search, rest ? { zoom: rest.zoom, ...rest.centre } : linked) +
+    location.hash;
+
+  const rewrite = (wanted: string) => {
+    if (wanted !== location.pathname + location.search + location.hash) {
+      try {
+        history.replaceState(null, "", wanted);
+      } catch {}
+    }
   };
 
   const follow = () => {
@@ -242,6 +267,11 @@ export default function Travels() {
     setPicked(tagsOf());
     setWhen(whenOf());
     setVerified(verifiedOf());
+    const spot = markedOf()?.spot ?? null;
+    if (spot !== (focused()?.spot ?? null)) {
+      setFocused(spot === null ? null : { spot, scroll: true });
+    }
+    rewrite(address());
     if (at === null) {
       ask();
     }
@@ -251,11 +281,7 @@ export default function Travels() {
     setPicked(wanted);
     setWhen(days);
     setVerified(only);
-    history.replaceState(
-      null,
-      "",
-      location.pathname + filterSearch(wanted, days, only) + location.hash,
-    );
+    history.replaceState(null, "", address(filterSearch(wanted, days, only)));
     if (whereOf() === null) {
       ask();
     }
@@ -351,8 +377,10 @@ export default function Travels() {
     }
   };
 
-  const view = (seenNow: View, zoom: number, out: boolean) => {
-    rest = { view: seenNow, zoom };
+  const view = (seenNow: View, zoom: number, out: boolean, centre: Spot) => {
+    rest = { view: seenNow, zoom, centre };
+    setCentred({ zoom, ...centre });
+    rewrite(address());
     setBounds(seenNow);
     setZoomedOut(out);
     if (whereOf() === null) {
@@ -482,7 +510,7 @@ export default function Travels() {
             onBack={() => select(null)}
             focused={focused()}
             onSpot={(index, spot) => {
-              setFocused({ spot: index, scroll: false });
+              focus(index, false);
               controls?.panTo([spot]);
             }}
             onTag={(tag) => {
@@ -618,7 +646,7 @@ export default function Travels() {
             onSelect={(id) => {
               const spot = spotIndex(id);
               if (spot !== null) {
-                setFocused({ spot, scroll: true });
+                focus(spot, true);
                 return;
               }
               const page = where() !== null ? only() : owners.get(id);
@@ -628,6 +656,7 @@ export default function Travels() {
             }}
             onPick={() => select(null)}
             onView={view}
+            view={linked ?? undefined}
             onControls={(given) => (controls = given)}
             showable={showable()}
             fit={route() !== null}
@@ -641,7 +670,7 @@ export default function Travels() {
               <Show when={current() && home()}>
                 {(found) => (
                   <a
-                    href={`${found().path}${filterSearch(picked(), when(), verified())}${markOf(true, opened())}`}
+                    href={`${found().path}${viewSearch(filterSearch(picked(), when(), verified()), centred())}${placeMark(true, marked())}`}
                     class={linkClass}
                     onClick={go}
                   >
@@ -653,7 +682,7 @@ export default function Travels() {
             }
           >
             <a
-              href={`${asset(pages.travels)}${filterSearch(picked(), when(), verified())}${markOf(false, current() && opened())}`}
+              href={`${asset(pages.travels)}${viewSearch(filterSearch(picked(), when(), verified()), centred())}${placeMark(false, current() && marked())}`}
               class={linkClass}
               onClick={go}
             >

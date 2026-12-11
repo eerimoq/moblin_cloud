@@ -23,6 +23,10 @@ import {
   foundPlaces,
   latestIn,
   linkedClips,
+  markedPlace,
+  pickedView,
+  placeMark,
+  viewSearch,
   spotGroups,
   spotId,
   spotIndex,
@@ -632,6 +636,57 @@ describe("the days filter", () => {
     expect(pickedVerified("?tag=food&verified=true")).toBe(true);
     expect(pickedVerified("?verified=1")).toBe(false);
     expect(pickedVerified("")).toBe(false);
+  });
+
+  it.each([
+    ["?map=12.5/59.3293/18.0686", { zoom: 12.5, latitude: 59.3293, longitude: 18.0686 }],
+    ["?tag=food&map=2/-33.86/151.2", { zoom: 2, latitude: -33.86, longitude: 151.2 }],
+    ["?map=5/10/190", { zoom: 5, latitude: 10, longitude: -170 }],
+    ["?map=5/10/-540", { zoom: 5, latitude: 10, longitude: -180 }],
+    ["?map=19/85/180", { zoom: 19, latitude: 85, longitude: 180 }],
+    ["?map=20/10/10", null],
+    ["?map=-1/10/10", null],
+    ["?map=5/86/10", null],
+    ["?map=5/10", null],
+    ["?map=5/10/10/3", null],
+    ["?map=5//10", null],
+    ["?map=5/north/10", null],
+    ["?map=5/1e1/10", null],
+    ["?tag=food", null],
+    ["", null],
+  ])("reads the map's view in %s", (search, view) => {
+    expect(pickedView(search)).toEqual(view);
+  });
+
+  it("keeps the map's view next to the filters", () => {
+    expect(viewSearch("", { zoom: 12.504, latitude: 59.329304, longitude: 18.068596 })).toBe(
+      "?map=12.5/59.3293/18.0686",
+    );
+    expect(viewSearch("?tag=food", { zoom: 2, latitude: -33.86, longitude: 151.2 })).toBe(
+      "?tag=food&map=2/-33.86/151.2",
+    );
+    expect(viewSearch("?tag=food", null)).toBe("?tag=food");
+    expect(viewSearch("", null)).toBe("");
+  });
+
+  it.each([
+    [true, "7b0c", { page: "", id: "7b0c", spot: null }],
+    [true, "7b0c/2", { page: "", id: "7b0c", spot: 2 }],
+    [false, "twitch%3A1/7b0c", { page: "twitch:1", id: "7b0c", spot: null }],
+    [false, "twitch%3A1/7b0c/0", { page: "twitch:1", id: "7b0c", spot: 0 }],
+  ] as const)("names a place in the address, own %j, as %s", (own, mark, place) => {
+    expect(placeMark(own, place)).toBe(`#${mark}`);
+    expect(markedPlace(own, mark)).toEqual(place);
+  });
+
+  it("reads no place or spot from a broken address", () => {
+    expect(placeMark(true, null)).toBe("");
+    expect(markedPlace(true, "")).toBe(null);
+    expect(markedPlace(false, "")).toBe(null);
+    expect(markedPlace(false, "7b0c")).toBe(null);
+    expect(markedPlace(false, "%E0/7b0c")).toBe(null);
+    expect(markedPlace(true, "7b0c/second")).toEqual({ page: "", id: "7b0c", spot: null });
+    expect(markedPlace(false, "p/7b0c/-1")).toEqual({ page: "p", id: "7b0c", spot: null });
   });
 
   it("knows the days that exist", () => {

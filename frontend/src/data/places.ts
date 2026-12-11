@@ -235,6 +235,64 @@ export const filterSearch = (tags: string[], when: When, verified = false) =>
     ...verifiedPairs(verified),
   ]);
 
+export type MapView = { zoom: number; latitude: number; longitude: number };
+
+export function pickedView(search: string): MapView | null {
+  const parts = (new URLSearchParams(search).get("map") ?? "").split("/");
+  const [zoom, latitude, longitude] = parts.map((part) =>
+    /^-?\d+(\.\d+)?$/.test(part) ? Number(part) : NaN,
+  );
+  if (
+    parts.length !== 3 ||
+    Number.isNaN(zoom + latitude + longitude) ||
+    zoom < 0 ||
+    zoom > 19 ||
+    Math.abs(latitude) > 85
+  ) {
+    return null;
+  }
+  return {
+    zoom,
+    latitude,
+    longitude:
+      Math.abs(longitude) > 180 ? longitude - Math.round(longitude / 360) * 360 : longitude,
+  };
+}
+
+export const viewSearch = (search: string, view: MapView | null) =>
+  view
+    ? `${search}${search ? "&" : "?"}map=${[
+        Math.round(view.zoom * 100) / 100,
+        Math.round(view.latitude * 1e5) / 1e5,
+        Math.round(view.longitude * 1e5) / 1e5,
+      ].join("/")}`
+    : search;
+
+export type MarkedPlace = { page: string; id: string; spot: number | null };
+
+export const placeMark = (own: boolean, place: MarkedPlace | null) =>
+  !place
+    ? ""
+    : `#${own ? place.id : `${encodeURIComponent(place.page)}/${encodeURIComponent(place.id)}`}${
+        place.spot === null ? "" : `/${place.spot}`
+      }`;
+
+export function markedPlace(own: boolean, mark: string): MarkedPlace | null {
+  const [page, id, spot] = own ? ["", ...mark.split("/")] : mark.split("/");
+  if ((!own && !page) || !id) {
+    return null;
+  }
+  try {
+    return {
+      page: decodeURIComponent(page),
+      id: own ? id : decodeURIComponent(id),
+      spot: /^\d+$/.test(spot ?? "") ? Number(spot) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const tileSearch = (tags: string[], days: Days, verified = false) =>
   searchOf([
     ...tagPairs(tags),

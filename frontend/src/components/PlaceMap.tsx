@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
 import { t } from "../i18n";
-import { pinTilts, type Spot, type View } from "../data/places";
+import { pinTilts, type MapView, type Spot, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
@@ -21,7 +21,8 @@ export default function PlaceMap(props: {
   onSelect: (id: string) => void;
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
-  onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
+  onView?: (view: View, zoom: number, zoomedOut: boolean, centre: Spot) => void;
+  view?: MapView;
   onControls?: (controls: MapControls) => void;
   showable?: { places: Spot[]; title: string; close?: boolean };
   fit?: boolean;
@@ -46,7 +47,8 @@ export default function PlaceMap(props: {
     places: Pin[];
     selected: string | null;
     movable: boolean;
-    onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
+    onView: ((view: View, zoom: number, zoomedOut: boolean, centre: Spot) => void) | undefined;
+    view: MapView | undefined;
     onControls: ((controls: MapControls) => void) | undefined;
     showable: { places: Spot[]; title: string; close?: boolean } | undefined;
     fit: boolean;
@@ -57,6 +59,7 @@ export default function PlaceMap(props: {
     selected: null,
     movable: false,
     onView: undefined,
+    view: undefined,
     onControls: undefined,
     showable: undefined,
     fit: true,
@@ -171,6 +174,7 @@ export default function PlaceMap(props: {
       selected: props.selected,
       movable: props.movable === true,
       onView: props.onView,
+      view: props.view,
       onControls: props.onControls,
       showable: props.showable,
       fit: props.fit !== false,
@@ -186,9 +190,11 @@ export default function PlaceMap(props: {
 
   onSettled(() => {
     const tiles = mapTiles();
+    const start = latest.view;
+    placed = start !== undefined;
     const created = L.map(container, {
-      center: [25, 10],
-      zoom: 2,
+      center: start ? [start.latitude, start.longitude] : [25, 10],
+      zoom: start?.zoom ?? 2,
       maxZoom: 19,
       zoomSnap: 0,
       scrollWheelZoom: false,
@@ -277,6 +283,7 @@ export default function PlaceMap(props: {
     const view = () => {
       const bounds = created.getBounds();
       const whole = bounds.getEast() - bounds.getWest() >= 360;
+      const [latitude, longitude] = at(created.getCenter());
       latest.onView?.(
         {
           west: whole ? -180 : L.Util.wrapNum(bounds.getWest(), [-180, 180], true),
@@ -286,6 +293,7 @@ export default function PlaceMap(props: {
         },
         created.getZoom(),
         isOut(),
+        { latitude, longitude },
       );
     };
     created.on("moveend zoomlevelschange", view);
