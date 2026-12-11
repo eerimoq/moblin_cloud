@@ -375,6 +375,7 @@ export default function TravelsSettings(props: {
             }
           }}
           onZoomer={(_, shower) => (showPlaces = shower)}
+          showable={{ places: places() ?? [], title: t("Show all places") }}
           movable={!props.readOnly}
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border-[1.5px] border-line"
