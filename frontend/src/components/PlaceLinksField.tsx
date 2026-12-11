@@ -8,7 +8,7 @@ import { PlaceAttachment } from "./PlaceCard";
 import type { ClipAdder } from "./PlaceMediaFields";
 import { DragHandle, DropMark, rowDrag } from "./rowDrag";
 
-export function LinkPreview(props: { link: string }) {
+function LinkPreview(props: { link: string }) {
   const [shown, setShown] = createSignal("");
 
   createEffect(

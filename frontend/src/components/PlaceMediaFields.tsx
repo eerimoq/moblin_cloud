@@ -1,7 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
-  attachment,
   clipLink,
   clipPictures,
   lastDay,
@@ -17,8 +16,10 @@ import {
   type PlaceSpot,
 } from "../data/places";
 import { t } from "../i18n";
-import { inputClass, labelClass } from "./PageParts";
-import PlaceLinksField, { LinkPreview } from "./PlaceLinksField";
+import Icon from "./Icon";
+import Modal from "./Modal";
+import { buttonClass, ghostButtonClass, inputClass, labelClass } from "./PageParts";
+import PlaceLinksField from "./PlaceLinksField";
 
 const suggestionClass =
   "block overflow-hidden rounded-xl outline-offset-2 hover:outline-2 hover:outline-leaf disabled:opacity-50";
@@ -45,6 +46,9 @@ export default function PlaceMediaFields(props: {
   const [failed, setFailed] = createSignal(false);
   const [tries, setTries] = createSignal(0);
   const [broken, setBroken] = createSignal<string[]>([]);
+  const [open, setOpen] = createSignal(false);
+  const [typed, setTyped] = createSignal("");
+  let dialog: HTMLDialogElement | undefined;
 
   createEffect(
     () => {
@@ -135,6 +139,20 @@ export default function PlaceMediaFields(props: {
       .slice(0, 8),
   );
 
+  const typedPicture = () =>
+    /^https:\/\/[^?#]+\.(jpe?g|png|webp|avif)([?#].*)?$/i.test(typed().trim());
+
+  const choose = () => {
+    setTyped("");
+    setOpen(true);
+    dialog?.showModal();
+  };
+
+  const use = (picture: string) => {
+    props.onPicture(picture);
+    dialog?.close();
+  };
+
   const full = () => props.links.length >= placeLinksLimit;
 
   const clips = (add: (link: PlaceLink) => void) => (
@@ -176,65 +194,119 @@ export default function PlaceMediaFields(props: {
 
   return (
     <>
-      <label class="flex flex-col gap-2">
+      <div class="flex flex-col gap-2">
         <span class={labelClass}>{t("Picture")}</span>
-        <span class="text-sm text-muted">
-          {t(
-            "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.",
+        <Show
+          when={props.picture.trim()}
+          fallback={
+            <button type="button" class={`w-fit ${ghostButtonClass}`} onClick={choose}>
+              {t("Choose picture")}
+            </button>
+          }
+        >
+          {(picture) => (
+            <div class="relative w-fit max-w-full">
+              <button
+                type="button"
+                class="block overflow-hidden rounded-2xl border-[1.5px] border-line bg-well outline-offset-2 hover:outline-2 hover:outline-leaf"
+                title={t("Change picture")}
+                aria-label={t("Change picture")}
+                onClick={choose}
+              >
+                <img
+                  src={picture()}
+                  alt=""
+                  referrerpolicy="no-referrer"
+                  class="max-h-40 max-w-full"
+                />
+              </button>
+              <button
+                type="button"
+                class="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                title={t("Remove picture")}
+                aria-label={t("Remove picture")}
+                onClick={() => props.onPicture("")}
+              >
+                <Icon name="close" class="size-5" />
+              </button>
+            </div>
           )}
-        </span>
-        <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
+        </Show>
+      </div>
+      <Modal
+        ref={(element) => (dialog = element)}
+        class="max-w-2xl p-6 sm:p-8"
+        onClose={() => setOpen(false)}
+      >
+        <div class="flex flex-col gap-4">
+          <h3 class="text-[19px] font-semibold">{t("Picture")}</h3>
+          <span class="text-sm text-muted">
+            {t(
+              "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.",
+            )}
+          </span>
           <input
             type="url"
-            pattern="https://[^?#]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[aA][vV][iI][fF])([?#].*)?"
-            title={t("A link to an image, starting with https://")}
             maxlength={500}
-            value={props.picture}
-            onInput={(event) => props.onPicture(event.currentTarget.value)}
-            placeholder="https://"
-            class={[inputClass, "min-w-0 flex-1"]}
-          />
-          <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
-            <LinkPreview
-              link={
-                attachment(props.picture)?.kind === "image" && !/\.gif([?#]|$)/i.test(props.picture)
-                  ? props.picture
-                  : ""
+            value={typed()}
+            onInput={(event) => setTyped(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                if (typedPicture()) {
+                  use(typed().trim());
+                }
               }
-            />
+            }}
+            placeholder="https://"
+            aria-label={t("A link to an image, starting with https://")}
+            class={inputClass}
+          />
+          <Show when={open() && pictures().length > 0}>
+            <div class="flex flex-col gap-2">
+              <span class="text-sm text-muted">
+                {t("Pictures from your clips and videos. Click one to use it.")}
+              </span>
+              <ul class="flex flex-wrap gap-2">
+                <For each={pictures()}>
+                  {(picture) => (
+                    <li>
+                      <button
+                        type="button"
+                        class={suggestionClass}
+                        title={picture.title}
+                        aria-label={t("Use the picture {title}", { title: picture.title })}
+                        onClick={() => use(picture.url)}
+                      >
+                        <img
+                          src={picture.url}
+                          alt=""
+                          referrerpolicy="no-referrer"
+                          onError={() => setBroken([...broken(), picture.url])}
+                          class="h-20 w-36 object-cover"
+                        />
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </div>
+          </Show>
+          <div class="flex flex-wrap justify-end gap-3">
+            <button type="button" class={ghostButtonClass} onClick={() => dialog?.close()}>
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              class={buttonClass}
+              disabled={!typedPicture()}
+              onClick={() => use(typed().trim())}
+            >
+              {t("Use this picture")}
+            </button>
           </div>
         </div>
-      </label>
-      <Show when={pictures().length > 0}>
-        <div class="flex flex-col gap-2">
-          <span class="text-sm text-muted">
-            {t("Pictures from your clips and videos. Click one to use it.")}
-          </span>
-          <ul class="flex flex-wrap gap-2">
-            <For each={pictures()}>
-              {(picture) => (
-                <li>
-                  <button
-                    type="button"
-                    class={suggestionClass}
-                    title={picture.title}
-                    aria-label={t("Use the picture {title}", { title: picture.title })}
-                    onClick={() => props.onPicture(picture.url)}
-                  >
-                    <img
-                      src={picture.url}
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      onError={() => setBroken([...broken(), picture.url])}
-                      class="h-20 w-36 object-cover"
-                    />
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </div>
-      </Show>
+      </Modal>
       <PlaceLinksField
         links={spotGroups(props.links, props.spots).loose}
         full={full()}
