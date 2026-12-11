@@ -552,7 +552,7 @@ export default function TravelsSettings(props: {
                   setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
                 }
               />
-              <div class="flex flex-wrap items-center gap-3">
+              <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t-[1.5px] border-line bg-card py-4">
                 <button
                   type="submit"
                   class={buttonClass}
