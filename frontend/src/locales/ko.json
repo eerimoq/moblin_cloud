@@ -117,7 +117,7 @@
   "Amount": "금액",
   "Amount {number}": "금액 {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "알림 위젯은 다양한 알림(구독, 레이드 등)을 보여줘요.",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": ".jpg, .png, .webp, .gif 또는 .avif로 끝나는 이미지 링크로, 지도와 장소 목록에 표시돼요.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": ".jpg, .png, .webp 또는 .avif로 끝나는 이미지 링크예요. 지도와 장소 목록에 표시됩니다.",
   "An image widget shows an image.": "이미지 위젯은 이미지를 보여줘요.",
   "Anamorphic lens": "아나모픽 렌즈",
   "Angles": "각도",

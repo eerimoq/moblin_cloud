@@ -129,6 +129,7 @@ class PlacesInvalid(PlacesTestCase):
             {"links": [{"url": "http://example.com", "description": "Plain"}]},
             {"picture": "http://example.com/a.jpg"},
             {"picture": "https://youtu.be/dQw4w9WgXcQ"},
+            {"picture": "https://example.com/a.gif"},
             {"picture": "https://example.com/" + "x" * 500 + ".jpg"},
             {"tags": ["x" * 31]},
             {"tags": [str(number) for number in range(11)]},

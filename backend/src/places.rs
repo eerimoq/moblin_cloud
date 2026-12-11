@@ -287,10 +287,11 @@ impl NewPlace {
         }
         let end_date = end_date.filter(|end| Some(end) != date.as_ref());
         let picture = text(self.picture, 500)?;
-        if picture
-            .as_deref()
-            .is_some_and(|picture| !Url::parse(picture).is_ok_and(|url| is_image(&url)))
-        {
+        if picture.as_deref().is_some_and(|picture| {
+            !Url::parse(picture).is_ok_and(|url| {
+                is_image(&url) && !url.path().to_ascii_lowercase().ends_with(".gif")
+            })
+        }) {
             return Err(PlaceError::Invalid);
         }
         let links = self

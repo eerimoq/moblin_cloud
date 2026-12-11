@@ -117,7 +117,7 @@
   "Amount": "Tutar",
   "Amount {number}": "Tutar {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Uyarılar widget'ı çeşitli uyarıları (abonelikler, raid'ler, ...) gösterir.",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": ".jpg, .png, .webp, .gif veya .avif ile biten bir görsel bağlantısı; haritada ve yer listesinde gösterilir.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": ".jpg, .png, .webp veya .avif ile biten bir görsel bağlantısı. Haritada ve yer listesinde gösterilir.",
   "An image widget shows an image.": "Görsel widget'ı bir görsel gösterir.",
   "Anamorphic lens": "Anamorfik lens",
   "Angles": "Açılar",

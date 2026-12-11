@@ -117,7 +117,7 @@
   "Amount": "Jumlah",
   "Amount {number}": "Jumlah {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Widget peringatan menampilkan berbagai peringatan (langganan, raid, ...).",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": "Link gambar berakhiran .jpg, .png, .webp, .gif, atau .avif, ditampilkan di peta dan di daftar tempat.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Link gambar yang berakhiran .jpg, .png, .webp, atau .avif, ditampilkan di peta dan di daftar tempat.",
   "An image widget shows an image.": "Widget gambar menampilkan sebuah gambar.",
   "Anamorphic lens": "Lensa anamorfik",
   "Angles": "Sudut",

@@ -135,13 +135,13 @@ export default function PlaceMediaFields(props: {
         <span class={labelClass}>{t("Picture (optional)")}</span>
         <span class="text-sm text-muted">
           {t(
-            "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.",
+            "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.",
           )}
         </span>
         <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
           <input
             type="url"
-            pattern="https://[^?#]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[gG][iI][fF]|[aA][vV][iI][fF])([?#].*)?"
+            pattern="https://[^?#]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP]|[aA][vV][iI][fF])([?#].*)?"
             title={t("A link to an image, starting with https://")}
             maxlength={500}
             value={props.picture}
@@ -150,7 +150,13 @@ export default function PlaceMediaFields(props: {
             class={[inputClass, "min-w-0 flex-1"]}
           />
           <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
-            <LinkPreview link={attachment(props.picture)?.kind === "image" ? props.picture : ""} />
+            <LinkPreview
+              link={
+                attachment(props.picture)?.kind === "image" && !/\.gif([?#]|$)/i.test(props.picture)
+                  ? props.picture
+                  : ""
+              }
+            />
           </div>
         </div>
       </label>

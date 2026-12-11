@@ -117,7 +117,7 @@
   "Amount": "Kwota",
   "Amount {number}": "Kwota {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Widżet alertów pokazuje różne alerty (subskrypcje, rajdy, ...).",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": "Link do obrazu kończący się na .jpg, .png, .webp, .gif lub .avif, widoczny na mapie i na liście miejsc.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Link do obrazka kończący się na .jpg, .png, .webp lub .avif, widoczny na mapie i na liście miejsc.",
   "An image widget shows an image.": "Widżet obrazu pokazuje obraz.",
   "Anamorphic lens": "Obiektyw anamorficzny",
   "Angles": "Kąty",

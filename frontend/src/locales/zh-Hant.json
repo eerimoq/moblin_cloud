@@ -117,7 +117,7 @@
   "Amount": "金額",
   "Amount {number}": "金額 {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "提醒小工具可顯示各種提醒(訂閱、突襲等)。",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": "以 .jpg、.png、.webp、.gif 或 .avif 結尾的圖片連結，會顯示在地圖和地點清單中。",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "以 .jpg、.png、.webp 或 .avif 結尾的圖片連結，會顯示在地圖和地點清單中。",
   "An image widget shows an image.": "圖片小工具可顯示一張圖片。",
   "Anamorphic lens": "變形寬銀幕鏡頭",
   "Angles": "角度",

@@ -117,7 +117,7 @@
   "Amount": "金額",
   "Amount {number}": "金額 {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "アラートウィジェットは、さまざまなアラート(サブスク、レイドなど)を表示します。",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": ".jpg、.png、.webp、.gif、.avifで終わる画像リンク。地図と場所の一覧に表示されます。",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": ".jpg、.png、.webp、.avif で終わる画像リンクです。マップと場所の一覧に表示されます。",
   "An image widget shows an image.": "画像ウィジェットは、画像を表示します。",
   "Anamorphic lens": "アナモルフィックレンズ",
   "Angles": "角度",

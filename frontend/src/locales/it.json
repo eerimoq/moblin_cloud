@@ -117,7 +117,7 @@
   "Amount": "Importo",
   "Amount {number}": "Importo {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Un widget avvisi mostra vari avvisi (abbonamenti, raid, ...).",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": "Un link a un'immagine che finisce con .jpg, .png, .webp, .gif o .avif, mostrata sulla mappa e nell'elenco dei luoghi.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Un link a un’immagine che termina con .jpg, .png, .webp o .avif, mostrata sulla mappa e nell’elenco dei luoghi.",
   "An image widget shows an image.": "Un widget immagine mostra un'immagine.",
   "Anamorphic lens": "Lente anamorfica",
   "Angles": "Angoli",

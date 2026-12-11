@@ -560,6 +560,8 @@ fn a_picture_is_a_link_to_an_image() {
         "https://example.com/a.jpg/more",
         "https://example.com/tokyo?file=a.jpg",
         "https://youtu.be/dQw4w9WgXcQ",
+        "https://example.com/a.gif",
+        "https://example.com/a.GIF?size=large",
         "not a link",
     ] {
         assert_eq!(

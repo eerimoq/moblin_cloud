@@ -117,7 +117,7 @@
   "Amount": "Montant",
   "Amount {number}": "Montant {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Un widget d'alertes affiche diverses alertes (abonnements, raids, ...).",
-  "An image link ending with .jpg, .png, .webp, .gif or .avif, shown on the map and in the list of places.": "Un lien d'image finissant par .jpg, .png, .webp, .gif ou .avif, affiché sur la carte et dans la liste des lieux.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Un lien d’image se terminant par .jpg, .png, .webp ou .avif, affiché sur la carte et dans la liste des lieux.",
   "An image widget shows an image.": "Un widget d'image affiche une image.",
   "Anamorphic lens": "Objectif anamorphique",
   "Angles": "Angles",
