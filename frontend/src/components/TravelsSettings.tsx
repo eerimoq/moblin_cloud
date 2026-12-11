@@ -177,13 +177,16 @@ export default function TravelsSettings(props: {
 
   let showPlaces = (_places: Spot[], _zoom?: boolean | "in") => {};
 
+  const edit = ({ id, ...form }: Place) => {
+    forgetCountry();
+    setEditing({ id, form, tag: "", country: null, saved: form, locating: null });
+  };
+
   const open = (id: string) => {
     const place = places()?.find((place) => place.id === id);
     if (place && editing()?.id !== id) {
-      const { id: _, ...form } = place;
       setError(null);
-      forgetCountry();
-      setEditing({ id, form, tag: "", country: null, saved: form, locating: null });
+      edit(place);
       showPlaces([place, ...place.spots], "in");
     }
   };
@@ -246,14 +249,20 @@ export default function TravelsSettings(props: {
     }
   };
 
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (action: () => Promise<string | null>) => {
     setError(null);
     setWorking(true);
     try {
-      await action();
-      forgetCountry();
-      setEditing(null);
-      showPlaces((await refresh()) ?? []);
+      const id = await action();
+      const found = (await refresh()) ?? [];
+      const place = found.find((place) => place.id === id);
+      if (place) {
+        edit(place);
+      } else {
+        forgetCountry();
+        setEditing(null);
+        showPlaces(found);
+      }
     } catch (error) {
       if (isSignedOut(error)) {
         props.onSignOut();
@@ -270,16 +279,20 @@ export default function TravelsSettings(props: {
 
   const save = (current: Editing) => {
     const form = formOf(current);
-    return run(() =>
-      current.id === null
+    return run(async () => {
+      const place = await (current.id === null
         ? addPlace(props.session, props.page, form)
-        : updatePlace(props.session, props.page, current.id, form),
-    );
+        : updatePlace(props.session, props.page, current.id, form));
+      return place.id;
+    });
   };
 
   const remove = async (id: string, name: string) => {
-    if (await ask(t("Remove {name} from the map?", { name }), t("Remove"))) {
-      await run(() => removePlace(props.session, props.page, id));
+    if (!working() && (await ask(t("Remove {name} from the map?", { name }), t("Remove")))) {
+      await run(async () => {
+        await removePlace(props.session, props.page, id);
+        return null;
+      });
     }
   };
 
@@ -558,13 +571,15 @@ export default function TravelsSettings(props: {
                   class={buttonClass}
                   disabled={working() || !changed(current())}
                 >
-                  <span aria-live="polite">{working() ? t("Saving…") : t("Save")}</span>
+                  {t("Save")}
                 </button>
                 <button
                   type="button"
                   class={ghostButtonClass}
-                  disabled={working()}
                   onClick={() => {
+                    if (working()) {
+                      return;
+                    }
                     setError(null);
                     forgetCountry();
                     setEditing(null);
@@ -578,7 +593,6 @@ export default function TravelsSettings(props: {
                     <button
                       type="button"
                       class={ghostButtonClass}
-                      disabled={working()}
                       onClick={() => void remove(id(), current().form.name)}
                     >
                       {t("Remove")}
