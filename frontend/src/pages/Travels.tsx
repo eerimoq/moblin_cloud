@@ -4,7 +4,7 @@ import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
 import { Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
-import PlaceMap from "../components/PlaceMap";
+import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../components/placePins";
 import { sharedPlaces } from "../components/sharedPlaces";
@@ -33,7 +33,6 @@ import {
   today,
   type Place,
   type SharedPlace,
-  type Spot,
   type View,
   type When,
 } from "../data/places";
@@ -107,8 +106,7 @@ export default function Travels() {
   const resolved = new Set<string>();
   const loaded = new Set<string>();
   let rest: { view: View; zoom: number } | null = null;
-  let zoomOutFully = () => {};
-  let showPlaces = (_places: Spot[], _zoom?: boolean | "close") => {};
+  let controls: MapControls | undefined;
 
   const route = createMemo(() => {
     const at = where();
@@ -302,7 +300,7 @@ export default function Travels() {
           title={t("Zoom out fully")}
           aria-label={t("Zoom out fully")}
           class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
-          onClick={() => zoomOutFully()}
+          onClick={() => controls?.zoomOutFully()}
         >
           <Icon name="globe" class="size-4" />
         </button>
@@ -313,7 +311,7 @@ export default function Travels() {
           title={showable().title}
           aria-label={showable().title}
           class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
-          onClick={() => showPlaces(showable().places, showable().close ? "close" : true)}
+          onClick={() => controls?.fit()}
         >
           <Icon name="maximize" class="size-4" />
         </button>
@@ -485,7 +483,7 @@ export default function Travels() {
             focused={focused()}
             onSpot={(index, spot) => {
               setFocused({ spot: index });
-              showPlaces([spot], false);
+              controls?.panTo([spot]);
             }}
             onTag={(tag) => {
               select(null);
@@ -630,10 +628,7 @@ export default function Travels() {
             }}
             onPick={() => select(null)}
             onView={view}
-            onZoomer={(zoomer, shower) => {
-              zoomOutFully = zoomer;
-              showPlaces = shower;
-            }}
+            onControls={(given) => (controls = given)}
             showable={showable()}
             fit={route() !== null}
             follow={landing()}

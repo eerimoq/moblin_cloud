@@ -7,7 +7,13 @@ import { pinTilts, type Spot, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
-type Shower = (places: Spot[], zoom?: boolean | "in" | "close") => void;
+export type MapControls = {
+  zoomOutFully: () => void;
+  fit: () => void;
+  show: (places: Spot[]) => void;
+  zoomInTo: (places: Spot[]) => void;
+  panTo: (places: Spot[]) => void;
+};
 
 export default function PlaceMap(props: {
   places: Pin[];
@@ -16,7 +22,7 @@ export default function PlaceMap(props: {
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
-  onZoomer?: (zoomOutFully: () => void, showPlaces: Shower) => void;
+  onControls?: (controls: MapControls) => void;
   showable?: { places: Spot[]; title: string; close?: boolean };
   fit?: boolean;
   refit?: boolean;
@@ -41,7 +47,7 @@ export default function PlaceMap(props: {
     selected: string | null;
     movable: boolean;
     onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
-    onZoomer: ((zoomOutFully: () => void, showPlaces: Shower) => void) | undefined;
+    onControls: ((controls: MapControls) => void) | undefined;
     showable: { places: Spot[]; title: string; close?: boolean } | undefined;
     fit: boolean;
     refit: boolean;
@@ -51,7 +57,7 @@ export default function PlaceMap(props: {
     selected: null,
     movable: false,
     onView: undefined,
-    onZoomer: undefined,
+    onControls: undefined,
     showable: undefined,
     fit: true,
     refit: false,
@@ -83,6 +89,11 @@ export default function PlaceMap(props: {
         { maxZoom, animate },
       );
     }
+  };
+
+  const fitShown = () => {
+    const places = latest.showable?.places ?? [];
+    show(places, latest.showable?.close && places.length > 1 ? 17 : 12, true);
   };
 
   const offer = () => {
@@ -160,7 +171,7 @@ export default function PlaceMap(props: {
       selected: props.selected,
       movable: props.movable === true,
       onView: props.onView,
-      onZoomer: props.onZoomer,
+      onControls: props.onControls,
       showable: props.showable,
       fit: props.fit !== false,
       refit: props.refit === true,
@@ -198,8 +209,7 @@ export default function PlaceMap(props: {
     L.DomEvent.disableClickPropagation(shower);
     L.DomEvent.on(shower, "click", (event) => {
       L.DomEvent.preventDefault(event);
-      const places = latest.showable?.places ?? [];
-      show(places, latest.showable?.close && places.length > 1 ? 17 : 12, true);
+      fitShown();
     });
     showButton = shower;
     offer();
@@ -280,20 +290,20 @@ export default function PlaceMap(props: {
     };
     created.on("moveend zoomlevelschange", view);
     view();
-    latest.onZoomer?.(zoomOut, (places, zoom = true) => {
-      if (zoom === "close") {
-        show(places, places.length > 1 ? 17 : 12, true);
-      } else if (zoom === "in") {
-        show(places, Math.max(12, created.getZoom()), true);
-      } else if (zoom) {
-        show(places, 12, true);
-      } else if (places.length > 0) {
-        created.panTo(
-          L.latLngBounds(
-            places.map((place) => [place.latitude, near(place.longitude)]),
-          ).getCenter(),
-        );
-      }
+    latest.onControls?.({
+      zoomOutFully: zoomOut,
+      fit: fitShown,
+      show: (places) => show(places, 12, true),
+      zoomInTo: (places) => show(places, Math.max(12, created.getZoom()), true),
+      panTo: (places) => {
+        if (places.length > 0) {
+          created.panTo(
+            L.latLngBounds(
+              places.map((place) => [place.latitude, near(place.longitude)]),
+            ).getCenter(),
+          );
+        }
+      },
     });
 
     return () => {

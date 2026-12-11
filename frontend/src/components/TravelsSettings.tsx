@@ -21,7 +21,6 @@ import {
   type PlaceDetails,
   movedSpot,
   withoutSpot,
-  type Spot,
 } from "../data/places";
 import { pageEventsUrl } from "../data/remoteControl";
 import { pages } from "../data/links";
@@ -39,7 +38,7 @@ import {
   Notice,
   Spinner,
 } from "./PageParts";
-import PlaceMap from "./PlaceMap";
+import PlaceMap, { type MapControls } from "./PlaceMap";
 import PlaceMediaFields from "./PlaceMediaFields";
 import PlaceSearch from "./PlaceSearch";
 import PlaceSpotPicker from "./PlaceSpotPicker";
@@ -69,6 +68,15 @@ function inCountry(current: Editing, country: string | null): Editing {
     },
   };
 }
+
+const editingOf = (id: string | null, form: PlaceDetails, country: string | null): Editing => ({
+  id,
+  form,
+  tag: "",
+  country,
+  saved: id === null ? null : form,
+  locating: null,
+});
 
 const cleaned = (form: PlaceDetails): PlaceDetails => ({
   latitude: form.latitude,
@@ -165,21 +173,26 @@ export default function TravelsSettings(props: {
 
   const start = (latitude: number, longitude: number, name = "", country: string | null = null) => {
     setError(null);
-    setEditing({
-      id: null,
-      form: { latitude, longitude, name, links: [], spots: [], tags: country ? [country] : [] },
-      tag: "",
-      country,
-      saved: null,
-      locating: null,
-    });
+    setEditing(
+      editingOf(
+        null,
+        { latitude, longitude, name, links: [], spots: [], tags: country ? [country] : [] },
+        country,
+      ),
+    );
   };
 
-  let showPlaces = (_places: Spot[], _zoom?: boolean | "in") => {};
+  let controls: MapControls | undefined;
 
   const edit = ({ id, ...form }: Place) => {
     forgetCountry();
-    setEditing({ id, form, tag: "", country: null, saved: form, locating: null });
+    setEditing(editingOf(id, form, null));
+  };
+
+  const close = (fitted: Place[]) => {
+    forgetCountry();
+    setEditing(null);
+    controls?.show(fitted);
   };
 
   const open = (id: string) => {
@@ -187,7 +200,7 @@ export default function TravelsSettings(props: {
     if (place && editing()?.id !== id) {
       setError(null);
       edit(place);
-      showPlaces([place, ...place.spots], "in");
+      controls?.zoomInTo([place, ...place.spots]);
     }
   };
 
@@ -259,9 +272,7 @@ export default function TravelsSettings(props: {
       if (place) {
         edit(place);
       } else {
-        forgetCountry();
-        setEditing(null);
-        showPlaces(found);
+        close(found);
       }
     } catch (error) {
       if (isSignedOut(error)) {
@@ -394,7 +405,7 @@ export default function TravelsSettings(props: {
               findCountry(latitude, longitude);
             }
           }}
-          onZoomer={(_, shower) => (showPlaces = shower)}
+          onControls={(given) => (controls = given)}
           showable={shown()}
           movable={!props.readOnly}
           label={t("Map")}
@@ -588,9 +599,7 @@ export default function TravelsSettings(props: {
                       return;
                     }
                     setError(null);
-                    forgetCountry();
-                    setEditing(null);
-                    showPlaces(places() ?? []);
+                    close(places() ?? []);
                   }}
                 >
                   {t("Cancel")}
