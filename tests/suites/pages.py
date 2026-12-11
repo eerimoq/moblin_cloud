@@ -23,8 +23,18 @@ class PagesAddresses(PagesTestCase):
         self.assert_equal(
             response.json(),
             {
-                "twitch:addressed": {"url": f"{FRONTEND_URL}/addressed", "icon": None},
-                "kick:addressedkick": {"url": f"{FRONTEND_URL}/addressedkick", "icon": None},
+                "twitch:addressed": {
+                    "url": f"{FRONTEND_URL}/addressed",
+                    "name": "addressed",
+                    "verified": False,
+                    "icon": None,
+                },
+                "kick:addressedkick": {
+                    "url": f"{FRONTEND_URL}/addressedkick",
+                    "name": "addressedkick",
+                    "verified": False,
+                    "icon": None,
+                },
             },
         )
         device = RawDevice(self.backend.port, kick.moblin_cloud_key(), "AD1")

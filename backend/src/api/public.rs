@@ -177,6 +177,8 @@ pub(super) struct AddressesQuery {
 #[derive(Serialize)]
 pub(super) struct PageAddress {
     url: String,
+    name: String,
+    verified: bool,
     icon: Option<String>,
 }
 
@@ -197,25 +199,32 @@ pub(super) async fn handle_page_addresses(
         .iter()
         .map(|(_, platform, login)| (*platform, login.trim().to_lowercase()))
         .collect();
-    let pages: HashMap<(Platform, String), (String, String)> = api
+    let pages: HashMap<(Platform, String), (String, String, String, bool)> = api
         .accounts
         .pages_of_logins(&logins)
         .into_iter()
-        .map(|(platform, login, id, handle)| ((platform, login), (id, handle)))
+        .map(|(platform, login, id, handle, name, verified)| {
+            ((platform, login), (id, handle, name, verified))
+        })
         .collect();
-    let icons = api
-        .pages
-        .icons(&pages.values().map(|(id, _)| id.clone()).collect::<Vec<_>>());
+    let icons = api.pages.icons(
+        &pages
+            .values()
+            .map(|(id, _, _, _)| id.clone())
+            .collect::<Vec<_>>(),
+    );
     Json(
         wanted
             .into_iter()
             .zip(logins)
             .filter_map(|((address, _, _), key)| {
-                let (page_id, handle) = pages.get(&key)?;
+                let (page_id, handle, name, verified) = pages.get(&key)?;
                 Some((
                     address.to_string(),
                     PageAddress {
                         url: format!("{}/{handle}", api.auth.frontend_url),
+                        name: name.clone(),
+                        verified: *verified,
                         icon: icons
                             .get(page_id)
                             .map(|icon| format!("{}/icons/{icon}", api.auth.backend_url)),
