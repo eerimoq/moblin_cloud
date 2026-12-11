@@ -588,7 +588,13 @@ export default function Travels() {
     <>
       <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
         <div class="flex items-center gap-4">
-          <img src={asset("logos/logo-cloud.png")} alt={cloudName()} class="h-14 w-auto shrink-0" />
+          <a
+            href={asset(pages.dashboard)}
+            class="shrink-0 transition-opacity hover:opacity-80"
+            aria-label={cloudName()}
+          >
+            <img src={asset("logos/logo-cloud.png")} alt="" class="h-14 w-auto" />
+          </a>
           <h1 class="min-w-0 font-title text-[28px] leading-tight font-bold text-balance">
             {t("All streamers' travels")}
           </h1>
