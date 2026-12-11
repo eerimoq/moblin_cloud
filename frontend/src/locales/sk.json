@@ -119,6 +119,7 @@
   "Amount {number}": "Suma {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Widget upozornení zobrazuje rôzne upozornenia (odbery, raidy, ...).",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Odkaz na obrázok končiaci sa na .jpg, .png, .webp alebo .avif, zobrazený na mape a v zozname miest.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": "Odkaz na obrázok končiaci na .jpg, .png, .webp alebo .avif, ktorý sa zobrazí nad špendlíkom spotu na mape a pri spote po otvorení miesta.",
   "An image widget shows an image.": "Widget obrázka zobrazuje obrázok.",
   "Anamorphic lens": "Anamorfický objektív",
   "Angles": "Uhly",

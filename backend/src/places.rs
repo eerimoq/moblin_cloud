@@ -47,6 +47,8 @@ pub struct Spot {
     pub longitude: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -241,6 +243,17 @@ fn text(text: Option<String>, max: usize) -> Result<Option<String>, PlaceError> 
     }
 }
 
+fn image(picture: Option<String>) -> Result<Option<String>, PlaceError> {
+    let picture = text(picture, 500)?;
+    if picture.as_deref().is_some_and(|picture| {
+        !Url::parse(picture)
+            .is_ok_and(|url| is_image(&url) && !url.path().to_ascii_lowercase().ends_with(".gif"))
+    }) {
+        return Err(PlaceError::Invalid);
+    }
+    Ok(picture)
+}
+
 pub fn tag_key(tag: &str) -> String {
     tag.trim()
         .trim_start_matches('#')
@@ -317,14 +330,7 @@ impl NewPlace {
             return Err(PlaceError::Invalid);
         }
         let end_date = end_date.filter(|end| Some(end) != date.as_ref());
-        let picture = text(self.picture, 500)?;
-        if picture.as_deref().is_some_and(|picture| {
-            !Url::parse(picture).is_ok_and(|url| {
-                is_image(&url) && !url.path().to_ascii_lowercase().ends_with(".gif")
-            })
-        }) {
-            return Err(PlaceError::Invalid);
-        }
+        let picture = image(self.picture)?;
         let spots = self
             .spots
             .into_iter()
@@ -334,6 +340,7 @@ impl NewPlace {
                 }
                 Ok(Spot {
                     name: text(spot.name, 100)?,
+                    picture: image(spot.picture)?,
                     ..spot
                 })
             })

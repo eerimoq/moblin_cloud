@@ -13,7 +13,7 @@ import { t } from "../i18n";
 import Icon from "./Icon";
 import { ghostButtonClass, inputClass, labelClass } from "./PageParts";
 import PlaceLinksField from "./PlaceLinksField";
-import type { ClipAdder } from "./PlaceMediaFields";
+import type { ClipAdder, PictureChooser } from "./PlaceMediaFields";
 
 export type Locating = number | "new" | null;
 
@@ -80,6 +80,7 @@ export default function PlaceSpotsField(props: {
   links: PlaceLink[];
   onLinks: (links: PlaceLink[]) => void;
   clips: ClipAdder;
+  picture: PictureChooser;
   onChange: (spots: PlaceSpot[]) => void;
   onRemove: (index: number) => void;
   onMove: (from: number, to: number) => void;
@@ -125,6 +126,14 @@ export default function PlaceSpotsField(props: {
                   class={inputClass}
                 />
               </label>
+              {props.picture(
+                () => spot().picture ?? "",
+                (picture) =>
+                  props.onChange(
+                    props.spots.map((other, at) => (at === index ? { ...other, picture } : other)),
+                  ),
+                true,
+              )}
               <PlaceLinksField
                 nested
                 clips={props.clips}

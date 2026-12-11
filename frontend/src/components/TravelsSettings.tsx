@@ -97,6 +97,7 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
     latitude: spot.latitude,
     longitude: spot.longitude,
     name: spot.name?.trim() || undefined,
+    picture: spot.picture?.trim() || undefined,
   })),
   tags: cleanTags(form.tags).slice(0, placeTagsLimit),
 });
@@ -546,13 +547,14 @@ export default function TravelsSettings(props: {
                 onLinks={(links) => change({ links })}
                 onPicture={(picture) => change({ picture })}
               >
-                {(clips) => (
+                {(clips, picture) => (
                   <>
                     <PlaceSpotsField
                       spots={current().form.spots}
                       links={current().form.links}
                       onLinks={(links) => change({ links })}
                       clips={clips}
+                      picture={picture}
                       onChange={(spots) => change({ spots })}
                       onRemove={(index) => {
                         locate(null);

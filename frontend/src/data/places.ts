@@ -20,7 +20,7 @@ export type PlaceLink = { url: string; description?: string; spot?: number };
 
 export type Spot = { latitude: number; longitude: number };
 
-export type PlaceSpot = Spot & { name?: string };
+export type PlaceSpot = Spot & { name?: string; picture?: string };
 
 export const placeSpotsLimit = 10;
 
@@ -524,10 +524,17 @@ export const listedPlace = (place: Place, language: string) => ({
 
 export type PlacePicture = { url: string; title: string };
 
-export function cardPicture(place: PlaceDetails): string | null {
-  const picture = placePicture(place);
-  return place.links.some(({ url }) => attachment(url)?.link === picture) ? null : picture;
+const unlinked = (picture: string | null, links: PlaceLink[]) =>
+  links.some(({ url }) => attachment(url)?.link === picture) ? null : picture;
+
+export const cardPicture = (place: PlaceDetails) => unlinked(placePicture(place), place.links);
+
+export function spotPicture(spot: PlaceSpot): string | null {
+  const found = attachment(spot.picture ?? "");
+  return found?.kind === "image" ? found.link : null;
 }
+
+export const spotCardPicture = (group: SpotGroup) => unlinked(spotPicture(group.spot), group.links);
 
 export function linkedClips(links: PlaceLink[]): string[] {
   const clips = new Set<string>();

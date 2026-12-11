@@ -119,6 +119,7 @@
   "Amount {number}": "Số tiền {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Widget cảnh báo hiển thị nhiều cảnh báo (đăng ký, raid, ...).",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Liên kết ảnh có đuôi .jpg, .png, .webp hoặc .avif, hiển thị trên bản đồ và trong danh sách địa điểm.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": "Link ảnh kết thúc bằng .jpg, .png, .webp hoặc .avif, hiển thị phía trên ghim của địa điểm trên bản đồ và cùng với địa điểm khi mở nơi đó.",
   "An image widget shows an image.": "Widget hình ảnh hiển thị một hình ảnh.",
   "Anamorphic lens": "Ống kính anamorphic",
   "Angles": "Góc",

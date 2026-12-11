@@ -44,7 +44,7 @@ fn stockholm() -> Value {
             {"url": "https://youtu.be/dQw4w9WgXcQ", "spot": 0},
             {"url": "https://example.com/harbour.jpg", "description": "The harbour"}
         ],
-        "spots": [{"latitude": 59.32, "longitude": 18.09, "name": "Skeppsholmen"}],
+        "spots": [{"latitude": 59.32, "longitude": 18.09, "name": "Skeppsholmen", "picture": "https://example.com/island.jpg"}],
         "tags": ["midsummer", "old town"]
     })
 }

@@ -119,6 +119,7 @@
   "Amount {number}": "राशि {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "अलर्ट विजेट अलग-अलग अलर्ट (सब्सक्रिप्शन, रेड, ...) दिखाता है।",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": ".jpg, .png, .webp या .avif पर खत्म होने वाला इमेज लिंक, जो मैप पर और जगहों की सूची में दिखता है।",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": ".jpg, .png, .webp या .avif पर खत्म होने वाला इमेज लिंक, जो मैप पर स्पॉट के पिन के ऊपर और जगह खोलने पर स्पॉट के साथ दिखता है।",
   "An image widget shows an image.": "इमेज विजेट एक इमेज दिखाता है।",
   "Anamorphic lens": "एनामॉर्फिक लेंस",
   "Angles": "कोण",

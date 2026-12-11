@@ -26,6 +26,14 @@ const suggestionClass =
 
 export type ClipAdder = (add: (link: PlaceLink) => void) => JSX.Element;
 
+export type PictureChooser = (
+  picture: () => string,
+  onPicture: (picture: string) => void,
+  spot: boolean,
+) => JSX.Element;
+
+type Choosing = { picture: string; spot: boolean; use: (picture: string) => void };
+
 export default function PlaceMediaFields(props: {
   suggest: boolean;
   session: string;
@@ -37,7 +45,7 @@ export default function PlaceMediaFields(props: {
   spots: PlaceSpot[];
   onLinks: (links: PlaceLink[]) => void;
   onPicture: (picture: string) => void;
-  children: (clips: ClipAdder) => JSX.Element;
+  children: (clips: ClipAdder, picture: PictureChooser) => JSX.Element;
 }) {
   const dated = new Map<string, PlaceClip[]>();
   const known = new Map<string, PlaceClip | null>();
@@ -46,7 +54,7 @@ export default function PlaceMediaFields(props: {
   const [failed, setFailed] = createSignal(false);
   const [tries, setTries] = createSignal(0);
   const [broken, setBroken] = createSignal<string[]>([]);
-  const [open, setOpen] = createSignal(false);
+  const [choosing, setChoosing] = createSignal<Choosing | null>(null);
   const [typed, setTyped] = createSignal("");
   let dialog: HTMLDialogElement | undefined;
 
@@ -133,7 +141,7 @@ export default function PlaceMediaFields(props: {
             ...clipPictures(found().ofDate),
           ]
         : [],
-      [{ url: props.picture }],
+      [{ url: choosing()?.picture ?? "" }],
     )
       .filter((picture) => !broken().includes(picture.url))
       .slice(0, 8),
@@ -142,14 +150,14 @@ export default function PlaceMediaFields(props: {
   const typedPicture = () =>
     /^https:\/\/[^?#]+\.(jpe?g|png|webp|avif)([?#].*)?$/i.test(typed().trim());
 
-  const choose = () => {
+  const choose = (choosing: Choosing) => {
     setTyped("");
-    setOpen(true);
+    setChoosing(choosing);
     dialog?.showModal();
   };
 
   const use = (picture: string) => {
-    props.onPicture(picture);
+    choosing()?.use(picture);
     dialog?.close();
   };
 
@@ -192,29 +200,30 @@ export default function PlaceMediaFields(props: {
     </Show>
   );
 
-  return (
-    <>
+  const picture: PictureChooser = (current, onPicture, spot) => {
+    const change = () => choose({ picture: current(), spot, use: onPicture });
+    return (
       <div class="flex flex-col gap-2">
         <span class={labelClass}>{t("Picture")}</span>
         <Show
-          when={props.picture.trim()}
+          when={current().trim()}
           fallback={
-            <button type="button" class={`w-fit ${ghostButtonClass}`} onClick={choose}>
+            <button type="button" class={`w-fit ${ghostButtonClass}`} onClick={change}>
               {t("Choose picture")}
             </button>
           }
         >
-          {(picture) => (
+          {(shown) => (
             <div class="relative w-fit max-w-full">
               <button
                 type="button"
                 class="block overflow-hidden rounded-2xl border-[1.5px] border-line bg-well outline-offset-2 hover:outline-2 hover:outline-leaf"
                 title={t("Change picture")}
                 aria-label={t("Change picture")}
-                onClick={choose}
+                onClick={change}
               >
                 <img
-                  src={picture()}
+                  src={shown()}
                   alt=""
                   referrerpolicy="no-referrer"
                   class="max-h-40 max-w-full"
@@ -225,7 +234,7 @@ export default function PlaceMediaFields(props: {
                 class="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
                 title={t("Remove picture")}
                 aria-label={t("Remove picture")}
-                onClick={() => props.onPicture("")}
+                onClick={() => onPicture("")}
               >
                 <Icon name="close" class="size-5" />
               </button>
@@ -233,17 +242,31 @@ export default function PlaceMediaFields(props: {
           )}
         </Show>
       </div>
+    );
+  };
+
+  return (
+    <>
+      {picture(
+        () => props.picture,
+        (picture) => props.onPicture(picture),
+        false,
+      )}
       <Modal
         ref={(element) => (dialog = element)}
         class="max-w-2xl p-6 sm:p-8"
-        onClose={() => setOpen(false)}
+        onClose={() => setChoosing(null)}
       >
         <div class="flex flex-col gap-4">
           <h3 class="text-[19px] font-semibold">{t("Picture")}</h3>
           <span class="text-sm text-muted">
-            {t(
-              "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.",
-            )}
+            {choosing()?.spot
+              ? t(
+                  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.",
+                )
+              : t(
+                  "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.",
+                )}
           </span>
           <input
             type="url"
@@ -262,7 +285,7 @@ export default function PlaceMediaFields(props: {
             aria-label={t("A link to an image, starting with https://")}
             class={inputClass}
           />
-          <Show when={open() && pictures().length > 0}>
+          <Show when={choosing() && pictures().length > 0}>
             <div class="flex flex-col gap-2">
               <span class="text-sm text-muted">
                 {t("Pictures from your clips and videos. Click one to use it.")}
@@ -325,7 +348,7 @@ export default function PlaceMediaFields(props: {
           </button>
         </div>
       </Show>
-      {props.children(clips)}
+      {props.children(clips, picture)}
     </>
   );
 }

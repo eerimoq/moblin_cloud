@@ -119,6 +119,7 @@
   "Amount {number}": "Сумма {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Виджет оповещений показывает разные оповещения (подписки, рейды, ...).",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Ссылка на картинку, оканчивающаяся на .jpg, .png, .webp или .avif. Показывается на карте и в списке мест.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": "Ссылка на картинку, оканчивающаяся на .jpg, .png, .webp или .avif. Она показывается над меткой точки на карте и рядом с точкой, когда место открыто.",
   "An image widget shows an image.": "Виджет изображения показывает картинку.",
   "Anamorphic lens": "Анаморфотный объектив",
   "Angles": "Углы",

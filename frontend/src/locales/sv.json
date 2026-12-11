@@ -119,6 +119,7 @@
   "Amount {number}": "Belopp {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "En aviseringswidget visar olika aviseringar (prenumerationer, raids, ...).",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "En bildlänk som slutar på .jpg, .png, .webp eller .avif, som visas på kartan och i listan över platser.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": "En bildlänk som slutar på .jpg, .png, .webp eller .avif. Bilden visas ovanför spotens nål på kartan och tillsammans med spoten när platsen öppnas.",
   "An image widget shows an image.": "En bildwidget visar en bild.",
   "Anamorphic lens": "Anamorfisk lins",
   "Angles": "Vinklar",

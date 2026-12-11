@@ -235,6 +235,14 @@ fn spot(name: Option<&str>, latitude: f64, longitude: f64) -> Spot {
         latitude,
         longitude,
         name: name.map(String::from),
+        picture: None,
+    }
+}
+
+fn shot(picture: &str) -> Spot {
+    Spot {
+        picture: Some(picture.to_string()),
+        ..spot(None, 35.71, 139.8)
     }
 }
 
@@ -254,7 +262,10 @@ fn places_are_listed_with_their_stored_links_and_spots() {
             "page",
             NewPlace {
                 links: vec![in_spot("https://clips.twitch.tv/First", 0)],
-                spots: vec![spot(Some("Senso-ji"), 35.71, 139.8)],
+                spots: vec![Spot {
+                    name: Some("Senso-ji".to_string()),
+                    ..shot("https://example.com/gate.jpg")
+                }],
                 tags: vec!["food".to_string()],
                 ..place("Tokyo \"east\"", Some("2026-05-01"))
             },
@@ -264,7 +275,7 @@ fn places_are_listed_with_their_stored_links_and_spots() {
     assert_eq!(
         places.list_json("page"),
         format!(
-            r#"{{"places":[{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Tokyo \"east\"","date":"2026-05-01","picture":null,"links":[{{"url":"https://clips.twitch.tv/First","spot":0}}],"spots":[{{"latitude":35.71,"longitude":139.8,"name":"Senso-ji"}}],"tags":["food"]}},{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Oslo","picture":null,"links":[],"spots":[],"tags":[]}}]}}"#,
+            r#"{{"places":[{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Tokyo \"east\"","date":"2026-05-01","picture":null,"links":[{{"url":"https://clips.twitch.tv/First","spot":0}}],"spots":[{{"latitude":35.71,"longitude":139.8,"name":"Senso-ji","picture":"https://example.com/gate.jpg"}}],"tags":["food"]}},{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Oslo","picture":null,"links":[],"spots":[],"tags":[]}}]}}"#,
             tokyo.id, oslo.id
         )
     );
@@ -356,6 +367,25 @@ fn a_place_has_named_spots_its_links_are_in() {
             spots: vec![spot(None, 0.0, 0.0); 11],
             ..place("Tokyo", None)
         },
+        NewPlace {
+            spots: vec![shot("http://example.com/a.jpg")],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![shot("https://youtu.be/dQw4w9WgXcQ")],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![shot("https://example.com/a.gif")],
+            ..place("Tokyo", None)
+        },
+        NewPlace {
+            spots: vec![shot(&format!(
+                "https://example.com/{}.jpg",
+                "x".repeat(500)
+            ))],
+            ..place("Tokyo", None)
+        },
     ];
     for place in invalid {
         assert_eq!(
@@ -371,6 +401,19 @@ fn a_place_has_named_spots_its_links_are_in() {
         }
         .normalize()
         .is_ok()
+    );
+    assert_eq!(
+        NewPlace {
+            spots: vec![shot(" https://example.com/Gate.PNG?size=large "), shot(" ")],
+            ..place("Tokyo", None)
+        }
+        .normalize()
+        .unwrap()
+        .spots,
+        [
+            shot("https://example.com/Gate.PNG?size=large"),
+            spot(None, 35.71, 139.8)
+        ]
     );
 }
 

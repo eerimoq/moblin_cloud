@@ -119,6 +119,7 @@
   "Amount {number}": "Bedrag {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Een meldingenwidget toont verschillende meldingen (abonnementen, raids, ...).",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Een afbeeldingslink die eindigt op .jpg, .png, .webp of .avif, te zien op de kaart en in de lijst met plekken.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": "Een afbeeldingslink die eindigt op .jpg, .png, .webp of .avif, getoond boven de pin van de spot op de kaart en bij de spot wanneer de plek wordt geopend.",
   "An image widget shows an image.": "Een afbeeldingswidget toont een afbeelding.",
   "Anamorphic lens": "Anamorfe lens",
   "Angles": "Hoeken",

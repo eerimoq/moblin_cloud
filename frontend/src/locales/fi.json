@@ -119,6 +119,7 @@
   "Amount {number}": "Summa {number}",
   "An alerts widget shows various alerts (subscriptions, raids, ...).": "Hälytyswidget näyttää erilaisia hälytyksiä (tilaukset, raidit, ...).",
   "An image link ending with .jpg, .png, .webp or .avif, shown on the map and in the list of places.": "Kuvalinkki, jonka pääte on .jpg, .png, .webp tai .avif. Näytetään kartalla ja paikkaluettelossa.",
+  "An image link ending with .jpg, .png, .webp or .avif, shown over the spot's pin on the map and with the spot when the place is opened.": "Kuvalinkki, jonka pääte on .jpg, .png, .webp tai .avif. Se näytetään kartalla kohteen nastan päällä ja kohteen yhteydessä, kun paikka avataan.",
   "An image widget shows an image.": "Kuvawidget näyttää kuvan.",
   "Anamorphic lens": "Anamorfinen linssi",
   "Angles": "Kulmat",

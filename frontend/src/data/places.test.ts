@@ -41,6 +41,8 @@ import {
   pinTilts,
   placesIn,
   cardPicture,
+  spotCardPicture,
+  spotPicture,
   placePicture,
   tagKey,
   tagSearch,
@@ -160,6 +162,44 @@ describe("cardPicture", () => {
       ),
     ).toBeNull();
     expect(cardPicture(place(null, "https://example.com/a.jpg"))).toBeNull();
+  });
+});
+
+describe("spotPicture", () => {
+  const spot = (picture?: string) => ({ latitude: 1, longitude: 2, picture });
+
+  it("is the spot's picture", () => {
+    expect(spotPicture(spot(" https://example.com/photos/Gate.JPG?size=large "))).toBe(
+      "https://example.com/photos/Gate.JPG?size=large",
+    );
+  });
+
+  it("is nothing without a picture or when it is not a link to an image", () => {
+    expect(spotPicture(spot())).toBeNull();
+    expect(spotPicture(spot(""))).toBeNull();
+    expect(spotPicture(spot("https://youtu.be/dQw4w9WgXcQ"))).toBeNull();
+    expect(spotPicture(spot("http://example.com/a.jpg"))).toBeNull();
+  });
+});
+
+describe("spotCardPicture", () => {
+  const group = (picture: string | undefined, ...urls: string[]) => ({
+    index: 0,
+    spot: { latitude: 1, longitude: 2, picture },
+    links: urls.map((url) => ({ url, spot: 0 })),
+  });
+
+  it("is the spot's picture when the spot does not link it too", () => {
+    expect(spotCardPicture(group("https://example.com/a.jpg", "https://example.com/b.jpg"))).toBe(
+      "https://example.com/a.jpg",
+    );
+  });
+
+  it("is nothing when the spot links it too or there is none", () => {
+    expect(
+      spotCardPicture(group("https://example.com/a.jpg", "https://example.com/a.jpg")),
+    ).toBeNull();
+    expect(spotCardPicture(group(undefined, "https://example.com/a.jpg"))).toBeNull();
   });
 });
 
