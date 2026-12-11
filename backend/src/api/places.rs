@@ -2,14 +2,14 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use axum::http::header::CACHE_CONTROL;
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::accounts::{Account, Platform};
-use crate::places::{Days, NewPlace, Place, PlaceError, TileEntry, is_date};
+use crate::places::{Days, NewPlace, Place, PlaceError, Tile, TileEntry, is_date};
 
 use super::*;
 
@@ -41,11 +41,15 @@ fn place_error(error: PlaceError) -> Failure {
 pub(super) async fn handle_places(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,
-) -> Result<Json<Value>, StatusCode> {
+) -> Result<Response, StatusCode> {
     api.accounts
         .of_page(&page_id)
         .ok_or(StatusCode::NOT_FOUND)?;
-    Ok(Json(json!({ "places": api.places.list(&page_id) })))
+    Ok((
+        [(CONTENT_TYPE, "application/json")],
+        api.places.list_json(&page_id),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]
@@ -88,6 +92,13 @@ pub(super) async fn handle_place_streamers(
         .into_response()
 }
 
+#[derive(Serialize)]
+struct TileAnswer<'a> {
+    #[serde(flatten)]
+    tile: &'a Tile,
+    streamers: HashMap<String, Value>,
+}
+
 pub(super) async fn handle_place_tile(
     State(api): State<Arc<Api>>,
     Path((z, x, y)): Path<(u8, u32, u32)>,
@@ -124,12 +135,10 @@ pub(super) async fn handle_place_tile(
     let streamers = streamers(&api, pages);
     Ok((
         [(CACHE_CONTROL, "public, max-age=600")],
-        Json(json!({
-            "places": tile.places,
-            "latest": tile.latest,
-            "tags": tile.tags,
-            "streamers": streamers
-        })),
+        Json(TileAnswer {
+            tile: &tile,
+            streamers,
+        }),
     )
         .into_response())
 }

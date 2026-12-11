@@ -58,6 +58,21 @@ pub struct Link {
     pub spot: Option<usize>,
 }
 
+#[derive(Serialize)]
+struct Listed {
+    id: String,
+    latitude: f64,
+    longitude: f64,
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    date: Option<String>,
+    #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
+    end_date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
+    picture: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Pin {
     pub id: String,
@@ -380,10 +395,6 @@ pub fn first_image(links: &str) -> Option<String> {
         .map(String::from)
 }
 
-fn links(row: &Row, column: usize) -> rusqlite::Result<Vec<Link>> {
-    Ok(serde_json::from_str(&row.get::<_, String>(column)?).unwrap_or_default())
-}
-
 fn pin(row: &Row) -> rusqlite::Result<Pin> {
     Ok(Pin {
         id: row.get(0)?,
@@ -656,8 +667,8 @@ impl Places {
         )
     }
 
-    pub fn list(&self, page: &str) -> Vec<Place> {
-        query_all(
+    pub fn list_json(&self, page: &str) -> String {
+        let places: Vec<String> = query_all(
             &self.database.read(),
             "SELECT id, latitude, longitude, name, date, text, links, picture, (
                  SELECT json_group_array(tag) FROM (
@@ -667,24 +678,28 @@ impl Places {
              WHERE page = ?1 ORDER BY date IS NULL, date DESC, rowid DESC",
             [page],
             |row| {
-                Ok(Place {
+                let mut place = serde_json::to_string(&Listed {
                     id: row.get(0)?,
-                    details: NewPlace {
-                        latitude: row.get(1)?,
-                        longitude: row.get(2)?,
-                        name: row.get(3)?,
-                        date: row.get(4)?,
-                        end_date: row.get(9)?,
-                        text: row.get(5)?,
-                        picture: row.get(7)?,
-                        links: links(row, 6)?,
-                        spots: serde_json::from_str(&row.get::<_, String>(10)?).unwrap_or_default(),
-                        tags: serde_json::from_str(&row.get::<_, String>(8)?).unwrap_or_default(),
-                    },
+                    latitude: row.get(1)?,
+                    longitude: row.get(2)?,
+                    name: row.get(3)?,
+                    date: row.get(4)?,
+                    end_date: row.get(9)?,
+                    text: row.get(5)?,
+                    picture: row.get(7)?,
                 })
+                .unwrap();
+                place.pop();
+                Ok(format!(
+                    "{place},\"links\":{},\"spots\":{},\"tags\":{}}}",
+                    row.get_ref(6)?.as_str()?,
+                    row.get_ref(10)?.as_str()?,
+                    row.get_ref(8)?.as_str()?
+                ))
             },
             "read places",
-        )
+        );
+        format!("{{\"places\":[{}]}}", places.join(","))
     }
 
     pub fn any(&self, page: &str) -> bool {

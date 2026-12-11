@@ -51,7 +51,31 @@ fn names(places: &Places, z: u8, x: u32, y: u32) -> Vec<String> {
     names
 }
 
+#[derive(Deserialize)]
+struct ListedPlace {
+    id: String,
+    #[serde(flatten)]
+    details: NewPlace,
+}
+
+#[derive(Deserialize)]
+struct ListedPlaces {
+    places: Vec<ListedPlace>,
+}
+
 impl Places {
+    fn list(&self, page: &str) -> Vec<Place> {
+        serde_json::from_str::<ListedPlaces>(&self.list_json(page))
+            .unwrap()
+            .places
+            .into_iter()
+            .map(|place| Place {
+                id: place.id,
+                details: place.details,
+            })
+            .collect()
+    }
+
     fn unkept(database: Arc<Database>) -> Self {
         Self {
             kept: Duration::ZERO,
@@ -219,6 +243,31 @@ fn in_spot(url: &str, spot: usize) -> Link {
         spot: Some(spot),
         ..link(url)
     }
+}
+
+#[test]
+fn places_are_listed_with_their_stored_links_and_spots() {
+    let places = Places::new(Database::memory());
+    assert_eq!(places.list_json("page"), r#"{"places":[]}"#);
+    let tokyo = places
+        .add(
+            "page",
+            NewPlace {
+                links: vec![in_spot("https://clips.twitch.tv/First", 0)],
+                spots: vec![spot(Some("Senso-ji"), 35.71, 139.8)],
+                tags: vec!["food".to_string()],
+                ..place("Tokyo \"east\"", Some("2026-05-01"))
+            },
+        )
+        .unwrap();
+    let oslo = places.add("page", place("Oslo", None)).unwrap();
+    assert_eq!(
+        places.list_json("page"),
+        format!(
+            r#"{{"places":[{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Tokyo \"east\"","date":"2026-05-01","picture":null,"links":[{{"url":"https://clips.twitch.tv/First","spot":0}}],"spots":[{{"latitude":35.71,"longitude":139.8,"name":"Senso-ji"}}],"tags":["food"]}},{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Oslo","picture":null,"links":[],"spots":[],"tags":[]}}]}}"#,
+            tokyo.id, oslo.id
+        )
+    );
 }
 
 #[test]
