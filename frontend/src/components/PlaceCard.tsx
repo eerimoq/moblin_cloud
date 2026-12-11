@@ -139,32 +139,65 @@ export default function PlaceCard(props: {
   onBack: () => void;
   onTag: (tag: string) => void;
   onSpot?: (index: number, spot: PlaceSpot) => void;
-  focused?: { spot: number } | null;
+  focused?: { spot: number; scroll: boolean } | null;
   children?: JSX.Element;
 }) {
   const holders: HTMLElement[] = [];
+  let article: HTMLElement | undefined;
   const groups = createMemo(() => spotGroups(props.place.links, props.place.spots));
 
   createEffect(
     () => props.focused ?? null,
     (focused) => {
-      const holder = focused ? holders[focused.spot] : undefined;
-      if (!holder) {
+      if (!article) {
         return;
       }
-      let pane = holder.parentElement;
+      const card = article;
+      const holder = focused ? holders[focused.spot] : undefined;
+      if (!holder) {
+        card.style.minHeight = "";
+        return;
+      }
+      if (!focused?.scroll) {
+        return;
+      }
+      let pane = card.parentElement;
       while (pane && getComputedStyle(pane).overflowY !== "auto") {
         pane = pane.parentElement;
       }
-      holder.scrollIntoView({
-        behavior: "smooth",
-        block: pane && holder.offsetHeight > pane.clientHeight ? "start" : "nearest",
+      const room = pane?.clientHeight ?? 0;
+      const align = (behavior: ScrollBehavior) => {
+        const top = holder.getBoundingClientRect().top - card.getBoundingClientRect().top;
+        card.style.minHeight = `${top + room}px`;
+        holder.scrollIntoView({ behavior, block: "start" });
+      };
+      const events = ["wheel", "touchstart", "pointerdown"];
+      let observed = false;
+      const observer = new ResizeObserver(() => {
+        if (observed) {
+          align("instant");
+        }
+        observed = true;
       });
+      const stop = () => {
+        observer.disconnect();
+        for (const event of events) {
+          card.removeEventListener(event, stop);
+        }
+      };
+      align("smooth");
+      for (const child of card.children) {
+        observer.observe(child);
+      }
+      for (const event of events) {
+        card.addEventListener(event, stop, { passive: true });
+      }
+      return stop;
     },
   );
 
   return (
-    <article class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
+    <article ref={(element) => (article = element)} class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
       <button
         type="button"
         class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
@@ -195,7 +228,10 @@ export default function PlaceCard(props: {
       </For>
       <For each={groups().spots}>
         {(group) => (
-          <section ref={(element) => (holders[group.index] = element)} class="flex flex-col gap-4">
+          <section
+            ref={(element) => (holders[group.index] = element)}
+            class="flex scroll-mt-0 flex-col gap-4"
+          >
             <div class="flex items-center justify-between gap-3 border-t-[1.5px] border-line pt-4">
               <h3 class="flex min-w-0 items-center gap-1.5 text-[19px] font-semibold">
                 <Icon name="location" class="size-5 shrink-0 text-leaf" />

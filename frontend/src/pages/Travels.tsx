@@ -91,7 +91,7 @@ export default function Travels() {
   const [when, setWhen] = createSignal<When>(whenOf(), { equals: sameData });
   const [verified, setVerified] = createSignal(verifiedOf());
   const [used, setUsed] = createSignal<string[]>([]);
-  const [focused, setFocused] = createSignal<{ spot: number } | null>(null);
+  const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(null);
   const day = today();
   const shared = sharedPlaces({
     onDraw: ({ pins, latest, tags }) => {
@@ -482,7 +482,7 @@ export default function Travels() {
             onBack={() => select(null)}
             focused={focused()}
             onSpot={(index, spot) => {
-              setFocused({ spot: index });
+              setFocused({ spot: index, scroll: false });
               controls?.panTo([spot]);
             }}
             onTag={(tag) => {
@@ -618,7 +618,7 @@ export default function Travels() {
             onSelect={(id) => {
               const spot = spotIndex(id);
               if (spot !== null) {
-                setFocused({ spot });
+                setFocused({ spot, scroll: true });
                 return;
               }
               const page = where() !== null ? only() : owners.get(id);
