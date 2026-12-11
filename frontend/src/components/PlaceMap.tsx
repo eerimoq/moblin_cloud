@@ -7,7 +7,7 @@ import { pinTilts, type Spot, type View } from "../data/places";
 import { clusterMarker, placeMarker, type Pin } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
-type Shower = (places: Spot[], zoom?: boolean | "in") => void;
+type Shower = (places: Spot[], zoom?: boolean | "in" | "close") => void;
 
 export default function PlaceMap(props: {
   places: Pin[];
@@ -17,7 +17,7 @@ export default function PlaceMap(props: {
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number, zoomedOut: boolean) => void;
   onZoomer?: (zoomOutFully: () => void, showPlaces: Shower) => void;
-  showable?: { places: Spot[]; title: string };
+  showable?: { places: Spot[]; title: string; close?: boolean };
   fit?: boolean;
   refit?: boolean;
   fitZoom?: number;
@@ -42,7 +42,7 @@ export default function PlaceMap(props: {
     movable: boolean;
     onView: ((view: View, zoom: number, zoomedOut: boolean) => void) | undefined;
     onZoomer: ((zoomOutFully: () => void, showPlaces: Shower) => void) | undefined;
-    showable: { places: Spot[]; title: string } | undefined;
+    showable: { places: Spot[]; title: string; close?: boolean } | undefined;
     fit: boolean;
     refit: boolean;
     follow: boolean;
@@ -198,7 +198,8 @@ export default function PlaceMap(props: {
     L.DomEvent.disableClickPropagation(shower);
     L.DomEvent.on(shower, "click", (event) => {
       L.DomEvent.preventDefault(event);
-      show(latest.showable?.places ?? [], 12, true);
+      const places = latest.showable?.places ?? [];
+      show(places, latest.showable?.close && places.length > 1 ? 17 : 12, true);
     });
     showButton = shower;
     offer();
@@ -280,7 +281,9 @@ export default function PlaceMap(props: {
     created.on("moveend zoomlevelschange", view);
     view();
     latest.onZoomer?.(zoomOut, (places, zoom = true) => {
-      if (zoom === "in") {
+      if (zoom === "close") {
+        show(places, places.length > 1 ? 17 : 12, true);
+      } else if (zoom === "in") {
         show(places, Math.max(12, created.getZoom()), true);
       } else if (zoom) {
         show(places, 12, true);

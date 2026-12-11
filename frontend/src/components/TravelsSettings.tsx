@@ -296,6 +296,13 @@ export default function TravelsSettings(props: {
     }
   };
 
+  const shown = () => {
+    const form = editing()?.form;
+    return form
+      ? { places: [form, ...form.spots], title: t("Show the place"), close: true }
+      : { places: places() ?? [], title: t("Show all places") };
+  };
+
   const selected = () => {
     const current = editing();
     return current && (current.id ?? newPlace);
@@ -388,7 +395,7 @@ export default function TravelsSettings(props: {
             }
           }}
           onZoomer={(_, shower) => (showPlaces = shower)}
-          showable={{ places: places() ?? [], title: t("Show all places") }}
+          showable={shown()}
           movable={!props.readOnly}
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border-[1.5px] border-line"

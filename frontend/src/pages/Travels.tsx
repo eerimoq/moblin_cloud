@@ -108,7 +108,7 @@ export default function Travels() {
   const loaded = new Set<string>();
   let rest: { view: View; zoom: number } | null = null;
   let zoomOutFully = () => {};
-  let showPlaces = (_places: Spot[], _zoom?: boolean) => {};
+  let showPlaces = (_places: Spot[], _zoom?: boolean | "close") => {};
 
   const route = createMemo(() => {
     const at = where();
@@ -174,11 +174,15 @@ export default function Travels() {
   });
   const every = createMemo(() => usedTags(dated()));
   const plans = createMemo(() => (own()?.places ?? []).some((place) => planned(place, day)));
-  const showable = createMemo(() =>
-    route()
-      ? { places: tagged(), title: t("Show all places") }
-      : { places: latest() ?? [], title: t("Show the listed places") },
-  );
+  const showable = createMemo(() => {
+    const place = current();
+    if (place) {
+      return { places: [place, ...place.spots], title: t("Show the place"), close: true };
+    }
+    return route()
+      ? { places: tagged(), title: t("Show all places"), close: false }
+      : { places: latest() ?? [], title: t("Show the listed places"), close: false };
+  });
   const seen = createMemo(() => {
     const places = tagged();
     const view = bounds();
@@ -309,7 +313,7 @@ export default function Travels() {
           title={showable().title}
           aria-label={showable().title}
           class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
-          onClick={() => showPlaces(showable().places)}
+          onClick={() => showPlaces(showable().places, showable().close ? "close" : true)}
         >
           <Icon name="maximize" class="size-4" />
         </button>
