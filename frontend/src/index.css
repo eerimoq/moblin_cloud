@@ -376,6 +376,20 @@
 .place-pin-selected {
   color: var(--color-leaf-bright);
 }
+.place-pin-recent::after,
+.place-map .place-cluster-recent::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid white;
+  border-radius: 9999px;
+  background: #ff3b30;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
 .place-pin svg {
   transform-origin: 50% 100%;
 }

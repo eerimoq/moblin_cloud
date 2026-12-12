@@ -21,6 +21,7 @@ import {
   markedPlace,
   recentlyUpdated,
   pickedUpdated,
+  updatedLately,
   pickedView,
   pickedWhen,
   placeMark,
@@ -77,7 +78,11 @@ const updatedOf = () => pickedUpdated(location.search);
 
 const markedOf = () => markedPlace(whereOf() !== null, location.hash.slice(1));
 
-const pinOf = (place: Place): Pin => ({ ...place, picture: placePicture(place) ?? undefined });
+const pinOf = (place: Place): Pin => ({
+  ...place,
+  picture: placePicture(place) ?? undefined,
+  recent: updatedLately(place.updatedAt),
+});
 
 const linkClass =
   "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";

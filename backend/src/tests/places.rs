@@ -837,10 +837,14 @@ fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
         .tile((1, 1, 0), &[], &Days::default(), false, true)
         .unwrap();
     assert_eq!(tile.latest[0].updated_at, Some(500));
-    assert!(tile.places.iter().all(|entry| match entry {
-        TileEntry::Place(pin) => pin.updated_at.is_none(),
-        TileEntry::Cluster { .. } => true,
-    }));
+    assert!(matches!(
+        tile.places[..],
+        [TileEntry::Cluster {
+            count: 5,
+            updated_at: 500,
+            ..
+        }]
+    ));
     places.forget_tiles();
     places
         .update("anna", &new.id, place("New", Some("2025-01-15")))
@@ -849,6 +853,29 @@ fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
         latest_names(&places, &Days::default(), true),
         ["New", "Old", "Later", "Undated", "Soon"]
     );
+}
+
+#[test]
+fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
+    let places = Places::unkept(Database::memory());
+    let stockholm = places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    let solna = places.add("anna", at("Solna", 59.36, 18.0)).unwrap();
+    let sydney = places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    set_updated(&places, &stockholm.id, 300);
+    set_updated(&places, &solna.id, 700);
+    set_updated(&places, &sydney.id, 200);
+    let mut updated: Vec<u64> = places
+        .tile((0, 0, 0), &[], &Days::default(), false, false)
+        .unwrap()
+        .places
+        .iter()
+        .map(|entry| match entry {
+            TileEntry::Place(pin) => pin.updated_at.unwrap(),
+            TileEntry::Cluster { updated_at, .. } => *updated_at,
+        })
+        .collect();
+    updated.sort();
+    assert_eq!(updated, [200, 700]);
 }
 
 #[test]

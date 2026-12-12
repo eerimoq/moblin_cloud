@@ -14,6 +14,7 @@ import {
   inDays,
   isDay,
   recentlyUpdated,
+  updatedLately,
   pickedUpdated,
   pickedVerified,
   pickedWhen,
@@ -812,6 +813,14 @@ describe("the days filter", () => {
       "Older",
     ]);
     expect(places[0].name).toBe("Old");
+  });
+
+  it("calls a place updated in the last 7 days updated lately", () => {
+    const now = 1_000_000_000_000;
+    expect(updatedLately(now / 1000, now)).toBe(true);
+    expect(updatedLately(now / 1000 - 7 * 24 * 60 * 60 + 1, now)).toBe(true);
+    expect(updatedLately(now / 1000 - 7 * 24 * 60 * 60, now)).toBe(false);
+    expect(updatedLately(undefined, now)).toBe(false);
   });
 
   const trip = { date: "2025-01-15", endDate: "2025-01-20" };

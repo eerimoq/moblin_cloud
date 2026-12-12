@@ -176,6 +176,9 @@ const updatedPairs = (updated: boolean): [string, string][] =>
 export const recentlyUpdated = <T extends { updatedAt?: number }>(places: T[]) =>
   [...places].sort((first, second) => (second.updatedAt ?? 0) - (first.updatedAt ?? 0));
 
+export const updatedLately = (updatedAt: number | undefined, now = Date.now()) =>
+  updatedAt !== undefined && now / 1000 - updatedAt < 7 * 24 * 60 * 60;
+
 export type Days = { from?: string; to?: string; after?: string };
 
 export type When =
@@ -353,6 +356,7 @@ export type TileEntry =
       west?: number;
       north?: number;
       east?: number;
+      updatedAt?: number;
     };
 
 export const countText = (count: number) => (count < 100 ? String(count) : "100+");

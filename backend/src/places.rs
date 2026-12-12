@@ -107,6 +107,8 @@ pub enum TileEntry {
         west: f64,
         north: f64,
         east: f64,
+        #[serde(rename = "updatedAt")]
+        updated_at: u64,
     },
 }
 
@@ -503,12 +505,14 @@ impl Places {
             query_all(
                 database,
                 &format!(
-                    "SELECT id, page, latitude, longitude, name, picture FROM {source} LIMIT {limit}"
+                    "SELECT id, page, latitude, longitude, name, picture, updated_at FROM {source}
+                     LIMIT {limit}"
                 ),
                 within(range),
                 |row| {
                     Ok(TileEntry::Place(Pin {
                         picture: row.get(5)?,
+                        updated_at: row.get(6)?,
                         ..pin(row)?
                     }))
                 },
@@ -522,12 +526,13 @@ impl Places {
         } else {
             for (column, row) in (0..8).flat_map(|column| (0..8).map(move |row| (column, row))) {
                 let range = cells(z + 3, x * 8 + column, y * 8 + row);
-                let mut found: Vec<(u32, Option<[f64; 6]>)> = query_all(
+                let mut found: Vec<(u32, Option<[f64; 6]>, u64)> = query_all(
                     &database,
                     &format!(
                         "SELECT count(*), avg(latitude), avg(longitude), min(latitude),
-                                min(longitude), max(latitude), max(longitude)
-                         FROM (SELECT latitude, longitude FROM {source} LIMIT 100)"
+                                min(longitude), max(latitude), max(longitude),
+                                coalesce(max(updated_at), 0)
+                         FROM (SELECT latitude, longitude, updated_at FROM {source} LIMIT 100)"
                     ),
                     within(range),
                     |row| {
@@ -543,22 +548,27 @@ impl Places {
                                 .map(|spots| {
                                     [spots[0], spots[1], spots[2], spots[3], spots[4], spots[5]]
                                 }),
+                            row.get(7)?,
                         ))
                     },
                     "read places",
                 );
                 match found.pop() {
-                    Some((1, _)) => places.extend(pins(&database, range, 1)),
-                    Some((count, Some([latitude, longitude, south, west, north, east]))) => places
-                        .push(TileEntry::Cluster {
-                            latitude,
-                            longitude,
-                            count,
-                            south,
-                            west,
-                            north,
-                            east,
-                        }),
+                    Some((1, _, _)) => places.extend(pins(&database, range, 1)),
+                    Some((
+                        count,
+                        Some([latitude, longitude, south, west, north, east]),
+                        updated_at,
+                    )) => places.push(TileEntry::Cluster {
+                        latitude,
+                        longitude,
+                        count,
+                        south,
+                        west,
+                        north,
+                        east,
+                        updated_at,
+                    }),
                     _ => {}
                 }
             }

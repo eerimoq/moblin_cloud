@@ -12,6 +12,7 @@ import {
   type TagCount,
   type TileEntry,
   type View,
+  updatedLately,
 } from "../data/places";
 import { shownStreamer } from "../data/remoteControl";
 import { t } from "../i18n";
@@ -53,6 +54,7 @@ export function sharedPlaces(options: {
               name: t("{count} places", { count: countText(entry.count) }),
               count: entry.count,
               box: groupBox(entry),
+              recent: updatedLately(entry.updatedAt),
             };
           }
           owners.set(entry.id, entry.page);
@@ -64,6 +66,7 @@ export function sharedPlaces(options: {
             avatar: streamer?.avatar ?? undefined,
             verified: streamer?.verified,
             accent: found?.accent ?? undefined,
+            recent: updatedLately(entry.updatedAt),
           };
         }),
       ),

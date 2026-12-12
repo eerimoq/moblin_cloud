@@ -19,6 +19,7 @@ export type Pin = {
   avatar?: string;
   verified?: boolean;
   accent?: string;
+  recent?: boolean;
 };
 
 const verifiedMark = () => {
@@ -44,10 +45,10 @@ const verifiedMark = () => {
   return mark;
 };
 
-const clusterIcon = (count: number) => {
+const clusterIcon = (count: number, recent: boolean) => {
   const size = count < 10 ? 32 : count < 100 ? 38 : 44;
   return L.divIcon({
-    className: "place-cluster",
+    className: recent ? "place-cluster place-cluster-recent" : "place-cluster",
     html: `<span>${countText(count)}</span>`,
     iconSize: [size, size],
   });
@@ -61,17 +62,18 @@ const pinIcon = (
   tilt: number,
   spot: boolean,
   marked: boolean,
+  recent: boolean,
 ) => {
   const height = pinHeight(selected, spot);
   const width = height * 0.75;
   return L.divIcon({
-    className: spot
-      ? marked
-        ? "place-pin place-pin-selected"
-        : "place-pin"
-      : selected
-        ? "place-pin place-pin-selected"
-        : "place-pin",
+    className: [
+      "place-pin",
+      (spot ? marked : selected) && "place-pin-selected",
+      recent && "place-pin-recent",
+    ]
+      .filter(Boolean)
+      .join(" "),
     html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
@@ -84,7 +86,7 @@ const pinIcon = (
 
 export function clusterMarker(map: L.Map, place: Pin, count: number) {
   const cluster = L.marker([place.latitude, place.longitude], {
-    icon: clusterIcon(count),
+    icon: clusterIcon(count, place.recent === true),
     title: place.name,
     alt: place.name,
   });
@@ -115,7 +117,14 @@ export function placeMarker(
   tilt: number,
 ) {
   const marker = L.marker([place.latitude, place.longitude], {
-    icon: pinIcon(picked, Boolean(place.picture), tilt, place.spot === true, place.marked === true),
+    icon: pinIcon(
+      picked,
+      Boolean(place.picture),
+      tilt,
+      place.spot === true,
+      place.marked === true,
+      place.recent === true,
+    ),
     alt: place.name,
     draggable,
     zIndexOffset: picked ? 1000 : place.marked ? 2000 : 0,

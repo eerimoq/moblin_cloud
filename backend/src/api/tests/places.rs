@@ -289,7 +289,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "latitude": 59.33,
             "longitude": 18.07,
             "name": "Stockholm",
-            "picture": "https://example.com/square.jpg"
+            "picture": "https://example.com/square.jpg",
+            "updatedAt": body["latest"][0]["updatedAt"]
         }], "latest": [{
             "id": stockholm["id"],
             "page": page_id,
@@ -325,6 +326,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
     )
     .await;
     let (_, tile) = get_json(&address, "/places/tiles/3/4/2").await;
+    let updated = [0, 1].map(|index| tile["latest"][index]["updatedAt"].as_u64().unwrap());
     assert_eq!(
         tile["places"],
         json!([{
@@ -334,7 +336,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "south": 59.33,
             "west": 18.0,
             "north": 59.36,
-            "east": 18.07
+            "east": 18.07,
+            "updatedAt": updated[0].max(updated[1])
         }])
     );
     assert_eq!(tile["latest"][1]["name"], "Solna");

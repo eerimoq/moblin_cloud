@@ -4,7 +4,15 @@ import Markdown from "../components/Markdown";
 import PlaceMap from "../components/PlaceMap";
 import { PlaceList } from "../components/PlaceTiles";
 import { cloudTravelsUrl } from "../data/links";
-import { byDays, dateText, listedPlace, streamerPlaces, today, type Place } from "../data/places";
+import {
+  byDays,
+  dateText,
+  listedPlace,
+  streamerPlaces,
+  today,
+  updatedLately,
+  type Place,
+} from "../data/places";
 import {
   accentAttributes,
   idOfTwitchId,
@@ -94,7 +102,11 @@ export default function TravelsExtension() {
         }
       >
         <PlaceMap
-          places={places().map((place) => ({ ...place, picture: undefined }))}
+          places={places().map((place) => ({
+            ...place,
+            picture: undefined,
+            recent: updatedLately(place.updatedAt),
+          }))}
           selected={selected()}
           onSelect={setSelected}
           refit

@@ -219,18 +219,19 @@ class PlacesShared(PlacesTestCase):
             [cluster["south"], cluster["west"], cluster["north"], cluster["east"]],
             [64.07, -21.95, 64.15, -21.94],
         )
+        self.assert_true(isinstance(cluster["updatedAt"], int))
+        [pin] = self.tile(12, 64.15, -21.94)
+        self.assert_true(isinstance(pin.pop("updatedAt"), int))
         self.assert_equal(
-            self.tile(12, 64.15, -21.94),
-            [
-                {
-                    "id": reykjavik["id"],
-                    "page": first.page_id(),
-                    "latitude": 64.15,
-                    "longitude": -21.94,
-                    "name": "Reykjavik",
-                    "picture": "https://example.com/square.jpg",
-                }
-            ],
+            pin,
+            {
+                "id": reykjavik["id"],
+                "page": first.page_id(),
+                "latitude": 64.15,
+                "longitude": -21.94,
+                "name": "Reykjavik",
+                "picture": "https://example.com/square.jpg",
+            },
         )
         self.assert_equal(self.tile(12, 0, 0), [])
         self.assert_equal(

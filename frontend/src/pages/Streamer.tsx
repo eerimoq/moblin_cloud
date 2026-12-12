@@ -18,6 +18,7 @@ import {
   streamerPlaces,
   tagsOf,
   today,
+  updatedLately,
   type Place,
 } from "../data/places";
 import {
@@ -258,7 +259,11 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                     <Show when={mapNear()}>
                       <Loading>
                         <PlaceMap
-                          places={tagged().map((place) => ({ ...place, picture: undefined }))}
+                          places={tagged().map((place) => ({
+                            ...place,
+                            picture: undefined,
+                            recent: updatedLately(place.updatedAt),
+                          }))}
                           selected={null}
                           onSelect={(id) => {
                             openPlace(id);
