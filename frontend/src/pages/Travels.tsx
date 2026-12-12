@@ -382,17 +382,6 @@ export default function Travels() {
       >
         {listSwitch()}
       </Show>
-      <Show when={!zoomedOut() && (!route() || seen().length < tagged().length)}>
-        <button
-          type="button"
-          title={t("Zoom out fully")}
-          aria-label={t("Zoom out fully")}
-          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
-          onClick={() => controls?.zoomOutFully()}
-        >
-          <Icon name="globe" class="size-4" />
-        </button>
-      </Show>
       <Show when={!listingStreamers() && showable().places.length > 0}>
         <button
           type="button"
@@ -407,6 +396,16 @@ export default function Travels() {
       <Show when={!listingStreamers()}>
         <LayoutSwitch layout={placesLayout()} />
       </Show>
+      <button
+        type="button"
+        title={t("Zoom out fully")}
+        aria-label={t("Zoom out fully")}
+        disabled={zoomedOut() || (route() !== null && seen().length >= tagged().length)}
+        class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40"
+        onClick={() => controls?.zoomOutFully()}
+      >
+        <Icon name="globe" class="size-4" />
+      </button>
     </div>
   );
 
