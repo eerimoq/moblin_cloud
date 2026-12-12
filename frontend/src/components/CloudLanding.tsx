@@ -229,7 +229,7 @@ function FeatureCard(props: { feature: Feature }) {
   );
 }
 
-export function LandingNav(props: { children: JSX.Element }) {
+export function LandingNav(props: { signIn: () => JSX.Element }) {
   const [open, setOpen] = createSignal(false);
   const items = () => [{ href: asset(pages.travels), label: t("Travels") }];
   return (
@@ -243,8 +243,8 @@ export function LandingNav(props: { children: JSX.Element }) {
           )}
         </For>
       </nav>
-      <span class="flex items-center gap-2">
-        {props.children}
+      <span class="ml-auto flex items-center gap-2">
+        <span class="flex items-center gap-2 max-sm:hidden">{props.signIn()}</span>
         <button
           type="button"
           class="flex size-11 items-center justify-center rounded-full text-ink hover:bg-ghost sm:hidden"

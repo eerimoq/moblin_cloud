@@ -3533,13 +3533,15 @@ export default function Dashboard() {
       fallback={
         <>
           <CloudHeader>
-            <LandingNav>
-              <Show when={!loading()}>
-                <For each={signInPlatforms()}>
-                  {(platform) => <PlatformSignIn platform={platform} />}
-                </For>
-              </Show>
-            </LandingNav>
+            <LandingNav
+              signIn={() => (
+                <Show when={!loading()}>
+                  <For each={signInPlatforms()}>
+                    {(platform) => <PlatformSignIn platform={platform} />}
+                  </For>
+                </Show>
+              )}
+            />
           </CloudHeader>
           <main>
             <Show
