@@ -98,6 +98,23 @@ const sections = (): { title: string; body: JSX.Element[] }[] => [
     ],
   },
   {
+    title: "What you share",
+    body: [
+      <>
+        No AI generated content is allowed on Moblin Cloud: no AI generated pictures, videos or
+        text.
+      </>,
+      <>
+        Only link, upload or write material on your travels page that you created yourself and that
+        you are part of.
+      </>,
+      <>
+        Don't share ads, violence, sexual content or anything else that is hateful, harassing or
+        illegal. Moblin may remove such material, pages and accounts.
+      </>,
+    ],
+  },
+  {
     title: "Fair use",
     body: [
       <>
@@ -140,15 +157,15 @@ export default function Terms() {
     <>
       <CloudHeader />
       <main>
-        <Hero eyebrow="Terms" title="Terms for tip pages">
+        <Hero eyebrow="Terms" title="Terms for Moblin Cloud">
           <p class="max-w-[640px] text-lg text-ink-2 text-pretty sm:text-[21px]">
-            For everyone who uses a tip page on cloud.moblin.app or the{" "}
+            For everyone who uses a tip page or travels page on cloud.moblin.app or the{" "}
             <a href={asset(pages.dashboard)} class={linkClass}>
               dashboard
             </a>
             , and for the tips viewers send streamers there.
           </p>
-          <p class="text-[15px] text-muted">Last updated October 28, 2026.</p>
+          <p class="text-[15px] text-muted">Last updated December 12, 2026.</p>
         </Hero>
         <Band>
           <For each={sections()}>
