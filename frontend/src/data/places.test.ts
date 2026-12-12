@@ -815,11 +815,11 @@ describe("the days filter", () => {
     expect(places[0].name).toBe("Old");
   });
 
-  it("calls a place updated in the last 7 days updated lately", () => {
+  it("calls a place updated in the last day updated lately", () => {
     const now = 1_000_000_000_000;
     expect(updatedLately(now / 1000, now)).toBe(true);
-    expect(updatedLately(now / 1000 - 7 * 24 * 60 * 60 + 1, now)).toBe(true);
-    expect(updatedLately(now / 1000 - 7 * 24 * 60 * 60, now)).toBe(false);
+    expect(updatedLately(now / 1000 - 24 * 60 * 60 + 1, now)).toBe(true);
+    expect(updatedLately(now / 1000 - 24 * 60 * 60, now)).toBe(false);
     expect(updatedLately(undefined, now)).toBe(false);
   });
 

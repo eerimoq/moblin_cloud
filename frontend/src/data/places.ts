@@ -177,7 +177,7 @@ export const recentlyUpdated = <T extends { updatedAt?: number }>(places: T[]) =
   [...places].sort((first, second) => (second.updatedAt ?? 0) - (first.updatedAt ?? 0));
 
 export const updatedLately = (updatedAt: number | undefined, now = Date.now()) =>
-  updatedAt !== undefined && now / 1000 - updatedAt < 7 * 24 * 60 * 60;
+  updatedAt !== undefined && now / 1000 - updatedAt < 24 * 60 * 60;
 
 export type Days = { from?: string; to?: string; after?: string };
 
