@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
 import {
@@ -229,6 +229,54 @@ function FeatureCard(props: { feature: Feature }) {
   );
 }
 
+export function LandingNav(props: { children: JSX.Element }) {
+  const [open, setOpen] = createSignal(false);
+  const items = () => [{ href: asset(pages.travels), label: t("Travels") }];
+  return (
+    <>
+      <nav class="mr-auto ml-14 flex items-center gap-8 max-sm:hidden" aria-label={t("Sections")}>
+        <For each={items()}>
+          {(item) => (
+            <a href={item.href} class="font-bold whitespace-nowrap text-ink-2 hover:text-ink">
+              {item.label}
+            </a>
+          )}
+        </For>
+      </nav>
+      <span class="flex items-center gap-2">
+        {props.children}
+        <button
+          type="button"
+          class="flex size-11 items-center justify-center rounded-full text-ink hover:bg-ghost sm:hidden"
+          aria-label={open() ? t("Close menu") : t("Open menu")}
+          aria-expanded={open() ? "true" : "false"}
+          onClick={() => setOpen(!open())}
+        >
+          <Icon name={open() ? "close" : "menu"} class="size-6" />
+        </button>
+      </span>
+      <Show when={open()}>
+        <nav
+          class="absolute inset-x-0 top-full border-y border-line bg-page px-5 py-3 sm:hidden"
+          aria-label={t("Sections")}
+        >
+          <For each={items()}>
+            {(item) => (
+              <a
+                href={item.href}
+                class="block rounded-xl px-3 py-3 text-lg font-bold text-ink-2 hover:bg-card"
+                onClick={() => setOpen(false)}
+              >
+                {item.label}
+              </a>
+            )}
+          </For>
+        </nav>
+      </Show>
+    </>
+  );
+}
+
 export default function CloudLanding(props: { failed: SignInFailure | null; connecting: boolean }) {
   if (isCompactLanding()) {
     return (
@@ -271,28 +319,6 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
           <ul class="grid gap-5 lg:grid-cols-3">
             <For each={features()}>{(feature) => <FeatureCard feature={feature} />}</For>
           </ul>
-        </div>
-      </section>
-      <section class="mx-auto flex max-w-[1120px] flex-col gap-6 px-5 py-16 sm:px-8 lg:flex-row lg:items-center lg:gap-16 lg:py-20">
-        <div class="flex flex-col gap-2.5 lg:flex-1">
-          <Eyebrow>{t("Your page")}</Eyebrow>
-          <h2 class="text-4xl font-bold text-balance sm:text-[46px]">
-            {t("Tips and travels at one link.")}
-          </h2>
-        </div>
-        <div class="flex flex-col items-start gap-5 lg:flex-1">
-          <p class="text-lg text-ink-2 text-pretty">
-            {t(
-              "Your page shows your tip page and your travels, so you can share one link in your chat, panels or bio.",
-            )}
-          </p>
-          <a
-            href={asset(pages.travels)}
-            class="inline-flex items-center gap-2 rounded-full border-[1.5px] border-line px-4 py-2 text-[15px] font-semibold transition-colors hover:bg-ghost"
-          >
-            <Icon name="globe" class="size-4 text-leaf" />
-            {t("See the map of all streamers")}
-          </a>
         </div>
       </section>
     </>

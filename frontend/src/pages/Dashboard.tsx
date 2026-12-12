@@ -136,7 +136,7 @@ import {
 import { effectName, effects } from "../data/effects";
 import { language, t, tRich } from "../i18n";
 import { sameData } from "../same";
-import CloudLanding from "../components/CloudLanding";
+import CloudLanding, { LandingNav } from "../components/CloudLanding";
 import MediaQueue from "../components/MediaQueue";
 
 const DeviceView = lazy(() => import("./Device"));
@@ -3533,13 +3533,13 @@ export default function Dashboard() {
       fallback={
         <>
           <CloudHeader>
-            <Show when={!loading()}>
-              <span class="ml-auto flex items-center gap-2">
+            <LandingNav>
+              <Show when={!loading()}>
                 <For each={signInPlatforms()}>
                   {(platform) => <PlatformSignIn platform={platform} />}
                 </For>
-              </span>
-            </Show>
+              </Show>
+            </LandingNav>
           </CloudHeader>
           <main>
             <Show
