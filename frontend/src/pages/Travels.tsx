@@ -382,6 +382,9 @@ export default function Travels() {
       >
         {listSwitch()}
       </Show>
+      <Show when={!listingStreamers()}>
+        <LayoutSwitch layout={placesLayout()} />
+      </Show>
       <Show when={!listingStreamers() && showable().places.length > 0}>
         <button
           type="button"
@@ -392,9 +395,6 @@ export default function Travels() {
         >
           <Icon name="maximize" class="size-4" />
         </button>
-      </Show>
-      <Show when={!listingStreamers()}>
-        <LayoutSwitch layout={placesLayout()} />
       </Show>
       <button
         type="button"
