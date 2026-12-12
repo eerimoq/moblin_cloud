@@ -159,44 +159,46 @@ function features(): Feature[] {
     {
       icon: kindIcons.tip,
       eyebrow: t("Tips"),
-      title: t("A page your viewers play with."),
+      title: t("A tip page."),
       text:
         paymentProviders().length > 0
           ? t(
-              "Viewers send messages, spin your wheel of luck and play effects, paid straight to you through {providers}.",
+              "Viewers can send messages, spin your wheel of luck and play effects. Payments go through {providers}.",
               { providers: paymentProvidersText() },
             )
-          : t("Viewers send messages, spin your wheel of luck and play effects on your stream."),
+          : t(
+              "Viewers can send messages, spin your wheel of luck and play effects on your stream.",
+            ),
       points: [
-        t("Alerts and the wheel show up in Moblin while you stream"),
+        t("Tips show up in Moblin while you stream"),
         t("Subscribers can get a monthly allowance of effects"),
-        t("Viewers can share videos with a recent Moblin"),
+        t("Viewers can share videos"),
       ],
     },
     {
       icon: "location",
       eyebrow: t("Travels"),
-      title: t("A map of where you have been."),
+      title: t("A map of your travels."),
       text: t(
-        "Pin the places you streamed from, with clips, pictures and spots, and show where you are going next.",
+        "Add the places you streamed from, with clips, pictures and spots, and the ones you plan to visit.",
       ),
       points: [
-        t("Your own map to share with your viewers"),
-        t("Your places also show on the map of all streamers"),
-        t("Viewers can filter your places by tag and date"),
+        t("A map of your own to share"),
+        t("Your places are also on the map of all streamers"),
+        t("Places can be filtered by tag and date"),
       ],
     },
     {
       icon: "remote",
       eyebrow: t("Remote control"),
-      title: t("Your Moblin, from any browser."),
+      title: t("Remote control of Moblin."),
       text: t(
-        "Watch your stream's status and preview, and change scenes and settings without touching the phone.",
+        "See your stream's status and preview, and change scenes and settings from a browser.",
       ),
       points: [
-        t("The Monitor shows all your devices side by side"),
+        t("The Monitor shows your devices side by side"),
         t("Edit scenes, stream, chat and macros settings"),
-        t("Let a friend help as your assistant"),
+        t("Assistants can help you manage it"),
       ],
     },
   ];
@@ -247,11 +249,11 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
           <SignInNotices failed={props.failed} connecting={props.connecting} />
           <Eyebrow>Moblin Cloud</Eyebrow>
           <h1 class="text-[40px] leading-[1.05] font-bold text-balance sm:text-6xl">
-            {t("Everything around your stream.")}
+            {t("Moblin, beyond the phone.")}
           </h1>
           <p class="text-lg text-ink-2 text-pretty sm:text-[21px]">
             {t(
-              "A tip page your viewers play with, a map of your travels and your Moblin within reach from any browser, all from one account.",
+              "Viewers tip you from your page and follow your travels on a map, and you control your Moblin from a browser.",
             )}
           </p>
           <SignInButtons />
@@ -261,9 +263,9 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
       <section class="bg-band py-16 lg:py-20">
         <div class="mx-auto flex max-w-[1120px] flex-col gap-10 px-5 sm:px-8">
           <div class="flex max-w-[640px] flex-col gap-2.5">
-            <Eyebrow>{t("What you get")}</Eyebrow>
+            <Eyebrow>{t("Features")}</Eyebrow>
             <h2 class="text-4xl font-bold text-balance sm:text-[46px]">
-              {t("One account, three things your stream needs.")}
+              {t("What Moblin Cloud does.")}
             </h2>
           </div>
           <ul class="grid gap-5 lg:grid-cols-3">
@@ -273,15 +275,15 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
       </section>
       <section class="mx-auto flex max-w-[1120px] flex-col gap-6 px-5 py-16 sm:px-8 lg:flex-row lg:items-center lg:gap-16 lg:py-20">
         <div class="flex flex-col gap-2.5 lg:flex-1">
-          <Eyebrow>{t("Your own page")}</Eyebrow>
+          <Eyebrow>{t("Your page")}</Eyebrow>
           <h2 class="text-4xl font-bold text-balance sm:text-[46px]">
-            {t("One link for everything.")}
+            {t("Tips and travels at one link.")}
           </h2>
         </div>
         <div class="flex flex-col items-start gap-5 lg:flex-1">
           <p class="text-lg text-ink-2 text-pretty">
             {t(
-              "Your page gathers your tips and your travels in one place, so it is the only link you need in your chat, panels or bio.",
+              "Your page shows your tip page and your travels, so you can share one link in your chat, panels or bio.",
             )}
           </p>
           <a
