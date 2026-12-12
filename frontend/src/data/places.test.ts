@@ -15,6 +15,8 @@ import {
   isDay,
   recentlyUpdated,
   updatedLately,
+  updatedText,
+  travelersIn,
   pickedUpdated,
   pickedVerified,
   pickedWhen,
@@ -821,6 +823,55 @@ describe("the days filter", () => {
     expect(updatedLately(now / 1000 - 24 * 60 * 60 + 1, now)).toBe(true);
     expect(updatedLately(now / 1000 - 24 * 60 * 60, now)).toBe(false);
     expect(updatedLately(undefined, now)).toBe(false);
+  });
+
+  it("merges the streamers of the tiles in view, ordered like the places", () => {
+    const at = (page: string, longitude: number, rest: object = {}) => ({
+      page,
+      count: 2,
+      updatedAt: 100,
+      south: 10,
+      west: longitude,
+      north: 20,
+      east: longitude + 5,
+      ...rest,
+    });
+    const travelers = [
+      at("anna", 0, { date: "2024-01-01", updatedAt: 300 }),
+      at("anna", 10, { date: "2025-05-01", more: true }),
+      at("erik", 0, { date: "2024-06-01", updatedAt: 200 }),
+      at("bo", 0),
+      at("far", 100, { date: "2030-01-01" }),
+    ];
+    const view = { south: 0, west: -10, north: 30, east: 30 };
+    const found = travelersIn(view, travelers);
+    expect(found.map((traveler) => traveler.page)).toEqual(["anna", "erik", "bo"]);
+    expect(found[0]).toMatchObject({ count: 4, more: true, updatedAt: 300, date: "2025-05-01" });
+    expect(travelersIn(view, travelers, {}, true).map((traveler) => traveler.page)).toEqual([
+      "anna",
+      "erik",
+      "bo",
+    ]);
+    expect(travelersIn(view, travelers, { after: "2023-01-01" })[0].date).toBe("2024-01-01");
+    expect(
+      travelersIn({ south: 0, west: 170, north: 30, east: 3 }, travelers).map(
+        (traveler) => traveler.page,
+      ),
+    ).toEqual(["erik", "anna", "bo"]);
+    expect(travelersIn({ south: 30.5, west: -10, north: 40, east: 30 }, travelers)).toEqual([]);
+    expect(travelers[0].count).toBe(2);
+  });
+
+  it("says how long ago a streamer updated their places in days, months or years", () => {
+    const now = 1_000_000_000_000;
+    const ago = (days: number) => updatedText(now / 1000 - days * 86_400, "en", now);
+    expect(ago(0)).toBe("today");
+    expect(ago(1.5)).toBe("yesterday");
+    expect(ago(29)).toBe("29 days ago");
+    expect(ago(30)).toBe("last month");
+    expect(ago(200)).toBe("6 months ago");
+    expect(ago(800)).toBe("2 years ago");
+    expect(updatedText(now / 1000 + 60, "en", now)).toBe("today");
   });
 
   const trip = { date: "2025-01-15", endDate: "2025-01-20" };

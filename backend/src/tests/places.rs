@@ -1639,3 +1639,157 @@ fn tiles_of_different_days_are_kept_apart() {
         .unwrap();
     assert_eq!(in_days(&places, None, Some("1950-01-01")).1, ["Oldest"]);
 }
+
+fn travelers(
+    places: &Places,
+    tags: &[String],
+    days: &Days,
+    verified: bool,
+    updated: bool,
+) -> Vec<Traveler> {
+    places
+        .tile((1, 1, 0), tags, days, verified, updated)
+        .unwrap()
+        .travelers
+        .clone()
+}
+
+fn traveler_pages(travelers: &[Traveler]) -> Vec<&str> {
+    travelers
+        .iter()
+        .map(|traveler| traveler.page.as_str())
+        .collect()
+}
+
+#[test]
+fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
+    let places = Places::unkept(Database::memory());
+    let stockholm = places
+        .add(
+            "erik",
+            NewPlace {
+                tags: vec!["food".to_string()],
+                ..place("Stockholm", Some("2020-05-01"))
+            },
+        )
+        .unwrap();
+    let solna = places
+        .add(
+            "erik",
+            NewPlace {
+                latitude: 59.36,
+                longitude: 18.0,
+                ..place("Solna", Some("2024-01-01"))
+            },
+        )
+        .unwrap();
+    let oslo = places
+        .add(
+            "anna",
+            NewPlace {
+                latitude: 59.91,
+                longitude: 10.75,
+                ..place("Oslo", Some("2022-01-01"))
+            },
+        )
+        .unwrap();
+    places.add("bo", at("Sydney", -33.87, 151.21)).unwrap();
+    set_updated(&places, &stockholm.id, 300);
+    set_updated(&places, &solna.id, 100);
+    set_updated(&places, &oslo.id, 500);
+    let by_date = travelers(&places, &[], &Days::default(), false, false);
+    assert_eq!(
+        by_date[0],
+        Traveler {
+            page: "erik".to_string(),
+            count: 2,
+            more: false,
+            updated_at: 300,
+            date: Some("2024-01-01".to_string()),
+            south: 59.33,
+            west: 18.0,
+            north: 59.36,
+            east: 18.07,
+        }
+    );
+    assert_eq!(traveler_pages(&by_date), ["erik", "anna"]);
+    assert_eq!(
+        traveler_pages(&travelers(&places, &[], &Days::default(), false, true)),
+        ["anna", "erik"]
+    );
+    let food = travelers(
+        &places,
+        &["food".to_string()],
+        &Days::default(),
+        false,
+        false,
+    );
+    assert_eq!(traveler_pages(&food), ["erik"]);
+    assert_eq!(food[0].count, 1);
+    places
+        .database
+        .lock()
+        .execute("UPDATE places SET verified = 1 WHERE page = 'anna'", [])
+        .unwrap();
+    assert_eq!(
+        traveler_pages(&travelers(&places, &[], &Days::default(), true, false)),
+        ["anna"]
+    );
+    places
+        .add("anna", place("Later", Some("2031-03-01")))
+        .unwrap();
+    places
+        .add("erik", place("Soon", Some("2031-02-01")))
+        .unwrap();
+    places
+        .add("erik", place("Last", Some("2031-04-01")))
+        .unwrap();
+    let planned = travelers(&places, &[], &after("2025-01-01"), false, false);
+    assert_eq!(traveler_pages(&planned), ["erik", "anna"]);
+    assert_eq!(planned[0].date.as_deref(), Some("2031-02-01"));
+    assert_eq!(planned[0].count, 2);
+}
+
+#[test]
+fn a_tiles_travelers_say_when_they_may_have_more_places_than_counted() {
+    let places = Places::unkept(Database::memory());
+    for index in 0..150 {
+        places
+            .add("erik", place(&format!("Place {index}"), None))
+            .unwrap();
+    }
+    places.add("anna", place("Stockholm", None)).unwrap();
+    places.add("bo", at("Tokyo", 35.68, 139.69)).unwrap();
+    let found = travelers(&places, &[], &Days::default(), false, false);
+    let erik = found
+        .iter()
+        .find(|traveler| traveler.page == "erik")
+        .unwrap();
+    assert!(erik.more);
+    assert!(erik.count < 150);
+    let anna = found
+        .iter()
+        .find(|traveler| traveler.page == "anna")
+        .unwrap();
+    assert_eq!(anna.count, 1);
+    let bo = found.iter().find(|traveler| traveler.page == "bo").unwrap();
+    assert!(!bo.more);
+    assert_eq!(bo.count, 1);
+}
+
+#[test]
+fn a_tile_has_at_most_50_travelers() {
+    let places = Places::unkept(Database::memory());
+    for index in 0..60 {
+        places
+            .add(
+                &format!("page{index:02}"),
+                at("Place", 10.0 + index as f64, 20.0),
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        travelers(&places, &[], &Days::default(), false, false).len(),
+        50
+    );
+}

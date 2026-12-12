@@ -179,6 +179,18 @@ export const recentlyUpdated = <T extends { updatedAt?: number }>(places: T[]) =
 export const updatedLately = (updatedAt: number | undefined, now = Date.now()) =>
   updatedAt !== undefined && now / 1000 - updatedAt < 24 * 60 * 60;
 
+export function updatedText(updatedAt: number, language: string, now = Date.now()) {
+  const days = Math.max(0, Math.floor((now / 1000 - updatedAt) / 86_400));
+  const relative = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+  if (days < 30) {
+    return relative.format(-days, "day");
+  }
+  if (days < 365) {
+    return relative.format(-Math.floor(days / 30), "month");
+  }
+  return relative.format(-Math.floor(days / 365), "year");
+}
+
 export type Days = { from?: string; to?: string; after?: string };
 
 export type When =
@@ -398,6 +410,18 @@ export const findStreamers = async (start: string) =>
     )
   ).streamers;
 
+export type Traveler = {
+  page: string;
+  count: number;
+  more?: boolean;
+  updatedAt: number;
+  date?: string;
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+};
+
 export const placeTile = (
   { z, x, y }: Tile,
   tags: string[],
@@ -409,6 +433,7 @@ export const placeTile = (
     places: TileEntry[];
     latest?: SharedPlace[];
     tags?: TagCount[];
+    travelers?: Traveler[];
     streamers?: Streamers;
   }>(`/places/tiles/${z}/${x}/${y}${tileSearch(tags, days, verified, updated)}`);
 
@@ -435,6 +460,55 @@ export const latestIn = (view: View, places: SharedPlace[], days: Days = {}, upd
           : (second.date ?? "").localeCompare(first.date ?? ""),
     )
     .slice(0, 50);
+
+const boxIn = (view: View, box: Traveler) =>
+  box.south <= view.north &&
+  box.north >= view.south &&
+  (view.west <= view.east
+    ? box.west <= view.east && box.east >= view.west
+    : box.east >= view.west || box.west <= view.east);
+
+const dayFirst = (first: string | undefined, second: string | undefined, soonest: boolean) =>
+  first === second
+    ? 0
+    : first === undefined
+      ? 1
+      : second === undefined
+        ? -1
+        : soonest
+          ? first.localeCompare(second)
+          : second.localeCompare(first);
+
+export function travelersIn(
+  view: View,
+  travelers: Traveler[],
+  days: Days = {},
+  updated = false,
+): Traveler[] {
+  const soonest = soonestFirst(days);
+  const merged = new Map<string, Traveler>();
+  for (const traveler of travelers) {
+    if (!boxIn(view, traveler)) {
+      continue;
+    }
+    const known = merged.get(traveler.page);
+    if (!known) {
+      merged.set(traveler.page, { ...traveler });
+      continue;
+    }
+    known.count += traveler.count;
+    known.more = known.more || traveler.more;
+    known.updatedAt = Math.max(known.updatedAt, traveler.updatedAt);
+    if (dayFirst(traveler.date, known.date, soonest) < 0) {
+      known.date = traveler.date;
+    }
+  }
+  return [...merged.values()].sort(
+    (first, second) =>
+      (updated ? second.updatedAt - first.updatedAt : dayFirst(first.date, second.date, soonest)) ||
+      first.page.localeCompare(second.page),
+  );
+}
 
 export function pinTilts(
   places: { id: string; latitude: number; longitude: number; count?: number }[],

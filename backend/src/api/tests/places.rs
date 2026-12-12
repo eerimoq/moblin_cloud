@@ -304,7 +304,16 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         }], "tags": [
             {"tag": "midsummer", "count": 1},
             {"tag": "old town", "count": 1}
-        ], "streamers": {
+        ], "travelers": [{
+            "page": page_id,
+            "count": 1,
+            "updatedAt": body["latest"][0]["updatedAt"],
+            "date": "2025-06-01",
+            "south": 59.33,
+            "west": 18.07,
+            "north": 59.33,
+            "east": 18.07
+        }], "streamers": {
             page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,

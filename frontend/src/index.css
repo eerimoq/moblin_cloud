@@ -377,7 +377,8 @@
   color: var(--color-leaf-bright);
 }
 .place-pin-recent::after,
-.place-map .place-cluster-recent::after {
+.place-map .place-cluster-recent::after,
+.place-recent::after {
   content: "";
   position: absolute;
   top: -3px;

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -430,11 +430,89 @@ pub struct TagCount {
     pub count: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Traveler {
+    pub page: String,
+    pub count: u32,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub more: bool,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    pub south: f64,
+    pub west: f64,
+    pub north: f64,
+    pub east: f64,
+}
+
+#[derive(Default)]
+struct Travelers {
+    soonest: bool,
+    seen: HashSet<String>,
+    pages: HashMap<String, Traveler>,
+}
+
+impl Travelers {
+    fn add(&mut self, place: &Pin, more: bool) {
+        if !self.seen.insert(place.id.clone()) {
+            return;
+        }
+        let updated_at = place.updated_at.unwrap_or_default();
+        let Some(traveler) = self.pages.get_mut(&place.page) else {
+            self.pages.insert(
+                place.page.clone(),
+                Traveler {
+                    page: place.page.clone(),
+                    count: 1,
+                    more,
+                    updated_at,
+                    date: place.date.clone(),
+                    south: place.latitude,
+                    west: place.longitude,
+                    north: place.latitude,
+                    east: place.longitude,
+                },
+            );
+            return;
+        };
+        traveler.count += 1;
+        traveler.more |= more;
+        traveler.updated_at = traveler.updated_at.max(updated_at);
+        if place.date.is_some()
+            && (traveler.date.is_none() || (place.date < traveler.date) == self.soonest)
+        {
+            traveler.date = place.date.clone();
+        }
+        traveler.south = traveler.south.min(place.latitude);
+        traveler.west = traveler.west.min(place.longitude);
+        traveler.north = traveler.north.max(place.latitude);
+        traveler.east = traveler.east.max(place.longitude);
+    }
+
+    fn first(self, updated: bool) -> Vec<Traveler> {
+        let mut travelers: Vec<Traveler> = self.pages.into_values().collect();
+        travelers.sort_by(|first, second| {
+            let order = if updated {
+                second.updated_at.cmp(&first.updated_at)
+            } else if self.soonest {
+                (first.date.is_none(), &first.date).cmp(&(second.date.is_none(), &second.date))
+            } else {
+                second.date.cmp(&first.date)
+            };
+            order.then_with(|| first.page.cmp(&second.page))
+        });
+        travelers.truncate(50);
+        travelers
+    }
+}
+
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Tile {
     pub places: Vec<TileEntry>,
     pub latest: Vec<Pin>,
     pub tags: Vec<TagCount>,
+    pub travelers: Vec<Traveler>,
 }
 
 type Kept = HashMap<(u8, u32, u32, Vec<String>, Days, bool, bool), (Instant, Arc<Tile>)>;
@@ -501,75 +579,75 @@ impl Places {
             )
         };
         let source = source(tags.len(), days, verified);
-        let pins = |database: &Connection, range: [i64; 2], limit: u8| -> Vec<TileEntry> {
+        let sample = |database: &Connection, range: [i64; 2]| -> Vec<Pin> {
             query_all(
                 database,
                 &format!(
-                    "SELECT id, page, latitude, longitude, name, picture, updated_at FROM {source}
-                     LIMIT {limit}"
+                    "SELECT id, page, latitude, longitude, name, picture, updated_at, date
+                     FROM {source} LIMIT 100"
                 ),
                 within(range),
                 |row| {
-                    Ok(TileEntry::Place(Pin {
+                    Ok(Pin {
                         picture: row.get(5)?,
                         updated_at: row.get(6)?,
+                        date: row.get(7)?,
                         ..pin(row)?
-                    }))
+                    })
                 },
                 "read places",
             )
         };
+        let shown = |place: &Pin| {
+            TileEntry::Place(Pin {
+                date: None,
+                ..place.clone()
+            })
+        };
         let database = self.database.read();
+        let mut travelers = Travelers {
+            soonest: days.soonest_first(),
+            ..Travelers::default()
+        };
         let mut places = Vec::new();
         if z == 18 {
-            places = pins(&database, cells(18, x, y), 100);
+            let found = sample(&database, cells(18, x, y));
+            for place in &found {
+                travelers.add(place, found.len() == 100);
+            }
+            places = found.iter().map(shown).collect();
         } else {
             for (column, row) in (0..8).flat_map(|column| (0..8).map(move |row| (column, row))) {
-                let range = cells(z + 3, x * 8 + column, y * 8 + row);
-                let mut found: Vec<(u32, Option<[f64; 6]>, u64)> = query_all(
-                    &database,
-                    &format!(
-                        "SELECT count(*), avg(latitude), avg(longitude), min(latitude),
-                                min(longitude), max(latitude), max(longitude),
-                                coalesce(max(updated_at), 0)
-                         FROM (SELECT latitude, longitude, updated_at FROM {source} LIMIT 100)"
-                    ),
-                    within(range),
-                    |row| {
-                        let mut spots = [None; 6];
-                        for (index, spot) in spots.iter_mut().enumerate() {
-                            *spot = row.get::<_, Option<f64>>(index + 1)?;
+                let found = sample(&database, cells(z + 3, x * 8 + column, y * 8 + row));
+                for place in &found {
+                    travelers.add(place, found.len() == 100);
+                }
+                match found.as_slice() {
+                    [] => {}
+                    [place] => places.push(shown(place)),
+                    found => {
+                        let count = found.len() as f64;
+                        let mut cluster = (0.0, 0.0, 90.0, 180.0, -90.0, -180.0, 0);
+                        for place in found {
+                            cluster.0 += place.latitude;
+                            cluster.1 += place.longitude;
+                            cluster.2 = place.latitude.min(cluster.2);
+                            cluster.3 = place.longitude.min(cluster.3);
+                            cluster.4 = place.latitude.max(cluster.4);
+                            cluster.5 = place.longitude.max(cluster.5);
+                            cluster.6 = place.updated_at.unwrap_or_default().max(cluster.6);
                         }
-                        Ok((
-                            row.get(0)?,
-                            spots
-                                .into_iter()
-                                .collect::<Option<Vec<f64>>>()
-                                .map(|spots| {
-                                    [spots[0], spots[1], spots[2], spots[3], spots[4], spots[5]]
-                                }),
-                            row.get(7)?,
-                        ))
-                    },
-                    "read places",
-                );
-                match found.pop() {
-                    Some((1, _, _)) => places.extend(pins(&database, range, 1)),
-                    Some((
-                        count,
-                        Some([latitude, longitude, south, west, north, east]),
-                        updated_at,
-                    )) => places.push(TileEntry::Cluster {
-                        latitude,
-                        longitude,
-                        count,
-                        south,
-                        west,
-                        north,
-                        east,
-                        updated_at,
-                    }),
-                    _ => {}
+                        places.push(TileEntry::Cluster {
+                            latitude: cluster.0 / count,
+                            longitude: cluster.1 / count,
+                            count: found.len() as u32,
+                            south: cluster.2,
+                            west: cluster.3,
+                            north: cluster.4,
+                            east: cluster.5,
+                            updated_at: cluster.6,
+                        });
+                    }
                 }
             }
         }
@@ -624,7 +702,10 @@ impl Places {
             }
         });
         latest.dedup_by_key(|(position, _)| *position);
-        let latest = latest.into_iter().take(50).map(|(_, pin)| pin).collect();
+        let latest: Vec<Pin> = latest.into_iter().take(50).map(|(_, pin)| pin).collect();
+        for place in &latest {
+            travelers.add(place, true);
+        }
         let counted = |row: &Row| {
             Ok(TagCount {
                 tag: row.get(0)?,
@@ -667,6 +748,7 @@ impl Places {
             places,
             latest,
             tags,
+            travelers: travelers.first(updated),
         });
         if !days.kept() || (!key.3.is_empty() || days.any() || verified) && tile.places.is_empty() {
             return Some(tile);

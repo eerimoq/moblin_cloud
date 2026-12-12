@@ -1,0 +1,76 @@
+import { For } from "solid-js";
+import { streamerPaths } from "../data/links";
+import {
+  dateText,
+  updatedLately,
+  updatedText,
+  type Streamers,
+  type Traveler,
+} from "../data/places";
+import { accentAttributes, shownStreamer } from "../data/remoteControl";
+import { language, t } from "../i18n";
+import { Avatar } from "./StreamerParts";
+import { VerifiedBadge } from "./VerifiedBadge";
+
+export default function TravelsStreamers(props: {
+  travelers: Traveler[];
+  streamers: Streamers;
+  updated: boolean;
+  search: string;
+  onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
+}) {
+  const rows = () =>
+    props.travelers.flatMap((traveler) => {
+      const found = props.streamers[traveler.page];
+      const streamer = found && shownStreamer(found, null);
+      const paths = streamer && streamerPaths(found.handle, streamer);
+      return streamer && paths
+        ? [{ traveler, streamer, accent: found.accent, path: paths.travels }]
+        : [];
+    });
+  const count = (traveler: Traveler) =>
+    traveler.count === 1 && !traveler.more
+      ? t("1 place")
+      : t("{count} places", { count: `${traveler.count}${traveler.more ? "+" : ""}` });
+  const when = (traveler: Traveler) =>
+    props.updated
+      ? t("Updated {time}", { time: updatedText(traveler.updatedAt, language) })
+      : traveler.date && dateText(traveler.date, language);
+
+  return (
+    <ul class="flex flex-col px-2 pb-8 sm:px-3" aria-label={t("Streamers")}>
+      <For each={rows()} keyed={(row) => row.traveler.page}>
+        {(row) => (
+          <li {...accentAttributes(row().accent)}>
+            <a
+              href={`${row().path}${props.search}`}
+              class="flex items-center gap-3 rounded-2xl px-3 py-2 transition-colors hover:bg-ghost"
+              onClick={(event) => void props.onVisit(event, row().traveler.page)}
+            >
+              <span
+                class={[
+                  "relative shrink-0",
+                  { "place-recent": updatedLately(row().traveler.updatedAt) },
+                ]}
+              >
+                <Avatar
+                  streamer={{ ...row().streamer, verified: false }}
+                  class="m-1.5 size-10 text-lg"
+                />
+              </span>
+              <span class="flex min-w-0 flex-col">
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <span class="truncate text-[17px] font-semibold">{row().streamer.name}</span>
+                  {row().streamer.verified && <VerifiedBadge class="size-[18px] shrink-0" />}
+                </span>
+                <span class="truncate text-[15px] text-muted">
+                  {[count(row().traveler), when(row().traveler)].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </a>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}

@@ -6,11 +6,13 @@ import {
   placeTile,
   tileSearch,
   tilesIn,
+  travelersIn,
   type Days,
   type SharedPlace,
   type Streamers,
   type TagCount,
   type TileEntry,
+  type Traveler,
   type View,
   updatedLately,
 } from "../data/places";
@@ -19,10 +21,18 @@ import { t } from "../i18n";
 import type { Pin } from "./placePins";
 
 export function sharedPlaces(options: {
-  onDraw: (shown: { pins: Pin[]; latest: SharedPlace[]; tags: string[] }) => void;
+  onDraw: (shown: {
+    pins: Pin[];
+    latest: SharedPlace[];
+    travelers: Traveler[];
+    tags: string[];
+  }) => void;
   onFail?: () => void;
 }) {
-  const tiles = new Map<string, { places: TileEntry[]; latest: SharedPlace[]; tags: TagCount[] }>();
+  const tiles = new Map<
+    string,
+    { places: TileEntry[]; latest: SharedPlace[]; travelers: Traveler[]; tags: TagCount[] }
+  >();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
   const streamers: Streamers = {};
@@ -41,6 +51,12 @@ export function sharedPlaces(options: {
       latest: latestIn(
         seen,
         needed.flatMap((key) => tiles.get(key)?.latest ?? []),
+        range,
+        newest,
+      ),
+      travelers: travelersIn(
+        seen,
+        needed.flatMap((key) => tiles.get(key)?.travelers ?? []),
         range,
         newest,
       ),
@@ -100,6 +116,7 @@ export function sharedPlaces(options: {
           tiles.set(key, {
             places: answer.places,
             latest: answer.latest ?? [],
+            travelers: answer.travelers ?? [],
             tags: answer.tags ?? [],
           });
           draw();

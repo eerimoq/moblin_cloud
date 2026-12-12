@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
@@ -9,6 +9,7 @@ import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../components/placePins";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
+import TravelsStreamers from "../components/TravelsStreamers";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages } from "../data/links";
@@ -43,6 +44,7 @@ import {
   type Place,
   type SharedPlace,
   type Spot,
+  type Traveler,
   type View,
   type When,
 } from "../data/places";
@@ -96,6 +98,7 @@ export default function Travels() {
   const [ids, setIds] = createSignal<Record<string, string | null>>({});
   const [maps, setMaps] = createSignal<Record<string, StreamerMap | null>>({});
   const [latest, setLatest] = createSignal<SharedPlace[] | null>(null);
+  const [travelers, setTravelers] = createSignal<Traveler[]>([]);
   const [failed, setFailed] = createSignal(false);
   const [pins, setPins] = createSignal<Pin[]>([]);
   const [bounds, setBounds] = createSignal<View | null>(null);
@@ -105,16 +108,18 @@ export default function Travels() {
   const [verified, setVerified] = createSignal(verifiedOf());
   const [updated, setUpdated] = createSignal(updatedOf());
   const [used, setUsed] = createSignal<string[]>([]);
+  const [listing, setListing] = createSignal<"places" | "streamers">("places");
   const linkedSpot = markedOf()?.spot ?? null;
   const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(
     linkedSpot === null ? null : { spot: linkedSpot, scroll: true },
   );
   const day = today();
   const shared = sharedPlaces({
-    onDraw: ({ pins, latest, tags }) => {
+    onDraw: ({ pins, latest, travelers, tags }) => {
       setFailed(false);
       setUsed(tags.slice(0, shownTagsLimit));
       setLatest(latest);
+      setTravelers(travelers);
       setPins(pins);
     },
     onFail: () => setFailed(true),
@@ -333,15 +338,50 @@ export default function Travels() {
     />
   );
 
+  const placesTitle = () =>
+    when().kind === "visited"
+      ? t("Visited places")
+      : when().kind === "planned"
+        ? t("Planned places")
+        : t("Places");
+
+  const listingStreamers = () => !route() && listing() === "streamers";
+
+  const listSwitch = () => (
+    <div class="min-w-0 flex-1">
+      <div class="flex w-fit rounded-full border-[1.5px] border-line p-0.5">
+        <For
+          each={[
+            { kind: "places" as const, name: placesTitle(), icon: "location" as const },
+            { kind: "streamers" as const, name: t("Streamers"), icon: "users" as const },
+          ]}
+          keyed={(entry) => entry.kind}
+        >
+          {(entry) => (
+            <button
+              type="button"
+              title={entry().name}
+              aria-label={entry().name}
+              aria-pressed={listing() === entry().kind ? "true" : "false"}
+              class="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink aria-pressed:bg-ghost aria-pressed:text-ink"
+              onClick={() => setListing(entry().kind)}
+            >
+              <Icon name={entry().icon} class="size-4" />
+            </button>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+
   const listHead = () => (
     <div class="flex items-center gap-2 px-5 sm:px-6">
-      <h2 class="flex-1 text-[15px] font-semibold text-muted">
-        {when().kind === "visited"
-          ? t("Visited places")
-          : when().kind === "planned"
-            ? t("Planned places")
-            : t("Places")}
-      </h2>
+      <Show
+        when={!route()}
+        fallback={<h2 class="flex-1 text-[15px] font-semibold text-muted">{placesTitle()}</h2>}
+      >
+        {listSwitch()}
+      </Show>
       <Show when={!zoomedOut() && (!route() || seen().length < tagged().length)}>
         <button
           type="button"
@@ -353,7 +393,7 @@ export default function Travels() {
           <Icon name="globe" class="size-4" />
         </button>
       </Show>
-      <Show when={showable().places.length > 0}>
+      <Show when={!listingStreamers() && showable().places.length > 0}>
         <button
           type="button"
           title={showable().title}
@@ -364,7 +404,9 @@ export default function Travels() {
           <Icon name="maximize" class="size-4" />
         </button>
       </Show>
-      <LayoutSwitch layout={placesLayout()} />
+      <Show when={!listingStreamers()}>
+        <LayoutSwitch layout={placesLayout()} />
+      </Show>
     </div>
   );
 
@@ -635,25 +677,48 @@ export default function Travels() {
         }
       >
         {(found) => (
-          <Show when={found().length > 0} fallback={noneHere()}>
-            <section class="flex flex-col gap-1">
-              {listHead()}
-              <div class={{ "pt-2": placesLayout() === "grid" }}>
-                <PlaceList
-                  places={found().map((place) => ({
-                    ...place,
-                    detail: place.date ? dateText(place.date, language, place.endDate) : undefined,
-                    streamer:
-                      (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
-                      undefined,
-                    picture: place.picture ?? null,
-                    accent: streamers[place.page]?.accent,
-                  }))}
-                  layout={placesLayout()}
-                  onSelect={(place) => select({ page: place.page, id: place.id })}
-                />
-              </div>
-            </section>
+          <Show
+            when={listing() === "places"}
+            fallback={
+              <section class="flex flex-col gap-1">
+                {listHead()}
+                <Show
+                  when={travelers().length > 0}
+                  fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No streamers here.")}</p>}
+                >
+                  <TravelsStreamers
+                    travelers={travelers()}
+                    streamers={streamers}
+                    updated={updated()}
+                    search={filterSearch(picked(), when(), verified(), updated())}
+                    onVisit={visit}
+                  />
+                </Show>
+              </section>
+            }
+          >
+            <Show when={found().length > 0} fallback={noneHere()}>
+              <section class="flex flex-col gap-1">
+                {listHead()}
+                <div class={{ "pt-2": placesLayout() === "grid" }}>
+                  <PlaceList
+                    places={found().map((place) => ({
+                      ...place,
+                      detail: place.date
+                        ? dateText(place.date, language, place.endDate)
+                        : undefined,
+                      streamer:
+                        (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
+                        undefined,
+                      picture: place.picture ?? null,
+                      accent: streamers[place.page]?.accent,
+                    }))}
+                    layout={placesLayout()}
+                    onSelect={(place) => select({ page: place.page, id: place.id })}
+                  />
+                </div>
+              </section>
+            </Show>
           </Show>
         )}
       </Show>

@@ -133,6 +133,7 @@ pub(super) async fn handle_place_tile(
         })
         .chain(&tile.latest)
         .map(|pin| pin.page.as_str())
+        .chain(tile.travelers.iter().map(|traveler| traveler.page.as_str()))
         .collect();
     let streamers = streamers(&api, pages);
     Ok((
