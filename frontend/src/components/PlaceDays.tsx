@@ -42,7 +42,7 @@ export default function PlaceDays(props: {
           <select
             aria-label={t("Dates")}
             value={props.when.kind}
-            class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 text-base text-ink focus:border-leaf focus:outline-none"
+            class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 [field-sizing:content] text-base text-ink focus:border-leaf focus:outline-none"
             onChange={(event) => props.onPick({ kind: event.currentTarget.value as When["kind"] })}
           >
             <For each={kinds()} keyed={(entry) => entry.kind}>

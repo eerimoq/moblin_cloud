@@ -117,7 +117,7 @@ export default function TravelsSearch(props: {
           <select
             aria-label={t("Order")}
             value={props.updated ? "updated" : "date"}
-            class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 text-base text-ink focus:border-leaf focus:outline-none"
+            class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 [field-sizing:content] text-base text-ink focus:border-leaf focus:outline-none"
             onChange={(event) => props.onUpdated(event.currentTarget.value === "updated")}
           >
             <option value="date">{t("By date")}</option>
