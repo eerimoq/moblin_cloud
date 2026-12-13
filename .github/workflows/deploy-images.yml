@@ -17,6 +17,7 @@ jobs:
             --publish 8080:8080
             --env BACKEND_URL=http://localhost:8080
             --env FRONTEND_URL=http://localhost:5173
+            --env DATABASE=/tmp/database.sqlite
           test-url: http://localhost:8080/config
   frontend:
     runs-on: ubuntu-latest
