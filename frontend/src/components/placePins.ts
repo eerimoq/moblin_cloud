@@ -282,6 +282,11 @@ export function placeMarker(
       }
       preview.append(detail);
     }
+    if (place.recent) {
+      const recent = document.createElement("span");
+      recent.textContent = t("Updated today");
+      preview.append(recent);
+    }
     return preview;
   };
   const options: L.TooltipOptions = { direction: "top", className: "place-preview", opacity: 1 };

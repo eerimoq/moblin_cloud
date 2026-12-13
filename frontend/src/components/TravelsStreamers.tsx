@@ -50,7 +50,7 @@ export default function TravelsStreamers(props: {
               <span
                 class={[
                   "relative shrink-0",
-                  { "place-recent": updatedLately(row().traveler.updatedAt) },
+                  { "place-recent place-recent-avatar": updatedLately(row().traveler.updatedAt) },
                 ]}
               >
                 <Avatar
