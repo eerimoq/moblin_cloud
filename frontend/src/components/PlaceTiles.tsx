@@ -10,6 +10,8 @@ export type PlacesLayout = "list" | "grid";
 
 const [chosen, setChosen] = createSignal(readStored("mapPlaces"));
 
+const [shapes, setShapes] = createSignal<Record<string, number>>({});
+
 export const placesLayout = (): PlacesLayout => (chosen() === "list" ? "list" : "grid");
 
 export function LayoutSwitch(props: { layout: PlacesLayout }) {
@@ -143,7 +145,6 @@ function PlaceTile(props: {
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal(false);
-  const [shape, setShape] = createSignal(4 / 3);
   const [rows, setRows] = createSignal(60);
   const picture = () => (broken() ? null : props.picture);
   let button: HTMLButtonElement | undefined;
@@ -152,10 +153,10 @@ function PlaceTile(props: {
     if (!button) {
       return;
     }
-    const observer = new ResizeObserver(() =>
-      setRows(Math.ceil(((button?.offsetHeight ?? 0) + 20) / 4)),
-    );
+    const measure = () => setRows(Math.ceil(((button?.offsetHeight ?? 0) + 20) / 4));
+    const observer = new ResizeObserver(measure);
     observer.observe(button);
+    measure();
     return () => observer.disconnect();
   });
 
@@ -180,10 +181,16 @@ function PlaceTile(props: {
                 loading="lazy"
                 referrerpolicy="no-referrer"
                 class="w-full object-cover"
-                style={{ "aspect-ratio": Math.max(9 / 16, Math.min(2, shape())) }}
-                onLoad={(event) =>
-                  setShape(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight)
-                }
+                style={{
+                  "aspect-ratio": Math.max(9 / 16, Math.min(2, shapes()[link()] ?? 4 / 3)),
+                }}
+                onLoad={(event) => {
+                  const shape =
+                    event.currentTarget.naturalWidth / event.currentTarget.naturalHeight;
+                  setShapes((known) =>
+                    known[link()] === shape ? known : { ...known, [link()]: shape },
+                  );
+                }}
                 onError={() => setBroken(true)}
               />
             )}

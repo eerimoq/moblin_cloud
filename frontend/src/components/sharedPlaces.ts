@@ -27,6 +27,7 @@ export function sharedPlaces(options: {
     travelers: Traveler[];
     tags: string[];
   }) => void;
+  onWait?: () => void;
   onFail?: () => void;
 }) {
   const tiles = new Map<
@@ -40,12 +41,15 @@ export function sharedPlaces(options: {
   let seen: View | null = null;
   let range: Days = {};
   let newest = false;
+  let search = "";
+  let drawn: string | null = null;
 
   const draw = () => {
     if (!seen || !needed.every((key) => tiles.has(key))) {
       return;
     }
     owners.clear();
+    drawn = search;
     options.onDraw({
       tags: commonTags(needed.flatMap((key) => tiles.get(key)?.tags ?? [])),
       latest: latestIn(
@@ -101,10 +105,9 @@ export function sharedPlaces(options: {
     seen = view;
     range = days;
     newest = updated;
+    search = tileSearch(tags, days, verified, updated);
     const wanted = tilesIn(view, zoom);
-    needed = wanted.map(
-      ({ z, x, y }) => `${z}/${x}/${y}${tileSearch(tags, days, verified, updated)}`,
-    );
+    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${search}`);
     for (const [index, tile] of wanted.entries()) {
       const key = needed[index];
       if (tiles.has(key) || asked.has(key)) {
@@ -128,6 +131,10 @@ export function sharedPlaces(options: {
           }
         })
         .finally(() => asked.delete(key));
+    }
+    if (drawn !== null && drawn !== search && !needed.every((key) => tiles.has(key))) {
+      drawn = null;
+      options.onWait?.();
     }
     draw();
   };

@@ -126,6 +126,11 @@ export default function Travels() {
       setTravelers(travelers);
       setPins(pins);
     },
+    onWait: () => {
+      setLatest(null);
+      setTravelers([]);
+      setPins([]);
+    },
     onFail: () => setFailed(true),
   });
   const { owners, streamers } = shared;
@@ -834,7 +839,15 @@ export default function Travels() {
       <Show
         when={sharedLatest()}
         fallback={
-          <Show when={failed()} fallback={<Spinner />}>
+          <Show
+            when={failed()}
+            fallback={
+              <section class="flex flex-col gap-1">
+                {listHead()}
+                <Spinner />
+              </section>
+            }
+          >
             <p class="px-5 text-ink-2 sm:px-6">
               {t("The places are unavailable right now. Try again later.")}
             </p>
