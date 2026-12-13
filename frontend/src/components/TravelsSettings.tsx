@@ -50,6 +50,7 @@ const newPlace = "new";
 type Editing = {
   id: string | null;
   form: PlaceDetails;
+  foundName: string;
   tag: string;
   country: string | null;
   saved: PlaceDetails | null;
@@ -72,6 +73,7 @@ function inCountry(current: Editing, country: string | null): Editing {
 const editingOf = (id: string | null, form: PlaceDetails, country: string | null): Editing => ({
   id,
   form,
+  foundName: form.name,
   tag: "",
   country,
   saved: id === null ? null : form,
@@ -245,15 +247,18 @@ export default function TravelsSettings(props: {
     forgetCountry();
     const current = editing();
     if (current && current.id === null) {
+      const typed = current.form.name.trim();
+      const replaced = typed === "" || typed === current.foundName.trim();
       setEditing(
         inCountry(
           {
             ...current,
+            foundName: replaced ? name : current.foundName,
             form: {
               ...current.form,
               latitude,
               longitude,
-              name: current.form.name.trim() || name,
+              name: replaced ? name : current.form.name,
             },
           },
           country ?? null,
