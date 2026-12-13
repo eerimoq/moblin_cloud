@@ -1,12 +1,15 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
+import { kmlPlaces, kmlText, newPlaces } from "../data/kml";
 import {
   addPlace,
   cleanTags,
   dateText,
+  importPlaces,
   lastDay,
   placeCountry,
+  placesLimit,
   placeTagsLimit,
   removePlace,
   spotId,
@@ -46,6 +49,14 @@ import PlaceSpotsField, { spotName, type Locating } from "./PlaceSpotsField";
 import PlaceTagsField from "./PlaceTagsField";
 
 const newPlace = "new";
+
+type Importing = {
+  file: string;
+  places: PlaceDetails[];
+  duplicates: number;
+  shapes: number;
+  unnamed: number;
+};
 
 type Editing = {
   id: string | null;
@@ -121,6 +132,7 @@ export default function TravelsSettings(props: {
 }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
   const [editing, setEditing] = createSignal<Editing | null>(null);
+  const [importing, setImporting] = createSignal<Importing | null>(null);
   const [working, setWorking] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
 
@@ -201,7 +213,7 @@ export default function TravelsSettings(props: {
 
   const open = (id: string) => {
     const place = places()?.find((place) => place.id === id);
-    if (place && editing()?.id !== id) {
+    if (place && editing()?.id !== id && !importing()) {
       setError(null);
       edit(place);
       controls?.zoomInTo([place, ...place.spots]);
@@ -231,7 +243,7 @@ export default function TravelsSettings(props: {
 
   const pick = (latitude: number, longitude: number) => {
     const current = editing();
-    if (props.readOnly || working()) {
+    if (props.readOnly || working() || importing()) {
       return;
     }
     if (!current) {
@@ -244,6 +256,9 @@ export default function TravelsSettings(props: {
   };
 
   const pickFound = ({ name, latitude, longitude, country }: Found) => {
+    if (importing()) {
+      return;
+    }
     forgetCountry();
     const current = editing();
     if (current && current.id === null) {
@@ -314,10 +329,44 @@ export default function TravelsSettings(props: {
     }
   };
 
+  const read = async (file: File) => {
+    setError(null);
+    try {
+      const found = kmlPlaces(await kmlText(new Uint8Array(await file.arrayBuffer())));
+      const fresh = newPlaces(found.places, places() ?? []);
+      setImporting({
+        file: file.name,
+        places: fresh.places,
+        duplicates: fresh.duplicates,
+        shapes: found.shapes,
+        unnamed: found.unnamed,
+      });
+      if (fresh.places.length > 0) {
+        controls?.show(fresh.places);
+      }
+    } catch {
+      setError(t("This file is not a KML or KMZ file."));
+    }
+  };
+
+  const fits = (current: Importing) =>
+    (places()?.length ?? 0) + current.places.length <= placesLimit;
+
+  const add = (current: Importing) =>
+    run(async () => {
+      await importPlaces(props.session, props.page, current.places);
+      setImporting(null);
+      return null;
+    });
+
   const shown = () => {
     const form = editing()?.form;
-    return form
-      ? { places: [form, ...form.spots], title: t("Show the place"), close: true }
+    const imported = importing()?.places;
+    if (form) {
+      return { places: [form, ...form.spots], title: t("Show the place"), close: true };
+    }
+    return imported?.length
+      ? { places: imported, title: t("Show the places to import") }
       : { places: places() ?? [], title: t("Show all places") };
   };
 
@@ -345,8 +394,17 @@ export default function TravelsSettings(props: {
       avatar: props.owner.avatar ?? undefined,
       accent: props.owner.accent ?? undefined,
     }));
+    const imported = (importing()?.places ?? []).map((place, index) => ({
+      id: `import:${index}`,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      name: place.name,
+      spot: true,
+      fixed: true,
+    }));
     return [
       ...pinned,
+      ...imported,
       ...(current?.form.spots ?? []).map((spot, index) => ({
         id: spotId(index),
         latitude: spot.latitude,
@@ -431,51 +489,182 @@ export default function TravelsSettings(props: {
         <Show
           when={editing()}
           fallback={
-            <Show when={places()} fallback={<Spinner />}>
-              {(list) => (
-                <Show
-                  when={list().length > 0}
-                  fallback={<p class="text-muted">{t("No places yet.")}</p>}
-                >
-                  <ul class="flex flex-col divide-y-[1.5px] divide-line">
-                    <For each={list()}>
-                      {(place) => (
-                        <li class="flex items-center gap-2 py-2">
-                          <button
-                            type="button"
-                            class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
-                            onClick={() => open(place.id)}
-                          >
-                            <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                            <span class="flex min-w-0 flex-col">
-                              <span class="truncate font-semibold">{place.name}</span>
-                              <Show when={place.date}>
-                                {(date) => (
-                                  <span class="text-[15px] text-muted">
-                                    {dateText(date(), language, place.endDate)}
-                                    <Show when={planned(place, today())}>
-                                      {" · "}
-                                      {t("Planned")}
+            <Show
+              when={importing()}
+              fallback={
+                <>
+                  <Show when={places()} fallback={<Spinner />}>
+                    {(list) => (
+                      <Show
+                        when={list().length > 0}
+                        fallback={<p class="text-muted">{t("No places yet.")}</p>}
+                      >
+                        <ul class="flex flex-col divide-y-[1.5px] divide-line">
+                          <For each={list()}>
+                            {(place) => (
+                              <li class="flex items-center gap-2 py-2">
+                                <button
+                                  type="button"
+                                  class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
+                                  onClick={() => open(place.id)}
+                                >
+                                  <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
+                                  <span class="flex min-w-0 flex-col">
+                                    <span class="truncate font-semibold">{place.name}</span>
+                                    <Show when={place.date}>
+                                      {(date) => (
+                                        <span class="text-[15px] text-muted">
+                                          {dateText(date(), language, place.endDate)}
+                                          <Show when={planned(place, today())}>
+                                            {" · "}
+                                            {t("Planned")}
+                                          </Show>
+                                        </span>
+                                      )}
                                     </Show>
                                   </span>
-                                )}
+                                </button>
+                                <button
+                                  type="button"
+                                  class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
+                                  aria-label={t("Remove {name}", { name: place.name })}
+                                  disabled={working()}
+                                  onClick={() => void remove(place.id, place.name)}
+                                >
+                                  <Icon name="trash" class="size-5" />
+                                </button>
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      </Show>
+                    )}
+                  </Show>
+                  <label
+                    class={[
+                      ghostButtonClass,
+                      "cursor-pointer self-start has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
+                    ]}
+                  >
+                    <input
+                      type="file"
+                      accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
+                      disabled={working() || places() === null}
+                      class="sr-only"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0] ?? null;
+                        event.currentTarget.value = "";
+                        if (file) {
+                          void read(file);
+                        }
+                      }}
+                    />
+                    {t("Import KML or KMZ")}
+                  </label>
+                  <p class="-mt-3 text-sm text-muted">
+                    {t(
+                      "Export a map from Google My Maps or Google Earth as KML or KMZ to add its places here. Its folders become tags.",
+                    )}
+                  </p>
+                </>
+              }
+            >
+              {(current) => (
+                <div class="flex flex-col gap-4">
+                  <p class="font-semibold">
+                    {current().places.length === 0
+                      ? t("There are no new places in {file}.", { file: current().file })
+                      : current().places.length === 1
+                        ? t("1 place will be added from {file}.", { file: current().file })
+                        : t("{count} places will be added from {file}.", {
+                            count: current().places.length,
+                            file: current().file,
+                          })}
+                  </p>
+                  <Show when={current().duplicates > 0}>
+                    <p class="text-[15px] text-muted">
+                      {current().duplicates === 1
+                        ? t("1 place already on the map is left out.")
+                        : t("{count} places already on the map are left out.", {
+                            count: current().duplicates,
+                          })}
+                    </p>
+                  </Show>
+                  <Show when={current().shapes > 0}>
+                    <p class="text-[15px] text-muted">
+                      {current().shapes === 1
+                        ? t("1 line or shape is left out, since the map only has places.")
+                        : t(
+                            "{count} lines and shapes are left out, since the map only has places.",
+                            {
+                              count: current().shapes,
+                            },
+                          )}
+                    </p>
+                  </Show>
+                  <Show when={current().unnamed > 0}>
+                    <p class="text-[15px] text-muted">
+                      {current().unnamed === 1
+                        ? t("1 place without a name is left out.")
+                        : t("{count} places without a name are left out.", {
+                            count: current().unnamed,
+                          })}
+                    </p>
+                  </Show>
+                  <Show when={!fits(current())}>
+                    <Notice status>
+                      {t("A map holds at most {count} places, so these don't fit.", {
+                        count: placesLimit,
+                      })}
+                    </Notice>
+                  </Show>
+                  <Show when={current().places.length > 0}>
+                    <ul class="flex max-h-80 flex-col divide-y-[1.5px] divide-line overflow-y-auto">
+                      <For each={current().places}>
+                        {(place) => (
+                          <li class="flex min-w-0 items-start gap-3 px-2 py-2">
+                            <Icon name="location" class="mt-0.5 size-5 shrink-0 text-muted" />
+                            <span class="flex min-w-0 flex-col">
+                              <span class="truncate font-semibold">{place.name}</span>
+                              <Show when={place.date || place.tags.length > 0}>
+                                <span class="truncate text-[15px] text-muted">
+                                  {[
+                                    place.date && dateText(place.date, language, place.endDate),
+                                    ...place.tags,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
                               </Show>
                             </span>
-                          </button>
-                          <button
-                            type="button"
-                            class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
-                            aria-label={t("Remove {name}", { name: place.name })}
-                            disabled={working()}
-                            onClick={() => void remove(place.id, place.name)}
-                          >
-                            <Icon name="trash" class="size-5" />
-                          </button>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </Show>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      class={buttonClass}
+                      disabled={working() || current().places.length === 0 || !fits(current())}
+                      onClick={() => void add(current())}
+                    >
+                      {t("Import")}
+                    </button>
+                    <button
+                      type="button"
+                      class={ghostButtonClass}
+                      onClick={() => {
+                        if (!working()) {
+                          setImporting(null);
+                          controls?.show(places() ?? []);
+                        }
+                      }}
+                    >
+                      {t("Cancel")}
+                    </button>
+                  </div>
+                </div>
               )}
             </Show>
           }

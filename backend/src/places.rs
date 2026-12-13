@@ -231,6 +231,7 @@ fn dated(row: &Row) -> rusqlite::Result<(i64, Pin)> {
 #[derive(Debug, PartialEq)]
 pub enum PlaceError {
     Invalid,
+    InvalidAt(usize),
     Full,
     Unknown,
     NotSaved,
@@ -849,47 +850,65 @@ impl Places {
 
     pub fn add(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
-        let cell = cell(details.latitude, details.longitude);
-        let id = Uuid::new_v4().to_string();
+        Ok(self.insert(page, vec![details])?.remove(0))
+    }
+
+    pub fn add_all(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
+        let places = places
+            .into_iter()
+            .enumerate()
+            .map(|(index, place)| place.normalize().map_err(|_| PlaceError::InvalidAt(index)))
+            .collect::<Result<Vec<NewPlace>, PlaceError>>()?;
+        self.insert(page, places)
+    }
+
+    fn insert(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
         let mut database = self.database.lock();
-        let full = database
+        let count: usize = database
             .query_row(
-                "SELECT count(*) >= 500 FROM places WHERE page = ?1",
+                "SELECT count(*) FROM places WHERE page = ?1",
                 [page],
                 |row| row.get(0),
             )
             .map_err(not_saved)?;
-        if full {
+        if count + places.len() > 500 {
             return Err(PlaceError::Full);
         }
         let transaction = database.transaction().map_err(not_saved)?;
-        transaction
-            .execute(
-                "INSERT INTO places
-                 (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
-                  updated_at, verified)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-                         coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0))",
-                params![
-                    id,
-                    page,
-                    details.latitude,
-                    details.longitude,
-                    details.name,
-                    details.date,
-                    details.text,
-                    serde_json::to_string(&details.links).unwrap(),
-                    cell,
-                    details.picture,
-                    details.end_date,
-                    serde_json::to_string(&details.spots).unwrap(),
-                    now()
-                ],
-            )
-            .map_err(not_saved)?;
-        set_tags(&transaction, &id, &details.tags, cell).map_err(not_saved)?;
+        let updated_at = now();
+        let mut added = Vec::new();
+        for details in places {
+            let cell = cell(details.latitude, details.longitude);
+            let id = Uuid::new_v4().to_string();
+            transaction
+                .execute(
+                    "INSERT INTO places
+                     (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
+                      updated_at, verified)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+                             coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0))",
+                    params![
+                        id,
+                        page,
+                        details.latitude,
+                        details.longitude,
+                        details.name,
+                        details.date,
+                        details.text,
+                        serde_json::to_string(&details.links).unwrap(),
+                        cell,
+                        details.picture,
+                        details.end_date,
+                        serde_json::to_string(&details.spots).unwrap(),
+                        updated_at
+                    ],
+                )
+                .map_err(not_saved)?;
+            set_tags(&transaction, &id, &details.tags, cell).map_err(not_saved)?;
+            added.push(Place { id, details });
+        }
         transaction.commit().map_err(not_saved)?;
-        Ok(Place { id, details })
+        Ok(added)
     }
 
     pub fn update(&self, page: &str, id: &str, place: NewPlace) -> Result<Place, PlaceError> {

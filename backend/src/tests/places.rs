@@ -522,6 +522,66 @@ fn a_page_has_at_most_500_places() {
 }
 
 #[test]
+fn places_are_added_together_or_not_at_all() {
+    let places = Places::new(Database::temporary());
+    places.add("page", place("Before", None)).unwrap();
+    let added = places
+        .add_all(
+            "page",
+            vec![
+                place(" Porto ", Some("2023-05-01")),
+                tagged("Lisbon", &["Portugal"]),
+            ],
+        )
+        .unwrap();
+    assert_eq!(added.len(), 2);
+    assert_eq!(added[0].details.name, "Porto");
+    assert_eq!(added[1].details.tags, ["portugal"]);
+    let mut names: Vec<String> = places
+        .list("page")
+        .into_iter()
+        .map(|place| place.details.name)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Before", "Lisbon", "Porto"]);
+    assert_eq!(
+        places.add_all("page", vec![place("Madrid", None), place(" ", None)]),
+        Err(PlaceError::InvalidAt(1))
+    );
+    assert_eq!(places.list("page").len(), 3);
+    assert_eq!(places.add_all("page", Vec::new()), Ok(Vec::new()));
+}
+
+#[test]
+fn places_added_together_count_towards_the_500() {
+    let places = Places::new(Database::temporary());
+    places
+        .add_all(
+            "page",
+            (0..499)
+                .map(|index| place(&format!("Place {index}"), None))
+                .collect(),
+        )
+        .unwrap();
+    assert_eq!(
+        places.add_all("page", vec![place("One", None), place("Two", None)]),
+        Err(PlaceError::Full)
+    );
+    assert_eq!(places.list("page").len(), 499);
+    assert_eq!(
+        places
+            .add_all("page", vec![place("Last", None)])
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        places.add("page", place("One more", None)),
+        Err(PlaceError::Full)
+    );
+}
+
+#[test]
 fn the_most_places_of_a_page_are_counted() {
     let places = Places::new(Database::temporary());
     assert_eq!(places.most(), 0);

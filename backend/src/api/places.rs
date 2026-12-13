@@ -13,12 +13,19 @@ use crate::places::{Days, NewPlace, Place, PlaceError, Tile, TileEntry, is_date}
 
 use super::*;
 
+const PLACE_RULES: &str = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters.";
+
 fn place_error(error: PlaceError) -> Failure {
     match error {
         PlaceError::Invalid => failure(
             "invalid-place",
             StatusCode::UNPROCESSABLE_ENTITY,
-            "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters.",
+            PLACE_RULES,
+        ),
+        PlaceError::InvalidAt(index) => failure(
+            "invalid-place",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &format!("Place {} can't be added. {PLACE_RULES}", index + 1),
         ),
         PlaceError::Full => failure(
             "too-many-places",
@@ -177,6 +184,28 @@ pub(super) async fn handle_place_add(
     let place = api.places.add(&page_id, request).map_err(place_error)?;
     api.remote_control.changes.notify(&page_id, Change::Page);
     Ok(Json(place))
+}
+
+#[derive(Deserialize)]
+pub(super) struct NewPlaces {
+    places: Vec<NewPlace>,
+}
+
+pub(super) async fn handle_place_import(
+    State(api): State<Arc<Api>>,
+    Path(page_id): Path<String>,
+    headers: HeaderMap,
+    Json(request): Json<NewPlaces>,
+) -> Result<Json<Value>, Failure> {
+    editor(&api, &headers, &page_id)?;
+    let places = api
+        .places
+        .add_all(&page_id, request.places)
+        .map_err(place_error)?;
+    if !places.is_empty() {
+        api.remote_control.changes.notify(&page_id, Change::Page);
+    }
+    Ok(Json(json!({ "places": places })))
 }
 
 pub(super) async fn handle_place_update(

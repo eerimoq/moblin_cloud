@@ -129,6 +129,8 @@ export const cleanTags = (tags: string[]) => [
 
 export const placeTagsLimit = 10;
 
+export const placesLimit = 500;
+
 export const placeLinksLimit = 10;
 
 export const pickedTagsLimit = 5;
@@ -574,6 +576,9 @@ export function tilesIn(view: View, zoom: number): Tile[] {
 
 export const addPlace = (session: string, page: string, place: PlaceDetails) =>
   call<Place>(placesPath(page), session, post(place));
+
+export const importPlaces = async (session: string, page: string, places: PlaceDetails[]) =>
+  (await call<{ places: Place[] }>(placesPath(page, "/import"), session, post({ places }))).places;
 
 export const updatePlace = (session: string, page: string, id: string, place: PlaceDetails) =>
   call<Place>(placesPath(page, `/${encodeURIComponent(id)}`), session, post(place));

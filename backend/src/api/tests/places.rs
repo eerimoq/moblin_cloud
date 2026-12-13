@@ -221,6 +221,60 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
 }
 
 #[tokio::test]
+async fn places_are_imported_together_or_not_at_all() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "2", "Other", "other");
+    let other = api.auth.session("2", 0);
+    let path = format!("{page_id}/places/import");
+    let porto = json!({"latitude": 41.15, "longitude": -8.61, "name": "Day 1 - Porto", "tags": ["Portugal 2023"]});
+    let body = json!({"places": [stockholm(), porto]});
+    assert_eq!(
+        post(&address, None, &path, &body).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        post(&address, Some(&other), &path, &body).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let mut events = Events::open(
+        &reqwest::Client::new(),
+        &format!("http://{address}/pages/{page_id}/events"),
+        &session,
+    )
+    .await;
+    let (status, imported) = post(&address, Some(&session), &path, &body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(events.next().await.0, "page");
+    let imported = imported["places"].as_array().unwrap();
+    assert_eq!(imported.len(), 2);
+    assert_eq!(imported[0]["name"], "Stockholm");
+    assert_eq!(imported[1]["tags"], json!(["portugal 2023"]));
+    let mut unnamed = stockholm();
+    unnamed["name"] = json!(" ");
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"places": [stockholm(), stockholm(), unnamed]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        text,
+        "Place 3 can't be added. A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters."
+    );
+    let many: Vec<Value> = (0..499).map(|_| stockholm()).collect();
+    let (status, text) = post(&address, Some(&session), &path, &json!({ "places": many })).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(text, "At most 500 places can be added.");
+    assert_eq!(
+        places(&address, &page_id).await.as_array().unwrap().len(),
+        2
+    );
+}
+
+#[tokio::test]
 async fn places_are_deleted_with_the_account() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
