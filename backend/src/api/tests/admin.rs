@@ -67,6 +67,42 @@ async fn admin_stats() {
         .unwrap()
         .remove("messages")
         .unwrap();
+    let mut recent = stats["moblin"]
+        .as_object_mut()
+        .unwrap()
+        .remove("recent")
+        .unwrap();
+    for moblin in recent.as_array_mut().unwrap() {
+        assert!(
+            moblin
+                .as_object_mut()
+                .unwrap()
+                .remove("lastSeen")
+                .unwrap()
+                .as_u64()
+                .unwrap()
+                > 0
+        );
+    }
+    assert_eq!(
+        recent,
+        json!([
+            {
+                "account": {
+                    "id": "1",
+                    "name": "erik",
+                    "handle": "erik",
+                    "avatar": null,
+                    "identities": [
+                        {"platform": "twitch", "userId": "1", "login": "erik"},
+                    ],
+                    "premium": false,
+                    "banned": false,
+                    "verified": false,
+                },
+            },
+        ])
+    );
     for kinds in ["sent", "received"] {
         for kind in messages[kinds].as_array_mut().unwrap() {
             assert!(

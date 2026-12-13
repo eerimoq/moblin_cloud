@@ -1107,6 +1107,21 @@ impl Accounts {
         )
     }
 
+    pub fn recently_connected(&self, limit: usize) -> Vec<(Account, u64)> {
+        let recent: Vec<(String, u64)> = query_all(
+            &self.database.read(),
+            "SELECT account, max(last_seen) AS seen FROM devices
+             GROUP BY account ORDER BY seen DESC, account LIMIT ?1",
+            [limit],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read the recently connected accounts",
+        );
+        recent
+            .into_iter()
+            .filter_map(|(id, last_seen)| Some((self.get(&id)?, last_seen)))
+            .collect()
+    }
+
     pub fn start_paypal(&self, id: &str, tracking_id: String) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.paypal_tracking_id = Some(tracking_id);

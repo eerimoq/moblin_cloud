@@ -592,6 +592,56 @@ fn known_devices_are_listed_last_seen_first() {
 }
 
 #[test]
+fn the_most_recently_connected_accounts_are_listed_latest_first() {
+    let accounts = Accounts::new(Database::temporary());
+    for number in 0..11 {
+        let id = number.to_string();
+        let page_id = format!("p{number}");
+        sign_in(
+            &accounts,
+            &id,
+            &id,
+            &format!("user{number}"),
+            &page_id,
+            &format!("k{number}"),
+        )
+        .unwrap();
+        accounts.seen_device(&page_id, "a").unwrap();
+        accounts.seen_device(&page_id, "b").unwrap();
+    }
+    accounts
+        .database
+        .lock()
+        .execute(
+            "UPDATE devices SET last_seen = CAST(account AS INTEGER) * 10 + (id = 'b')",
+            [],
+        )
+        .unwrap();
+    accounts.left_device("p3", "a");
+    let recent: Vec<(String, u64)> = accounts
+        .recently_connected(10)
+        .into_iter()
+        .map(|(account, last_seen)| (account.id, last_seen))
+        .collect();
+    assert_eq!(recent[0].0, "3");
+    assert!(recent[0].1 > 1000);
+    assert_eq!(
+        recent[1..],
+        [
+            ("10".to_string(), 101),
+            ("9".to_string(), 91),
+            ("8".to_string(), 81),
+            ("7".to_string(), 71),
+            ("6".to_string(), 61),
+            ("5".to_string(), 51),
+            ("4".to_string(), 41),
+            ("2".to_string(), 21),
+            ("1".to_string(), 11),
+        ]
+    );
+}
+
+#[test]
 fn devices_get_a_name_when_first_seen() {
     let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();

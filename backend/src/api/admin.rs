@@ -188,6 +188,25 @@ fn database_stats(database: &Database) -> DatabaseStats {
 pub(super) struct MoblinStats {
     connected_devices: usize,
     messages: TrafficStats,
+    recent: Vec<RecentMoblin>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RecentMoblin {
+    account: AccountSummary,
+    last_seen: u64,
+}
+
+fn recent_moblins(api: &Api) -> Vec<RecentMoblin> {
+    api.accounts
+        .recently_connected(10)
+        .into_iter()
+        .map(|(account, last_seen)| RecentMoblin {
+            account: account_summary(account),
+            last_seen,
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -233,6 +252,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         moblin: MoblinStats {
             connected_devices: api.remote_control.connected_count(),
             messages: api.remote_control.traffic.stats(),
+            recent: recent_moblins(api),
         },
         pending: PendingStats {
             orders: api.orders.unfinished(),

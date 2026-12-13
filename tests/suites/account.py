@@ -663,6 +663,8 @@ class AccountAdmin(AccountTestCase):
         self.assert_true(stats["accounts"]["total"] >= 2)
         self.assert_true(stats["accounts"]["premium"] >= 1)
         self.assert_in("connectedDevices", stats["moblin"])
+        for moblin in stats["moblin"]["recent"]:
+            self.assert_equal(sorted(moblin), ["account", "lastSeen"])
         self.assert_equal(sorted(stats["pending"]), ["deliveries", "orders"])
         for counter in stats["counters"]:
             self.assert_equal(sorted(counter), ["name", "today", "total", "week"])

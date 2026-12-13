@@ -1664,6 +1664,20 @@ function Loaded(props: {
             </div>
           </Part>
           <Part title="Moblin">
+            <Rows
+              title="Recently connected"
+              hint="The 10 accounts whose Moblin connected or disconnected most recently."
+              empty="No Moblin has connected."
+              items={props.stats.moblin.recent}
+            >
+              {(moblin) => (
+                <AccountRow account={moblin.account}>
+                  <span class="text-[13px] text-muted">
+                    {new Date(moblin.lastSeen * 1000).toLocaleString("en")}
+                  </span>
+                </AccountRow>
+              )}
+            </Rows>
             <div class="grid gap-4 xl:grid-cols-2">
               <MessageTable
                 title="Sent to Moblin"
