@@ -254,9 +254,16 @@ export default function Travels() {
   const select = (wanted: Opened | null) => {
     setLanding(false);
     setFocused(null);
-    const hash = placeMark(whereOf() !== null, wanted && { ...wanted, spot: null });
+    const own = whereOf() !== null;
+    const before = markedOf();
+    const hash = placeMark(own, wanted && { ...wanted, spot: null });
     setMark(hash.slice(1));
-    history.replaceState(null, "", location.pathname + location.search + hash);
+    const url = location.pathname + location.search + hash;
+    if (hash === placeMark(own, before && { ...before, spot: null })) {
+      history.replaceState(null, "", url);
+    } else {
+      history.pushState(null, "", url);
+    }
   };
 
   const focus = (spot: number, scroll: boolean) => {
@@ -293,6 +300,14 @@ export default function Travels() {
     const spot = markedOf()?.spot ?? null;
     if (spot !== (focused()?.spot ?? null)) {
       setFocused(spot === null ? null : { spot, scroll: true });
+    }
+    const wanted = pickedView(location.search);
+    if (
+      wanted &&
+      rest &&
+      viewSearch("", wanted) !== viewSearch("", { zoom: rest.zoom, ...rest.centre })
+    ) {
+      controls?.moveTo(wanted);
     }
     rewrite(address());
     if (at === null) {

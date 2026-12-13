@@ -13,6 +13,7 @@ export type MapControls = {
   show: (places: Spot[]) => void;
   zoomInTo: (places: Spot[]) => void;
   panTo: (places: Spot[]) => void;
+  moveTo: (view: MapView) => void;
 };
 
 export default function PlaceMap(props: {
@@ -312,6 +313,8 @@ export default function PlaceMap(props: {
           );
         }
       },
+      moveTo: (view) =>
+        created.setView([view.latitude, near(view.longitude)], view.zoom, { animate: false }),
     });
 
     return () => {
