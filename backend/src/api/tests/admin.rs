@@ -67,42 +67,17 @@ async fn admin_stats() {
         .unwrap()
         .remove("messages")
         .unwrap();
-    let mut recent = stats["moblin"]
+    let mut connected = stats["moblin"]
         .as_object_mut()
         .unwrap()
-        .remove("recent")
+        .remove("connected")
         .unwrap();
-    for moblin in recent.as_array_mut().unwrap() {
-        assert!(
-            moblin
-                .as_object_mut()
-                .unwrap()
-                .remove("lastSeen")
-                .unwrap()
-                .as_u64()
-                .unwrap()
-                > 0
-        );
+    for moblin in connected.as_array_mut().unwrap() {
+        let account = moblin.as_object_mut().unwrap();
+        assert!(account.remove("since").unwrap().as_u64().unwrap() > 0);
+        account.remove("account");
     }
-    assert_eq!(
-        recent,
-        json!([
-            {
-                "account": {
-                    "id": "1",
-                    "name": "erik",
-                    "handle": "erik",
-                    "avatar": null,
-                    "identities": [
-                        {"platform": "twitch", "userId": "1", "login": "erik"},
-                    ],
-                    "premium": false,
-                    "banned": false,
-                    "verified": false,
-                },
-            },
-        ])
-    );
+    assert_eq!(connected, json!([{"device": "Moblin 1"}]));
     for kinds in ["sent", "received"] {
         for kind in messages[kinds].as_array_mut().unwrap() {
             assert!(
@@ -179,6 +154,80 @@ async fn admin_stats() {
                 {"platform": "kick", "userId": "absent", "account": null},
             ],
         })
+    );
+}
+
+#[tokio::test]
+async fn admins_see_the_10_newest_connected_devices() {
+    let (address, api) = start_api(None).await;
+    let client = reqwest::Client::new();
+    let (_, first, _) = streamer(&api);
+    let second = create_account(&api, "2", "Other", "other").moblin_cloud_key;
+    let third = create_account(&api, "3", "Third", "third").moblin_cloud_key;
+    create_account(&api, "admin", "Admin", "admin");
+    let admin = api.auth.session("admin", 0);
+    let mut sockets = Vec::new();
+    for (key, device) in [
+        (&first, "A"),
+        (&second, "A"),
+        (&third, "A"),
+        (&first, "B"),
+        (&second, "B"),
+        (&third, "B"),
+        (&first, "C"),
+        (&second, "C"),
+        (&first, "D"),
+        (&second, "D"),
+        (&first, "E"),
+        (&second, "E"),
+    ] {
+        sockets.push(connect_as(&address, key, device).await);
+    }
+    drop(sockets.remove(11));
+    let devices = || async {
+        let stats: Value = client
+            .get(format!("http://{address}/admin/overview"))
+            .bearer_auth(&admin)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        stats["moblin"]["connected"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|moblin| {
+                format!(
+                    "{} {}",
+                    moblin["account"]["id"].as_str().unwrap(),
+                    moblin["device"].as_str().unwrap()
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while devices().await.contains(&"2 Moblin 5".to_string()) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        devices().await,
+        [
+            "1 Moblin 5",
+            "2 Moblin 4",
+            "1 Moblin 4",
+            "2 Moblin 3",
+            "1 Moblin 3",
+            "3 Moblin 2",
+            "2 Moblin 2",
+            "1 Moblin 2",
+            "3 Moblin 1",
+            "2 Moblin 1",
+        ]
     );
 }
 

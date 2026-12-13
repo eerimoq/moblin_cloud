@@ -1665,15 +1665,15 @@ function Loaded(props: {
           </Part>
           <Part title="Moblin">
             <Rows
-              title="Recently connected"
-              hint="The 10 accounts whose Moblin connected or disconnected most recently."
-              empty="No Moblin has connected."
-              items={props.stats.moblin.recent}
+              title="Connected now"
+              hint="The 10 devices that connected last of the ones connected right now."
+              empty="No Moblin is connected."
+              items={props.stats.moblin.connected}
             >
               {(moblin) => (
                 <AccountRow account={moblin.account}>
                   <span class="text-[13px] text-muted">
-                    {new Date(moblin.lastSeen * 1000).toLocaleString("en")}
+                    {`${moblin.device}, since ${new Date(moblin.since * 1000).toLocaleString("en")}`}
                   </span>
                 </AccountRow>
               )}

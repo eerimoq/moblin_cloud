@@ -188,23 +188,33 @@ fn database_stats(database: &Database) -> DatabaseStats {
 pub(super) struct MoblinStats {
     connected_devices: usize,
     messages: TrafficStats,
-    recent: Vec<RecentMoblin>,
+    connected: Vec<ConnectedMoblin>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct RecentMoblin {
+pub(super) struct ConnectedMoblin {
     account: AccountSummary,
-    last_seen: u64,
+    device: String,
+    since: u64,
 }
 
-fn recent_moblins(api: &Api) -> Vec<RecentMoblin> {
-    api.accounts
-        .recently_connected(10)
+fn connected_moblins(api: &Api) -> Vec<ConnectedMoblin> {
+    api.remote_control
+        .newest_connected(10)
         .into_iter()
-        .map(|(account, last_seen)| RecentMoblin {
-            account: account_summary(account),
-            last_seen,
+        .filter_map(|(page_id, device)| {
+            let account = api.accounts.of_page(&page_id)?;
+            let known = api
+                .accounts
+                .known_devices(&page_id)
+                .into_iter()
+                .find(|known| known.id == device)?;
+            Some(ConnectedMoblin {
+                account: account_summary(account),
+                device: known.name,
+                since: known.last_seen,
+            })
         })
         .collect()
 }
@@ -252,7 +262,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         moblin: MoblinStats {
             connected_devices: api.remote_control.connected_count(),
             messages: api.remote_control.traffic.stats(),
-            recent: recent_moblins(api),
+            connected: connected_moblins(api),
         },
         pending: PendingStats {
             orders: api.orders.unfinished(),

@@ -397,7 +397,7 @@ export type AdminStats = {
   moblin: {
     connectedDevices: number;
     messages: Record<"sent" | "received", { kind: string; messages: number; bytes: number }[]>;
-    recent: { account: AccountSummary; lastSeen: number }[];
+    connected: { account: AccountSummary; device: string; since: number }[];
   };
   pending: { orders: number; deliveries: number };
   database: { bytes: number; files: { name: string; bytes: number }[] };

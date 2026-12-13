@@ -1197,6 +1197,26 @@ impl Streamers {
             .count()
     }
 
+    pub fn newest_connected(&self, limit: usize) -> Vec<(String, String)> {
+        let sessions = self.sessions.lock().unwrap();
+        let mut connected: Vec<(u64, &String, &String)> = sessions
+            .by_page
+            .iter()
+            .flat_map(|(page_id, sessions)| {
+                sessions
+                    .iter()
+                    .filter(|session| !session.reconnecting)
+                    .map(move |session| (session.number, page_id, &session.device))
+            })
+            .collect();
+        connected.sort_by_key(|(number, _, _)| std::cmp::Reverse(*number));
+        connected
+            .into_iter()
+            .take(limit)
+            .map(|(_, page_id, device)| (page_id.clone(), device.clone()))
+            .collect()
+    }
+
     pub fn devices(&self, page_id: &str) -> Vec<Device> {
         let sessions = self.sessions.lock().unwrap();
         let wheel = sessions
