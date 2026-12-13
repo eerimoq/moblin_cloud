@@ -5,6 +5,7 @@ mod auth;
 mod changes;
 mod clips;
 mod counters;
+mod cpu;
 mod database;
 mod deliveries;
 mod effects;
@@ -40,6 +41,7 @@ use crate::accounts::Accounts;
 use crate::api::{Api, Timing};
 use crate::auth::{Auth, KickApp, OAuthApp};
 use crate::counters::Counters;
+use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
 use crate::pages::Pages;
@@ -375,6 +377,7 @@ async fn main() -> Result<()> {
         connect_tries: Mutex::default(),
         lookups: Mutex::default(),
         requests: Requests::default(),
+        cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing {
             delivery_retry: Duration::from_secs(cli.delivery_retry_interval),
@@ -392,6 +395,10 @@ async fn main() -> Result<()> {
         }
     });
     tokio::spawn(api::settle_orders(api.clone()));
+    tokio::spawn({
+        let api = api.clone();
+        async move { api.cpu.run().await }
+    });
     let listener = TcpListener::bind(cli.listen)
         .await
         .with_context(|| format!("failed to listen on {}", cli.listen))?;

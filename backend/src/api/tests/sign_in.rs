@@ -9,6 +9,7 @@ use crate::accounts::{Accounts, Identity, Platform};
 use crate::api::test_utils::*;
 use crate::auth::Auth;
 use crate::counters::Counters;
+use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
 use crate::pages::Pages;
@@ -663,6 +664,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         connect_tries: Mutex::default(),
         lookups: Mutex::default(),
         requests: Requests::default(),
+        cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing::default(),
     });

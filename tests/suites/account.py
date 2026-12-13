@@ -639,9 +639,14 @@ class AccountAdmin(AccountTestCase):
         )
         self.assert_equal(sorted(stats["places"]), ["most"])
         server = stats["server"]
-        self.assert_equal(sorted(server), ["integrations", "memory", "now", "requests", "started", "version"])
+        self.assert_equal(
+            sorted(server),
+            ["cores", "cpu", "integrations", "memory", "now", "requests", "started", "version"],
+        )
         self.assert_true(0 < server["started"] <= server["now"])
         self.assert_true(server["memory"] > 0)
+        self.assert_true(server["cores"] > 0)
+        self.assert_true(server["cpu"] is None or server["cpu"] >= 0)
         served = server["requests"]
         self.assert_equal(sorted(served), ["endpoints", "statuses", "total"])
         self.assert_equal(sum(endpoint["total"] for endpoint in served["endpoints"]), served["total"])

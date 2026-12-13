@@ -1582,7 +1582,7 @@ function Loaded(props: {
           </Rows>
         </Section>
         <Section shown={active() === "server"} title="Server" hint="The backend, right now.">
-          <div class="grid gap-4 sm:grid-cols-3">
+          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Tile
               label="Version"
               value={server().version}
@@ -1597,6 +1597,11 @@ function Loaded(props: {
               label="Memory"
               value={server().memory === null ? "–" : formatBytes(server().memory ?? 0)}
               hint="Resident memory of the backend process."
+            />
+            <Tile
+              label="CPU"
+              value={server().cpu === null ? "–" : `${(server().cpu ?? 0).toFixed(1)}%`}
+              hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores.`}
             />
           </div>
           <div

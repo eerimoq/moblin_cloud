@@ -19,6 +19,7 @@ use crate::accounts::{Access, Account, Accounts, Permission, Platform, Rights};
 use crate::auth::Auth;
 use crate::changes::Change;
 use crate::counters::Counters;
+use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
 use crate::pages::Pages;
@@ -122,6 +123,7 @@ pub struct Api {
     pub connect_tries: Mutex<HashMap<String, Vec<Instant>>>,
     pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
     pub requests: Requests,
+    pub cpu: Cpu,
     pub stopping: watch::Sender<bool>,
     pub timing: Timing,
 }

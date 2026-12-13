@@ -140,6 +140,8 @@ pub(super) struct ServerStats {
     started: u64,
     now: u64,
     memory: Option<u64>,
+    cpu: Option<f64>,
+    cores: usize,
     integrations: Integrations,
     requests: RequestStats,
 }
@@ -214,6 +216,8 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
             started: api.started,
             now: deliveries::now(),
             memory: resident_memory(),
+            cpu: api.cpu.usage(),
+            cores: api.cpu.cores(),
             integrations: Integrations {
                 twitch: api.auth.has(Platform::Twitch),
                 kick: api.auth.has(Platform::Kick),

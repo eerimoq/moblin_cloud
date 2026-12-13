@@ -14,6 +14,7 @@ use crate::access::SignInAccess;
 use crate::accounts::{Account, Accounts, Assistant, Identity};
 use crate::auth::{Auth, KickApp, OAuthApp};
 use crate::counters::Counters;
+use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
 use crate::pages::Pages;
@@ -108,6 +109,7 @@ pub(crate) fn build_api(
         connect_tries: Mutex::default(),
         lookups: Mutex::default(),
         requests: Requests::default(),
+        cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing::default(),
     }

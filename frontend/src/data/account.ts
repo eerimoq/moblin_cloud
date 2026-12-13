@@ -373,6 +373,8 @@ export type AdminStats = {
     started: number;
     now: number;
     memory: number | null;
+    cpu: number | null;
+    cores: number;
     integrations: {
       twitch: boolean;
       kick: boolean;
