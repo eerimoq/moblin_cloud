@@ -282,7 +282,19 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                   <div class="-mx-5 sm:-mx-6">
                     <Show
                       when={tagged().length > 0}
-                      fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>}
+                      fallback={
+                        <div class="flex flex-col items-start gap-3 px-5 sm:px-6">
+                          <p class="text-ink-2">{t("No places have all these tags.")}</p>
+                          <button
+                            type="button"
+                            class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]}
+                            onClick={() => setPicked([])}
+                          >
+                            <Icon name="close" class="size-4 text-leaf" />
+                            {t("Clear tags")}
+                          </button>
+                        </div>
+                      }
                     >
                       <PlaceList
                         places={tagged()

@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show } from "so
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
-import { Spinner } from "../components/PageParts";
+import { ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceCard from "../components/PlaceCard";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import { spotName } from "../components/PlaceSpotsField";
@@ -491,10 +491,67 @@ export default function Travels() {
     </div>
   );
 
+  const filtered = () => picked().length > 0 || when().kind !== "visited" || verified();
+
+  const action = (name: string, icon: "maximize" | "globe" | "close", onClick: () => void) => (
+    <button type="button" class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]} onClick={onClick}>
+      <Icon name={icon} class="size-4 text-leaf" />
+      {name}
+    </button>
+  );
+
+  const sharedEmpty = (message: string) => (
+    <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
+      <p class="text-ink-2">{message}</p>
+      <Show when={filtered() || !zoomedOut()}>
+        <div class="flex flex-wrap gap-2">
+          <Show when={!zoomedOut()}>
+            {action(t("Zoom out"), "globe", () => controls?.zoomOutFully())}
+          </Show>
+          <Show when={filtered()}>
+            {action(t("Clear filters"), "close", () => filter([], { kind: "visited" }, false))}
+          </Show>
+        </div>
+      </Show>
+    </div>
+  );
+
+  const ownEmpty = () => (
+    <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
+      <Show
+        when={tagged().length > 0}
+        fallback={
+          <>
+            <p class="text-ink-2">{t("No places match the filters.")}</p>
+            {action(t("Clear filters"), "close", () =>
+              filter(
+                [],
+                byDays(own()?.places ?? [], daysOf({ kind: "visited" }, day)).length > 0
+                  ? { kind: "visited" }
+                  : { kind: "all" },
+              ),
+            )}
+          </>
+        }
+      >
+        <p class="text-ink-2">{t("No places in this part of the map.")}</p>
+        {action(
+          tagged().length === 1
+            ? t("Show the place")
+            : t("Show all {count} places", { count: tagged().length }),
+          "maximize",
+          () => controls?.fit(),
+        )}
+      </Show>
+    </div>
+  );
+
   const noneHere = () => (
-    <section class="flex flex-col gap-3">
+    <section class="flex flex-col gap-1">
       {listHead()}
-      <p class="px-5 text-ink-2 sm:px-6">{t("No places here.")}</p>
+      <Show when={route()} fallback={sharedEmpty(t("No places here."))}>
+        {ownEmpty()}
+      </Show>
     </section>
   );
 
@@ -789,10 +846,7 @@ export default function Travels() {
             fallback={
               <section class="flex flex-col gap-1">
                 {listHead()}
-                <Show
-                  when={travelers().length > 0}
-                  fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No streamers here.")}</p>}
-                >
+                <Show when={travelers().length > 0} fallback={sharedEmpty(t("No streamers here."))}>
                   <TravelsStreamers
                     travelers={travelers()}
                     streamers={streamers}
