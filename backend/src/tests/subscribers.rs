@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn kinds_are_counted_apart_and_old_months_pruned() {
-    let allowances = Allowances::new(Database::memory());
+    let allowances = Allowances::new(Database::temporary());
     let take = |kind, allowance| {
         allowances
             .take("p", "v", kind, allowance, |_| Ok(()))
@@ -33,7 +33,7 @@ fn kinds_are_counted_apart_and_old_months_pruned() {
 
 #[test]
 fn nothing_is_counted_when_saving_the_order_fails() {
-    let allowances = Allowances::new(Database::memory());
+    let allowances = Allowances::new(Database::temporary());
     assert!(
         allowances
             .take("p", "v", "effect", 2, |_| Err(

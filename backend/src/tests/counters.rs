@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn bump_and_read() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let counters = Counters::new(database.clone());
     assert!(counters.all().is_empty());
     counters.bump("signIns");

@@ -42,7 +42,7 @@ fn request_ids(deliveries: &Deliveries) -> Vec<String> {
 #[test]
 fn deliveries_are_saved() {
     let path = database::tests::temporary_path("deliveries");
-    let deliveries = Deliveries::new(Database::open(Some(&path)).unwrap());
+    let deliveries = Deliveries::new(Database::open(&path).unwrap());
     deliveries.add_test("S".to_string(), "A".to_string(), spin());
     deliveries.add_test("S".to_string(), "B".to_string(), tip());
     deliveries.add_test("S".to_string(), "C".to_string(), spin());
@@ -50,7 +50,7 @@ fn deliveries_are_saved() {
     finish(&deliveries.database.lock(), "A");
     assert!(deliveries.get("A").unwrap().finished);
     let saved = deliveries.pending();
-    let deliveries = Deliveries::new(Database::open(Some(&path)).unwrap());
+    let deliveries = Deliveries::new(Database::open(&path).unwrap());
     assert_eq!(deliveries.pending(), saved);
     assert_eq!(
         saved
@@ -64,7 +64,7 @@ fn deliveries_are_saved() {
 
 #[test]
 fn only_the_5_newest_tests_per_kind_are_kept() {
-    let deliveries = Deliveries::new(Database::memory());
+    let deliveries = Deliveries::new(Database::temporary());
     for n in 0..7 {
         deliveries.add_test("S".to_string(), format!("T{n}"), tip());
     }
@@ -88,7 +88,7 @@ fn only_the_5_newest_tests_per_kind_are_kept() {
 
 #[test]
 fn resends_start_over_with_a_new_moblin_request_id() {
-    let deliveries = Deliveries::new(Database::memory());
+    let deliveries = Deliveries::new(Database::temporary());
     insert(&deliveries.database.lock(), "S", "PAID", &tip(), false).unwrap();
     deliveries.delivered("PAID", None, "phone", &["phone".to_string()]);
     let delivery = deliveries.get("PAID").unwrap();
@@ -115,7 +115,7 @@ fn resends_start_over_with_a_new_moblin_request_id() {
 
 #[test]
 fn deliveries_are_given_up_after_7_days() {
-    let deliveries = Deliveries::new(Database::memory());
+    let deliveries = Deliveries::new(Database::temporary());
     for (request_id, item, age) in [
         ("C", tip(), 8),
         ("D", tip(), 6),
@@ -161,7 +161,7 @@ fn deliveries_are_given_up_after_7_days() {
 
 #[test]
 fn only_deliveries_no_device_got_are_counted() {
-    let deliveries = Deliveries::new(Database::memory());
+    let deliveries = Deliveries::new(Database::temporary());
     deliveries.add_test("S".to_string(), "A".to_string(), tip());
     deliveries.add_test("S".to_string(), "B".to_string(), tip());
     assert_eq!(deliveries.count(), 2);
@@ -177,7 +177,7 @@ fn only_deliveries_no_device_got_are_counted() {
 
 #[test]
 fn failures_are_counted_once() {
-    let deliveries = Deliveries::new(Database::memory());
+    let deliveries = Deliveries::new(Database::temporary());
     deliveries.add_test("S".to_string(), "A".to_string(), spin());
     deliveries.add_test("S".to_string(), "B".to_string(), tip());
     let pending = deliveries.pending();

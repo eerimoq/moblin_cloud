@@ -20,7 +20,7 @@ fn sign_in(
 
 #[test]
 fn page_ids_are_unique() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     assert_eq!(
         sign_in(&accounts, "2", "Other", "other", "p", "l"),
@@ -32,7 +32,7 @@ fn page_ids_are_unique() {
 
 #[test]
 fn pages_are_kept() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(accounts.get("1"), None);
     assert_eq!(
         sign_in(&accounts, "1", "Erik", "erik", "p", "k"),
@@ -69,7 +69,7 @@ fn pages_are_kept() {
 
 #[test]
 fn platforms_are_linked_and_unlinked() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(
         accounts.link("1", &Identity::kick("7", "Erik", "erik")),
         Err(AccountError::Unknown)
@@ -163,7 +163,7 @@ fn platforms_are_linked_and_unlinked() {
 
 #[test]
 fn assistants_are_kept_per_platform() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let streamer = accounts
         .signed_in(
             &Identity::twitch("42", "Streamer", "streamer"),
@@ -218,7 +218,7 @@ fn assistants_are_kept_per_platform() {
 
 #[test]
 fn assistants_are_an_allow_list() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let assistant = |id: &str, login: &str| Assistant {
         user_id: id.to_string(),
         login: login.to_string(),
@@ -289,7 +289,7 @@ fn assistants_are_an_allow_list() {
 
 #[test]
 fn assistants_have_permissions_only_when_allowed() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let assistant = Assistant {
         user_id: "1".to_string(),
         login: "mod".to_string(),
@@ -360,7 +360,7 @@ fn assistants_have_permissions_only_when_allowed() {
 
 #[test]
 fn assistants_get_remote_control_access_only_when_allowed() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let assistant = Assistant {
         user_id: "1".to_string(),
         login: "mod".to_string(),
@@ -410,7 +410,7 @@ fn assistants_get_remote_control_access_only_when_allowed() {
 
 #[test]
 fn kick_assistants_keep_access_when_renamed_and_follow_the_kick_identity() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let streamer = accounts
         .signed_in(
             &Identity::kick("42", "Streamer", "streamer"),
@@ -505,7 +505,7 @@ fn kick_assistants_keep_access_when_renamed_and_follow_the_kick_identity() {
 
 #[test]
 fn pages_find_their_account() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     accounts
         .signed_in(
             &Identity {
@@ -530,7 +530,7 @@ fn pages_find_their_account() {
 
 #[test]
 fn keys_are_replaced() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     assert_eq!(accounts.page_of_moblin_cloud_key("k").as_deref(), Some("p"));
     assert_eq!(
@@ -548,7 +548,7 @@ fn keys_are_replaced() {
 
 #[test]
 fn at_most_20_devices_are_kept_per_account() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     for device in 0..25 {
         accounts.seen_device("p", &device.to_string()).unwrap();
@@ -567,7 +567,7 @@ fn at_most_20_devices_are_kept_per_account() {
 
 #[test]
 fn known_devices_are_listed_last_seen_first() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     accounts.seen_device("p", "a").unwrap();
     accounts.seen_device("p", "b").unwrap();
@@ -593,7 +593,7 @@ fn known_devices_are_listed_last_seen_first() {
 
 #[test]
 fn devices_get_a_name_when_first_seen() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Other", "other", "q", "l").unwrap();
     assert_eq!(accounts.seen_device("r", "a"), None);
@@ -642,7 +642,7 @@ fn devices_get_a_name_when_first_seen() {
 
 #[test]
 fn signing_out_ends_sessions() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(accounts.sign_out("1"), Err(AccountError::Unknown));
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     assert_eq!(accounts.sign_out("1").unwrap().sessions, 1);
@@ -656,7 +656,7 @@ fn signing_out_ends_sessions() {
 
 #[test]
 fn paypal_connects_only_the_latest_onboarding() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(
         accounts.start_paypal("1", "a".to_string()),
         Err(AccountError::Unknown)
@@ -696,7 +696,7 @@ fn paypal_connects_only_the_latest_onboarding() {
 
 #[test]
 fn stripe_is_ready_only_for_the_current_account() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(
         accounts.start_stripe("1", "acct_1".to_string()),
         Err(AccountError::Unknown)
@@ -732,7 +732,7 @@ fn stripe_is_ready_only_for_the_current_account() {
 
 #[test]
 fn logins_find_pages() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(accounts.page_of_login(Platform::Twitch, "erik"), None);
     sign_in(&accounts, "1", "Erik", "erik", "a", "k").unwrap();
     assert_eq!(
@@ -768,7 +768,7 @@ fn logins_find_pages() {
 
 #[test]
 fn display_names_are_shown_instead_of_handles_and_are_kept() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(
         accounts.set_names("1", "erik", Some("Erik")),
         Err(AccountError::Unknown)
@@ -800,7 +800,7 @@ fn display_names_are_shown_instead_of_handles_and_are_kept() {
 
 #[test]
 fn handles_find_pages_and_are_unique() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(
         accounts.set_names("1", "erik", None),
         Err(AccountError::Unknown)
@@ -840,7 +840,7 @@ fn handles_find_pages_and_are_unique() {
 
 #[test]
 fn new_accounts_are_named_after_their_login_or_close_to_it() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let handle = |id: &str, login: &str, page_id: &str| {
         sign_in(&accounts, id, "Name", login, page_id, page_id)
             .unwrap()
@@ -885,7 +885,7 @@ fn new_accounts_are_named_after_their_login_or_close_to_it() {
 
 #[test]
 fn premium_accounts_are_counted() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(accounts.stats().premium, 0);
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Other", "other", "q", "l").unwrap();
@@ -901,7 +901,7 @@ fn premium_accounts_are_counted() {
 
 #[test]
 fn accounts_are_made_premium() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(accounts.set_premium("1", true), Err(AccountError::Unknown));
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
@@ -922,7 +922,7 @@ fn accounts_are_made_premium() {
 
 #[test]
 fn accounts_are_verified_until_it_is_taken_away() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     assert_eq!(accounts.set_verified("1", true), Err(AccountError::Unknown));
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
@@ -955,7 +955,7 @@ fn accounts_are_verified_until_it_is_taken_away() {
 
 #[test]
 fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let accounts = Accounts::new(database.clone());
     let places = Places::new(database);
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
@@ -1041,7 +1041,7 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
 
 #[test]
 fn accounts_are_searched() {
-    let accounts = Accounts::new(Database::memory());
+    let accounts = Accounts::new(Database::temporary());
     let ids = |text: &str| {
         accounts
             .search(text)
@@ -1112,7 +1112,7 @@ fn admin_keys_are_prefixed() {
 #[test]
 fn accounts_are_saved() {
     let path = database::tests::temporary_path("accounts");
-    let accounts = Accounts::new(Database::open(Some(&path)).unwrap());
+    let accounts = Accounts::new(Database::open(&path).unwrap());
     let id = "0123456789abcdef0123456789abcdef";
     accounts
         .signed_in(
@@ -1122,7 +1122,7 @@ fn accounts_are_saved() {
             "k".to_string(),
         )
         .unwrap();
-    let accounts = Accounts::new(Database::open(Some(&path)).unwrap());
+    let accounts = Accounts::new(Database::open(&path).unwrap());
     assert_eq!(
         accounts.get(id),
         Some(Account {
@@ -1207,7 +1207,7 @@ impl Accounts {
 
 #[test]
 fn banned_accounts_are_only_found_by_id_until_the_ban_is_lifted() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let accounts = Accounts::new(database.clone());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Other", "other", "q", "l").unwrap();

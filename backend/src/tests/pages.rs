@@ -4,7 +4,7 @@ use crate::database;
 #[test]
 fn settings_are_saved() {
     let path = database::tests::temporary_path("pages");
-    let pages = Pages::new(Database::open(Some(&path)).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap());
     let tips = Tips { amounts: vec![250] };
     let settings = Settings {
         currency: Some("SEK".to_string()),
@@ -15,7 +15,7 @@ fn settings_are_saved() {
     pages.set("a", settings.clone()).unwrap();
     pages.set("b", settings).unwrap();
     pages.set("b", Settings::default()).unwrap();
-    let pages = Pages::new(Database::open(Some(&path)).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap());
     assert_eq!(pages.get("a").tips(), Some(&tips));
     assert_eq!(pages.get("a").currency(), "SEK");
     assert_eq!(pages.get("a").message.as_deref(), Some("Hi"));
@@ -31,7 +31,7 @@ fn settings_are_saved() {
 
 #[test]
 fn turned_off_features_keep_their_values() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let off = |amount| Settings {
         tips: Some(Feature {
             enabled: false,
@@ -59,7 +59,7 @@ fn turned_off_features_keep_their_values() {
 
 #[test]
 fn effects_need_a_valid_price() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let effects = |price| Settings {
         effects: Some(Feature::on(Effects { price })),
         ..Settings::default()
@@ -75,7 +75,7 @@ fn effects_need_a_valid_price() {
 #[test]
 fn images_are_saved() {
     let path = database::tests::temporary_path("page-images");
-    let pages = Pages::new(Database::open(Some(&path)).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap());
     assert_eq!(pages.look("a").image, None);
     let first = pages.set_image("a", b"first").unwrap();
     assert_eq!(first.len(), 16);
@@ -84,7 +84,7 @@ fn images_are_saved() {
     pages.set_image("b", b"first").unwrap();
     pages.remove_image("b").unwrap();
     pages.set("a", Settings::default()).unwrap();
-    let pages = Pages::new(Database::open(Some(&path)).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap());
     assert_eq!(pages.look("a").image, Some(second.clone()));
     assert_eq!(pages.image("a"), Some((second, b"second".to_vec())));
     assert_eq!(pages.image("b"), None);
@@ -93,7 +93,7 @@ fn images_are_saved() {
 
 #[test]
 fn currencies_are_validated() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let settings = |currency: &str| Settings {
         currency: Some(currency.to_string()),
         ..Settings::default()
@@ -110,7 +110,7 @@ fn currencies_are_validated() {
 
 #[test]
 fn tips_are_validated() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let tips = |amounts: &[u32]| Settings {
         tips: Some(Feature::on(Tips {
             amounts: amounts.to_vec(),
@@ -137,7 +137,7 @@ fn tips_are_validated() {
 
 #[test]
 fn spins_are_validated() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let spin = |options: &[(u32, u32)]| Settings {
         spin: Some(Feature::on(Spin {
             options: options
@@ -174,7 +174,7 @@ fn spins_are_validated() {
 
 #[test]
 fn sub_spins_are_validated() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let sub_spins = |tier1, tier2, tier3| Settings {
         sub_spins: Some(Feature::on(Tiers {
             tier1,
@@ -203,7 +203,7 @@ fn sub_spins_are_validated() {
 
 #[test]
 fn pages_are_validated() {
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let page = |message: &str, accent: &str, font: &str| Settings {
         message: Some(message.to_string()),
         accent: Some(accent.to_string()),
@@ -283,7 +283,7 @@ fn videos_are_validated() {
     let settings: Settings =
         serde_json::from_str(r#"{"media":{"price":300,"seconds":30}}"#).unwrap();
     assert_eq!(settings.media(), Some(&media(300, 30)));
-    let pages = Pages::new(Database::memory());
+    let pages = Pages::new(Database::temporary());
     let invalid = Settings {
         media: Some(Feature::on(media(300, 0))),
         ..Settings::default()

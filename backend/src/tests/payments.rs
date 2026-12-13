@@ -15,7 +15,7 @@ fn order() -> Order {
 
 #[test]
 fn orders_survive_restarts() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let orders = Orders::new(database.clone(), DEADLINE);
     orders.make_room().unwrap();
     orders.insert("ORDER1", &order()).unwrap();
@@ -40,7 +40,7 @@ fn orders_survive_restarts() {
 
 #[test]
 fn transitions_only_from_the_expected_state() {
-    let orders = Orders::new(Database::memory(), DEADLINE);
+    let orders = Orders::new(Database::temporary(), DEADLINE);
     orders.insert("ORDER1", &order()).unwrap();
     assert!(
         !orders
@@ -85,7 +85,7 @@ fn transitions_only_from_the_expected_state() {
 
 #[test]
 fn a_failed_capture_record_keeps_the_order_capturing() {
-    let orders = Orders::new(Database::memory(), DEADLINE);
+    let orders = Orders::new(Database::temporary(), DEADLINE);
     orders.insert("ORDER1", &order()).unwrap();
     orders
         .transition("ORDER1", Stage::Created, Stage::Capturing)
@@ -103,7 +103,7 @@ fn a_failed_capture_record_keeps_the_order_capturing() {
 
 #[test]
 fn prune_gives_old_orders_up_and_forgets_old_captures() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let orders = Orders::new(database.clone(), DEADLINE);
     for id in [
         "OLD_CAPTURING",
@@ -141,7 +141,7 @@ fn prune_gives_old_orders_up_and_forgets_old_captures() {
 
 #[test]
 fn created_orders_expire_after_30_minutes() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let orders = Orders::new(database.clone(), DEADLINE);
     orders.insert("OLD", &order()).unwrap();
     orders.insert("NEW", &order()).unwrap();

@@ -1,4 +1,6 @@
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use std::fmt::Display;
@@ -13,8 +15,30 @@ use crate::places::{cell, first_image};
 
 pub struct Database {
     connection: Mutex<Connection>,
-    reader: Option<Mutex<Connection>>,
-    path: Option<PathBuf>,
+    free: Mutex<Receiver<Connection>>,
+    returned: SyncSender<Connection>,
+    path: PathBuf,
+}
+
+pub struct Reader<'a> {
+    connection: Option<Connection>,
+    returned: &'a SyncSender<Connection>,
+}
+
+impl Deref for Reader<'_> {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        self.connection.as_ref().unwrap()
+    }
+}
+
+impl Drop for Reader<'_> {
+    fn drop(&mut self) {
+        if let Some(connection) = self.connection.take() {
+            let _ = self.returned.send(connection);
+        }
+    }
 }
 
 fn migrate(connection: &Connection) -> rusqlite::Result<()> {
@@ -365,12 +389,9 @@ pub fn query_all<T, C: FromIterator<T> + Default>(
 }
 
 impl Database {
-    pub fn open(path: Option<&Path>) -> Result<Arc<Self>> {
-        let connection = match path {
-            Some(path) => Connection::open(path)
-                .with_context(|| format!("failed to open {}", path.display()))?,
-            None => Connection::open_in_memory()?,
-        };
+    pub fn open(path: &Path) -> Result<Arc<Self>> {
+        let connection =
+            Connection::open(path).with_context(|| format!("failed to open {}", path.display()))?;
         connection
             .execute_batch(
                 "PRAGMA journal_mode = WAL;
@@ -558,22 +579,22 @@ impl Database {
             .context("failed to create the database tables")?;
         migrate(&connection).context("failed to migrate the database")?;
         connection.set_prepared_statement_cache_capacity(64);
-        let reader = path
-            .map(|path| {
-                Connection::open_with_flags(
-                    path,
-                    OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-                )
-                .with_context(|| format!("failed to open {} for reading", path.display()))
-            })
-            .transpose()?;
-        if let Some(reader) = &reader {
+        let count = std::thread::available_parallelism().map_or(4, usize::from);
+        let (returned, free) = sync_channel(count);
+        for _ in 0..count {
+            let reader = Connection::open_with_flags(
+                path,
+                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )
+            .with_context(|| format!("failed to open {} for reading", path.display()))?;
             reader.set_prepared_statement_cache_capacity(64);
+            let _ = returned.send(reader);
         }
         Ok(Arc::new(Self {
             connection: Mutex::new(connection),
-            reader: reader.map(Mutex::new),
-            path: path.map(Path::to_path_buf),
+            free: Mutex::new(free),
+            returned,
+            path: path.to_path_buf(),
         }))
     }
 
@@ -581,26 +602,24 @@ impl Database {
         self.connection.lock().unwrap()
     }
 
-    pub fn read(&self) -> MutexGuard<'_, Connection> {
-        self.reader
-            .as_ref()
-            .unwrap_or(&self.connection)
-            .lock()
-            .unwrap()
+    pub fn read(&self) -> Reader<'_> {
+        Reader {
+            connection: Some(self.free.lock().unwrap().recv().unwrap()),
+            returned: &self.returned,
+        }
     }
 
     pub fn files(&self) -> Vec<(String, u64)> {
-        let Some(path) = &self.path else {
-            return vec![];
-        };
-        let name = path
+        let name = self
+            .path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         ["", "-wal", "-shm"]
             .into_iter()
             .filter_map(|suffix| {
-                let metadata = std::fs::metadata(format!("{}{suffix}", path.display())).ok()?;
+                let metadata =
+                    std::fs::metadata(format!("{}{suffix}", self.path.display())).ok()?;
                 Some((format!("{name}{suffix}"), metadata.len()))
             })
             .collect()

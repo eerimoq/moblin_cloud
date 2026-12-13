@@ -31,7 +31,7 @@ fn allowed(state: &SignInState) -> Vec<Vec<(Platform, &str, &str)>> {
 
 #[test]
 fn everyone_may_sign_in_until_restricted() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let access = SignInAccess::new(database.clone());
     assert!(!access.restricted());
     assert_eq!(access.state(), SignInState::default());
@@ -40,7 +40,7 @@ fn everyone_may_sign_in_until_restricted() {
 
 #[test]
 fn restricting_allows_the_existing_identities_and_survives_restarts() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let accounts = Accounts::new(database.clone());
     let erik = Identity::twitch("1", "Erik", "erik");
     let kick = Identity::kick("2", "Kicker", "kicker");
@@ -74,7 +74,7 @@ fn restricting_allows_the_existing_identities_and_survives_restarts() {
 
 #[test]
 fn turning_off_before_ever_restricting_changes_nothing() {
-    let database = Database::memory();
+    let database = Database::temporary();
     account(
         &Accounts::new(database.clone()),
         &Identity::twitch("1", "Erik", "erik"),
@@ -88,7 +88,7 @@ fn turning_off_before_ever_restricting_changes_nothing() {
 
 #[test]
 fn requests_are_allowed_or_dismissed() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let accounts = Accounts::new(database.clone());
     let access = SignInAccess::new(database.clone());
     access.set_restricted(true).unwrap();
@@ -124,7 +124,7 @@ fn requests_are_allowed_or_dismissed() {
 
 #[test]
 fn only_the_newest_requests_are_kept() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let access = SignInAccess::new(database.clone());
     for id in 0..105 {
         access
@@ -139,7 +139,7 @@ fn only_the_newest_requests_are_kept() {
 
 #[test]
 fn linked_identities_are_allowed_and_removed_together() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let accounts = Accounts::new(database.clone());
     account(&accounts, &Identity::twitch("1", "Erik", "erik"));
     accounts

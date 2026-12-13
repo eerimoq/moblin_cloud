@@ -60,6 +60,8 @@ async fn admin_stats() {
     assert_eq!(response.status(), StatusCode::OK);
     let mut stats: Value = response.json().await.unwrap();
     let server = stats.as_object_mut().unwrap().remove("server").unwrap();
+    let database = stats.as_object_mut().unwrap().remove("database").unwrap();
+    assert!(database["bytes"].as_u64().unwrap() > 0);
     let mut messages = stats["moblin"]
         .as_object_mut()
         .unwrap()
@@ -114,7 +116,6 @@ async fn admin_stats() {
             "places": {"most": 2},
             "moblin": {"connectedDevices": 1},
             "pending": {"orders": 0, "deliveries": 0},
-            "database": {"bytes": 0, "files": []},
             "counters": [
                 {"name": "tipOrders", "today": 2, "week": 2, "total": 2},
             ],

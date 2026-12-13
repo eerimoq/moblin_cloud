@@ -255,7 +255,7 @@ fn in_spot(url: &str, spot: usize) -> Link {
 
 #[test]
 fn places_are_listed_with_their_stored_links_and_spots() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     assert_eq!(places.list_json("page"), r#"{"places":[]}"#);
     let tokyo = places
         .add(
@@ -288,7 +288,7 @@ fn places_are_listed_with_their_stored_links_and_spots() {
 
 #[test]
 fn a_place_has_named_spots_its_links_are_in() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     let added = places
         .add(
             "page",
@@ -424,7 +424,7 @@ fn a_place_has_named_spots_its_links_are_in() {
 
 #[test]
 fn places_are_listed_newest_first_and_undated_last() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     assert!(!places.any("page"));
     assert!(places.list("page").is_empty());
     places.add("page", place("Undated", None)).unwrap();
@@ -446,7 +446,7 @@ fn places_are_listed_newest_first_and_undated_last() {
 
 #[test]
 fn a_place_keeps_its_last_day() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     let added = places
         .add("page", between("Stay", Some("2025-01-15"), "2025-01-20"))
         .unwrap();
@@ -470,7 +470,7 @@ fn a_place_keeps_its_last_day() {
 
 #[test]
 fn places_are_updated_and_removed_only_on_their_page() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     let added = places.add("page", place("Stockholm", None)).unwrap();
     assert_eq!(
         places.update("other", &added.id, place("Oslo", None)),
@@ -508,7 +508,7 @@ fn places_are_updated_and_removed_only_on_their_page() {
 
 #[test]
 fn a_page_has_at_most_500_places() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     for index in 0..500 {
         places
             .add("page", place(&format!("Place {index}"), None))
@@ -523,7 +523,7 @@ fn a_page_has_at_most_500_places() {
 
 #[test]
 fn the_most_places_of_a_page_are_counted() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     assert_eq!(places.most(), 0);
     places.add("page", place("First", None)).unwrap();
     let second = places.add("page", place("Second", None)).unwrap();
@@ -558,7 +558,7 @@ fn cells_interleave_the_position() {
 
 #[test]
 fn a_tile_counts_at_most_100_places_in_a_cell() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     for index in 0..150 {
         places
             .add("erik", place(&format!("Place {index}"), None))
@@ -578,7 +578,7 @@ fn a_tile_counts_at_most_100_places_in_a_cell() {
 
 #[test]
 fn a_tile_clusters_the_places_that_share_a_cell() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
     places.add("anna", at("Solna", 59.36, 18.0)).unwrap();
     places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
@@ -626,7 +626,7 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
 
 #[test]
 fn the_deepest_tiles_have_every_place() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places.add("erik", place("Here", None)).unwrap();
     places.add("anna", place("Here too", None)).unwrap();
     let (x, y) = tile_of(59.33, 18.07, 17);
@@ -657,7 +657,7 @@ fn the_deepest_tiles_have_every_place() {
 
 #[test]
 fn a_moved_place_changes_tile() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     let added = places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
     assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
     places
@@ -671,7 +671,7 @@ fn a_moved_place_changes_tile() {
 
 #[test]
 fn tiles_are_kept_a_while() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     assert!(names(&places, 0, 0, 0).is_empty());
     assert!(
         places
@@ -694,7 +694,7 @@ fn tiles_are_kept_a_while() {
 
 #[test]
 fn a_tiles_latest_places_are_newest_first_from_every_page() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places.add("erik", place("Undated", None)).unwrap();
     places
         .add("erik", place("Old", Some("2020-05-01")))
@@ -771,7 +771,7 @@ fn latest_names(places: &Places, days: &Days, updated: bool) -> Vec<String> {
 
 #[test]
 fn a_place_is_updated_when_added_and_on_every_save() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     let before = now();
     let added = places.add("erik", place("Stockholm", None)).unwrap();
     assert!((before..=now()).contains(&updated_at(&places, &added.id)));
@@ -794,7 +794,7 @@ fn a_place_is_updated_when_added_and_on_every_save() {
 
 #[test]
 fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     let old = places
         .add("erik", place("Old", Some("2020-05-01")))
         .unwrap();
@@ -857,7 +857,7 @@ fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
 
 #[test]
 fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     let stockholm = places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
     let solna = places.add("anna", at("Solna", 59.36, 18.0)).unwrap();
     let sydney = places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
@@ -880,7 +880,7 @@ fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
 
 #[test]
 fn places_updated_in_the_same_second_are_last_added_first() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     for name in ["First", "Second", "Third"] {
         let added = places.add("erik", place(name, Some("2020-01-01"))).unwrap();
         set_updated(&places, &added.id, 100);
@@ -980,7 +980,7 @@ fn a_picture_is_a_link_to_an_image() {
 
 #[test]
 fn a_linked_image_is_not_the_picture() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places
         .add("erik", linked("Stockholm", &["https://example.com/a.webp"]))
         .unwrap();
@@ -997,7 +997,7 @@ fn a_linked_image_is_not_the_picture() {
 
 #[test]
 fn a_picture_is_kept_and_changed() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     let added = places
         .add("erik", pictured("Stockholm", "https://example.com/a.webp"))
         .unwrap();
@@ -1024,7 +1024,7 @@ fn a_picture_is_kept_and_changed() {
 
 #[test]
 fn a_tiles_places_and_latest_places_have_their_picture() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places
         .add(
             "erik",
@@ -1121,7 +1121,7 @@ fn tags_are_lowercased_and_only_kept_once() {
 
 #[test]
 fn tags_are_kept_in_order_and_replaced_and_removed_with_their_place() {
-    let database = Database::memory();
+    let database = Database::temporary();
     let places = Places::unkept(database.clone());
     let added = places
         .add("erik", tagged("Stockholm", &["Hiking", "food"]))
@@ -1161,7 +1161,7 @@ fn tags_are_kept_in_order_and_replaced_and_removed_with_their_place() {
 
 #[test]
 fn a_tile_only_has_the_places_with_the_tag_asked_for() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places
         .add("erik", tagged("Stockholm", &["food", "boats"]))
         .unwrap();
@@ -1230,7 +1230,7 @@ fn a_tile_only_has_the_places_with_the_tag_asked_for() {
 
 #[test]
 fn a_tile_names_its_20_most_used_tags() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     for index in 0..25 {
         places
             .add("erik", tagged("Place", &[&format!("tag {index:02}")]))
@@ -1250,7 +1250,7 @@ fn a_tile_names_its_20_most_used_tags() {
 
 #[test]
 fn only_filtered_tiles_with_places_are_kept() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     assert!(
         places
             .tile(
@@ -1338,7 +1338,7 @@ fn only_filtered_tiles_with_places_are_kept() {
 
 #[test]
 fn tags_are_found_by_how_they_start_most_used_first() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     places
         .add("erik", tagged("Stockholm", &["food", "fjords", "åker"]))
         .unwrap();
@@ -1415,7 +1415,7 @@ fn in_days(places: &Places, from: Option<&str>, to: Option<&str>) -> (Vec<String
 
 #[test]
 fn a_tile_only_has_the_places_of_the_days_asked_for() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places.add("erik", place("Undated", None)).unwrap();
     places
         .add("erik", place("Old", Some("2020-05-01")))
@@ -1479,7 +1479,7 @@ fn a_tile_only_has_the_places_of_the_days_asked_for() {
 
 #[test]
 fn a_tiles_limits_only_count_the_places_of_the_days_asked_for() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     for index in 0..120 {
         places
             .add(
@@ -1515,7 +1515,7 @@ fn a_tiles_limits_only_count_the_places_of_the_days_asked_for() {
 
 #[test]
 fn a_tiles_tags_are_those_of_the_days_asked_for() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     places
         .add(
             "erik",
@@ -1592,7 +1592,7 @@ fn a_tiles_tags_are_those_of_the_days_asked_for() {
 
 #[test]
 fn tiles_of_different_days_are_kept_apart() {
-    let places = Places::new(Database::memory());
+    let places = Places::new(Database::temporary());
     places
         .add("erik", place("Old", Some("2020-05-01")))
         .unwrap();
@@ -1663,7 +1663,7 @@ fn traveler_pages(travelers: &[Traveler]) -> Vec<&str> {
 
 #[test]
 fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     let stockholm = places
         .add(
             "erik",
@@ -1752,7 +1752,7 @@ fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
 
 #[test]
 fn a_tiles_travelers_say_when_they_may_have_more_places_than_counted() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     for index in 0..150 {
         places
             .add("erik", place(&format!("Place {index}"), None))
@@ -1779,7 +1779,7 @@ fn a_tiles_travelers_say_when_they_may_have_more_places_than_counted() {
 
 #[test]
 fn a_tile_has_at_most_50_travelers() {
-    let places = Places::unkept(Database::memory());
+    let places = Places::unkept(Database::temporary());
     for index in 0..60 {
         places
             .add(

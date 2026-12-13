@@ -89,9 +89,9 @@ struct Cli {
         requires = "kick_client_id"
     )]
     kick_client_secret: Option<String>,
-    /// SQLite database. In memory without it.
+    /// SQLite database.
     #[arg(long, env = "DATABASE")]
-    database: Option<PathBuf>,
+    database: PathBuf,
     /// PayPal partner REST app client ID.
     #[arg(
         long,
@@ -265,12 +265,7 @@ async fn main() -> Result<()> {
         kick_app,
         cli.session_secret.as_deref(),
     )?;
-    if cli.database.is_none() {
-        warn!(
-            "no database, forgetting accounts, page settings and undelivered requests on restart"
-        );
-    }
-    let database = Database::open(cli.database.as_deref())?;
+    let database = Database::open(&cli.database)?;
     let accounts = Accounts::new(database.clone());
     let access = SignInAccess::new(database.clone());
     if access.restricted() {

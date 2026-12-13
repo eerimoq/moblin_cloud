@@ -76,7 +76,7 @@ pub(crate) fn build_api(
     pages: Option<Pages>,
     linger: Duration,
 ) -> Api {
-    let database = Database::memory();
+    let database = Database::temporary();
     let pages = pages.unwrap_or_else(|| Pages::new(database.clone()));
     Api {
         remote_control: Streamers::new(linger),

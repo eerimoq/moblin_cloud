@@ -616,7 +616,7 @@ async fn linked_platforms_share_one_account() {
 async fn sessions_of_twitch_user_ids_keep_working() {
     let twitch = start_twitch().await;
     let path = crate::database::tests::temporary_path("twitch-user-id-sessions");
-    let database = Database::open(Some(&path)).unwrap();
+    let database = Database::open(&path).unwrap();
     database
         .lock()
         .execute_batch(
@@ -629,7 +629,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         )
         .unwrap();
     drop(database);
-    let database = Database::open(Some(&path)).unwrap();
+    let database = Database::open(&path).unwrap();
     let api = Arc::new(Api {
         remote_control: Streamers::new(std::time::Duration::ZERO),
         pages: Pages::new(database.clone()),

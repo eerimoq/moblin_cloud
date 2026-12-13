@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::OnceLock;
 
 pub fn temporary_path(name: &str) -> std::path::PathBuf {
     let path =
@@ -15,9 +16,8 @@ pub fn remove(path: &Path) {
 
 #[test]
 fn files_are_the_files_on_disk() {
-    assert!(Database::memory().files().is_empty());
     let path = temporary_path("size");
-    let database = Database::open(Some(&path)).unwrap();
+    let database = Database::open(&path).unwrap();
     database
         .lock()
         .execute("INSERT INTO pages (id, settings) VALUES ('a', '{}')", [])
@@ -47,12 +47,12 @@ fn the_old_page_id_index_is_dropped() {
              INSERT INTO accounts (id, page_id) VALUES ('1', 'p'), ('2', 'p');",
         )
         .unwrap();
-    assert!(Database::open(Some(&path)).is_err());
+    assert!(Database::open(&path).is_err());
     Connection::open(&path)
         .unwrap()
         .execute("DELETE FROM accounts WHERE id = '2'", [])
         .unwrap();
-    let database = Database::open(Some(&path)).unwrap();
+    let database = Database::open(&path).unwrap();
     let indexes: Vec<String> = database
         .lock()
         .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'accounts' ORDER BY name")
@@ -85,7 +85,7 @@ fn accounts_get_the_premium_column() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let premium: bool = database
             .lock()
             .query_row("SELECT premium FROM accounts WHERE id = '1'", [], |row| {
@@ -108,7 +108,7 @@ fn accounts_get_the_verified_column() {
         )
         .unwrap();
     for verified in [false, true] {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let connection = database.lock();
         let saved: bool = connection
             .query_row("SELECT verified FROM accounts WHERE id = '1'", [], |row| {
@@ -136,7 +136,7 @@ fn places_get_the_verified_column_from_their_account() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let verified: Vec<(String, bool)> = query_all(
             &database.lock(),
             "SELECT id, verified FROM places ORDER BY id",
@@ -163,7 +163,7 @@ fn accounts_get_the_banned_column() {
         )
         .unwrap();
     for banned in [false, true] {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let connection = database.lock();
         let saved: bool = connection
             .query_row("SELECT banned FROM accounts WHERE id = '1'", [], |row| {
@@ -189,7 +189,7 @@ fn accounts_get_the_display_name_column() {
         )
         .unwrap();
     for shown in [None, Some("Erik")] {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let connection = database.lock();
         let display_name: Option<String> = connection
             .query_row(
@@ -221,7 +221,7 @@ fn accounts_get_the_display_name_key_column() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let connection = database.lock();
         let keys: Vec<Option<String>> = connection
             .prepare("SELECT display_name_key FROM accounts ORDER BY id")
@@ -247,7 +247,7 @@ fn accounts_get_the_handle_column() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let handles: Vec<String> = database
             .lock()
             .prepare("SELECT handle FROM accounts ORDER BY id")
@@ -294,7 +294,7 @@ fn accounts_without_a_name_are_named_after_their_login_or_close_to_it() {
             .collect::<rusqlite::Result<_>>()
             .unwrap()
     };
-    let database = Database::open(Some(&path)).unwrap();
+    let database = Database::open(&path).unwrap();
     assert_eq!(
         handles(&database),
         [
@@ -316,7 +316,7 @@ fn accounts_without_a_name_are_named_after_their_login_or_close_to_it() {
         .execute("UPDATE accounts SET handle = NULL WHERE id = '6'", [])
         .unwrap();
     drop(database);
-    let database = Database::open(Some(&path)).unwrap();
+    let database = Database::open(&path).unwrap();
     assert_eq!(
         handles(&database),
         [
@@ -345,7 +345,7 @@ fn place_links_get_their_own_objects() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let links: Vec<String> = query_all(
             &database.lock(),
             "SELECT links FROM places ORDER BY id",
@@ -379,7 +379,7 @@ fn places_get_their_first_linked_image_as_their_picture() {
         .unwrap();
     let pictures = || -> Vec<Option<String>> {
         query_all(
-            &Database::open(Some(&path)).unwrap().lock(),
+            &Database::open(&path).unwrap().lock(),
             "SELECT picture FROM places ORDER BY id",
             [],
             |row| row.get(0),
@@ -417,7 +417,7 @@ fn places_get_a_last_day() {
         .unwrap();
     let days = || -> Vec<(Option<String>, Option<String>)> {
         query_all(
-            &Database::open(Some(&path)).unwrap().lock(),
+            &Database::open(&path).unwrap().lock(),
             "SELECT date, end_date FROM places",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -451,7 +451,7 @@ fn places_get_no_spots() {
         .unwrap();
     let spots = || -> Vec<String> {
         query_all(
-            &Database::open(Some(&path)).unwrap().lock(),
+            &Database::open(&path).unwrap().lock(),
             "SELECT spots FROM places",
             [],
             |row| row.get(0),
@@ -481,7 +481,7 @@ fn places_get_the_day_they_were_updated_in_the_order_they_were_added() {
     let before = now();
     let updated = || -> Vec<(String, u64)> {
         query_all(
-            &Database::open(Some(&path)).unwrap().lock(),
+            &Database::open(&path).unwrap().lock(),
             "SELECT id, updated_at FROM places ORDER BY rowid",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -514,7 +514,7 @@ fn places_and_their_tags_get_their_cells() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         let cells: Vec<i64> = query_all(
             &database.lock(),
             "SELECT cell FROM places UNION ALL SELECT cell FROM place_tags ORDER BY cell",
@@ -556,7 +556,7 @@ fn assistants_get_the_secrets_column() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         for table in ["twitch_assistants", "kick_assistants"] {
             let secrets: bool = database
                 .lock()
@@ -585,7 +585,7 @@ fn assistants_keep_who_may_edit_the_settings() {
         )
         .unwrap();
     for _ in 0..2 {
-        let database = Database::open(Some(&path)).unwrap();
+        let database = Database::open(&path).unwrap();
         for table in ["twitch_assistants", "kick_assistants"] {
             let editors: Vec<bool> = database
                 .lock()
@@ -604,7 +604,14 @@ fn assistants_keep_who_may_edit_the_settings() {
 }
 
 impl Database {
-    pub fn memory() -> Arc<Self> {
-        Self::open(None).unwrap()
+    pub fn temporary() -> Arc<Self> {
+        static FOLDER: OnceLock<PathBuf> = OnceLock::new();
+        let folder = FOLDER.get_or_init(|| {
+            let folder = std::env::temp_dir().join("moblin-cloud-tests");
+            let _ = std::fs::remove_dir_all(&folder);
+            std::fs::create_dir_all(&folder).unwrap();
+            folder
+        });
+        Self::open(&folder.join(format!("{}.sqlite", uuid::Uuid::new_v4()))).unwrap()
     }
 }
