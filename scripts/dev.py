@@ -20,6 +20,7 @@ from tests.utils.fake_twitch import FakeTwitch
 REPO_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = REPO_DIR / "backend"
 BACKEND_URL = "http://localhost:8080"
+BACKENDS = {"local": BACKEND_URL, "production": "https://cloud-api.moblin.app"}
 DATABASE = os.environ.get("DATABASE", "./database.sqlite")
 
 
@@ -121,8 +122,12 @@ def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: 
     )
 
 
-def start_frontend(processes: Processes):
-    processes.start(["npm", "run", "dev"], REPO_DIR / "frontend")
+def start_frontend(processes: Processes, backend: str):
+    processes.start(
+        ["npm", "run", "dev"],
+        REPO_DIR / "frontend",
+        {**os.environ, "BACKEND_PROXY": BACKENDS[backend]},
+    )
 
 
 def admin_key(platform: str) -> str:
@@ -176,7 +181,7 @@ def run_all(args: argparse.Namespace, _rest: list[str]):
     with Processes() as processes, contextlib.ExitStack() as stack:
         start_backend(stack, processes, platforms, [])
         wait_for_backend(processes)
-        start_frontend(processes)
+        start_frontend(processes, "local")
         if platforms:
             sign_in_as_admin(platforms[0])
             stack.callback(start_fake_moblin(platforms[0]).stop)
@@ -189,9 +194,9 @@ def run_backend(args: argparse.Namespace, rest: list[str]):
         processes.wait()
 
 
-def run_frontend(_args: argparse.Namespace, _rest: list[str]):
+def run_frontend(args: argparse.Namespace, _rest: list[str]):
     with Processes() as processes:
-        start_frontend(processes)
+        start_frontend(processes, args.backend)
         processes.wait()
 
 
@@ -218,6 +223,9 @@ def main():
     subparser.set_defaults(func=run_backend, passes_rest=True)
 
     subparser = subparsers.add_parser("frontend", help="The frontend's dev server.")
+    subparser.add_argument(
+        "backend", nargs="?", default="local", choices=BACKENDS, help="The backend /api goes to."
+    )
     subparser.set_defaults(func=run_frontend)
 
     subparser = subparsers.add_parser("fake-moblin", help="The fake Moblin as the admin user's Moblin.")

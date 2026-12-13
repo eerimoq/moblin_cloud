@@ -49,6 +49,8 @@ just dev-backend    # starts the fake Twitch and Kick, then cargo run with backe
 just dev-frontend   # vite dev server; proxies /api -> localhost:8080
 ```
 
+`just dev-frontend production` proxies `/api` to the production backend instead, to see a frontend change with real data. Production sends a sign in back to cloud.moblin.app, so the dev server signs in like mobtop instead: it starts it with its own port and a challenge and trades the code production sends to `127.0.0.1:<port>` for the session. Linking an identity and a viewer's sign in still end on cloud.moblin.app.
+
 The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes in their own process and start the backend and the frontend each in a new session, killing the whole process group on exit: killing only `cargo run` or `npm` leaves the backend or vite running.
 
 `just moblin-drift` (needs Moblin checked out at `../moblin`) lists, per port, the Moblin commits on `main` (`--ref` for another branch) not yet ported; `--diff` shows the Swift diffs and `--mark <file>...` marks files as ported. Only mark a file once its Swift changes are ported, never to silence the script's errors about missing files or commits. `scripts/moblin_ports.json` maps each scene editor, stream settings, chat settings and macros settings file, the backend's `remote_control.rs` and the fake Moblin to the Swift they port, so a new file in either needs an entry. A port with its own `branch` is compared with that Moblin branch instead of the default one.

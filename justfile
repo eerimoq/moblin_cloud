@@ -25,9 +25,9 @@ dev-backend *args:
 	python3 -m scripts.dev backend {{args}}
 
 [group('dev')]
-[doc("Runs the frontend's dev server at http://localhost:5173, talking to dev-backend.")]
-dev-frontend:
-	python3 -m scripts.dev frontend
+[doc("Runs the frontend's dev server at http://localhost:5173, talking to dev-backend, or to the production backend with just dev-frontend production.")]
+dev-frontend backend="local":
+	python3 -m scripts.dev frontend {{backend}}
 
 [group('dev')]
 [doc("Runs the Twitch extension's dev server, talking to dev-backend: http://localhost:5174/extension/panel.html?channel=<Twitch user ID>.")]

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { defineConfig } from "vite";
 import solid from "@solidjs/vite-plugin";
@@ -11,6 +12,7 @@ const {
   INSTANCE_NAME: instanceName,
   MAP_TILES_URL: mapTilesUrl,
   MAP_TILES_ATTRIBUTION: mapTilesAttribution,
+  BACKEND_PROXY: backendProxy,
 } = process.env;
 
 const pageEntries = [
@@ -57,6 +59,58 @@ export default defineConfig({
       },
     },
     {
+      name: "proxied-sign-in",
+      configureServer(server) {
+        if (!backendProxy) {
+          return;
+        }
+        let pending: { verifier: string; origin: string } | null = null;
+        server.middlewares.use((req, res, next) => {
+          const host = req.headers.host ?? "localhost";
+          const url = new URL(req.url ?? "/", `http://${host}`);
+          const redirect = (location: string) => {
+            res.writeHead(302, { location });
+            res.end();
+          };
+          const login = url.pathname.match(/^\/api\/auth\/(twitch|kick)\/login$/);
+          if (login && url.search === "") {
+            const verifier = randomBytes(32).toString("base64url");
+            const challenge = createHash("sha256").update(verifier).digest("base64url");
+            pending = { verifier, origin: `http://${host}` };
+            redirect(
+              `${backendProxy}/auth/${login[1]}/login?port=${url.port || 80}&challenge=${challenge}`,
+            );
+            return;
+          }
+          if (url.pathname !== "/" || !pending) {
+            next();
+            return;
+          }
+          const { verifier, origin } = pending;
+          const code = url.searchParams.get("code");
+          const failure = ["signInFailed", "signInRefused", "signInBanned"].find((name) =>
+            url.searchParams.has(name),
+          );
+          if (failure) {
+            pending = null;
+            redirect(`${origin}/#${failure}`);
+          } else if (code) {
+            pending = null;
+            fetch(`${backendProxy}/auth/session`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ code, verifier }),
+            })
+              .then((response) => (response.ok ? response.json() : Promise.reject()))
+              .then(({ session }: { session: string }) => redirect(`${origin}/#session=${session}`))
+              .catch(() => redirect(`${origin}/#signInFailed`));
+          } else {
+            next();
+          }
+        });
+      },
+    },
+    {
       name: "twitch-pages",
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
@@ -97,10 +151,11 @@ export default defineConfig({
   ],
   server: {
     host: true,
-    // Talk to a local backend (`just dev-backend`) during development.
+    // Talk to a local backend (`just dev-backend`), or BACKEND_PROXY, during development.
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:8080",
+        target: backendProxy || "http://127.0.0.1:8080",
+        changeOrigin: Boolean(backendProxy),
         ws: true,
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
