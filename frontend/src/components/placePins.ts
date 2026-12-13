@@ -17,6 +17,7 @@ export type Pin = {
   picture?: string;
   detail?: string;
   avatar?: string;
+  owner?: string;
   verified?: boolean;
   accent?: string;
   recent?: boolean;
@@ -84,6 +85,78 @@ const pinIcon = (
   });
 };
 
+const badgeSize = (selected: boolean) => (selected ? 34 : 28);
+
+const badgeStem = (selected: boolean, spread: number) => {
+  if (spread === 0) {
+    return 0;
+  }
+  const size = badgeSize(selected);
+  const radius = (size / 2 + 2) / Math.sin((spread * Math.PI) / 360);
+  return Math.max(0, Math.round(radius - size * Math.SQRT1_2));
+};
+
+const badgeHeight = (selected: boolean, spread: number) =>
+  Math.round(badgeSize(selected) * (0.5 + Math.SQRT1_2)) + badgeStem(selected, spread);
+
+const badgeIcon = (
+  selected: boolean,
+  owner: string,
+  avatar: string | undefined,
+  tilt: number,
+  spread: number,
+  recent: boolean,
+) => {
+  const size = badgeSize(selected);
+  const height = badgeHeight(selected, spread);
+  const badge = document.createElement("div");
+  badge.style.transform = `rotate(${tilt}deg)`;
+  const head = document.createElement("span");
+  head.style.transform = `rotate(${-tilt}deg)`;
+  const drop = document.createElement("em");
+  drop.style.transform = `rotate(${tilt - 45}deg)`;
+  const face = document.createElement("span");
+  face.style.transform = `rotate(${45 - tilt}deg)`;
+  const initial = document.createElement("b");
+  initial.textContent = owner.slice(0, 1).toUpperCase();
+  if (avatar) {
+    const picture = document.createElement("img");
+    picture.alt = "";
+    picture.referrerPolicy = "no-referrer";
+    picture.onerror = () => picture.replaceWith(initial);
+    picture.src = avatar;
+    face.append(picture);
+  } else {
+    face.append(initial);
+  }
+  drop.append(face);
+  head.append(drop);
+  badge.append(head);
+  const stem = badgeStem(selected, spread);
+  if (stem > 0) {
+    const line = document.createElement("i");
+    line.style.height = `${stem}px`;
+    line.style.marginTop = `${Math.round(size * (Math.SQRT1_2 - 0.5)) - 1}px`;
+    badge.append(line);
+  }
+  return L.divIcon({
+    className: [
+      "place-pin place-badge",
+      selected && "place-pin-selected",
+      recent && "place-pin-recent",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    html: badge,
+    iconSize: [size, height],
+    iconAnchor: [size / 2, height],
+    tooltipAnchor: [
+      Math.sin((tilt * Math.PI) / 180) * height,
+      -Math.cos((tilt * Math.PI) / 180) * height,
+    ],
+  });
+};
+
 export function clusterMarker(map: L.Map, place: Pin, count: number) {
   const cluster = L.marker([place.latitude, place.longitude], {
     icon: clusterIcon(count, place.recent === true),
@@ -115,16 +188,21 @@ export function placeMarker(
   picked: boolean,
   draggable: boolean,
   tilt: number,
+  spread: number,
 ) {
+  const owner = place.spot === true ? undefined : place.owner;
   const marker = L.marker([place.latitude, place.longitude], {
-    icon: pinIcon(
-      picked,
-      Boolean(place.picture),
-      tilt,
-      place.spot === true,
-      place.marked === true,
-      place.recent === true,
-    ),
+    icon:
+      owner !== undefined
+        ? badgeIcon(picked, owner, place.avatar, tilt, spread, place.recent === true)
+        : pinIcon(
+            picked,
+            Boolean(place.picture),
+            tilt,
+            place.spot === true,
+            place.marked === true,
+            place.recent === true,
+          ),
     alt: place.name,
     draggable,
     zIndexOffset: picked ? 1000 : place.marked ? 2000 : 0,
@@ -141,7 +219,8 @@ export function placeMarker(
       }
     });
   }
-  const pin = pinHeight(picked, place.spot === true);
+  const pin =
+    owner !== undefined ? badgeHeight(picked, spread) : pinHeight(picked, place.spot === true);
   let needed = place.picture ? 220 : 70;
   const position = () => {
     const preview = marker.getTooltip();

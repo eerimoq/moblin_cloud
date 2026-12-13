@@ -2481,6 +2481,11 @@ function Admin(props: {
               page={page()}
               readOnly={!account().editSettings}
               streamer={assisting() ? account().name : null}
+              owner={{
+                name: account().name,
+                avatar: account().avatar,
+                accent: settings().accent,
+              }}
               address={namedPaths(account().handle).travels}
               onSignOut={props.onSignOut}
             />

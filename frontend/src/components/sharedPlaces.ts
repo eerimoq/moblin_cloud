@@ -80,6 +80,7 @@ export function sharedPlaces(options: {
             ...entry,
             detail: streamer?.name,
             avatar: streamer?.avatar ?? undefined,
+            owner: streamer?.name,
             verified: streamer?.verified,
             accent: found?.accent ?? undefined,
             recent: updatedLately(entry.updatedAt),

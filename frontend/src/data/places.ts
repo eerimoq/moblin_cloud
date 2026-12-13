@@ -512,7 +512,7 @@ export function travelersIn(
 
 export function pinTilts(
   places: { id: string; latitude: number; longitude: number; count?: number }[],
-): Map<string, number> {
+): Map<string, { tilt: number; spread: number }> {
   const spots = new Map<string, string[]>();
   for (const place of places) {
     if (place.count === undefined) {
@@ -520,11 +520,14 @@ export function pinTilts(
       spots.set(spot, [...(spots.get(spot) ?? []), place.id]);
     }
   }
-  const tilts = new Map<string, number>();
+  const tilts = new Map<string, { tilt: number; spread: number }>();
   for (const ids of spots.values()) {
     const step = Math.min(40, 360 / ids.length);
     for (const [index, id] of ids.entries()) {
-      tilts.set(id, (index - (ids.length - 1) / 2) * step);
+      tilts.set(id, {
+        tilt: (index - (ids.length - 1) / 2) * step,
+        spread: ids.length > 1 ? step : 0,
+      });
     }
   }
   return tilts;

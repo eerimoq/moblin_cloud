@@ -263,6 +263,8 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                             ...place,
                             picture: undefined,
                             recent: updatedLately(place.updatedAt),
+                            owner: streamer()?.name,
+                            avatar: streamer()?.avatar ?? undefined,
                           }))}
                           selected={null}
                           onSelect={(id) => {

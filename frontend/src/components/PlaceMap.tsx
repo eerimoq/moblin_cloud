@@ -116,9 +116,9 @@ export default function PlaceMap(props: {
     const tilts = pinTilts(places);
     for (const place of places) {
       const picked = place.id === selected;
-      const tilt = tilts.get(place.id) ?? 0;
+      const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
       const dragged = movable && !place.fixed && (picked || place.spot === true);
-      const drawn = JSON.stringify([place, picked, dragged, tilt]);
+      const drawn = JSON.stringify([place, picked, dragged, tilt, spread]);
       const known = markers.get(place.id);
       kept.add(place.id);
       if (known?.drawn === drawn) {
@@ -131,7 +131,7 @@ export default function PlaceMap(props: {
       if (place.count !== undefined) {
         marker = clusterMarker(map, place, place.count);
       } else {
-        marker = placeMarker(map, place, picked, dragged, tilt);
+        marker = placeMarker(map, place, picked, dragged, tilt, spread);
         marker.on("click", () => props.onSelect(place.id));
         marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       }

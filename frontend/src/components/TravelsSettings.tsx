@@ -113,6 +113,7 @@ export default function TravelsSettings(props: {
   page: string;
   readOnly: boolean;
   streamer: string | null;
+  owner: { name: string; avatar: string | null; accent: string | null };
   address: string;
   onSignOut: () => void;
 }) {
@@ -335,6 +336,9 @@ export default function TravelsSettings(props: {
       longitude: place.longitude,
       name: place.name,
       spot: false,
+      owner: props.owner.name,
+      avatar: props.owner.avatar ?? undefined,
+      accent: props.owner.accent ?? undefined,
     }));
     return [
       ...pinned,

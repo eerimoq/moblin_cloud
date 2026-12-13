@@ -219,11 +219,12 @@ export default function Travels() {
       marked: focused()?.spot === index,
       accent,
     }));
+    const face = { owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined };
     if (route()) {
-      return [...tagged().map(pinOf), ...spots];
+      return [...tagged().map((place) => ({ ...pinOf(place), ...face })), ...spots];
     }
     return place && !pins().some((pin) => pin.id === place.id)
-      ? [...pins(), { ...pinOf(place), accent }, ...spots]
+      ? [...pins(), { ...pinOf(place), ...face, accent }, ...spots]
       : [...pins(), ...spots];
   });
 

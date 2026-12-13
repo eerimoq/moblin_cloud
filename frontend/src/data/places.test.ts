@@ -628,24 +628,26 @@ describe("pinTilts", () => {
         pin("g", 55.6, 13.00001),
       ]),
     ]).toEqual([
-      ["a", -40],
-      ["c", 0],
-      ["e", 40],
-      ["b", -20],
-      ["d", 20],
-      ["f", 0],
-      ["g", 0],
+      ["a", { tilt: -40, spread: 40 }],
+      ["c", { tilt: 0, spread: 40 }],
+      ["e", { tilt: 40, spread: 40 }],
+      ["b", { tilt: -20, spread: 40 }],
+      ["d", { tilt: 20, spread: 40 }],
+      ["f", { tilt: 0, spread: 0 }],
+      ["g", { tilt: 0, spread: 0 }],
     ]);
   });
 
   it("spreads many pins around the whole circle", () => {
     const tilts = pinTilts(Array.from({ length: 12 }, (_, index) => pin(String(index), 1, 2)));
-    expect(tilts.get("0")).toBe(-165);
-    expect(tilts.get("11")).toBe(165);
+    expect(tilts.get("0")).toEqual({ tilt: -165, spread: 30 });
+    expect(tilts.get("11")).toEqual({ tilt: 165, spread: 30 });
   });
 
   it("leaves groups of places alone", () => {
-    expect(pinTilts([pin("a", 1, 2, 3), pin("b", 1, 2)])).toEqual(new Map([["b", 0]]));
+    expect(pinTilts([pin("a", 1, 2, 3), pin("b", 1, 2)])).toEqual(
+      new Map([["b", { tilt: 0, spread: 0 }]]),
+    );
   });
 });
 
