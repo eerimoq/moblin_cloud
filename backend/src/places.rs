@@ -961,6 +961,24 @@ impl Places {
         set_tags(&transaction, id, &[], 0).map_err(not_saved)?;
         transaction.commit().map_err(not_saved)
     }
+
+    pub fn remove_all(&self, page: &str, ids: &[String]) -> Result<usize, PlaceError> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let mut removed = 0;
+        for id in ids {
+            if transaction
+                .execute("DELETE FROM places WHERE page = ?1 AND id = ?2", [page, id])
+                .map_err(not_saved)?
+                > 0
+            {
+                set_tags(&transaction, id, &[], 0).map_err(not_saved)?;
+                removed += 1;
+            }
+        }
+        transaction.commit().map_err(not_saved)?;
+        Ok(removed)
+    }
 }
 
 #[cfg(test)]

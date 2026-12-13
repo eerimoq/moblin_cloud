@@ -275,6 +275,61 @@ async fn places_are_imported_together_or_not_at_all() {
 }
 
 #[tokio::test]
+async fn several_places_are_removed_together() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "2", "Other", "other");
+    let other = api.auth.session("2", 0);
+    let (_, imported) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/import"),
+        &json!({"places": [stockholm(), stockholm(), stockholm()]}),
+    )
+    .await;
+    let ids: Vec<Value> = imported["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|place| place["id"].clone())
+        .collect();
+    let path = format!("{page_id}/places/remove");
+    let body = json!({"places": [ids[0], ids[2], "gone"]});
+    assert_eq!(
+        post(&address, None, &path, &body).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        post(&address, Some(&other), &path, &body).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let too_many: Vec<String> = (0..501).map(|index| index.to_string()).collect();
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({ "places": too_many }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(text, "At most 500 places can be removed at once.");
+    let mut events = Events::open(
+        &reqwest::Client::new(),
+        &format!("http://{address}/pages/{page_id}/events"),
+        &session,
+    )
+    .await;
+    assert_eq!(
+        post(&address, Some(&session), &path, &body).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(events.next().await.0, "page");
+    let left = places(&address, &page_id).await;
+    assert_eq!(left.as_array().unwrap().len(), 1);
+    assert_eq!(left[0]["id"], ids[1]);
+}
+
+#[tokio::test]
 async fn places_are_deleted_with_the_account() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

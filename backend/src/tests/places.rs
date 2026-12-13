@@ -507,6 +507,39 @@ fn places_are_updated_and_removed_only_on_their_page() {
 }
 
 #[test]
+fn several_places_are_removed_only_on_their_page() {
+    let places = Places::new(Database::temporary());
+    let stockholm = places.add("page", place("Stockholm", None)).unwrap();
+    let oslo = places
+        .add(
+            "page",
+            NewPlace {
+                tags: vec!["norway".to_string()],
+                ..place("Oslo", None)
+            },
+        )
+        .unwrap();
+    let kept = places.add("page", place("Bergen", None)).unwrap();
+    let other = places.add("other", place("Turku", None)).unwrap();
+    assert_eq!(
+        places.remove_all(
+            "page",
+            &[
+                stockholm.id.clone(),
+                oslo.id.clone(),
+                other.id.clone(),
+                "gone".to_string()
+            ]
+        ),
+        Ok(2)
+    );
+    assert_eq!(places.list("page"), [kept]);
+    assert_eq!(places.list("other"), [other]);
+    assert_eq!(places.tags(""), Vec::<TagCount>::new());
+    assert_eq!(places.remove_all("page", &[stockholm.id]), Ok(0));
+}
+
+#[test]
 fn a_page_has_at_most_500_places() {
     let places = Places::new(Database::temporary());
     for index in 0..500 {

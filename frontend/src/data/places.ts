@@ -586,6 +586,9 @@ export const updatePlace = (session: string, page: string, id: string, place: Pl
 export const removePlace = (session: string, page: string, id: string) =>
   call<void>(placesPath(page, `/${encodeURIComponent(id)}/remove`), session, post());
 
+export const removePlaces = (session: string, page: string, ids: string[]) =>
+  call<void>(placesPath(page, "/remove"), session, post({ places: ids }));
+
 export type Attachment =
   | { kind: "youtube" | "twitch"; id: string; link: string }
   | { kind: "twitchVideo"; id: string; start?: string; link: string }

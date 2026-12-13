@@ -263,6 +263,13 @@ class Dashboard(Client):
         if not response.ok:
             raise BackendError(response.status_code, response.text)
 
+    def remove_places(self, page_id: str, place_ids: list[str]):
+        response = self.request(
+            "POST", f"/account/pages/{quote(page_id, safe='')}/places/remove", {"places": place_ids}
+        )
+        if not response.ok:
+            raise BackendError(response.status_code, response.text)
+
     def rename_device(self, device: str, name: str) -> dict:
         return self.post(f"/account/devices/{device}/name", {"name": name})
 

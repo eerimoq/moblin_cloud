@@ -12,6 +12,7 @@ import {
   placesLimit,
   placeTagsLimit,
   removePlace,
+  removePlaces,
   spotId,
   spotIndex,
   streamerPlaces,
@@ -121,6 +122,25 @@ const formOf = (current: Editing) =>
 const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
 
+function PlaceLabel(props: { place: Place }) {
+  return (
+    <span class="flex min-w-0 flex-col">
+      <span class="truncate font-semibold">{props.place.name}</span>
+      <Show when={props.place.date}>
+        {(date) => (
+          <span class="text-[15px] text-muted">
+            {dateText(date(), language, props.place.endDate)}
+            <Show when={planned(props.place, today())}>
+              {" · "}
+              {t("Planned")}
+            </Show>
+          </span>
+        )}
+      </Show>
+    </span>
+  );
+}
+
 export default function TravelsSettings(props: {
   session: string;
   page: string;
@@ -135,6 +155,48 @@ export default function TravelsSettings(props: {
   const [importing, setImporting] = createSignal<Importing | null>(null);
   const [working, setWorking] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  const [filter, setFilter] = createSignal("");
+  const [picked, setPicked] = createSignal<Set<string> | null>(null);
+
+  const listed = () => {
+    const text = filter().trim().toLowerCase();
+    return (places() ?? []).filter(
+      (place) =>
+        text === "" ||
+        place.name.toLowerCase().includes(text) ||
+        place.tags.some((tag) => tag.includes(text)),
+    );
+  };
+
+  const pickedListed = () => {
+    const set = picked();
+    return set ? listed().filter((place) => set.has(place.id)) : [];
+  };
+
+  const allPicked = () => listed().length > 0 && pickedListed().length === listed().length;
+
+  const togglePicked = (id: string) =>
+    setPicked((current) => {
+      const set = new Set(current);
+      if (!set.delete(id)) {
+        set.add(id);
+      }
+      return set;
+    });
+
+  const pickAll = () =>
+    setPicked((current) => {
+      const set = new Set(current);
+      const all = allPicked();
+      for (const place of listed()) {
+        if (all) {
+          set.delete(place.id);
+        } else {
+          set.add(place.id);
+        }
+      }
+      return set;
+    });
 
   const refresh = () =>
     streamerPlaces(props.page)
@@ -189,6 +251,7 @@ export default function TravelsSettings(props: {
 
   const start = (latitude: number, longitude: number, name = "", country: string | null = null) => {
     setError(null);
+    setPicked(null);
     setEditing(
       editingOf(
         null,
@@ -202,6 +265,7 @@ export default function TravelsSettings(props: {
 
   const edit = ({ id, ...form }: Place) => {
     forgetCountry();
+    setPicked(null);
     setEditing(editingOf(id, form, null));
   };
 
@@ -243,7 +307,7 @@ export default function TravelsSettings(props: {
 
   const pick = (latitude: number, longitude: number) => {
     const current = editing();
-    if (props.readOnly || working() || importing()) {
+    if (props.readOnly || working() || importing() || picked()) {
       return;
     }
     if (!current) {
@@ -324,6 +388,21 @@ export default function TravelsSettings(props: {
     if (!working() && (await ask(t("Remove {name} from the map?", { name }), t("Remove")))) {
       await run(async () => {
         await removePlace(props.session, props.page, id);
+        return null;
+      });
+    }
+  };
+
+  const removePicked = async () => {
+    const ids = pickedListed().map((place) => place.id);
+    const text =
+      ids.length === 1
+        ? t("Remove 1 place from the map?")
+        : t("Remove {count} places from the map?", { count: ids.length });
+    if (!working() && ids.length > 0 && (await ask(text, t("Remove")))) {
+      await run(async () => {
+        await removePlaces(props.session, props.page, ids);
+        setPicked(null);
         return null;
       });
     }
@@ -457,6 +536,8 @@ export default function TravelsSettings(props: {
           onSelect={(id) => {
             if (spotIndex(id) !== null) {
               return;
+            } else if (picked() && id !== newPlace) {
+              togglePicked(id);
             } else if (id !== newPlace && !working()) {
               open(id);
             }
@@ -499,44 +580,103 @@ export default function TravelsSettings(props: {
                         when={list().length > 0}
                         fallback={<p class="text-muted">{t("No places yet.")}</p>}
                       >
-                        <ul class="flex flex-col divide-y-[1.5px] divide-line">
-                          <For each={list()} keyed={(place) => place.id}>
-                            {(place) => (
-                              <li class="flex items-center gap-2 py-2">
-                                <button
-                                  type="button"
-                                  class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
-                                  onClick={() => open(place().id)}
-                                >
-                                  <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                                  <span class="flex min-w-0 flex-col">
-                                    <span class="truncate font-semibold">{place().name}</span>
-                                    <Show when={place().date}>
-                                      {(date) => (
-                                        <span class="text-[15px] text-muted">
-                                          {dateText(date(), language, place().endDate)}
-                                          <Show when={planned(place(), today())}>
-                                            {" · "}
-                                            {t("Planned")}
-                                          </Show>
-                                        </span>
-                                      )}
-                                    </Show>
-                                  </span>
-                                </button>
-                                <button
-                                  type="button"
-                                  class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
-                                  aria-label={t("Remove {name}", { name: place().name })}
-                                  disabled={working()}
-                                  onClick={() => void remove(place().id, place().name)}
-                                >
-                                  <Icon name="trash" class="size-5" />
-                                </button>
-                              </li>
-                            )}
-                          </For>
-                        </ul>
+                        <div class="flex flex-wrap items-center gap-3">
+                          <input
+                            type="search"
+                            value={filter()}
+                            onInput={(event) => setFilter(event.currentTarget.value)}
+                            placeholder={t("Filter by name or tag")}
+                            aria-label={t("Filter places")}
+                            autocomplete="off"
+                            class={[inputClass, "w-auto! min-w-0 flex-1"]}
+                          />
+                          <button
+                            type="button"
+                            class={ghostButtonClass}
+                            onClick={() => setPicked((current) => (current ? null : new Set()))}
+                          >
+                            {picked() ? t("Done") : t("Select")}
+                          </button>
+                        </div>
+                        <Show when={picked()}>
+                          <div class="flex flex-wrap items-center justify-between gap-3">
+                            <label class="flex items-center gap-3 px-2 text-ink-2">
+                              <input
+                                type="checkbox"
+                                checked={allPicked()}
+                                disabled={listed().length === 0}
+                                onChange={pickAll}
+                                class="size-5 accent-moss"
+                              />
+                              {t("Select all")}
+                            </label>
+                            <button
+                              type="button"
+                              class={ghostButtonClass}
+                              disabled={working() || pickedListed().length === 0}
+                              onClick={() => void removePicked()}
+                            >
+                              <Icon name="trash" class="size-5" />
+                              {pickedListed().length === 0
+                                ? t("Remove")
+                                : pickedListed().length === 1
+                                  ? t("Remove 1 place")
+                                  : t("Remove {count} places", { count: pickedListed().length })}
+                            </button>
+                          </div>
+                        </Show>
+                        <Show
+                          when={listed().length > 0}
+                          fallback={<p class="text-muted">{t("No places match.")}</p>}
+                        >
+                          <ul class="flex flex-col divide-y-[1.5px] divide-line">
+                            <For each={listed()} keyed={(place) => place.id}>
+                              {(place) => (
+                                <li class="flex items-center gap-2 py-2">
+                                  <Show
+                                    when={picked()}
+                                    fallback={
+                                      <>
+                                        <button
+                                          type="button"
+                                          class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
+                                          onClick={() => open(place().id)}
+                                        >
+                                          <Icon
+                                            name="location"
+                                            class="mt-0.5 size-5 shrink-0 text-leaf"
+                                          />
+                                          <PlaceLabel place={place()} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
+                                          aria-label={t("Remove {name}", { name: place().name })}
+                                          disabled={working()}
+                                          onClick={() => void remove(place().id, place().name)}
+                                        >
+                                          <Icon name="trash" class="size-5" />
+                                        </button>
+                                      </>
+                                    }
+                                  >
+                                    {(set) => (
+                                      <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 hover:bg-ghost">
+                                        <input
+                                          type="checkbox"
+                                          checked={set().has(place().id)}
+                                          onChange={() => togglePicked(place().id)}
+                                          class="mt-0.5 size-5 shrink-0 accent-moss"
+                                        />
+                                        <PlaceLabel place={place()} />
+                                      </label>
+                                    )}
+                                  </Show>
+                                </li>
+                              )}
+                            </For>
+                          </ul>
+                        </Show>
                       </Show>
                     )}
                   </Show>

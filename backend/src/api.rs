@@ -262,6 +262,10 @@ pub fn router(api: Arc<Api>) -> Router {
             "/account/pages/{id}/places/import",
             post(handle_place_import).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
         )
+        .route(
+            "/account/pages/{id}/places/remove",
+            post(handle_places_remove),
+        )
         .route("/account/pages/{id}/places/clips", get(handle_place_clips))
         .route(
             "/account/pages/{id}/places/{place}",

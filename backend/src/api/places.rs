@@ -236,6 +236,35 @@ pub(super) async fn handle_place_remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize)]
+pub(super) struct RemovedPlaces {
+    places: Vec<String>,
+}
+
+pub(super) async fn handle_places_remove(
+    State(api): State<Arc<Api>>,
+    Path(page_id): Path<String>,
+    headers: HeaderMap,
+    Json(request): Json<RemovedPlaces>,
+) -> Result<StatusCode, Failure> {
+    editor(&api, &headers, &page_id)?;
+    if request.places.len() > 500 {
+        return Err(failure(
+            "too-many-places",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "At most 500 places can be removed at once.",
+        ));
+    }
+    let removed = api
+        .places
+        .remove_all(&page_id, &request.places)
+        .map_err(place_error)?;
+    if removed > 0 {
+        api.remote_control.changes.notify(&page_id, Change::Page);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[cfg(test)]
 #[path = "tests/places.rs"]
 mod tests;

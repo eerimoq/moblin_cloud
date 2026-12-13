@@ -87,7 +87,7 @@ class PlacesTestCase(TestCase):
 
 
 class PlacesMap(PlacesTestCase):
-    """Keep the places a streamer has been, with their days, texts, pictures and described links, show them to anyone newest first, and remove them with the account."""
+    """Keep the places a streamer has been, with their days, texts, pictures and described links, show them to anyone newest first, and remove them one by one, several at once and with the account."""
 
     def run(self):
         streamer = self.sign_in("mapstreamer")
@@ -113,6 +113,8 @@ class PlacesMap(PlacesTestCase):
             404, lambda: streamer.remove_place(page_id, undated["id"]), "This place is no longer on the map."
         )
         self.assert_equal(len(self.places(page_id)), 2)
+        streamer.remove_places(page_id, [stockholm["id"], undated["id"]])
+        self.assert_equal([place["name"] for place in self.places(page_id)], ["Tokyo"])
         streamer.delete_account()
         response = requests.get(f"{self.backend.url}/pages/{page_id}/places", timeout=10)
         self.assert_equal(response.status_code, 404)
