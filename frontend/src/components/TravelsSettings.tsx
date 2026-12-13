@@ -1,7 +1,7 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
-import { kmlPlaces, kmlText, newPlaces } from "../data/kml";
+import { kmlPlaces, kmlText, newPlaces, placesKml } from "../data/kml";
 import {
   addPlace,
   cleanTags,
@@ -29,6 +29,7 @@ import {
 import { pageEventsUrl } from "../data/remoteControl";
 import { pages } from "../data/links";
 import { language, t, tRich } from "../i18n";
+import { download } from "../download";
 import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
 import Icon from "./Icon";
@@ -428,6 +429,13 @@ export default function TravelsSettings(props: {
     }
   };
 
+  const exported = (list: Place[]) =>
+    download(
+      `${props.owner.name.replace(/[\\/:*?"<>|]/g, "").trim() || "travels"}.kml`,
+      "application/vnd.google-earth.kml+xml",
+      placesKml(t("Travels of {name}", { name: props.owner.name }), list),
+    );
+
   const fits = (current: Importing) =>
     (places()?.length ?? 0) + current.places.length <= placesLimit;
 
@@ -680,30 +688,43 @@ export default function TravelsSettings(props: {
                       </Show>
                     )}
                   </Show>
-                  <label
-                    class={[
-                      ghostButtonClass,
-                      "cursor-pointer self-start has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
-                    ]}
-                  >
-                    <input
-                      type="file"
-                      accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
-                      disabled={working() || places() === null}
-                      class="sr-only"
-                      onChange={(event) => {
-                        const file = event.currentTarget.files?.[0] ?? null;
-                        event.currentTarget.value = "";
-                        if (file) {
-                          void read(file);
-                        }
-                      }}
-                    />
-                    {t("Import KML or KMZ")}
-                  </label>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <label
+                      class={[
+                        ghostButtonClass,
+                        "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
+                      ]}
+                    >
+                      <input
+                        type="file"
+                        accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
+                        disabled={working() || places() === null}
+                        class="sr-only"
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0] ?? null;
+                          event.currentTarget.value = "";
+                          if (file) {
+                            void read(file);
+                          }
+                        }}
+                      />
+                      {t("Import KML or KMZ")}
+                    </label>
+                    <button
+                      type="button"
+                      class={ghostButtonClass}
+                      disabled={!places()?.length}
+                      onClick={() => exported(places() ?? [])}
+                    >
+                      {t("Export KML")}
+                    </button>
+                  </div>
                   <p class="-mt-3 text-sm text-muted">
                     {t(
                       "Export a map from Google My Maps or Google Earth as KML or KMZ to add its places here. Its folders become tags.",
+                    )}{" "}
+                    {t(
+                      "Export KML saves your places with everything they have, for Google Earth, Google My Maps or importing here again.",
                     )}
                   </p>
                 </>

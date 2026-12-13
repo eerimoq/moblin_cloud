@@ -3,11 +3,13 @@ import {
   cleanTags,
   isDay,
   placeLinksLimit,
+  placeSpotsLimit,
   placeTagsLimit,
   tagKey,
   tagLength,
   type PlaceDetails,
   type PlaceLink,
+  type PlaceSpot,
 } from "./places";
 
 type XmlElement = { name: string; attributes: Record<string, string>; children: XmlNode[] };
@@ -188,13 +190,78 @@ function day(element: XmlElement | undefined) {
   return isDay(text) ? text : undefined;
 }
 
-function mediaLinks(placemark: XmlElement): string[] {
-  const media = elements(child(placemark, "ExtendedData") ?? placemark, "Data").find(
-    (data) => data.attributes.name === "gx_media_links",
-  );
-  return textOf(child(media, "value"))
-    .split(/\s+/)
-    .filter((link) => attachment(link) !== null && link.length <= 500);
+function extendedData(placemark: XmlElement) {
+  const data = new Map<string, string>();
+  for (const entry of elements(child(placemark, "ExtendedData") ?? placemark, "Data")) {
+    if (entry.attributes.name) {
+      data.set(entry.attributes.name, textOf(child(entry, "value")));
+    }
+  }
+  return data;
+}
+
+function parsed(text: string | undefined): unknown {
+  try {
+    return text === undefined ? undefined : JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+const isLink = (link: unknown): link is string =>
+  typeof link === "string" && link.length <= 500 && attachment(link) !== null;
+
+const imageLink = (link: unknown) =>
+  isLink(link) && attachment(link)?.kind === "image" && !/\.gif$/i.test(new URL(link).pathname)
+    ? link
+    : undefined;
+
+const shortText = (text: unknown) =>
+  typeof text === "string" ? firstChars(oneLine(text), 100) || undefined : undefined;
+
+function spotsOf(value: unknown): PlaceSpot[] {
+  return (Array.isArray(value) ? value : [])
+    .flatMap(
+      (spot: { latitude?: unknown; longitude?: unknown; name?: unknown; picture?: unknown }) => {
+        const { latitude, longitude } = spot ?? {};
+        if (
+          typeof latitude !== "number" ||
+          typeof longitude !== "number" ||
+          Math.abs(latitude) > 90 ||
+          Math.abs(longitude) > 180
+        ) {
+          return [];
+        }
+        return [
+          { latitude, longitude, name: shortText(spot.name), picture: imageLink(spot.picture) },
+        ];
+      },
+    )
+    .slice(0, placeSpotsLimit);
+}
+
+function linksOf(value: unknown, spots: number): PlaceLink[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  return value
+    .flatMap((link: { url?: unknown; description?: unknown; spot?: unknown }) => {
+      if (!isLink(link?.url)) {
+        return [];
+      }
+      const spot = link.spot;
+      return [
+        {
+          url: link.url,
+          description: shortText(link.description),
+          spot:
+            typeof spot === "number" && Number.isInteger(spot) && spot >= 0 && spot < spots
+              ? spot
+              : undefined,
+        },
+      ];
+    })
+    .slice(0, placeLinksLimit);
 }
 
 export type KmlPlaces = { places: PlaceDetails[]; shapes: number; unnamed: number };
@@ -225,8 +292,10 @@ function placemarkOf(placemark: XmlElement, folders: string[], into: KmlPlaces) 
   const date = day(child(child(placemark, "TimeStamp"), "when")) ?? day(child(time, "begin"));
   const end = date && day(child(time, "end"));
   const text = firstChars(htmlText(textOf(child(placemark, "description"))), 1000);
-  const media = mediaLinks(placemark);
-  const links: PlaceLink[] = media.slice(0, placeLinksLimit).map((url) => ({ url }));
+  const data = extendedData(placemark);
+  const media = (data.get("gx_media_links") ?? "").split(/\s+/).filter(isLink);
+  const spots = spotsOf(parsed(data.get("moblin_spots")));
+  const tags = parsed(data.get("moblin_tags"));
   into.places.push({
     latitude,
     longitude,
@@ -234,13 +303,19 @@ function placemarkOf(placemark: XmlElement, folders: string[], into: KmlPlaces) 
     date,
     endDate: end && end > date ? end : undefined,
     text: text || undefined,
-    picture: media.find((link) => attachment(link)?.kind === "image") ?? null,
-    links,
-    spots: [],
-    tags: cleanTags(folders.map((folder) => tagKey(folder).slice(0, tagLength))).slice(
-      0,
-      placeTagsLimit,
-    ),
+    picture: data.has("moblin_picture")
+      ? (imageLink(data.get("moblin_picture")) ?? null)
+      : (media.map(imageLink).find(Boolean) ?? null),
+    links:
+      linksOf(parsed(data.get("moblin_links")), spots.length) ??
+      media.slice(0, placeLinksLimit).map((url) => ({ url })),
+    spots,
+    tags: cleanTags(
+      [
+        ...(Array.isArray(tags) ? tags.filter((tag) => typeof tag === "string") : []),
+        ...folders,
+      ].map((tag) => tagKey(tag).slice(0, tagLength)),
+    ).slice(0, placeTagsLimit),
   });
 }
 
@@ -335,4 +410,66 @@ const samePlace = (first: PlaceDetails, second: PlaceDetails) =>
 export function newPlaces(places: PlaceDetails[], existing: PlaceDetails[]) {
   const added = places.filter((place) => !existing.some((other) => samePlace(place, other)));
   return { places: added, duplicates: places.length - added.length };
+}
+
+const escaped = (text: string) =>
+  text.replace(/[&<>"']/g, (character) => `&${xmlNames[character]};`);
+
+const xmlNames: Record<string, string> = Object.fromEntries(
+  Object.entries(xmlEntities).map(([name, character]) => [character, name]),
+);
+
+const coordinates = (spot: { latitude: number; longitude: number }) =>
+  `<Point><coordinates>${spot.longitude},${spot.latitude}</coordinates></Point>`;
+
+function placemarkLines(place: PlaceDetails, indent: string) {
+  const lines = [`${indent}<Placemark>`, `${indent}  <name>${escaped(place.name)}</name>`];
+  if (place.text) {
+    lines.push(
+      `${indent}  <description>${escaped(escaped(place.text).replace(/\n/g, "<br>"))}</description>`,
+    );
+  }
+  if (place.date) {
+    lines.push(
+      place.endDate
+        ? `${indent}  <TimeSpan><begin>${place.date}</begin><end>${place.endDate}</end></TimeSpan>`
+        : `${indent}  <TimeStamp><when>${place.date}</when></TimeStamp>`,
+    );
+  }
+  const data: [string, string][] = [["moblin_picture", place.picture ?? ""]];
+  if (place.links.length > 0) {
+    data.push(["gx_media_links", place.links.map((link) => link.url).join(" ")]);
+    data.push(["moblin_links", JSON.stringify(place.links)]);
+  }
+  if (place.spots.length > 0) {
+    data.push(["moblin_spots", JSON.stringify(place.spots)]);
+  }
+  if (place.tags.length > 0) {
+    data.push(["moblin_tags", JSON.stringify(place.tags)]);
+  }
+  lines.push(`${indent}  <ExtendedData>`);
+  for (const [name, value] of data) {
+    lines.push(`${indent}    <Data name="${name}"><value>${escaped(value)}</value></Data>`);
+  }
+  lines.push(`${indent}  </ExtendedData>`);
+  lines.push(
+    place.spots.length > 0
+      ? `${indent}  <MultiGeometry>${[place, ...place.spots].map(coordinates).join("")}</MultiGeometry>`
+      : `${indent}  ${coordinates(place)}`,
+  );
+  lines.push(`${indent}</Placemark>`);
+  return lines;
+}
+
+export function placesKml(title: string, places: PlaceDetails[]) {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<kml xmlns="http://www.opengis.net/kml/2.2">',
+    "  <Document>",
+    `    <name>${escaped(title)}</name>`,
+    ...places.flatMap((place) => placemarkLines(place, "    ")),
+    "  </Document>",
+    "</kml>",
+    "",
+  ].join("\n");
 }
