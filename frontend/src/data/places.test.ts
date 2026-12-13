@@ -356,6 +356,7 @@ describe("listedPlace", () => {
       name: "Oslo",
       detail: "Jun 1\u2009–\u20095, 2025",
       picture: "https://example.com/oslo.jpg",
+      linked: false,
     });
   });
 });

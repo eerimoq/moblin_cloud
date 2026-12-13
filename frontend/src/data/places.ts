@@ -356,6 +356,7 @@ export type SharedPlace = {
   endDate?: string;
   picture?: string;
   updatedAt?: number;
+  linked?: boolean;
 };
 
 export type TileEntry =
@@ -636,6 +637,7 @@ export const listedPlace = (place: Place, language: string) => ({
   name: place.name,
   detail: place.date && dateText(place.date, language, place.endDate),
   picture: placePicture(place),
+  linked: place.links.length > 0,
 });
 
 export type PlacePicture = { url: string; title: string };

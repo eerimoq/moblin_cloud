@@ -93,6 +93,8 @@ pub struct Pin {
     pub picture: Option<String>,
     #[serde(rename = "updatedAt", skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<u64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub linked: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -223,6 +225,7 @@ fn dated(row: &Row) -> rusqlite::Result<(i64, Pin)> {
             end_date: row.get(8)?,
             picture: row.get(5)?,
             updated_at: row.get(9)?,
+            linked: row.get(10)?,
             ..pin(row)?
         },
     ))
@@ -421,6 +424,7 @@ fn pin(row: &Row) -> rusqlite::Result<Pin> {
         end_date: None,
         picture: None,
         updated_at: None,
+        linked: false,
     })
 }
 
@@ -663,7 +667,7 @@ impl Places {
             &database,
             &format!(
                 "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
-                        updated_at FROM (
+                        updated_at, links != '[]' FROM (
                      SELECT places.rowid AS position, places.* FROM {source} LIMIT 1000
                  ) ORDER BY {first}{order}, position{order} LIMIT 50"
             ),
@@ -680,7 +684,7 @@ impl Places {
             &database,
             &format!(
                 "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
-                        updated_at FROM (
+                        updated_at, links != '[]' FROM (
                      SELECT rowid AS position, * FROM places WHERE true{within_days}
                      ORDER BY {first}{order}, rowid{order} LIMIT 5000
                  ) WHERE cell >= ?1 AND cell < ?2{tagged}

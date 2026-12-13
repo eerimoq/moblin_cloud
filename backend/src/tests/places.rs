@@ -1085,6 +1085,41 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
     assert_eq!(pin.picture.as_deref(), Some("https://example.com/a.webp"));
 }
 
+#[test]
+fn a_tiles_latest_places_say_whether_they_have_links() {
+    let places = Places::unkept(Database::temporary());
+    places
+        .add(
+            "erik",
+            linked(
+                "Stockholm",
+                &["https://youtu.be/dQw4w9WgXcQ", "https://example.com/b.webp"],
+            ),
+        )
+        .unwrap();
+    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    let tile = places
+        .tile((0, 0, 0), &[], &Days::default(), false, false)
+        .unwrap();
+    let mut linked: Vec<(String, bool)> = tile
+        .latest
+        .iter()
+        .map(|pin| (pin.name.clone(), pin.linked))
+        .collect();
+    linked.sort_by(|first, second| first.0.cmp(&second.0));
+    assert_eq!(
+        linked,
+        [
+            ("Stockholm".to_string(), true),
+            ("Sydney".to_string(), false),
+        ]
+    );
+    assert!(tile.places.iter().all(|entry| match entry {
+        TileEntry::Place(pin) => !pin.linked,
+        TileEntry::Cluster { .. } => true,
+    }));
+}
+
 fn tagged(name: &str, tags: &[&str]) -> NewPlace {
     NewPlace {
         tags: tags.iter().map(|tag| tag.to_string()).collect(),
