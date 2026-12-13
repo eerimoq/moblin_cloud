@@ -30,6 +30,7 @@ import {
   listedPlace,
   foundPlaces,
   latestIn,
+  loadedPlace,
   linkedClips,
   markedPlace,
   pickedView,
@@ -480,6 +481,50 @@ describe("foundPlaces", () => {
 
   it("keeps names within what a place may have", () => {
     expect(foundPlaces([{ name: "x".repeat(150), lat: "1", lon: "2" }])[0].name).toHaveLength(100);
+  });
+});
+
+describe("loadedPlace", () => {
+  const places = [
+    {
+      id: "a",
+      latitude: 59.33,
+      longitude: 18.07,
+      name: "Stockholm",
+      date: "2025-06-01",
+      links: [],
+      spots: [],
+      tags: ["sweden", "city"],
+    },
+    {
+      id: "b",
+      latitude: 35.68,
+      longitude: 139.69,
+      name: "Tokyo",
+      date: "2027-01-01",
+      links: [],
+      spots: [],
+      tags: ["japan"],
+    },
+  ];
+
+  it("is unknown before the places are loaded or when they failed", () => {
+    expect(loadedPlace("a", undefined, [], {})).toBe(undefined);
+    expect(loadedPlace("a", null, [], {})).toBe(undefined);
+  });
+
+  it("is the loaded place", () => {
+    expect(loadedPlace("a", places, [], {})?.name).toBe("Stockholm");
+    expect(loadedPlace("a", places, ["#Sweden"], { to: "2026-12-14" })?.name).toBe("Stockholm");
+  });
+
+  it("is none when the loaded places do not have it", () => {
+    expect(loadedPlace("c", places, [], {})).toBe(null);
+  });
+
+  it("is none when the loaded place is not picked", () => {
+    expect(loadedPlace("a", places, ["japan"], {})).toBe(null);
+    expect(loadedPlace("b", places, [], { to: "2026-12-14" })).toBe(null);
   });
 });
 

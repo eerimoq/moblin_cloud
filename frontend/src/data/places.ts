@@ -450,6 +450,21 @@ export const placesIn = <T extends { latitude: number; longitude: number }>(
       place.latitude <= view.north,
   );
 
+export function loadedPlace(
+  id: string,
+  places: Place[] | null | undefined,
+  tags: string[],
+  days: Days,
+): Place | null | undefined {
+  if (!places) {
+    return undefined;
+  }
+  const found = places.find((place) => place.id === id);
+  return found && inDays(found, days) && tags.every((tag) => found.tags.includes(tagKey(tag)))
+    ? found
+    : null;
+}
+
 export const latestIn = (view: View, places: SharedPlace[], days: Days = {}, updated = false) =>
   placesIn(view, places)
     .sort((first, second) =>

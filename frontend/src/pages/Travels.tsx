@@ -30,6 +30,8 @@ import {
   placeMark,
   viewSearch,
   planned,
+  latestIn,
+  loadedPlace,
   placePicture,
   placesIn,
   streamerPlaces,
@@ -193,6 +195,65 @@ export default function Travels() {
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => usedTags(dated()));
   const plans = createMemo(() => (own()?.places ?? []).some((place) => planned(place, day)));
+  const loadedIn = (id: string, page: string | undefined) =>
+    page === undefined
+      ? undefined
+      : loadedPlace(id, maps()[page]?.places, picked(), daysOf(when(), day));
+  const sharedPins = createMemo(() =>
+    pins().flatMap((pin): Pin[] => {
+      if (pin.count !== undefined) {
+        return [pin];
+      }
+      const found = loadedIn(pin.id, owners.get(pin.id));
+      if (found === undefined) {
+        return [pin];
+      }
+      return found
+        ? [
+            {
+              ...pin,
+              latitude: found.latitude,
+              longitude: found.longitude,
+              name: found.name,
+              picture: placePicture(found) ?? undefined,
+              recent: updatedLately(found.updatedAt),
+            },
+          ]
+        : [];
+    }),
+  );
+  const sharedLatest = createMemo(() => {
+    const places = latest();
+    if (!places) {
+      return null;
+    }
+    const kept = places.flatMap((place): SharedPlace[] => {
+      const found = loadedIn(place.id, place.page);
+      if (found === undefined) {
+        return [place];
+      }
+      return found
+        ? [
+            {
+              ...place,
+              latitude: found.latitude,
+              longitude: found.longitude,
+              name: found.name,
+              date: found.date,
+              endDate: found.endDate,
+              picture: placePicture(found) ?? undefined,
+              updatedAt: found.updatedAt,
+            },
+          ]
+        : [];
+    });
+    return latestIn(
+      { west: -180, south: -90, east: 180, north: 90 },
+      kept,
+      daysOf(when(), day),
+      updated(),
+    );
+  });
   const showable = createMemo(() => {
     const place = current();
     if (place) {
@@ -200,7 +261,7 @@ export default function Travels() {
     }
     return route()
       ? { places: tagged(), title: t("Show all places"), close: false }
-      : { places: latest() ?? [], title: t("Show the listed places"), close: false };
+      : { places: sharedLatest() ?? [], title: t("Show the listed places"), close: false };
   });
   const seen = createMemo(() => {
     const places = sorted();
@@ -226,9 +287,9 @@ export default function Travels() {
     if (route()) {
       return [...tagged().map((place) => ({ ...pinOf(place), ...face })), ...spots];
     }
-    return place && !pins().some((pin) => pin.id === place.id)
-      ? [...pins(), { ...pinOf(place), ...face, accent }, ...spots]
-      : [...pins(), ...spots];
+    return place && !sharedPins().some((pin) => pin.id === place.id)
+      ? [...sharedPins(), { ...pinOf(place), ...face, accent }, ...spots]
+      : [...sharedPins(), ...spots];
   });
 
   const load = (page: string) => {
@@ -683,7 +744,11 @@ export default function Travels() {
           <Icon name="arrow-left" class="size-4" />
           {t("All places")}
         </button>
-        <p class="text-ink-2">{t("This place is no longer on the map.")}</p>
+        <p class="text-ink-2">
+          {openedMap() === null
+            ? t("The places are unavailable right now. Try again later.")
+            : t("This place is no longer on the map.")}
+        </p>
       </div>
     </Show>
   );
@@ -709,7 +774,7 @@ export default function Travels() {
         {search(true)}
       </header>
       <Show
-        when={latest()}
+        when={sharedLatest()}
         fallback={
           <Show when={failed()} fallback={<Spinner />}>
             <p class="px-5 text-ink-2 sm:px-6">
