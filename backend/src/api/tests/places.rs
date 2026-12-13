@@ -300,8 +300,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "date": "2025-06-01",
             "endDate": "2025-06-03",
             "picture": "https://example.com/square.jpg",
-            "updatedAt": body["latest"][0]["updatedAt"],
-            "linked": true
+            "updatedAt": body["latest"][0]["updatedAt"]
         }], "tags": [
             {"tag": "midsummer", "count": 1},
             {"tag": "old town", "count": 1}

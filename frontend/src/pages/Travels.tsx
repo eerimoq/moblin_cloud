@@ -248,7 +248,6 @@ export default function Travels() {
               endDate: found.endDate,
               picture: placePicture(found) ?? undefined,
               updatedAt: found.updatedAt,
-              linked: found.links.length > 0,
             },
           ]
         : [];

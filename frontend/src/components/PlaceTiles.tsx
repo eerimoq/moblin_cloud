@@ -44,7 +44,6 @@ export type ListedPlace = {
   streamer?: ListedStreamer;
   picture: string | null;
   accent?: string | null;
-  linked?: boolean;
 };
 
 type ListedStreamer = { name: string; avatar: string | null; verified?: boolean };
@@ -70,21 +69,6 @@ function Details(props: { streamer?: ListedStreamer; detail?: string }) {
   );
 }
 
-function Linked(props: { linked?: boolean; class: string }) {
-  return (
-    <Show when={props.linked}>
-      <span
-        role="img"
-        aria-label={t("Has links")}
-        title={t("Has links")}
-        class={`flex shrink-0 items-center ${props.class}`}
-      >
-        <Icon name="collection" class="size-4" />
-      </span>
-    </Show>
-  );
-}
-
 export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
   layout: PlacesLayout;
@@ -103,7 +87,6 @@ export function PlaceList<T extends ListedPlace>(props: {
                 streamer={place().streamer}
                 picture={place().picture}
                 accent={place().accent}
-                linked={place().linked}
                 onSelect={() => props.onSelect(place())}
               />
             )}
@@ -121,11 +104,10 @@ export function PlaceList<T extends ListedPlace>(props: {
                 onClick={() => props.onSelect(place())}
               >
                 <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                <span class="flex min-w-0 flex-1 flex-col">
+                <span class="flex min-w-0 flex-col">
                   <span class="truncate text-[17px] font-semibold">{place().name}</span>
                   <Details streamer={place().streamer} detail={place().detail} />
                 </span>
-                <Linked linked={place().linked} class="mt-1 text-muted" />
               </button>
             </li>
           )}
@@ -141,7 +123,6 @@ function PlaceTile(props: {
   streamer?: ListedStreamer;
   picture: string | null;
   accent?: string | null;
-  linked?: boolean;
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal(false);
@@ -169,7 +150,7 @@ function PlaceTile(props: {
         class="group flex w-full flex-col gap-2 text-left"
         onClick={() => props.onSelect()}
       >
-        <span class="relative flex w-full items-center justify-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well transition-colors group-hover:border-leaf/50">
+        <span class="flex w-full items-center justify-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well transition-colors group-hover:border-leaf/50">
           <Show
             when={picture()}
             fallback={<Icon name="location" class="my-[calc(20%-12px)] size-6 text-leaf" />}
@@ -195,10 +176,6 @@ function PlaceTile(props: {
               />
             )}
           </Show>
-          <Linked
-            linked={props.linked}
-            class="absolute right-1.5 bottom-1.5 rounded-full bg-page/80 p-1 text-ink backdrop-blur"
-          />
         </span>
         <span class="flex min-w-0 flex-col px-1">
           <span class="truncate text-[17px] font-semibold">{props.name}</span>

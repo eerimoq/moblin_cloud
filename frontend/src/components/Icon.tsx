@@ -136,7 +136,6 @@ export type IconName =
   | "trash-slash"
   | "info-circle"
   | "question-circle"
-  | "collection"
   | "arrow-up"
   | "arrow-down"
   | "stopwatch"
@@ -724,10 +723,6 @@ export default function Icon(props: Props) {
         <Match when={props.name === "stopwatch"}>
           <circle cx="12" cy="13" r="8" />
           <path d="M12 13V9M10 2h4M12 2v3" />
-        </Match>
-        <Match when={props.name === "collection"}>
-          <path d="M8 8V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3" />
-          <rect x="3" y="8" width="13" height="13" rx="2" />
         </Match>
         <Match when={props.name === "flag"}>
           <path d="M5 21V4h11l-1.5 3.5L16 11H5" />
