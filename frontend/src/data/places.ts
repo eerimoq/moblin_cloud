@@ -731,15 +731,80 @@ export type Found = {
   country?: string;
 };
 
+const regionTag = (code: string) => {
+  const name = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(code);
+  return name ? tagKey(name).slice(0, tagLength) : null;
+};
+
 export function countryTag(answer: unknown): string | null {
   const code = (answer as { address?: { country_code?: unknown } } | null)?.address?.country_code;
   if (typeof code !== "string" || !/^[a-z]{2}$/i.test(code)) {
     return null;
   }
-  const name = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(
-    code.toUpperCase(),
+  return regionTag(code.toUpperCase());
+}
+
+let countryCodes: Map<string, string> | undefined;
+
+export function countryCode(tag: string): string | null {
+  if (!countryCodes) {
+    countryCodes = new Map();
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (const first of letters) {
+      for (const second of letters) {
+        const code = first + second;
+        const found = regionTag(code);
+        if (found && !countryCodes.has(found)) {
+          countryCodes.set(found, code);
+        }
+      }
+    }
+  }
+  return countryCodes.get(tag) ?? null;
+}
+
+export const countryFlag = (code: string) =>
+  String.fromCodePoint(...[...code].map((letter) => 0x1f1a5 + letter.charCodeAt(0)));
+
+export type Country = {
+  tag: string;
+  code: string;
+  count: number;
+  updatedAt: number;
+  date?: string;
+};
+
+export function countriesIn(
+  places: { tags: string[]; date?: string; updatedAt?: number }[],
+  days: Days = {},
+  updated = false,
+): Country[] {
+  const soonest = soonestFirst(days);
+  const merged = new Map<string, Country>();
+  for (const place of places) {
+    for (const tag of place.tags) {
+      const code = countryCode(tag);
+      if (code === null) {
+        continue;
+      }
+      const updatedAt = place.updatedAt ?? 0;
+      const known = merged.get(tag);
+      if (!known) {
+        merged.set(tag, { tag, code, count: 1, updatedAt, date: place.date });
+        continue;
+      }
+      known.count += 1;
+      known.updatedAt = Math.max(known.updatedAt, updatedAt);
+      if (dayFirst(place.date, known.date, soonest) < 0) {
+        known.date = place.date;
+      }
+    }
+  }
+  return [...merged.values()].sort(
+    (first, second) =>
+      (updated ? second.updatedAt - first.updatedAt : dayFirst(first.date, second.date, soonest)) ||
+      first.tag.localeCompare(second.tag),
   );
-  return name ? tagKey(name).slice(0, tagLength) : null;
 }
 
 export async function placeCountry(latitude: number, longitude: number): Promise<string | null> {

@@ -9,12 +9,14 @@ import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../components/placePins";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
+import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers from "../components/TravelsStreamers";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages } from "../data/links";
 import {
   byDays,
+  countriesIn,
   dateText,
   daysOf,
   filterSearch,
@@ -108,7 +110,7 @@ export default function Travels() {
   const [verified, setVerified] = createSignal(verifiedOf());
   const [updated, setUpdated] = createSignal(updatedOf());
   const [used, setUsed] = createSignal<string[]>([]);
-  const [listing, setListing] = createSignal<"places" | "streamers">("places");
+  const [listing, setListing] = createSignal<"places" | "streamers" | "countries">("places");
   const linkedSpot = markedOf()?.spot ?? null;
   const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(
     linkedSpot === null ? null : { spot: linkedSpot, scroll: true },
@@ -206,6 +208,7 @@ export default function Travels() {
     return view ? placesIn(view, places) : places;
   });
   const listed = createMemo(() => seen().map((place) => listedPlace(place, language)));
+  const countries = createMemo(() => countriesIn(seen(), daysOf(when(), day), updated()));
   const shown = createMemo((): Pin[] => {
     const place = current();
     const accent = route() ? undefined : (openedMap()?.profile?.accent ?? undefined);
@@ -346,7 +349,12 @@ export default function Travels() {
         ? t("Planned places")
         : t("Places");
 
-  const listingStreamers = () => !route() && listing() === "streamers";
+  const shownListing = () => {
+    const other = route() ? "countries" : "streamers";
+    return listing() === other ? other : "places";
+  };
+
+  const listingCountries = () => shownListing() === "countries";
 
   const listSwitch = () => (
     <div class="min-w-0 flex-1">
@@ -354,7 +362,9 @@ export default function Travels() {
         <For
           each={[
             { kind: "places" as const, name: placesTitle(), icon: "location" as const },
-            { kind: "streamers" as const, name: t("Streamers"), icon: "users" as const },
+            route()
+              ? { kind: "countries" as const, name: t("Countries"), icon: "flag" as const }
+              : { kind: "streamers" as const, name: t("Streamers"), icon: "users" as const },
           ]}
           keyed={(entry) => entry.kind}
         >
@@ -363,7 +373,7 @@ export default function Travels() {
               type="button"
               title={entry().name}
               aria-label={entry().name}
-              aria-pressed={listing() === entry().kind ? "true" : "false"}
+              aria-pressed={shownListing() === entry().kind ? "true" : "false"}
               class="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink aria-pressed:bg-ghost aria-pressed:text-ink"
               onClick={() => setListing(entry().kind)}
             >
@@ -377,16 +387,11 @@ export default function Travels() {
 
   const listHead = () => (
     <div class="flex items-center gap-2 px-5 sm:px-6">
-      <Show
-        when={!route()}
-        fallback={<h2 class="flex-1 text-[15px] font-semibold text-muted">{placesTitle()}</h2>}
-      >
-        {listSwitch()}
-      </Show>
-      <Show when={!listingStreamers()}>
+      {listSwitch()}
+      <Show when={shownListing() === "places"}>
         <LayoutSwitch layout={placesLayout()} />
       </Show>
-      <Show when={!listingStreamers() && showable().places.length > 0}>
+      <Show when={shownListing() === "places" && showable().places.length > 0}>
         <button
           type="button"
           title={showable().title}
@@ -434,6 +439,12 @@ export default function Travels() {
 
   const go = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) =>
     void visit(event, opened()?.page);
+
+  const pickCountry = (tag: string) => {
+    const wanted = [...tagsOf().filter((other) => other !== tag), tag].slice(-pickedTagsLimit);
+    filter(wanted);
+    setListing("places");
+  };
 
   const ask = () => {
     if (rest) {
@@ -616,13 +627,29 @@ export default function Travels() {
           >
             <section class="flex flex-col gap-1">
               {listHead()}
-              <div class={{ "pt-2": placesLayout() === "grid" }}>
-                <PlaceList
-                  places={listed()}
-                  layout={placesLayout()}
-                  onSelect={(place) => select({ page: only() ?? "", id: place.id })}
-                />
-              </div>
+              <Show
+                when={listingCountries()}
+                fallback={
+                  <div class={{ "pt-2": placesLayout() === "grid" }}>
+                    <PlaceList
+                      places={listed()}
+                      layout={placesLayout()}
+                      onSelect={(place) => select({ page: only() ?? "", id: place.id })}
+                    />
+                  </div>
+                }
+              >
+                <Show
+                  when={countries().length > 0}
+                  fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No countries here.")}</p>}
+                >
+                  <TravelsCountries
+                    countries={countries()}
+                    updated={updated()}
+                    onPick={pickCountry}
+                  />
+                </Show>
+              </Show>
             </section>
           </Show>
         )}
@@ -678,7 +705,7 @@ export default function Travels() {
       >
         {(found) => (
           <Show
-            when={listing() === "places"}
+            when={shownListing() === "places"}
             fallback={
               <section class="flex flex-col gap-1">
                 {listHead()}

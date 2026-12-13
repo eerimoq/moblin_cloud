@@ -6,6 +6,9 @@ import {
   clipLink,
   clipPictures,
   commonTags,
+  countriesIn,
+  countryCode,
+  countryFlag,
   countryTag,
   countText,
   dateText,
@@ -378,6 +381,59 @@ describe("countryTag", () => {
     { address: { country_code: "sweden" } },
   ])("is nothing for %j", (answer) => {
     expect(countryTag(answer)).toBeNull();
+  });
+});
+
+describe("countryCode", () => {
+  it("is the region code of a country tag", () => {
+    expect(countryCode("sweden")).toBe("SE");
+    expect(countryCode("united states")).toBe("US");
+  });
+
+  it("is nothing for other tags", () => {
+    expect(countryCode("food")).toBeNull();
+    expect(countryCode("Sweden")).toBeNull();
+  });
+});
+
+describe("countryFlag", () => {
+  it("is the regional indicator letters of the code", () => {
+    expect(countryFlag("SE")).toBe("\u{1F1F8}\u{1F1EA}");
+  });
+});
+
+describe("countriesIn", () => {
+  const places = [
+    { tags: ["sweden", "food"], date: "2025-05-01", updatedAt: 100 },
+    { tags: ["norway"], date: "2025-07-01", updatedAt: 50 },
+    { tags: ["sweden"], date: "2025-03-01", updatedAt: 300 },
+    { tags: ["food"], date: "2025-09-01", updatedAt: 400 },
+    { tags: ["denmark"] },
+  ];
+
+  it("counts the places of each country, latest first, and leaves out places without one", () => {
+    expect(countriesIn(places)).toEqual([
+      { tag: "norway", code: "NO", count: 1, updatedAt: 50, date: "2025-07-01" },
+      { tag: "sweden", code: "SE", count: 2, updatedAt: 300, date: "2025-05-01" },
+      { tag: "denmark", code: "DK", count: 1, updatedAt: 0, date: undefined },
+    ]);
+  });
+
+  it("orders by the soonest day for the planned places", () => {
+    expect(countriesIn(places, { after: "2025-01-01" }).map((country) => country.tag)).toEqual([
+      "sweden",
+      "norway",
+      "denmark",
+    ]);
+    expect(countriesIn(places, { after: "2025-01-01" })[0].date).toBe("2025-03-01");
+  });
+
+  it("orders by the last update", () => {
+    expect(countriesIn(places, {}, true).map((country) => country.tag)).toEqual([
+      "sweden",
+      "norway",
+      "denmark",
+    ]);
   });
 });
 
