@@ -20,7 +20,7 @@ from tests.utils.fake_twitch import FakeTwitch
 REPO_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = REPO_DIR / "backend"
 BACKEND_URL = "http://localhost:8080"
-BACKENDS = {"local": BACKEND_URL, "production": "https://cloud-api.moblin.app"}
+BACKENDS = {"local": None, "production": "https://cloud-api.moblin.app"}
 DATABASE = os.environ.get("DATABASE", "./database.sqlite")
 
 
@@ -123,11 +123,11 @@ def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: 
 
 
 def start_frontend(processes: Processes, backend: str):
-    processes.start(
-        ["npm", "run", "dev"],
-        REPO_DIR / "frontend",
-        {**os.environ, "BACKEND_PROXY": BACKENDS[backend]},
-    )
+    env = dict(os.environ)
+    env.pop("BACKEND_PROXY", None)
+    if proxy := BACKENDS[backend]:
+        env["BACKEND_PROXY"] = proxy
+    processes.start(["npm", "run", "dev"], REPO_DIR / "frontend", env)
 
 
 def admin_key(platform: str) -> str:
