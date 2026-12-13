@@ -500,22 +500,22 @@ export default function TravelsSettings(props: {
                         fallback={<p class="text-muted">{t("No places yet.")}</p>}
                       >
                         <ul class="flex flex-col divide-y-[1.5px] divide-line">
-                          <For each={list()}>
+                          <For each={list()} keyed={(place) => place.id}>
                             {(place) => (
                               <li class="flex items-center gap-2 py-2">
                                 <button
                                   type="button"
                                   class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
-                                  onClick={() => open(place.id)}
+                                  onClick={() => open(place().id)}
                                 >
                                   <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
                                   <span class="flex min-w-0 flex-col">
-                                    <span class="truncate font-semibold">{place.name}</span>
-                                    <Show when={place.date}>
+                                    <span class="truncate font-semibold">{place().name}</span>
+                                    <Show when={place().date}>
                                       {(date) => (
                                         <span class="text-[15px] text-muted">
-                                          {dateText(date(), language, place.endDate)}
-                                          <Show when={planned(place, today())}>
+                                          {dateText(date(), language, place().endDate)}
+                                          <Show when={planned(place(), today())}>
                                             {" · "}
                                             {t("Planned")}
                                           </Show>
@@ -527,9 +527,9 @@ export default function TravelsSettings(props: {
                                 <button
                                   type="button"
                                   class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
-                                  aria-label={t("Remove {name}", { name: place.name })}
+                                  aria-label={t("Remove {name}", { name: place().name })}
                                   disabled={working()}
-                                  onClick={() => void remove(place.id, place.name)}
+                                  onClick={() => void remove(place().id, place().name)}
                                 >
                                   <Icon name="trash" class="size-5" />
                                 </button>
