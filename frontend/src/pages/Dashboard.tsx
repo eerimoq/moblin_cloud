@@ -138,6 +138,7 @@ import { language, t, tRich } from "../i18n";
 import { sameData } from "../same";
 import CloudLanding, { LandingNav } from "../components/CloudLanding";
 import MediaQueue from "../components/MediaQueue";
+import { keepInWindow } from "../tooltip";
 
 const DeviceView = lazy(() => import("./Device"));
 const Monitor = lazy(() => import("./Monitor"));
@@ -1245,13 +1246,18 @@ function AccessPicker(props: {
 }) {
   const help = createUniqueId();
   const [pending, setPending] = createSignal(false);
+  let tooltip: HTMLSpanElement | undefined;
   const options: { value: Access; text: string }[] = [
     { value: "none", text: t("No access") },
     { value: "view", text: t("View only") },
     { value: "control", text: t("View and control") },
   ];
   return (
-    <span class="group flex items-center lg:relative">
+    <span
+      class="group flex items-center lg:relative"
+      onPointerEnter={() => keepInWindow(tooltip)}
+      onFocusIn={() => keepInWindow(tooltip)}
+    >
       <select
         value={props.access}
         disabled={pending()}
@@ -1272,7 +1278,7 @@ function AccessPicker(props: {
       >
         <For each={options}>{(option) => <option value={option.value}>{option.text}</option>}</For>
       </select>
-      <span id={help} role="tooltip" class={tooltipClass}>
+      <span ref={(element) => (tooltip = element)} id={help} role="tooltip" class={tooltipClass}>
         {t(
           "View only shows the device page, with the phone and the graphs, and lets them send the streamer messages. View and control also lets them use its buttons.",
         )}
@@ -1291,8 +1297,13 @@ function PermissionBox(props: {
 }) {
   const help = createUniqueId();
   const [pending, setPending] = createSignal(false);
+  let tooltip: HTMLSpanElement | undefined;
   return (
-    <label class="group flex items-center gap-2 whitespace-nowrap has-[:disabled]:text-muted lg:relative">
+    <label
+      class="group flex items-center gap-2 whitespace-nowrap has-[:disabled]:text-muted lg:relative"
+      onPointerEnter={() => keepInWindow(tooltip)}
+      onFocusIn={() => keepInWindow(tooltip)}
+    >
       <input
         type="checkbox"
         checked={props.checked}
@@ -1313,7 +1324,7 @@ function PermissionBox(props: {
         class="size-5 accent-moss"
       />
       {props.text}
-      <span id={help} role="tooltip" class={tooltipClass}>
+      <span ref={(element) => (tooltip = element)} id={help} role="tooltip" class={tooltipClass}>
         {props.help}
       </span>
     </label>

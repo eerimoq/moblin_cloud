@@ -92,6 +92,7 @@ import { effectCredit, effectName, playEffect, playingEffect, stopEffect } from 
 import { t, tRich } from "../i18n";
 import { sameData } from "../same";
 import { readStored, store } from "../storage";
+import { keepInWindow } from "../tooltip";
 
 const nameKey = "viewerName";
 
@@ -1498,9 +1499,13 @@ function SoundInfo(props: {
   credit: { title: string; author: string; url: string };
 }) {
   const [open, setOpen] = createSignal(false);
+  let tooltip: HTMLSpanElement | undefined;
+  const place = () => keepInWindow(tooltip);
   return (
     <span
       class="group relative mr-1"
+      onPointerEnter={place}
+      onFocusIn={place}
       onFocusOut={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           setOpen(false);
@@ -1512,11 +1517,15 @@ function SoundInfo(props: {
         aria-label={t("About {name}", { name: props.name })}
         aria-expanded={open() ? "true" : "false"}
         class="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:text-ink aria-expanded:text-ink"
-        onClick={() => setOpen(!open())}
+        onClick={() => {
+          setOpen(!open());
+          place();
+        }}
       >
         <Icon name="info" class="size-5" />
       </button>
       <span
+        ref={(element) => (tooltip = element)}
         role="tooltip"
         class={[
           "absolute right-0 bottom-full z-10 w-max max-w-[min(18rem,calc(100vw-5rem))] rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-[14px] leading-snug text-ink-2 shadow-xl",

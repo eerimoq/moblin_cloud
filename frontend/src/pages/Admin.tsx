@@ -32,6 +32,7 @@ import {
 import { BackendError } from "../data/backend";
 import { platformNames, type Provider } from "../data/remoteControl";
 import { formatBytes } from "../format";
+import { keepInWindow } from "../tooltip";
 
 type Counts = { today: number; week: number; total: number };
 
@@ -422,6 +423,8 @@ function Cells(props: { counts: Counts; class: string; attention?: boolean }) {
 
 function Info(props: { icon?: IconName; label?: string; children: JSX.Element }) {
   const [open, setOpen] = createSignal(false);
+  let tooltip: HTMLSpanElement | undefined;
+  const place = () => keepInWindow(tooltip);
   return (
     <span class="relative">
       <button
@@ -429,12 +432,18 @@ function Info(props: { icon?: IconName; label?: string; children: JSX.Element })
         aria-label={props.label ?? "What is this?"}
         aria-expanded={open() ? "true" : "false"}
         class="peer ml-1.5 inline-flex size-6 items-center justify-center rounded-full align-middle text-muted transition-colors hover:bg-ghost hover:text-ink aria-expanded:bg-ghost aria-expanded:text-ink"
-        onClick={() => setOpen(!open())}
+        onClick={() => {
+          setOpen(!open());
+          place();
+        }}
+        onPointerEnter={place}
+        onFocus={place}
         onBlur={() => setOpen(false)}
       >
         <Icon name={props.icon ?? "info"} class="size-4" />
       </button>
       <span
+        ref={(element) => (tooltip = element)}
         role="tooltip"
         class={[
           "absolute top-full left-0 z-10 mt-1.5 w-max max-w-[min(24rem,calc(100vw-4rem))] rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-left font-body text-[14px] leading-snug font-normal tracking-normal text-ink-2 normal-case shadow-xl text-pretty",
