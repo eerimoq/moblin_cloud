@@ -129,7 +129,7 @@ export const cleanTags = (tags: string[]) => [
 
 export const placeTagsLimit = 10;
 
-export const placesLimit = 500;
+export const placesLimit = (premium: boolean) => (premium ? 2000 : 500);
 
 export const placeLinksLimit = 10;
 

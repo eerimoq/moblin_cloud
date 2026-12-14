@@ -272,6 +272,33 @@ async fn places_are_imported_together_or_not_at_all() {
         places(&address, &page_id).await.as_array().unwrap().len(),
         2
     );
+    api.accounts.set_premium("1", true).unwrap();
+    for _ in 0..3 {
+        let (status, _) = post(&address, Some(&session), &path, &json!({ "places": many })).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    assert_eq!(
+        places(&address, &page_id).await.as_array().unwrap().len(),
+        1499
+    );
+    let many: Vec<Value> = (0..502).map(|_| stockholm()).collect();
+    let (status, text) = post(&address, Some(&session), &path, &json!({ "places": many })).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(text, "At most 2000 places can be added.");
+    api.accounts.set_premium("1", false).unwrap();
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &stockholm(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(text, "At most 500 places can be added.");
+    assert_eq!(
+        places(&address, &page_id).await.as_array().unwrap().len(),
+        1499
+    );
 }
 
 #[tokio::test]
@@ -303,7 +330,7 @@ async fn several_places_are_removed_together() {
         post(&address, Some(&other), &path, &body).await.0,
         StatusCode::FORBIDDEN
     );
-    let too_many: Vec<String> = (0..501).map(|index| index.to_string()).collect();
+    let too_many: Vec<String> = (0..2001).map(|index| index.to_string()).collect();
     let (status, text) = post(
         &address,
         Some(&session),
@@ -312,7 +339,7 @@ async fn several_places_are_removed_together() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(text, "At most 500 places can be removed at once.");
+    assert_eq!(text, "At most 2000 places can be removed at once.");
     let mut events = Events::open(
         &reqwest::Client::new(),
         &format!("http://{address}/pages/{page_id}/events"),

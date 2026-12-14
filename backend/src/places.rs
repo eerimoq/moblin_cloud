@@ -232,7 +232,7 @@ fn dated(row: &Row) -> rusqlite::Result<(i64, Pin)> {
 pub enum PlaceError {
     Invalid,
     InvalidAt(usize),
-    Full,
+    Full(usize),
     Unknown,
     NotSaved,
 }
@@ -871,8 +871,16 @@ impl Places {
                 |row| row.get(0),
             )
             .map_err(not_saved)?;
-        if count + places.len() > 500 {
-            return Err(PlaceError::Full);
+        let premium: bool = database
+            .query_row(
+                "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0)",
+                [page],
+                |row| row.get(0),
+            )
+            .map_err(not_saved)?;
+        let limit = if premium { 2000 } else { 500 };
+        if count + places.len() > limit {
+            return Err(PlaceError::Full(limit));
         }
         let transaction = database.transaction().map_err(not_saved)?;
         let updated_at = now();

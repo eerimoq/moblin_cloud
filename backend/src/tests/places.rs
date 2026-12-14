@@ -549,7 +549,7 @@ fn a_page_has_at_most_500_places() {
     }
     assert_eq!(
         places.add("page", place("One more", None)),
-        Err(PlaceError::Full)
+        Err(PlaceError::Full(500))
     );
     assert!(places.add("other", place("Elsewhere", None)).is_ok());
 }
@@ -598,7 +598,7 @@ fn places_added_together_count_towards_the_500() {
         .unwrap();
     assert_eq!(
         places.add_all("page", vec![place("One", None), place("Two", None)]),
-        Err(PlaceError::Full)
+        Err(PlaceError::Full(500))
     );
     assert_eq!(places.list("page").len(), 499);
     assert_eq!(
@@ -610,7 +610,7 @@ fn places_added_together_count_towards_the_500() {
     );
     assert_eq!(
         places.add("page", place("One more", None)),
-        Err(PlaceError::Full)
+        Err(PlaceError::Full(500))
     );
 }
 

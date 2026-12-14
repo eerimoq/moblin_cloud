@@ -146,6 +146,7 @@ export default function TravelsSettings(props: {
   session: string;
   page: string;
   readOnly: boolean;
+  premium: boolean;
   streamer: string | null;
   owner: { name: string; avatar: string | null; accent: string | null };
   address: string;
@@ -437,7 +438,7 @@ export default function TravelsSettings(props: {
     );
 
   const fits = (current: Importing) =>
-    (places()?.length ?? 0) + current.places.length <= placesLimit;
+    (places()?.length ?? 0) + current.places.length <= placesLimit(props.premium);
 
   const add = (current: Importing) =>
     run(async () => {
@@ -773,7 +774,7 @@ export default function TravelsSettings(props: {
                   <Show when={!fits(current())}>
                     <Notice status>
                       {t("A map holds at most {count} places, so these don't fit.", {
-                        count: placesLimit,
+                        count: placesLimit(props.premium),
                       })}
                     </Notice>
                   </Show>

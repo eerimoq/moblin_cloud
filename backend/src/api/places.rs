@@ -27,10 +27,10 @@ fn place_error(error: PlaceError) -> Failure {
             StatusCode::UNPROCESSABLE_ENTITY,
             &format!("Place {} can't be added. {PLACE_RULES}", index + 1),
         ),
-        PlaceError::Full => failure(
+        PlaceError::Full(limit) => failure(
             "too-many-places",
             StatusCode::CONFLICT,
-            "At most 500 places can be added.",
+            &format!("At most {limit} places can be added."),
         ),
         PlaceError::Unknown => failure(
             "no-place",
@@ -248,11 +248,11 @@ pub(super) async fn handle_places_remove(
     Json(request): Json<RemovedPlaces>,
 ) -> Result<StatusCode, Failure> {
     editor(&api, &headers, &page_id)?;
-    if request.places.len() > 500 {
+    if request.places.len() > 2000 {
         return Err(failure(
             "too-many-places",
             StatusCode::UNPROCESSABLE_ENTITY,
-            "At most 500 places can be removed at once.",
+            "At most 2000 places can be removed at once.",
         ));
     }
     let removed = api

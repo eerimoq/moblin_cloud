@@ -2491,6 +2491,7 @@ function Admin(props: {
               session={props.session}
               page={page()}
               readOnly={!account().editSettings}
+              premium={account().premium}
               streamer={assisting() ? account().name : null}
               owner={{
                 name: account().name,
@@ -3116,7 +3117,7 @@ function GoPremium(props: { ref: (dialog: HTMLDialogElement) => void }) {
       ref={props.ref}
       title={t("Go premium")}
       description={t(
-        "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page.",
+        "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page, and add 2000 places to your travels instead of 500.",
       )}
       request={tRich(
         "To go premium, join the {discord} and request it in the {channel} channel.",

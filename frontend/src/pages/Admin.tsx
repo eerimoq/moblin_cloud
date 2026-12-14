@@ -1415,9 +1415,9 @@ function Loaded(props: {
         : []),
       [
         "Most travel places",
-        "The travel places of the account with the most. An account takes at most 500, and turns amber from 450.",
+        "The travel places of the account with the most. An account takes at most 500, or 2000 when premium, and turns amber from 1800.",
         props.stats.places.most,
-        props.stats.places.most >= 450,
+        props.stats.places.most >= 1800,
       ],
     ] as [string, string, number, boolean?][];
 
