@@ -25,7 +25,7 @@ const myMap = `<?xml version="1.0" encoding="UTF-8"?>
         <TimeSpan><begin>2022-10-02</begin><end>2022-10-04T12:00:00Z</end></TimeSpan>
         <ExtendedData>
           <Data name="gx_media_links">
-            <value><![CDATA[https://youtu.be/dQw4w9WgXcQ https://example.com/b.png http://example.com/c.jpg]]></value>
+            <value><![CDATA[https://youtu.be/dQw4w9WgXcQ https://example.com/b.png http://example.com/c.jpg https://example.com/d.jpg]]></value>
           </Data>
         </ExtendedData>
         <Point><coordinates>139.7,35.66,0</coordinates></Point>
@@ -82,7 +82,7 @@ describe("kmlPlaces", () => {
           endDate: "2022-10-04",
           text: "Ramen & karaoke\nSee [my blog](https://example.com/blog?a=1&b=2)",
           picture: "https://example.com/b.png",
-          links: [{ url: "https://youtu.be/dQw4w9WgXcQ" }, { url: "https://example.com/b.png" }],
+          links: [{ url: "https://youtu.be/dQw4w9WgXcQ" }, { url: "https://example.com/d.jpg" }],
           spots: [],
           tags: ["japan 2022"],
         },

@@ -296,6 +296,7 @@ function placemarkOf(placemark: XmlElement, folders: string[], into: KmlPlaces) 
   const media = (data.get("gx_media_links") ?? "").split(/\s+/).filter(isLink);
   const spots = spotsOf(parsed(data.get("moblin_spots")));
   const tags = parsed(data.get("moblin_tags"));
+  const mediaPicture = data.has("moblin_picture") ? undefined : media.map(imageLink).find(Boolean);
   into.places.push({
     latitude,
     longitude,
@@ -305,10 +306,13 @@ function placemarkOf(placemark: XmlElement, folders: string[], into: KmlPlaces) 
     text: text || undefined,
     picture: data.has("moblin_picture")
       ? (imageLink(data.get("moblin_picture")) ?? null)
-      : (media.map(imageLink).find(Boolean) ?? null),
+      : (mediaPicture ?? null),
     links:
       linksOf(parsed(data.get("moblin_links")), spots.length) ??
-      media.slice(0, placeLinksLimit).map((url) => ({ url })),
+      media
+        .filter((url) => url !== mediaPicture)
+        .slice(0, placeLinksLimit)
+        .map((url) => ({ url })),
     spots,
     tags: cleanTags(
       [
