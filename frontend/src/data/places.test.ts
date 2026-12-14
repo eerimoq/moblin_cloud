@@ -372,6 +372,13 @@ describe("countryCode", () => {
     expect(countryCode("united states")).toBe("US");
   });
 
+  it("is never a retired code of a country", () => {
+    expect(countryCode("germany")).toBe("DE");
+    expect(countryCode("myanmar (burma)")).toBe("MM");
+    expect(countryCode("serbia")).toBe("RS");
+    expect(countryCode("curaçao")).toBe("CW");
+  });
+
   it("is nothing for other tags", () => {
     expect(countryCode("food")).toBeNull();
     expect(countryCode("Sweden")).toBeNull();

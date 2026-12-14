@@ -773,7 +773,7 @@ export function countryCode(tag: string): string | null {
       for (const second of letters) {
         const code = first + second;
         const found = regionTag(code);
-        if (found && !countryCodes.has(found)) {
+        if (found && !countryCodes.has(found) && new Intl.Locale(`und-${code}`).region === code) {
           countryCodes.set(found, code);
         }
       }
