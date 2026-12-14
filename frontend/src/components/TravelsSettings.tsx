@@ -582,6 +582,43 @@ export default function TravelsSettings(props: {
               when={importing()}
               fallback={
                 <>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <label
+                      title={t(
+                        "Export a map from Google My Maps or Google Earth as KML or KMZ to add its places here. Its folders become tags.",
+                      )}
+                      class={[
+                        ghostButtonClass,
+                        "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
+                      ]}
+                    >
+                      <input
+                        type="file"
+                        accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
+                        disabled={working() || places() === null}
+                        class="sr-only"
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0] ?? null;
+                          event.currentTarget.value = "";
+                          if (file) {
+                            void read(file);
+                          }
+                        }}
+                      />
+                      {t("Import KML or KMZ")}
+                    </label>
+                    <button
+                      type="button"
+                      title={t(
+                        "Export KML saves your places with everything they have, for Google Earth, Google My Maps or importing here again.",
+                      )}
+                      class={ghostButtonClass}
+                      disabled={!places()?.length}
+                      onClick={() => exported(places() ?? [])}
+                    >
+                      {t("Export KML")}
+                    </button>
+                  </div>
                   <Show when={places()} fallback={<Spinner />}>
                     {(list) => (
                       <Show
@@ -688,45 +725,6 @@ export default function TravelsSettings(props: {
                       </Show>
                     )}
                   </Show>
-                  <div class="flex flex-wrap items-center gap-3">
-                    <label
-                      class={[
-                        ghostButtonClass,
-                        "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
-                      ]}
-                    >
-                      <input
-                        type="file"
-                        accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
-                        disabled={working() || places() === null}
-                        class="sr-only"
-                        onChange={(event) => {
-                          const file = event.currentTarget.files?.[0] ?? null;
-                          event.currentTarget.value = "";
-                          if (file) {
-                            void read(file);
-                          }
-                        }}
-                      />
-                      {t("Import KML or KMZ")}
-                    </label>
-                    <button
-                      type="button"
-                      class={ghostButtonClass}
-                      disabled={!places()?.length}
-                      onClick={() => exported(places() ?? [])}
-                    >
-                      {t("Export KML")}
-                    </button>
-                  </div>
-                  <p class="-mt-3 text-sm text-muted">
-                    {t(
-                      "Export a map from Google My Maps or Google Earth as KML or KMZ to add its places here. Its folders become tags.",
-                    )}{" "}
-                    {t(
-                      "Export KML saves your places with everything they have, for Google Earth, Google My Maps or importing here again.",
-                    )}
-                  </p>
                 </>
               }
             >
