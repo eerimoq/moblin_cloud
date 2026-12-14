@@ -50,7 +50,6 @@ import {
   pinTilts,
   placesIn,
   cardPicture,
-  spotCardPicture,
   spotPicture,
   placePicture,
   tagKey,
@@ -153,14 +152,11 @@ describe("cardPicture", () => {
     tags: [],
   });
 
-  it("is the picture when it is not linked too", () => {
+  it("is the picture, linked too or not", () => {
     expect(cardPicture(place("https://example.com/a.jpg", "https://example.com/b.jpg"))).toBe(
       "https://example.com/a.jpg",
     );
     expect(cardPicture(place("https://example.com/a.jpg"))).toBe("https://example.com/a.jpg");
-  });
-
-  it("is nothing when the picture is linked too or there is none", () => {
     expect(
       cardPicture(
         place(
@@ -169,8 +165,14 @@ describe("cardPicture", () => {
           " https://example.com/a.jpg",
         ),
       ),
-    ).toBeNull();
+    ).toBe("https://example.com/a.jpg");
+  });
+
+  it("is nothing without a picture, which the links show", () => {
     expect(cardPicture(place(null, "https://example.com/a.jpg"))).toBeNull();
+    expect(
+      cardPicture({ ...place(null, "https://example.com/a.jpg"), picture: undefined }),
+    ).toBeNull();
   });
 });
 
@@ -188,27 +190,6 @@ describe("spotPicture", () => {
     expect(spotPicture(spot(""))).toBeNull();
     expect(spotPicture(spot("https://youtu.be/dQw4w9WgXcQ"))).toBeNull();
     expect(spotPicture(spot("http://example.com/a.jpg"))).toBeNull();
-  });
-});
-
-describe("spotCardPicture", () => {
-  const group = (picture: string | undefined, ...urls: string[]) => ({
-    index: 0,
-    spot: { latitude: 1, longitude: 2, picture },
-    links: urls.map((url) => ({ url, spot: 0 })),
-  });
-
-  it("is the spot's picture when the spot does not link it too", () => {
-    expect(spotCardPicture(group("https://example.com/a.jpg", "https://example.com/b.jpg"))).toBe(
-      "https://example.com/a.jpg",
-    );
-  });
-
-  it("is nothing when the spot links it too or there is none", () => {
-    expect(
-      spotCardPicture(group("https://example.com/a.jpg", "https://example.com/a.jpg")),
-    ).toBeNull();
-    expect(spotCardPicture(group(undefined, "https://example.com/a.jpg"))).toBeNull();
   });
 });
 

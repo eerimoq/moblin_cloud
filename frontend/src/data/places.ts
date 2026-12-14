@@ -648,17 +648,13 @@ export const listedPlace = (place: Place, language: string) => ({
 
 export type PlacePicture = { url: string; title: string };
 
-const unlinked = (picture: string | null, links: PlaceLink[]) =>
-  links.some(({ url }) => attachment(url)?.link === picture) ? null : picture;
-
-export const cardPicture = (place: PlaceDetails) => unlinked(placePicture(place), place.links);
+export const cardPicture = (place: PlaceDetails) =>
+  place.picture === undefined ? null : placePicture(place);
 
 export function spotPicture(spot: PlaceSpot): string | null {
   const found = attachment(spot.picture ?? "");
   return found?.kind === "image" ? found.link : null;
 }
-
-export const spotCardPicture = (group: SpotGroup) => unlinked(spotPicture(group.spot), group.links);
 
 export function linkedClips(links: PlaceLink[]): string[] {
   const clips = new Set<string>();

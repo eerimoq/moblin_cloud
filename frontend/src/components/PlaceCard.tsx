@@ -4,8 +4,8 @@ import {
   attachment,
   cardPicture,
   dateText,
-  spotCardPicture,
   spotGroups,
+  spotPicture,
   twitchClipEmbedUrl,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
@@ -249,7 +249,7 @@ export default function PlaceCard(props: {
                 </button>
               </Show>
             </div>
-            <Show when={spotCardPicture(group)}>{(link) => <Picture link={link()} />}</Show>
+            <Show when={spotPicture(group.spot)}>{(link) => <Picture link={link()} />}</Show>
             <For each={group.links}>
               {(link) => <PlaceAttachment link={link.url} description={link.description} />}
             </For>
