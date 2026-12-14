@@ -166,7 +166,7 @@ export default function PlaceCard(props: {
       while (pane && getComputedStyle(pane).overflowY !== "auto") {
         pane = pane.parentElement;
       }
-      const room = pane?.clientHeight ?? 0;
+      const room = pane?.clientHeight ?? innerHeight;
       const align = (behavior: ScrollBehavior) => {
         const top = holder.getBoundingClientRect().top - card.getBoundingClientRect().top;
         card.style.minHeight = `${top + room}px`;
