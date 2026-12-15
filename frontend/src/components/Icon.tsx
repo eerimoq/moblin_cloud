@@ -973,7 +973,7 @@ const drawings: Record<IconName, () => JSX.Element> = {
   ),
   flag: () => (
     <>
-      <path d="M5 21V4h11l-1.5 3.5L16 11H5" />
+      <path d="M5 20V5c2.2-1.7 4.8-1.7 7 0s4.8 1.7 7 0v9c-2.2 1.7-4.8 1.7-7 0s-4.8-1.7-7 0" />
     </>
   ),
 };
