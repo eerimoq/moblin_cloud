@@ -155,7 +155,12 @@ const badgeIcon = (
   });
 };
 
-export function clusterMarker(map: L.Map, place: Pin, count: number) {
+export function clusterMarker(
+  map: L.Map,
+  place: Pin,
+  count: number,
+  onAim: (bounds: L.LatLngBounds, zoom: number) => void,
+) {
   const cluster = L.marker([place.latitude, place.longitude], {
     icon: clusterIcon(count, place.recent === true),
     title: place.name,
@@ -173,7 +178,17 @@ export function clusterMarker(map: L.Map, place: Pin, count: number) {
         box ? map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)) : 0,
       ),
     );
-    map.flyTo(box?.getCenter() ?? cluster.getLatLng(), zoom, {
+    const centre = box?.getCenter() ?? cluster.getLatLng();
+    const middle = map.project(centre, zoom);
+    const half = map.getSize().divideBy(2);
+    onAim(
+      L.latLngBounds(
+        map.unproject(middle.subtract(half), zoom),
+        map.unproject(middle.add(half), zoom),
+      ),
+      zoom,
+    );
+    map.flyTo(centre, zoom, {
       duration: Math.min(1.5, (zoom - map.getZoom()) / 4),
     });
   });

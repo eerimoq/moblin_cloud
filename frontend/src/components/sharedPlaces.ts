@@ -94,22 +94,19 @@ export function sharedPlaces(options: {
     });
   };
 
-  const ask = (
+  const load = (
     view: View,
     zoom: number,
     tags: string[],
     days: Days,
-    verified = false,
-    updated = false,
+    verified: boolean,
+    updated: boolean,
   ) => {
-    seen = view;
-    range = days;
-    newest = updated;
-    search = tileSearch(tags, days, verified, updated);
+    const query = tileSearch(tags, days, verified, updated);
     const wanted = tilesIn(view, zoom);
-    needed = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${search}`);
+    const keys = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${query}`);
     for (const [index, tile] of wanted.entries()) {
-      const key = needed[index];
+      const key = keys[index];
       if (tiles.has(key) || asked.has(key)) {
         continue;
       }
@@ -123,7 +120,9 @@ export function sharedPlaces(options: {
             travelers: answer.travelers ?? [],
             tags: answer.tags ?? [],
           });
-          draw();
+          if (needed.includes(key)) {
+            draw();
+          }
         })
         .catch(() => {
           if (needed.includes(key)) {
@@ -132,6 +131,22 @@ export function sharedPlaces(options: {
         })
         .finally(() => asked.delete(key));
     }
+    return keys;
+  };
+
+  const ask = (
+    view: View,
+    zoom: number,
+    tags: string[],
+    days: Days,
+    verified = false,
+    updated = false,
+  ) => {
+    seen = view;
+    range = days;
+    newest = updated;
+    search = tileSearch(tags, days, verified, updated);
+    needed = load(view, zoom, tags, days, verified, updated);
     if (drawn !== null && drawn !== search && !needed.every((key) => tiles.has(key))) {
       drawn = null;
       options.onWait?.();
@@ -139,5 +154,16 @@ export function sharedPlaces(options: {
     draw();
   };
 
-  return { ask, owners, streamers };
+  const prefetch = (
+    view: View,
+    zoom: number,
+    tags: string[],
+    days: Days,
+    verified = false,
+    updated = false,
+  ) => {
+    load(view, zoom, tags, days, verified, updated);
+  };
+
+  return { ask, prefetch, owners, streamers };
 }

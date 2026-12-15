@@ -30,6 +30,7 @@ export default function TravelsEmbed() {
         }
       }}
       onView={(seen, zoom) => shared.ask(seen, zoom, [], { to: today() }, true)}
+      onAim={(seen, zoom) => shared.prefetch(seen, zoom, [], { to: today() }, true)}
       fit={false}
       embedded
       label={t("Map")}

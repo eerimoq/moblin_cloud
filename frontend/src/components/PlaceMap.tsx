@@ -23,6 +23,7 @@ export default function PlaceMap(props: {
   onPick?: (latitude: number, longitude: number) => void;
   onMove?: (id: string, latitude: number, longitude: number) => void;
   onView?: (view: View, zoom: number, zoomedOut: boolean, centre: Spot) => void;
+  onAim?: (view: View, zoom: number) => void;
   view?: MapView;
   onControls?: (controls: MapControls) => void;
   showable?: { places: Spot[]; title: string; close?: boolean };
@@ -130,7 +131,9 @@ export default function PlaceMap(props: {
       }
       let marker: L.Marker;
       if (place.count !== undefined) {
-        marker = clusterMarker(map, place, place.count);
+        marker = clusterMarker(map, place, place.count, (bounds, zoom) =>
+          props.onAim?.(seenIn(bounds), zoom),
+        );
       } else {
         marker = placeMarker(map, place, picked, dragged, tilt, spread);
         marker.on("click", () => props.onSelect(place.id));
@@ -167,6 +170,16 @@ export default function PlaceMap(props: {
     for (const place of places) {
       spots.set(place.id, spot(place));
     }
+  };
+
+  const seenIn = (bounds: L.LatLngBounds): View => {
+    const whole = bounds.getEast() - bounds.getWest() >= 360;
+    return {
+      west: whole ? -180 : L.Util.wrapNum(bounds.getWest(), [-180, 180], true),
+      south: bounds.getSouth(),
+      east: whole ? 180 : L.Util.wrapNum(bounds.getEast(), [-180, 180], true),
+      north: bounds.getNorth(),
+    };
   };
 
   createEffect(
@@ -282,20 +295,11 @@ export default function PlaceMap(props: {
     draw();
 
     const view = () => {
-      const bounds = created.getBounds();
-      const whole = bounds.getEast() - bounds.getWest() >= 360;
       const [latitude, longitude] = at(created.getCenter());
-      latest.onView?.(
-        {
-          west: whole ? -180 : L.Util.wrapNum(bounds.getWest(), [-180, 180], true),
-          south: bounds.getSouth(),
-          east: whole ? 180 : L.Util.wrapNum(bounds.getEast(), [-180, 180], true),
-          north: bounds.getNorth(),
-        },
-        created.getZoom(),
-        isOut(),
-        { latitude, longitude },
-      );
+      latest.onView?.(seenIn(created.getBounds()), created.getZoom(), isOut(), {
+        latitude,
+        longitude,
+      });
     };
     created.on("moveend zoomlevelschange", view);
     view();

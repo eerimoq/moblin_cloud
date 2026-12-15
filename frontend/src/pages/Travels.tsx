@@ -923,6 +923,18 @@ export default function Travels() {
             }}
             onPick={() => select(null)}
             onView={view}
+            onAim={(seen, zoom) => {
+              if (whereOf() === null) {
+                shared.prefetch(
+                  seen,
+                  zoom,
+                  tagsOf(),
+                  daysOf(whenOf(), day),
+                  verifiedOf(),
+                  updatedOf(),
+                );
+              }
+            }}
             view={linked ?? undefined}
             onControls={(given) => (controls = given)}
             showable={showable()}
