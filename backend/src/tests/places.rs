@@ -54,6 +54,7 @@ fn names(places: &Places, z: u8, x: u32, y: u32) -> Vec<String> {
 #[derive(Deserialize)]
 struct ListedPlace {
     id: String,
+    public: bool,
     #[serde(flatten)]
     details: NewPlace,
 }
@@ -65,15 +66,38 @@ struct ListedPlaces {
 
 impl Places {
     fn list(&self, page: &str) -> Vec<Place> {
-        serde_json::from_str::<ListedPlaces>(&self.list_json(page))
+        serde_json::from_str::<ListedPlaces>(&self.list_json(page, true))
             .unwrap()
             .places
             .into_iter()
             .map(|place| Place {
                 id: place.id,
+                public: place.public,
                 details: place.details,
             })
             .collect()
+    }
+
+    pub(crate) fn shown(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
+        let mut place = self.add(page, place)?;
+        self.publish(page, std::slice::from_ref(&place.id), true)?;
+        place.public = true;
+        Ok(place)
+    }
+
+    pub(crate) fn show(&self, page: &str) {
+        let ids: Vec<String> = self.list(page).into_iter().map(|place| place.id).collect();
+        self.publish(page, &ids, true).unwrap();
+    }
+
+    fn shown_all(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
+        let mut places = self.add_all(page, places)?;
+        let ids: Vec<String> = places.iter().map(|place| place.id.clone()).collect();
+        self.publish(page, &ids, true)?;
+        for place in &mut places {
+            place.public = true;
+        }
+        Ok(places)
     }
 
     fn unkept(database: Arc<Database>) -> Self {
@@ -256,9 +280,9 @@ fn in_spot(url: &str, spot: usize) -> Link {
 #[test]
 fn places_are_listed_with_their_stored_links_and_spots() {
     let places = Places::new(Database::temporary());
-    assert_eq!(places.list_json("page"), r#"{"places":[]}"#);
+    assert_eq!(places.list_json("page", false), r#"{"places":[]}"#);
     let tokyo = places
-        .add(
+        .shown(
             "page",
             NewPlace {
                 links: vec![in_spot("https://clips.twitch.tv/First", 0)],
@@ -271,14 +295,14 @@ fn places_are_listed_with_their_stored_links_and_spots() {
             },
         )
         .unwrap();
-    let oslo = places.add("page", place("Oslo", None)).unwrap();
+    let oslo = places.shown("page", place("Oslo", None)).unwrap();
     places
         .database
         .lock()
         .execute("UPDATE places SET updated_at = 1700000000", [])
         .unwrap();
     assert_eq!(
-        places.list_json("page"),
+        places.list_json("page", false),
         format!(
             r#"{{"places":[{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Tokyo \"east\"","date":"2026-05-01","picture":null,"updatedAt":1700000000,"links":[{{"url":"https://clips.twitch.tv/First","spot":0}}],"spots":[{{"latitude":35.71,"longitude":139.8,"name":"Senso-ji","picture":"https://example.com/gate.jpg"}}],"tags":["food"]}},{{"id":"{}","latitude":59.33,"longitude":18.07,"name":"Oslo","picture":null,"updatedAt":1700000000,"links":[],"spots":[],"tags":[]}}]}}"#,
             tokyo.id, oslo.id
@@ -290,7 +314,7 @@ fn places_are_listed_with_their_stored_links_and_spots() {
 fn a_place_has_named_spots_its_links_are_in() {
     let places = Places::new(Database::temporary());
     let added = places
-        .add(
+        .shown(
             "page",
             NewPlace {
                 links: vec![
@@ -427,14 +451,14 @@ fn places_are_listed_newest_first_and_undated_last() {
     let places = Places::new(Database::temporary());
     assert!(!places.any("page"));
     assert!(places.list("page").is_empty());
-    places.add("page", place("Undated", None)).unwrap();
+    places.shown("page", place("Undated", None)).unwrap();
     places
-        .add("page", place("Old", Some("2020-05-01")))
+        .shown("page", place("Old", Some("2020-05-01")))
         .unwrap();
     places
-        .add("page", place("New", Some("2025-01-15")))
+        .shown("page", place("New", Some("2025-01-15")))
         .unwrap();
-    places.add("other", place("Elsewhere", None)).unwrap();
+    places.shown("other", place("Elsewhere", None)).unwrap();
     assert!(places.any("page"));
     let names: Vec<String> = places
         .list("page")
@@ -448,7 +472,7 @@ fn places_are_listed_newest_first_and_undated_last() {
 fn a_place_keeps_its_last_day() {
     let places = Places::new(Database::temporary());
     let added = places
-        .add("page", between("Stay", Some("2025-01-15"), "2025-01-20"))
+        .shown("page", between("Stay", Some("2025-01-15"), "2025-01-20"))
         .unwrap();
     assert_eq!(added.details.end_date.as_deref(), Some("2025-01-20"));
     assert_eq!(places.list("page"), std::slice::from_ref(&added));
@@ -471,7 +495,7 @@ fn a_place_keeps_its_last_day() {
 #[test]
 fn places_are_updated_and_removed_only_on_their_page() {
     let places = Places::new(Database::temporary());
-    let added = places.add("page", place("Stockholm", None)).unwrap();
+    let added = places.shown("page", place("Stockholm", None)).unwrap();
     assert_eq!(
         places.update("other", &added.id, place("Oslo", None)),
         Err(PlaceError::Unknown)
@@ -509,9 +533,9 @@ fn places_are_updated_and_removed_only_on_their_page() {
 #[test]
 fn several_places_are_removed_only_on_their_page() {
     let places = Places::new(Database::temporary());
-    let stockholm = places.add("page", place("Stockholm", None)).unwrap();
+    let stockholm = places.shown("page", place("Stockholm", None)).unwrap();
     let oslo = places
-        .add(
+        .shown(
             "page",
             NewPlace {
                 tags: vec!["norway".to_string()],
@@ -519,8 +543,8 @@ fn several_places_are_removed_only_on_their_page() {
             },
         )
         .unwrap();
-    let kept = places.add("page", place("Bergen", None)).unwrap();
-    let other = places.add("other", place("Turku", None)).unwrap();
+    let kept = places.shown("page", place("Bergen", None)).unwrap();
+    let other = places.shown("other", place("Turku", None)).unwrap();
     assert_eq!(
         places.remove_all(
             "page",
@@ -544,22 +568,22 @@ fn a_page_has_at_most_500_places() {
     let places = Places::new(Database::temporary());
     for index in 0..500 {
         places
-            .add("page", place(&format!("Place {index}"), None))
+            .shown("page", place(&format!("Place {index}"), None))
             .unwrap();
     }
     assert_eq!(
-        places.add("page", place("One more", None)),
+        places.shown("page", place("One more", None)),
         Err(PlaceError::Full(500))
     );
-    assert!(places.add("other", place("Elsewhere", None)).is_ok());
+    assert!(places.shown("other", place("Elsewhere", None)).is_ok());
 }
 
 #[test]
 fn places_are_added_together_or_not_at_all() {
     let places = Places::new(Database::temporary());
-    places.add("page", place("Before", None)).unwrap();
+    places.shown("page", place("Before", None)).unwrap();
     let added = places
-        .add_all(
+        .shown_all(
             "page",
             vec![
                 place(" Porto ", Some("2023-05-01")),
@@ -578,18 +602,18 @@ fn places_are_added_together_or_not_at_all() {
     names.sort();
     assert_eq!(names, ["Before", "Lisbon", "Porto"]);
     assert_eq!(
-        places.add_all("page", vec![place("Madrid", None), place(" ", None)]),
+        places.shown_all("page", vec![place("Madrid", None), place(" ", None)]),
         Err(PlaceError::InvalidAt(1))
     );
     assert_eq!(places.list("page").len(), 3);
-    assert_eq!(places.add_all("page", Vec::new()), Ok(Vec::new()));
+    assert_eq!(places.shown_all("page", Vec::new()), Ok(Vec::new()));
 }
 
 #[test]
 fn places_added_together_count_towards_the_500() {
     let places = Places::new(Database::temporary());
     places
-        .add_all(
+        .shown_all(
             "page",
             (0..499)
                 .map(|index| place(&format!("Place {index}"), None))
@@ -597,19 +621,19 @@ fn places_added_together_count_towards_the_500() {
         )
         .unwrap();
     assert_eq!(
-        places.add_all("page", vec![place("One", None), place("Two", None)]),
+        places.shown_all("page", vec![place("One", None), place("Two", None)]),
         Err(PlaceError::Full(500))
     );
     assert_eq!(places.list("page").len(), 499);
     assert_eq!(
         places
-            .add_all("page", vec![place("Last", None)])
+            .shown_all("page", vec![place("Last", None)])
             .unwrap()
             .len(),
         1
     );
     assert_eq!(
-        places.add("page", place("One more", None)),
+        places.shown("page", place("One more", None)),
         Err(PlaceError::Full(500))
     );
 }
@@ -618,10 +642,10 @@ fn places_added_together_count_towards_the_500() {
 fn the_most_places_of_a_page_are_counted() {
     let places = Places::new(Database::temporary());
     assert_eq!(places.most(), 0);
-    places.add("page", place("First", None)).unwrap();
-    let second = places.add("page", place("Second", None)).unwrap();
-    places.add("page", place("Third", None)).unwrap();
-    places.add("other", place("Elsewhere", None)).unwrap();
+    places.shown("page", place("First", None)).unwrap();
+    let second = places.shown("page", place("Second", None)).unwrap();
+    places.shown("page", place("Third", None)).unwrap();
+    places.shown("other", place("Elsewhere", None)).unwrap();
     assert_eq!(places.most(), 3);
     places.remove("page", &second.id).unwrap();
     assert_eq!(places.most(), 2);
@@ -654,10 +678,10 @@ fn a_tile_counts_at_most_100_places_in_a_cell() {
     let places = Places::unkept(Database::temporary());
     for index in 0..150 {
         places
-            .add("erik", place(&format!("Place {index}"), None))
+            .shown("erik", place(&format!("Place {index}"), None))
             .unwrap();
     }
-    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    places.shown("erik", at("Sydney", -33.87, 151.21)).unwrap();
     assert_eq!(names(&places, 0, 0, 0), ["100", "Sydney"]);
     let (x, y) = tile_of(59.33, 18.07, 18);
     assert_eq!(names(&places, 18, x, y).len(), 100);
@@ -672,9 +696,9 @@ fn a_tile_counts_at_most_100_places_in_a_cell() {
 #[test]
 fn a_tile_clusters_the_places_that_share_a_cell() {
     let places = Places::unkept(Database::temporary());
-    places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
-    places.add("anna", at("Solna", 59.36, 18.0)).unwrap();
-    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    places.shown("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    places.shown("anna", at("Solna", 59.36, 18.0)).unwrap();
+    places.shown("erik", at("Sydney", -33.87, 151.21)).unwrap();
     assert_eq!(names(&places, 0, 0, 0), ["2", "Sydney"]);
     let TileEntry::Cluster {
         latitude,
@@ -720,8 +744,8 @@ fn a_tile_clusters_the_places_that_share_a_cell() {
 #[test]
 fn the_deepest_tiles_have_every_place() {
     let places = Places::unkept(Database::temporary());
-    places.add("erik", place("Here", None)).unwrap();
-    places.add("anna", place("Here too", None)).unwrap();
+    places.shown("erik", place("Here", None)).unwrap();
+    places.shown("anna", place("Here too", None)).unwrap();
     let (x, y) = tile_of(59.33, 18.07, 17);
     assert_eq!(names(&places, 17, x, y), ["2"]);
     let (x, y) = tile_of(59.33, 18.07, 18);
@@ -751,7 +775,7 @@ fn the_deepest_tiles_have_every_place() {
 #[test]
 fn a_moved_place_changes_tile() {
     let places = Places::unkept(Database::temporary());
-    let added = places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    let added = places.shown("erik", at("Stockholm", 59.33, 18.07)).unwrap();
     assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
     places
         .update("erik", &added.id, at("Sydney", -33.87, 151.21))
@@ -773,7 +797,7 @@ fn tiles_are_kept_a_while() {
             .latest
             .is_empty()
     );
-    places.add("erik", place("Stockholm", None)).unwrap();
+    places.shown("erik", place("Stockholm", None)).unwrap();
     assert!(names(&places, 0, 0, 0).is_empty());
     assert!(
         places
@@ -788,14 +812,16 @@ fn tiles_are_kept_a_while() {
 #[test]
 fn a_tiles_latest_places_are_newest_first_from_every_page() {
     let places = Places::unkept(Database::temporary());
-    places.add("erik", place("Undated", None)).unwrap();
+    places.shown("erik", place("Undated", None)).unwrap();
     places
-        .add("erik", place("Old", Some("2020-05-01")))
+        .shown("erik", place("Old", Some("2020-05-01")))
         .unwrap();
     places
-        .add("anna", between("New", Some("2025-01-15"), "2025-01-20"))
+        .shown("anna", between("New", Some("2025-01-15"), "2025-01-20"))
         .unwrap();
-    places.add("erik", at("Elsewhere", -33.87, 151.21)).unwrap();
+    places
+        .shown("erik", at("Elsewhere", -33.87, 151.21))
+        .unwrap();
     let tile = places
         .tile((1, 1, 0), &[], &Days::default(), false, false)
         .unwrap();
@@ -821,7 +847,7 @@ fn a_tiles_latest_places_are_newest_first_from_every_page() {
     );
     for index in 0..60 {
         places
-            .add("many", place(&format!("Place {index}"), Some("2026-01-01")))
+            .shown("many", place(&format!("Place {index}"), Some("2026-01-01")))
             .unwrap();
     }
     let tile = places
@@ -866,7 +892,7 @@ fn latest_names(places: &Places, days: &Days, updated: bool) -> Vec<String> {
 fn a_place_is_updated_when_added_and_on_every_save() {
     let places = Places::new(Database::temporary());
     let before = now();
-    let added = places.add("erik", place("Stockholm", None)).unwrap();
+    let added = places.shown("erik", place("Stockholm", None)).unwrap();
     assert!((before..=now()).contains(&updated_at(&places, &added.id)));
     for saved in [
         place("Solna", Some("2020-01-01")),
@@ -889,17 +915,17 @@ fn a_place_is_updated_when_added_and_on_every_save() {
 fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
     let places = Places::new(Database::temporary());
     let old = places
-        .add("erik", place("Old", Some("2020-05-01")))
+        .shown("erik", place("Old", Some("2020-05-01")))
         .unwrap();
     let new = places
-        .add("anna", place("New", Some("2025-01-15")))
+        .shown("anna", place("New", Some("2025-01-15")))
         .unwrap();
-    let undated = places.add("erik", place("Undated", None)).unwrap();
+    let undated = places.shown("erik", place("Undated", None)).unwrap();
     let soon = places
-        .add("erik", place("Soon", Some("2031-02-01")))
+        .shown("erik", place("Soon", Some("2031-02-01")))
         .unwrap();
     let later = places
-        .add("anna", place("Later", Some("2031-03-01")))
+        .shown("anna", place("Later", Some("2031-03-01")))
         .unwrap();
     set_updated(&places, &old.id, 500);
     set_updated(&places, &new.id, 100);
@@ -951,9 +977,9 @@ fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
 #[test]
 fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
     let places = Places::unkept(Database::temporary());
-    let stockholm = places.add("erik", at("Stockholm", 59.33, 18.07)).unwrap();
-    let solna = places.add("anna", at("Solna", 59.36, 18.0)).unwrap();
-    let sydney = places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    let stockholm = places.shown("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    let solna = places.shown("anna", at("Solna", 59.36, 18.0)).unwrap();
+    let sydney = places.shown("erik", at("Sydney", -33.87, 151.21)).unwrap();
     set_updated(&places, &stockholm.id, 300);
     set_updated(&places, &solna.id, 700);
     set_updated(&places, &sydney.id, 200);
@@ -975,7 +1001,9 @@ fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
 fn places_updated_in_the_same_second_are_last_added_first() {
     let places = Places::unkept(Database::temporary());
     for name in ["First", "Second", "Third"] {
-        let added = places.add("erik", place(name, Some("2020-01-01"))).unwrap();
+        let added = places
+            .shown("erik", place(name, Some("2020-01-01")))
+            .unwrap();
         set_updated(&places, &added.id, 100);
     }
     assert_eq!(
@@ -1075,7 +1103,7 @@ fn a_picture_is_a_link_to_an_image() {
 fn a_linked_image_is_not_the_picture() {
     let places = Places::unkept(Database::temporary());
     places
-        .add("erik", linked("Stockholm", &["https://example.com/a.webp"]))
+        .shown("erik", linked("Stockholm", &["https://example.com/a.webp"]))
         .unwrap();
     assert_eq!(places.list("erik")[0].details.picture, None);
     assert_eq!(
@@ -1092,7 +1120,7 @@ fn a_linked_image_is_not_the_picture() {
 fn a_picture_is_kept_and_changed() {
     let places = Places::unkept(Database::temporary());
     let added = places
-        .add("erik", pictured("Stockholm", "https://example.com/a.webp"))
+        .shown("erik", pictured("Stockholm", "https://example.com/a.webp"))
         .unwrap();
     assert_eq!(
         places.list("erik")[0].details.picture.as_deref(),
@@ -1119,7 +1147,7 @@ fn a_picture_is_kept_and_changed() {
 fn a_tiles_places_and_latest_places_have_their_picture() {
     let places = Places::unkept(Database::temporary());
     places
-        .add(
+        .shown(
             "erik",
             NewPlace {
                 picture: Some("https://example.com/a.webp".to_string()),
@@ -1130,7 +1158,7 @@ fn a_tiles_places_and_latest_places_have_their_picture() {
             },
         )
         .unwrap();
-    places.add("erik", at("Sydney", -33.87, 151.21)).unwrap();
+    places.shown("erik", at("Sydney", -33.87, 151.21)).unwrap();
     let pictures = |pins: Vec<Pin>| -> Vec<(String, Option<String>)> {
         let mut pictures: Vec<(String, Option<String>)> = pins
             .into_iter()
@@ -1217,9 +1245,9 @@ fn tags_are_kept_in_order_and_replaced_and_removed_with_their_place() {
     let database = Database::temporary();
     let places = Places::unkept(database.clone());
     let added = places
-        .add("erik", tagged("Stockholm", &["Hiking", "food"]))
+        .shown("erik", tagged("Stockholm", &["Hiking", "food"]))
         .unwrap();
-    places.add("erik", place("Untagged", None)).unwrap();
+    places.shown("erik", place("Untagged", None)).unwrap();
     let tags = |places: &Places| -> Vec<Vec<String>> {
         places
             .list("erik")
@@ -1256,12 +1284,12 @@ fn tags_are_kept_in_order_and_replaced_and_removed_with_their_place() {
 fn a_tile_only_has_the_places_with_the_tag_asked_for() {
     let places = Places::unkept(Database::temporary());
     places
-        .add("erik", tagged("Stockholm", &["food", "boats"]))
+        .shown("erik", tagged("Stockholm", &["food", "boats"]))
         .unwrap();
-    places.add("anna", tagged("Solna", &["food"])).unwrap();
-    places.add("anna", place("Untagged", None)).unwrap();
+    places.shown("anna", tagged("Solna", &["food"])).unwrap();
+    places.shown("anna", place("Untagged", None)).unwrap();
     places
-        .add(
+        .shown(
             "erik",
             NewPlace {
                 tags: vec!["boats".to_string()],
@@ -1326,10 +1354,10 @@ fn a_tile_names_its_20_most_used_tags() {
     let places = Places::unkept(Database::temporary());
     for index in 0..25 {
         places
-            .add("erik", tagged("Place", &[&format!("tag {index:02}")]))
+            .shown("erik", tagged("Place", &[&format!("tag {index:02}")]))
             .unwrap();
     }
-    places.add("anna", tagged("Place", &["tag 24"])).unwrap();
+    places.shown("anna", tagged("Place", &["tag 24"])).unwrap();
     let tile = places
         .tile((0, 0, 0), &[], &Days::default(), false, false)
         .unwrap();
@@ -1357,7 +1385,9 @@ fn only_filtered_tiles_with_places_are_kept() {
             .places
             .is_empty()
     );
-    places.add("erik", tagged("Stockholm", &["food"])).unwrap();
+    places
+        .shown("erik", tagged("Stockholm", &["food"]))
+        .unwrap();
     assert_eq!(
         places
             .tile(
@@ -1372,7 +1402,7 @@ fn only_filtered_tiles_with_places_are_kept() {
             .len(),
         1
     );
-    places.add("anna", tagged("Solna", &["food"])).unwrap();
+    places.shown("anna", tagged("Solna", &["food"])).unwrap();
     assert_eq!(
         places
             .tile(
@@ -1390,7 +1420,7 @@ fn only_filtered_tiles_with_places_are_kept() {
     let both = ["boats".to_string(), "food".to_string()];
     let swapped = ["Food".to_string(), "boats".to_string()];
     places
-        .add("erik", tagged("Stockholm", &["food", "boats"]))
+        .shown("erik", tagged("Stockholm", &["food", "boats"]))
         .unwrap();
     assert_eq!(
         places
@@ -1401,7 +1431,7 @@ fn only_filtered_tiles_with_places_are_kept() {
         1
     );
     places
-        .add("anna", tagged("Solna", &["food", "boats"]))
+        .shown("anna", tagged("Solna", &["food", "boats"]))
         .unwrap();
     assert_eq!(
         places
@@ -1414,7 +1444,7 @@ fn only_filtered_tiles_with_places_are_kept() {
     assert_eq!(places.tiles.lock().unwrap().len(), 2);
     let six: Vec<String> = (0..6).map(|index| format!("tag {index}")).collect();
     places
-        .add(
+        .shown(
             "erik",
             tagged("Five", &["tag 0", "tag 1", "tag 2", "tag 3", "tag 4"]),
         )
@@ -1433,10 +1463,10 @@ fn only_filtered_tiles_with_places_are_kept() {
 fn tags_are_found_by_how_they_start_most_used_first() {
     let places = Places::new(Database::temporary());
     places
-        .add("erik", tagged("Stockholm", &["food", "fjords", "åker"]))
+        .shown("erik", tagged("Stockholm", &["food", "fjords", "åker"]))
         .unwrap();
     places
-        .add("anna", tagged("Solna", &["food", "football", "old town"]))
+        .shown("anna", tagged("Solna", &["food", "football", "old town"]))
         .unwrap();
     let found = |prefix: &str| -> Vec<(String, u32)> {
         places
@@ -1459,7 +1489,7 @@ fn tags_are_found_by_how_they_start_most_used_first() {
     assert_eq!(found("")[0], tag("food", 2));
     for index in 0..25 {
         places
-            .add("many", tagged("Place", &[&format!("trip {index:02}")]))
+            .shown("many", tagged("Place", &[&format!("trip {index:02}")]))
             .unwrap();
     }
     assert_eq!(found("trip").len(), 20);
@@ -1509,18 +1539,18 @@ fn in_days(places: &Places, from: Option<&str>, to: Option<&str>) -> (Vec<String
 #[test]
 fn a_tile_only_has_the_places_of_the_days_asked_for() {
     let places = Places::unkept(Database::temporary());
-    places.add("erik", place("Undated", None)).unwrap();
+    places.shown("erik", place("Undated", None)).unwrap();
     places
-        .add("erik", place("Old", Some("2020-05-01")))
+        .shown("erik", place("Old", Some("2020-05-01")))
         .unwrap();
     places
-        .add("anna", between("Trip", Some("2025-01-15"), "2025-01-20"))
+        .shown("anna", between("Trip", Some("2025-01-15"), "2025-01-20"))
         .unwrap();
     places
-        .add("anna", place("Later", Some("2031-03-01")))
+        .shown("anna", place("Later", Some("2031-03-01")))
         .unwrap();
     places
-        .add("erik", place("Soon", Some("2031-02-01")))
+        .shown("erik", place("Soon", Some("2031-02-01")))
         .unwrap();
     assert_eq!(
         in_days(&places, None, None),
@@ -1575,14 +1605,14 @@ fn a_tiles_limits_only_count_the_places_of_the_days_asked_for() {
     let places = Places::unkept(Database::temporary());
     for index in 0..120 {
         places
-            .add(
+            .shown(
                 "many",
                 place(&format!("Planned {index}"), Some("2031-01-01")),
             )
             .unwrap();
     }
     places
-        .add("erik", place("Visited", Some("2020-05-01")))
+        .shown("erik", place("Visited", Some("2020-05-01")))
         .unwrap();
     assert_eq!(
         in_days(&places, None, Some("2026-01-01")),
@@ -1610,7 +1640,7 @@ fn a_tiles_limits_only_count_the_places_of_the_days_asked_for() {
 fn a_tiles_tags_are_those_of_the_days_asked_for() {
     let places = Places::unkept(Database::temporary());
     places
-        .add(
+        .shown(
             "erik",
             NewPlace {
                 date: Some("2020-05-01".to_string()),
@@ -1619,7 +1649,7 @@ fn a_tiles_tags_are_those_of_the_days_asked_for() {
         )
         .unwrap();
     places
-        .add(
+        .shown(
             "erik",
             NewPlace {
                 date: Some("2031-02-01".to_string()),
@@ -1687,10 +1717,10 @@ fn a_tiles_tags_are_those_of_the_days_asked_for() {
 fn tiles_of_different_days_are_kept_apart() {
     let places = Places::new(Database::temporary());
     places
-        .add("erik", place("Old", Some("2020-05-01")))
+        .shown("erik", place("Old", Some("2020-05-01")))
         .unwrap();
     places
-        .add("erik", place("Soon", Some("2031-02-01")))
+        .shown("erik", place("Soon", Some("2031-02-01")))
         .unwrap();
     assert_eq!(in_days(&places, None, Some("2026-01-01")).1, ["Old"]);
     let planned = |places: &Places| -> Vec<String> {
@@ -1707,10 +1737,10 @@ fn tiles_of_different_days_are_kept_apart() {
         ["Old"]
     );
     places
-        .add("erik", place("Sooner", Some("2030-02-01")))
+        .shown("erik", place("Sooner", Some("2030-02-01")))
         .unwrap();
     places
-        .add("erik", place("Newer", Some("2021-05-01")))
+        .shown("erik", place("Newer", Some("2021-05-01")))
         .unwrap();
     assert_eq!(planned(&places), ["Soon"]);
     assert_eq!(in_days(&places, None, None).1, ["Soon", "Old"]);
@@ -1723,12 +1753,12 @@ fn tiles_of_different_days_are_kept_apart() {
         ["Newer", "Old"]
     );
     places
-        .add("erik", place("Older", Some("2019-05-01")))
+        .shown("erik", place("Older", Some("2019-05-01")))
         .unwrap();
     assert_eq!(in_days(&places, None, Some("2026-01-01")).1, ["Old"]);
     assert!(in_days(&places, None, Some("1950-01-01")).1.is_empty());
     places
-        .add("erik", place("Oldest", Some("1949-05-01")))
+        .shown("erik", place("Oldest", Some("1949-05-01")))
         .unwrap();
     assert_eq!(in_days(&places, None, Some("1950-01-01")).1, ["Oldest"]);
 }
@@ -1758,7 +1788,7 @@ fn traveler_pages(travelers: &[Traveler]) -> Vec<&str> {
 fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
     let places = Places::unkept(Database::temporary());
     let stockholm = places
-        .add(
+        .shown(
             "erik",
             NewPlace {
                 tags: vec!["food".to_string()],
@@ -1767,7 +1797,7 @@ fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
         )
         .unwrap();
     let solna = places
-        .add(
+        .shown(
             "erik",
             NewPlace {
                 latitude: 59.36,
@@ -1777,7 +1807,7 @@ fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
         )
         .unwrap();
     let oslo = places
-        .add(
+        .shown(
             "anna",
             NewPlace {
                 latitude: 59.91,
@@ -1786,7 +1816,7 @@ fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
             },
         )
         .unwrap();
-    places.add("bo", at("Sydney", -33.87, 151.21)).unwrap();
+    places.shown("bo", at("Sydney", -33.87, 151.21)).unwrap();
     set_updated(&places, &stockholm.id, 300);
     set_updated(&places, &solna.id, 100);
     set_updated(&places, &oslo.id, 500);
@@ -1829,13 +1859,13 @@ fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
         ["anna"]
     );
     places
-        .add("anna", place("Later", Some("2031-03-01")))
+        .shown("anna", place("Later", Some("2031-03-01")))
         .unwrap();
     places
-        .add("erik", place("Soon", Some("2031-02-01")))
+        .shown("erik", place("Soon", Some("2031-02-01")))
         .unwrap();
     places
-        .add("erik", place("Last", Some("2031-04-01")))
+        .shown("erik", place("Last", Some("2031-04-01")))
         .unwrap();
     let planned = travelers(&places, &[], &after("2025-01-01"), false, false);
     assert_eq!(traveler_pages(&planned), ["erik", "anna"]);
@@ -1848,11 +1878,11 @@ fn a_tiles_travelers_say_when_they_may_have_more_places_than_counted() {
     let places = Places::unkept(Database::temporary());
     for index in 0..150 {
         places
-            .add("erik", place(&format!("Place {index}"), None))
+            .shown("erik", place(&format!("Place {index}"), None))
             .unwrap();
     }
-    places.add("anna", place("Stockholm", None)).unwrap();
-    places.add("bo", at("Tokyo", 35.68, 139.69)).unwrap();
+    places.shown("anna", place("Stockholm", None)).unwrap();
+    places.shown("bo", at("Tokyo", 35.68, 139.69)).unwrap();
     let found = travelers(&places, &[], &Days::default(), false, false);
     let erik = found
         .iter()
@@ -1875,7 +1905,7 @@ fn a_tile_has_at_most_50_travelers() {
     let places = Places::unkept(Database::temporary());
     for index in 0..60 {
         places
-            .add(
+            .shown(
                 &format!("page{index:02}"),
                 at("Place", 10.0 + index as f64, 20.0),
             )
@@ -1884,5 +1914,98 @@ fn a_tile_has_at_most_50_travelers() {
     assert_eq!(
         travelers(&places, &[], &Days::default(), false, false).len(),
         50
+    );
+}
+
+fn tag_names(places: &Places) -> Vec<String> {
+    places.tags("").into_iter().map(|tag| tag.tag).collect()
+}
+
+#[test]
+fn a_place_is_private_until_it_is_published() {
+    let places = Places::unkept(Database::temporary());
+    let added = places.add("page", tagged("Stockholm", &["food"])).unwrap();
+    assert!(!added.public);
+    let imported = places
+        .add_all("page", vec![tagged("Oslo", &["fjord"])])
+        .unwrap();
+    assert!(!imported[0].public);
+    assert_eq!(places.list_json("page", false), r#"{"places":[]}"#);
+    assert_eq!(places.list("page").len(), 2);
+    assert!(!places.any("page"));
+    assert_eq!(names(&places, 0, 0, 0), Vec::<String>::new());
+    assert_eq!(tag_names(&places), Vec::<String>::new());
+    set_updated(&places, &added.id, 5);
+    let ids = [added.id.clone(), "gone".to_string()];
+    assert_eq!(places.publish("other", &ids, true), Ok(0));
+    assert!(!places.any("page"));
+    assert_eq!(places.publish("page", &ids, true), Ok(1));
+    assert_eq!(places.publish("page", &ids, true), Ok(0));
+    assert!(updated_at(&places, &added.id) > 5);
+    assert!(places.any("page"));
+    assert_eq!(names(&places, 0, 0, 0), ["Stockholm"]);
+    assert_eq!(tag_names(&places), ["food"]);
+    let listed = places.list("page");
+    assert_eq!(
+        listed
+            .iter()
+            .map(|place| (place.details.name.as_str(), place.public))
+            .collect::<Vec<_>>(),
+        [("Oslo", false), ("Stockholm", true)]
+    );
+    assert!(places.list_json("page", false).contains("Stockholm"));
+    assert!(!places.list_json("page", false).contains("Oslo"));
+    assert!(!places.list_json("page", false).contains("public"));
+}
+
+#[test]
+fn an_unpublished_place_leaves_the_maps_and_keeps_when_it_was_updated() {
+    let places = Places::unkept(Database::temporary());
+    let added = places
+        .shown("page", tagged("Stockholm", &["food"]))
+        .unwrap();
+    set_updated(&places, &added.id, 5);
+    let ids = [added.id.clone()];
+    assert_eq!(places.publish("page", &ids, false), Ok(1));
+    assert_eq!(updated_at(&places, &added.id), 5);
+    assert!(!places.any("page"));
+    assert_eq!(names(&places, 0, 0, 0), Vec::<String>::new());
+    assert_eq!(tag_names(&places), Vec::<String>::new());
+    assert_eq!(places.list("page").len(), 1);
+}
+
+#[test]
+fn a_saved_place_stays_private_or_public() {
+    let places = Places::unkept(Database::temporary());
+    let private = places.add("page", tagged("Stockholm", &["food"])).unwrap();
+    let updated = places
+        .update("page", &private.id, tagged("Solna", &["park"]))
+        .unwrap();
+    assert!(!updated.public);
+    assert_eq!(names(&places, 0, 0, 0), Vec::<String>::new());
+    assert_eq!(tag_names(&places), Vec::<String>::new());
+    assert_eq!(
+        places.publish("page", std::slice::from_ref(&private.id), true),
+        Ok(1)
+    );
+    let updated = places
+        .update("page", &private.id, tagged("Sundbyberg", &["cafe"]))
+        .unwrap();
+    assert!(updated.public);
+    assert_eq!(names(&places, 0, 0, 0), ["Sundbyberg"]);
+    assert_eq!(tag_names(&places), ["cafe"]);
+    places.remove("page", &private.id).unwrap();
+    assert_eq!(tag_names(&places), Vec::<String>::new());
+}
+
+#[test]
+fn private_places_count_towards_the_500() {
+    let places = Places::new(Database::temporary());
+    places
+        .add_all("page", (0..500).map(|_| place("Home", None)).collect())
+        .unwrap();
+    assert_eq!(
+        places.add("page", place("More", None)),
+        Err(PlaceError::Full(500))
     );
 }

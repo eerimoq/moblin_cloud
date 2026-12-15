@@ -973,13 +973,15 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
         tags: tags.iter().map(|tag| tag.to_string()).collect(),
     };
     places
-        .add("p", place("Old", "2020-05-01", &["food"]))
+        .shown("p", place("Old", "2020-05-01", &["food"]))
         .unwrap();
-    places.add("p", place("Soon", "2031-02-01", &[])).unwrap();
+    places.shown("p", place("Soon", "2031-02-01", &[])).unwrap();
     places
-        .add("q", place("Other", "2020-06-01", &["food"]))
+        .shown("q", place("Other", "2020-06-01", &["food"]))
         .unwrap();
-    places.add("q", place("Later", "2031-03-01", &[])).unwrap();
+    places
+        .shown("q", place("Later", "2031-03-01", &[]))
+        .unwrap();
     let found = |tags: &[&str], days: Days| {
         let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
         let world = places.tile((0, 0, 0), &tags, &days, true, false).unwrap();
@@ -1024,9 +1026,9 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
             .len(),
         4
     );
-    places.add("p", place("New", "2021-01-01", &[])).unwrap();
+    places.shown("p", place("New", "2021-01-01", &[])).unwrap();
     places
-        .add("q", place("Unverified", "2021-01-02", &[]))
+        .shown("q", place("Unverified", "2021-01-02", &[]))
         .unwrap();
     places.forget_tiles();
     assert_eq!(found(&[], all()), (3, names(&["Soon", "New", "Old"])));
@@ -1216,19 +1218,33 @@ fn banned_accounts_are_only_found_by_id_until_the_ban_is_lifted() {
         .execute_batch(
             "INSERT INTO places (id, page, latitude, longitude, name, links, cell)
              VALUES ('a', 'p', 59.33, 18.07, 'Stockholm', '[]', 7);
-             INSERT INTO place_tags (place, tag, position, cell) VALUES ('a', 'sweden', 0, 7);",
+             INSERT INTO place_tags (place, tag, position, cell) VALUES ('a', 'sweden', 0, 7);
+             INSERT INTO places (id, page, latitude, longitude, name, links, cell, public)
+             VALUES ('b', 'p', 59.36, 18.0, 'Solna', '[]', -1, 0);
+             INSERT INTO place_tags (place, tag, position, cell) VALUES ('b', 'draft', 0, -1);",
         )
         .unwrap();
     let cells = || -> (i64, i64) {
         database
             .lock()
             .query_row(
-                "SELECT places.cell, place_tags.cell FROM places JOIN place_tags ON place = id",
+                "SELECT places.cell, place_tags.cell FROM places JOIN place_tags ON place = id
+                 WHERE id = 'a'",
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .unwrap()
     };
+    let counted = || -> Vec<String> {
+        query_all(
+            &database.lock(),
+            "SELECT tag FROM tag_counts",
+            [],
+            |row| row.get(0),
+            "read tag counts",
+        )
+    };
+    assert_eq!(counted(), ["sweden"]);
     assert_eq!(accounts.set_banned("3", true), Err(AccountError::Unknown));
     assert_eq!(accounts.banned(), []);
     let banned = accounts.set_banned("1", true).unwrap();
@@ -1248,6 +1264,7 @@ fn banned_accounts_are_only_found_by_id_until_the_ban_is_lifted() {
     assert_eq!(accounts.page_of_moblin_cloud_key("k"), None);
     assert_eq!(accounts.mapped("erik"), []);
     assert_eq!(cells(), (-1, -1));
+    assert_eq!(counted(), Vec::<String>::new());
     assert_eq!(accounts.of_page("q").unwrap().id, "2");
     assert_eq!(
         accounts.set_names("2", "erik", None),
@@ -1264,4 +1281,20 @@ fn banned_accounts_are_only_found_by_id_until_the_ban_is_lifted() {
     assert_eq!(accounts.page_of_moblin_cloud_key("k").as_deref(), Some("p"));
     assert_eq!(accounts.mapped("erik").len(), 1);
     assert_eq!(cells(), (cell(59.33, 18.07), cell(59.33, 18.07)));
+    assert_eq!(counted(), ["sweden"]);
+    let private: (i64, i64) = database
+        .lock()
+        .query_row(
+            "SELECT places.cell, place_tags.cell FROM places JOIN place_tags ON place = id
+             WHERE id = 'b'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(private, (-1, -1));
+    database
+        .lock()
+        .execute("UPDATE places SET public = 0 WHERE id = 'a'", [])
+        .unwrap();
+    assert_eq!(accounts.mapped("erik"), []);
 }

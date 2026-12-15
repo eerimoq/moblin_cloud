@@ -256,7 +256,12 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/account/pages/{id}/settings", post(handle_settings))
         .route(
             "/account/pages/{id}/places",
-            post(handle_place_add).layer(DefaultBodyLimit::max(16 * 1024)),
+            get(handle_own_places)
+                .merge(post(handle_place_add).layer(DefaultBodyLimit::max(16 * 1024))),
+        )
+        .route(
+            "/account/pages/{id}/places/publish",
+            post(handle_places_publish),
         )
         .route(
             "/account/pages/{id}/places/import",

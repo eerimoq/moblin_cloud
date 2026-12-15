@@ -87,14 +87,29 @@ class PlacesTestCase(TestCase):
 
 
 class PlacesMap(PlacesTestCase):
-    """Keep the places a streamer has been, with their days, texts, pictures and described links, show them to anyone newest first, and remove them one by one, several at once and with the account."""
+    """Keep the places a streamer has been, with their days, texts, pictures and described links, show the published ones to anyone newest first, and remove them one by one, several at once and with the account."""
 
     def run(self):
         streamer = self.sign_in("mapstreamer")
         page_id = streamer.page_id()
         self.assert_equal([self.places(page_id), self.has_map(page_id)], [[], False])
-        stockholm = streamer.add_place(page_id, STOCKHOLM)
-        self.assert_equal(stockholm, {**STOCKHOLM, "id": stockholm["id"]})
+
+        def tagged() -> int:
+            return sum(tag["count"] for tag in self.find_tags("midsummer"))
+
+        before = tagged()
+        stockholm = streamer.add_place(page_id, STOCKHOLM, publish=False)
+        self.assert_equal(stockholm, {**STOCKHOLM, "id": stockholm["id"], "public": False})
+        self.assert_equal([self.places(page_id), self.has_map(page_id)], [[], False])
+        self.assert_equal([place["public"] for place in streamer.own_places(page_id)], [False])
+        self.assert_equal(tagged(), before)
+        streamer.publish_places(page_id, [stockholm["id"]])
+        self.assert_equal(self.places(page_id), [{**STOCKHOLM, "id": stockholm["id"]}])
+        self.assert_equal(tagged(), before + 1)
+        streamer.publish_places(page_id, [stockholm["id"]], False)
+        self.assert_equal([self.places(page_id), self.has_map(page_id)], [[], False])
+        self.assert_equal(tagged(), before)
+        streamer.publish_places(page_id, [stockholm["id"]])
         undated = streamer.add_place(page_id, {"latitude": -33.87, "longitude": 151.21, "name": " Sydney "})
         self.assert_equal(undated["name"], "Sydney")
         older = streamer.add_place(
@@ -179,8 +194,16 @@ class PlacesAssistants(PlacesTestCase):
             403, lambda: assistant.update_place(page_id, place["id"], STOCKHOLM), refused
         )
         self.assert_backend_error(403, lambda: assistant.remove_place(page_id, place["id"]), refused)
+        self.assert_backend_error(403, lambda: assistant.publish_places(page_id, [place["id"]]), refused)
+        self.assert_backend_error(403, lambda: assistant.own_places(page_id), refused)
         streamer.set_assistant_edit_settings("twitch", user_id_of("mapmod"), True)
         renamed = assistant.update_place(page_id, place["id"], {**STOCKHOLM, "name": "Gamla stan"})
+        self.assert_equal(streamer.own_places(page_id)[0]["public"], True)
+        assistant.publish_places(page_id, [place["id"]], False)
+        self.assert_equal(self.places(page_id), [])
+        self.assert_equal(assistant.own_places(page_id)[0]["public"], False)
+        assistant.publish_places(page_id, [place["id"]])
+        del renamed["public"]
         self.assert_equal(self.places(page_id), [renamed])
         assistant.remove_place(page_id, place["id"])
         self.assert_equal(self.places(page_id), [])

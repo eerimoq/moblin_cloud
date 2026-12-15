@@ -106,17 +106,25 @@ export function spotGroups(
   };
 }
 
-export type Place = PlaceDetails & { id: string; updatedAt?: number };
+export type Place = PlaceDetails & { id: string; updatedAt?: number; public?: boolean };
 
 const placesPath = (page: string, rest = "") =>
   `/account/pages/${encodeURIComponent(page)}/places${rest}`;
 
+type ListedPlaces = {
+  places: (Omit<Place, "tags" | "spots"> & { tags?: string[]; spots?: PlaceSpot[] })[];
+};
+
+const listedPlaces = (listed: ListedPlaces): Place[] =>
+  listed.places.map((place) => ({ ...place, tags: place.tags ?? [], spots: place.spots ?? [] }));
+
 export const streamerPlaces = async (id: string): Promise<Place[]> =>
-  (
-    await call<{
-      places: (Omit<Place, "tags" | "spots"> & { tags?: string[]; spots?: PlaceSpot[] })[];
-    }>(`/pages/${encodeURIComponent(id)}/places`)
-  ).places.map((place) => ({ ...place, tags: place.tags ?? [], spots: place.spots ?? [] }));
+  listedPlaces(await call<ListedPlaces>(`/pages/${encodeURIComponent(id)}/places`));
+
+export const ownPlaces = async (session: string, page: string): Promise<Place[]> =>
+  listedPlaces(await call<ListedPlaces>(placesPath(page), session));
+
+export const isPublished = (place: { public?: boolean }) => place.public !== false;
 
 export type TagCount = { tag: string; count: number };
 
@@ -585,6 +593,9 @@ export const updatePlace = (session: string, page: string, id: string, place: Pl
 
 export const removePlace = (session: string, page: string, id: string) =>
   call<void>(placesPath(page, `/${encodeURIComponent(id)}/remove`), session, post());
+
+export const publishPlaces = (session: string, page: string, ids: string[], published: boolean) =>
+  call<void>(placesPath(page, "/publish"), session, post({ places: ids, public: published }));
 
 export const removePlaces = (session: string, page: string, ids: string[]) =>
   call<void>(placesPath(page, "/remove"), session, post({ places: ids }));

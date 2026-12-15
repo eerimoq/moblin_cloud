@@ -319,6 +319,17 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             [now()],
         )?;
     }
+    let public = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'public'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if public.is_none() {
+        connection
+            .execute_batch("ALTER TABLE places ADD COLUMN public INTEGER NOT NULL DEFAULT 1;")?;
+    }
     let unplaced: Vec<(String, f64, f64)> = connection
         .prepare("SELECT id, latitude, longitude FROM places WHERE cell IS NULL")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
@@ -359,16 +370,41 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
              INSERT INTO tag_counts SELECT tag, count(*) FROM place_tags GROUP BY tag;",
         )?;
     }
-    connection.execute_batch(
-        "CREATE TRIGGER IF NOT EXISTS place_tags_added AFTER INSERT ON place_tags BEGIN
-             INSERT INTO tag_counts (tag, count) VALUES (new.tag, 1)
-             ON CONFLICT (tag) DO UPDATE SET count = count + 1;
-         END;
-         CREATE TRIGGER IF NOT EXISTS place_tags_removed AFTER DELETE ON place_tags BEGIN
-             UPDATE tag_counts SET count = count - 1 WHERE tag = old.tag;
-             DELETE FROM tag_counts WHERE tag = old.tag AND count < 1;
-         END;",
-    )?;
+    let moved = connection
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE name = 'place_tags_placed'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if moved.is_none() {
+        connection.execute_batch(
+            "BEGIN;
+             DROP TRIGGER IF EXISTS place_tags_added;
+             DROP TRIGGER IF EXISTS place_tags_removed;
+             DELETE FROM tag_counts;
+             INSERT INTO tag_counts SELECT tag, count(*) FROM place_tags WHERE cell >= 0 GROUP BY tag;
+             CREATE TRIGGER place_tags_added AFTER INSERT ON place_tags WHEN new.cell >= 0 BEGIN
+                 INSERT INTO tag_counts (tag, count) VALUES (new.tag, 1)
+                 ON CONFLICT (tag) DO UPDATE SET count = count + 1;
+             END;
+             CREATE TRIGGER place_tags_removed AFTER DELETE ON place_tags WHEN old.cell >= 0 BEGIN
+                 UPDATE tag_counts SET count = count - 1 WHERE tag = old.tag;
+                 DELETE FROM tag_counts WHERE tag = old.tag AND count < 1;
+             END;
+             CREATE TRIGGER place_tags_hidden AFTER UPDATE OF cell ON place_tags
+             WHEN old.cell >= 0 AND new.cell < 0 BEGIN
+                 UPDATE tag_counts SET count = count - 1 WHERE tag = old.tag;
+                 DELETE FROM tag_counts WHERE tag = old.tag AND count < 1;
+             END;
+             CREATE TRIGGER place_tags_placed AFTER UPDATE OF cell ON place_tags
+             WHEN old.cell < 0 AND new.cell >= 0 BEGIN
+                 INSERT INTO tag_counts (tag, count) VALUES (new.tag, 1)
+                 ON CONFLICT (tag) DO UPDATE SET count = count + 1;
+             END;
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
@@ -470,7 +506,8 @@ impl Database {
                      end_date TEXT,
                      verified INTEGER NOT NULL DEFAULT 0,
                      spots TEXT NOT NULL DEFAULT '[]',
-                     updated_at INTEGER NOT NULL DEFAULT 0
+                     updated_at INTEGER NOT NULL DEFAULT 0,
+                     public INTEGER NOT NULL DEFAULT 1
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS place_tags (

@@ -7,15 +7,17 @@ import {
   cleanTags,
   dateText,
   importPlaces,
+  isPublished,
   lastDay,
+  ownPlaces,
   placeCountry,
   placesLimit,
   placeTagsLimit,
+  publishPlaces,
   removePlace,
   removePlaces,
   spotId,
   spotIndex,
-  streamerPlaces,
   planned,
   tagsOf,
   today,
@@ -124,21 +126,34 @@ const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
 
 function PlaceLabel(props: { place: Place }) {
+  const notes = () => {
+    const place = props.place;
+    return [
+      place.date ? dateText(place.date, language, place.endDate) : null,
+      place.date && planned(place, today()) ? t("Planned") : null,
+    ].filter((note) => note !== null);
+  };
   return (
     <span class="flex min-w-0 flex-col">
       <span class="truncate font-semibold">{props.place.name}</span>
-      <Show when={props.place.date}>
-        {(date) => (
-          <span class="text-[15px] text-muted">
-            {dateText(date(), language, props.place.endDate)}
-            <Show when={planned(props.place, today())}>
-              {" · "}
-              {t("Planned")}
-            </Show>
-          </span>
-        )}
+      <Show when={notes().length > 0}>
+        <span class="text-[15px] text-muted">{notes().join(" · ")}</span>
       </Show>
     </span>
+  );
+}
+
+const publishedChipClass = (published: boolean) => [
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[15px] font-semibold whitespace-nowrap",
+  published ? "border-line text-leaf" : "border-amber-line bg-amber-bg text-amber-ink",
+];
+
+function PublishedChip(props: { published: boolean }) {
+  return (
+    <>
+      <Icon name={props.published ? "eye" : "eye-off"} class="size-4" />
+      {props.published ? t("Published") : t("Not published")}
+    </>
   );
 }
 
@@ -201,7 +216,7 @@ export default function TravelsSettings(props: {
     });
 
   const refresh = () =>
-    streamerPlaces(props.page)
+    ownPlaces(props.session, props.page)
       .then((found) => {
         setPlaces(found);
         return found;
@@ -407,6 +422,24 @@ export default function TravelsSettings(props: {
     }
   };
 
+  const publish = (ids: string[], published: boolean, opened: string | null) =>
+    run(async () => {
+      await publishPlaces(props.session, props.page, ids, published);
+      return opened;
+    });
+
+  const pickedToPublish = (published: boolean) =>
+    pickedListed()
+      .filter((place) => isPublished(place) !== published)
+      .map((place) => place.id);
+
+  const unpublished = () => (places() ?? []).filter((place) => !isPublished(place)).length;
+
+  const editedPlace = () => {
+    const id = editing()?.id;
+    return places()?.find((place) => place.id === id);
+  };
+
   const removePicked = async () => {
     const ids = pickedListed().map((place) => place.id);
     const text =
@@ -549,18 +582,21 @@ export default function TravelsSettings(props: {
           </Notice>
         </Show>
         <p class="text-sm text-muted">
-          {tRich("Your places are also part of {link}.", {
-            link: (
-              <a
-                href={asset(pages.travels)}
-                target="_blank"
-                rel="noopener"
-                class="underline hover:text-ink"
-              >
-                {t("all streamers' travels")}
-              </a>
-            ),
-          })}
+          {tRich(
+            "A new place is not on any map until you publish it. Your published places are also part of {link}.",
+            {
+              link: (
+                <a
+                  href={asset(pages.travels)}
+                  target="_blank"
+                  rel="noopener"
+                  class="underline hover:text-ink"
+                >
+                  {t("all streamers' travels")}
+                </a>
+              ),
+            },
+          )}
         </p>
       </div>
       <fieldset disabled={props.readOnly} class="contents">
@@ -661,6 +697,11 @@ export default function TravelsSettings(props: {
                             count: list().length,
                             limit: placesLimit(props.premium),
                           })}
+                          <Show when={unpublished() > 0}>
+                            <span class="text-muted">
+                              {t("{count} not published.", { count: unpublished() })}
+                            </span>
+                          </Show>
                         </p>
                       )}
                     </Show>
@@ -701,19 +742,39 @@ export default function TravelsSettings(props: {
                               />
                               {t("Select all")}
                             </label>
-                            <button
-                              type="button"
-                              class={ghostButtonClass}
-                              disabled={working() || pickedListed().length === 0}
-                              onClick={() => void removePicked()}
-                            >
-                              <Icon name="trash" class="size-5" />
-                              {pickedListed().length === 0
-                                ? t("Remove")
-                                : pickedListed().length === 1
-                                  ? t("Remove 1 place")
-                                  : t("Remove {count} places", { count: pickedListed().length })}
-                            </button>
+                            <div class="flex flex-wrap items-center gap-3">
+                              <button
+                                type="button"
+                                class={ghostButtonClass}
+                                disabled={working() || pickedToPublish(true).length === 0}
+                                onClick={() => void publish(pickedToPublish(true), true, null)}
+                              >
+                                <Icon name="eye" class="size-5" />
+                                {t("Publish")}
+                              </button>
+                              <button
+                                type="button"
+                                class={ghostButtonClass}
+                                disabled={working() || pickedToPublish(false).length === 0}
+                                onClick={() => void publish(pickedToPublish(false), false, null)}
+                              >
+                                <Icon name="eye-off" class="size-5" />
+                                {t("Unpublish")}
+                              </button>
+                              <button
+                                type="button"
+                                class={ghostButtonClass}
+                                disabled={working() || pickedListed().length === 0}
+                                onClick={() => void removePicked()}
+                              >
+                                <Icon name="trash" class="size-5" />
+                                {pickedListed().length === 0
+                                  ? t("Remove")
+                                  : pickedListed().length === 1
+                                    ? t("Remove 1 place")
+                                    : t("Remove {count} places", { count: pickedListed().length })}
+                              </button>
+                            </div>
                           </div>
                         </Show>
                         <Show
@@ -735,10 +796,22 @@ export default function TravelsSettings(props: {
                                         >
                                           <Icon
                                             name="location"
-                                            class="mt-0.5 size-5 shrink-0 text-leaf"
+                                            class={`mt-0.5 size-5 shrink-0 ${isPublished(place()) ? "text-leaf" : "text-muted"}`}
                                           />
                                           <PlaceLabel place={place()} />
                                         </button>
+                                        <Show when={!isPublished(place())}>
+                                          <button
+                                            type="button"
+                                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
+                                            title={t("Publish {name}", { name: place().name })}
+                                            disabled={working()}
+                                            onClick={() => void publish([place().id], true, null)}
+                                          >
+                                            <Icon name="eye" class="size-4" />
+                                            {t("Publish")}
+                                          </button>
+                                        </Show>
                                         <button
                                           type="button"
                                           class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
@@ -760,6 +833,14 @@ export default function TravelsSettings(props: {
                                           class="mt-0.5 size-5 shrink-0 accent-moss"
                                         />
                                         <PlaceLabel place={place()} />
+                                        <span
+                                          class={[
+                                            publishedChipClass(isPublished(place())),
+                                            "ml-auto",
+                                          ]}
+                                        >
+                                          <PublishedChip published={isPublished(place())} />
+                                        </span>
                                       </label>
                                     )}
                                   </Show>
@@ -1009,6 +1090,24 @@ export default function TravelsSettings(props: {
                 >
                   {t("Cancel")}
                 </button>
+                <Show when={editedPlace()}>
+                  {(place) => (
+                    <button
+                      type="button"
+                      class={ghostButtonClass}
+                      title={
+                        isPublished(place())
+                          ? t("Unpublish takes the place off your map and the shared map.")
+                          : t("Publish puts the place on your map and the shared map.")
+                      }
+                      disabled={working() || changed(current())}
+                      onClick={() => void publish([place().id], !isPublished(place()), place().id)}
+                    >
+                      <Icon name={isPublished(place()) ? "eye-off" : "eye"} class="size-5" />
+                      {isPublished(place()) ? t("Unpublish") : t("Publish")}
+                    </button>
+                  )}
+                </Show>
                 <Show when={current().id}>
                   {(id) => (
                     <button

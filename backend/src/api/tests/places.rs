@@ -36,6 +36,21 @@ async fn places(address: &str, page_id: &str) -> Value {
     places
 }
 
+async fn own(address: &str, session: Option<&str>, page_id: &str) -> (StatusCode, Value) {
+    let mut request =
+        reqwest::Client::new().get(format!("http://{address}/account/pages/{page_id}/places"));
+    if let Some(session) = session {
+        request = request.bearer_auth(session);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status();
+    let mut places = response.json::<Value>().await.unwrap_or_default()["places"].take();
+    for place in places.as_array_mut().into_iter().flatten() {
+        place.as_object_mut().unwrap().remove("updatedAt");
+    }
+    (status, places)
+}
+
 fn stockholm() -> Value {
     json!({
         "latitude": 59.33,
@@ -79,10 +94,57 @@ async fn places_are_added_updated_and_removed() {
     let id = added["id"].as_str().unwrap().to_string();
     let mut expected = stockholm();
     expected["id"] = json!(id);
-    assert_eq!(added, expected);
+    let mut private = expected.clone();
+    private["public"] = json!(false);
+    assert_eq!(added, private);
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    assert_eq!(
+        own(&address, Some(&session), &page_id).await,
+        (StatusCode::OK, json!([private]))
+    );
+    let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
+    assert_eq!(profile["map"], false);
+    let publish = format!("{page_id}/places/publish");
+    let (status, _) = post(
+        &address,
+        Some(&session),
+        &publish,
+        &json!({"places": [id, "gone"], "public": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(events.next().await.0, "page");
     assert_eq!(places(&address, &page_id).await, json!([expected]));
+    let mut public = expected.clone();
+    public["public"] = json!(true);
+    assert_eq!(
+        own(&address, Some(&session), &page_id).await.1,
+        json!([public])
+    );
     let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
     assert_eq!(profile["map"], true);
+    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    assert_eq!(world["places"][0]["id"], id);
+    let (status, _) = post(
+        &address,
+        Some(&session),
+        &publish,
+        &json!({"places": [id], "public": false}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(events.next().await.0, "page");
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
+    assert_eq!(profile["map"], false);
+    post(
+        &address,
+        Some(&session),
+        &publish,
+        &json!({"places": [id], "public": true}),
+    )
+    .await;
+    assert_eq!(events.next().await.0, "page");
     let oslo = json!({"latitude": 59.91, "longitude": 10.75, "name": " Oslo "});
     let (status, updated) = post(
         &address,
@@ -95,9 +157,12 @@ async fn places_are_added_updated_and_removed() {
     assert_eq!(events.next().await.0, "page");
     assert_eq!(
         updated,
-        json!({"id": id, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "picture": null, "links": [], "spots": [], "tags": []})
+        json!({"id": id, "public": true, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "picture": null, "links": [], "spots": [], "tags": []})
     );
-    assert_eq!(places(&address, &page_id).await, json!([updated]));
+    assert_eq!(
+        own(&address, Some(&session), &page_id).await.1,
+        json!([updated])
+    );
     let (status, _) = post(
         &address,
         Some(&session),
@@ -196,12 +261,42 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
             StatusCode::FORBIDDEN
         );
     }
+    let published = json!({"places": [id], "public": true});
+    let publish = format!("{path}/publish");
+    assert_eq!(
+        post(&address, None, &publish, &published).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        post(&address, Some(&other), &publish, &published).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        own(&address, None, &page_id).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        own(&address, Some(&other), &page_id).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(places(&address, &page_id).await, json!([]));
     api.accounts
         .set_assistant_permission(Platform::Twitch, "1", "2", Permission::EditSettings, true)
         .unwrap();
     assert_eq!(
         post(&address, Some(&other), &path, &stockholm()).await.0,
         StatusCode::OK
+    );
+    assert_eq!(
+        post(&address, Some(&other), &publish, &published).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let (status, listed) = own(&address, Some(&other), &page_id).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed.as_array().unwrap().len(), 2);
+    assert_eq!(
+        places(&address, &page_id).await.as_array().unwrap().len(),
+        1
     );
     assert_eq!(
         post(
@@ -214,10 +309,17 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
         .0,
         StatusCode::NO_CONTENT
     );
-    assert_eq!(
-        places(&address, &page_id).await.as_array().unwrap().len(),
-        1
-    );
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    let many: Vec<String> = (0..2001).map(|index| index.to_string()).collect();
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &publish,
+        &json!({"places": many, "public": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(text, "At most 2000 places can be published at once.");
 }
 
 #[tokio::test]
@@ -268,6 +370,7 @@ async fn places_are_imported_together_or_not_at_all() {
     let (status, text) = post(&address, Some(&session), &path, &json!({ "places": many })).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(text, "At most 500 places can be added.");
+    api.places.show(&page_id);
     assert_eq!(
         places(&address, &page_id).await.as_array().unwrap().len(),
         2
@@ -277,6 +380,7 @@ async fn places_are_imported_together_or_not_at_all() {
         let (status, _) = post(&address, Some(&session), &path, &json!({ "places": many })).await;
         assert_eq!(status, StatusCode::OK);
     }
+    api.places.show(&page_id);
     assert_eq!(
         places(&address, &page_id).await.as_array().unwrap().len(),
         1499
@@ -320,6 +424,7 @@ async fn several_places_are_removed_together() {
         .iter()
         .map(|place| place["id"].clone())
         .collect();
+    api.places.show(&page_id);
     let path = format!("{page_id}/places/remove");
     let body = json!({"places": [ids[0], ids[2], "gone"]});
     assert_eq!(
@@ -367,6 +472,7 @@ async fn places_are_deleted_with_the_account() {
         &stockholm(),
     )
     .await;
+    api.places.show(&page_id);
     assert!(api.places.any(&page_id));
     let response = reqwest::Client::new()
         .post(format!("http://{address}/account/delete"))
@@ -399,6 +505,8 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         &json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}),
     )
     .await;
+    api.places.show(&page_id);
+    api.places.show(&other.page_id);
     let response = reqwest::Client::new()
         .post(format!(
             "http://{address}/account/pages/{}/settings",
@@ -470,6 +578,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
         &json!({"latitude": 59.36, "longitude": 18.0, "name": "Solna"}),
     )
     .await;
+    api.places.show(&page_id);
     let (_, tile) = get_json(&address, "/places/tiles/3/4/2").await;
     let updated = [0, 1].map(|index| tile["latest"][index]["updatedAt"].as_u64().unwrap());
     assert_eq!(
@@ -551,6 +660,7 @@ async fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
         )
         .await;
     }
+    api.places.show(&page_id);
     let latest = |tile: &Value| -> Vec<String> {
         tile["latest"]
             .as_array()
@@ -587,6 +697,7 @@ async fn tiles_are_filtered_by_tag() {
         &json!({"latitude": 59.4, "longitude": 18.1, "name": "Untagged"}),
     )
     .await;
+    api.places.show(&page_id);
     let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
     assert_eq!(world["places"][0]["count"], 3);
     assert_eq!(
@@ -675,6 +786,7 @@ async fn tiles_are_filtered_by_days() {
         &json!({"latitude": 59.4, "longitude": 18.1, "name": "Undated"}),
     )
     .await;
+    api.places.show(&page_id);
     let names = |tile: &Value| -> Vec<String> {
         tile["latest"]
             .as_array()
@@ -748,6 +860,7 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
         &stockholm(),
     )
     .await;
+    api.places.show(&page_id);
     let response = reqwest::get(format!("http://{address}/places/streamers?prefix=%20ER"))
         .await
         .unwrap();
@@ -780,6 +893,7 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
         &stockholm(),
     )
     .await;
+    api.places.show(&other.page_id);
     assert_eq!(
         found("%C3%A5sa%20%D1%8D").await["streamers"][0]["name"],
         "Åsa Эрик"

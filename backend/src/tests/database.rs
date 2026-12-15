@@ -544,6 +544,77 @@ fn places_and_their_tags_get_their_cells() {
 }
 
 #[test]
+fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
+    let path = temporary_path("public-places");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER);
+             CREATE TABLE place_tags (place TEXT NOT NULL, tag TEXT NOT NULL, position INTEGER NOT NULL, cell INTEGER, PRIMARY KEY (place, tag));
+             CREATE TABLE tag_counts (tag TEXT PRIMARY KEY, count INTEGER NOT NULL) WITHOUT ROWID;
+             CREATE TRIGGER place_tags_added AFTER INSERT ON place_tags BEGIN
+                 INSERT INTO tag_counts (tag, count) VALUES (new.tag, 1)
+                 ON CONFLICT (tag) DO UPDATE SET count = count + 1;
+             END;
+             CREATE TRIGGER place_tags_removed AFTER DELETE ON place_tags BEGIN
+                 UPDATE tag_counts SET count = count - 1 WHERE tag = old.tag;
+                 DELETE FROM tag_counts WHERE tag = old.tag AND count < 1;
+             END;
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Seen', NULL, NULL, '[]', 5);
+             INSERT INTO places VALUES ('2', 'q', 0, 0, 'Banned', NULL, NULL, '[]', -1);
+             INSERT INTO place_tags VALUES ('1', 'sea', 0, 5);
+             INSERT INTO place_tags VALUES ('2', 'sea', 0, -1);
+             INSERT INTO place_tags VALUES ('2', 'gone', 1, -1);",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(&path).unwrap();
+        let public: Vec<bool> = query_all(
+            &database.read(),
+            "SELECT public FROM places",
+            [],
+            |row| row.get(0),
+            "read places",
+        );
+        assert_eq!(public, [true, true]);
+        let counts = || -> Vec<(String, u32)> {
+            query_all(
+                &database.lock(),
+                "SELECT tag, count FROM tag_counts",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+                "read tag counts",
+            )
+        };
+        assert_eq!(counts(), [("sea".to_string(), 1)]);
+        database
+            .lock()
+            .execute("UPDATE place_tags SET cell = 7 WHERE place = '2'", [])
+            .unwrap();
+        assert_eq!(counts(), [("gone".to_string(), 1), ("sea".to_string(), 2)]);
+        database
+            .lock()
+            .execute("UPDATE place_tags SET cell = 8 WHERE place = '2'", [])
+            .unwrap();
+        assert_eq!(counts().len(), 2);
+        database
+            .lock()
+            .execute("UPDATE place_tags SET cell = -1 WHERE place = '2'", [])
+            .unwrap();
+        assert_eq!(counts(), [("sea".to_string(), 1)]);
+        database
+            .lock()
+            .execute_batch(
+                "INSERT INTO place_tags VALUES ('3', 'draft', 0, -1);
+                 DELETE FROM place_tags WHERE place = '3';",
+            )
+            .unwrap();
+        assert_eq!(counts(), [("sea".to_string(), 1)]);
+    }
+    remove(&path);
+}
+
+#[test]
 fn assistants_get_the_secrets_column() {
     let path = temporary_path("secrets");
     Connection::open(&path)

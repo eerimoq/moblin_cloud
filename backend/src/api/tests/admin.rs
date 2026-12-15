@@ -46,7 +46,7 @@ async fn admin_stats() {
         ("second", "Station"),
     ] {
         api.places
-            .add(
+            .shown(
                 page,
                 crate::places::NewPlace {
                     name: name.to_string(),
@@ -369,6 +369,7 @@ async fn admins_verify_accounts() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    api.places.show(&page_id);
     let response = verify(session.clone(), "1", true).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = verify(admin.clone(), "2", true).await.unwrap();
@@ -444,6 +445,7 @@ async fn admins_ban_accounts_and_lift_the_ban() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    api.places.show(&page_id);
     let ban = |session: String, id: &'static str, banned: bool| {
         client
             .post(format!("http://{address}/admin/accounts/{id}/banned"))

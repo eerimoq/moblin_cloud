@@ -54,7 +54,20 @@ pub(super) async fn handle_places(
         .ok_or(StatusCode::NOT_FOUND)?;
     Ok((
         [(CONTENT_TYPE, "application/json")],
-        api.places.list_json(&page_id),
+        api.places.list_json(&page_id, false),
+    )
+        .into_response())
+}
+
+pub(super) async fn handle_own_places(
+    State(api): State<Arc<Api>>,
+    Path(page_id): Path<String>,
+    headers: HeaderMap,
+) -> Result<Response, Failure> {
+    editor(&api, &headers, &page_id)?;
+    Ok((
+        [(CONTENT_TYPE, "application/json")],
+        api.places.list_json(&page_id, true),
     )
         .into_response())
 }
@@ -260,6 +273,36 @@ pub(super) async fn handle_places_remove(
         .remove_all(&page_id, &request.places)
         .map_err(place_error)?;
     if removed > 0 {
+        api.remote_control.changes.notify(&page_id, Change::Page);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub(super) struct PublishedPlaces {
+    places: Vec<String>,
+    public: bool,
+}
+
+pub(super) async fn handle_places_publish(
+    State(api): State<Arc<Api>>,
+    Path(page_id): Path<String>,
+    headers: HeaderMap,
+    Json(request): Json<PublishedPlaces>,
+) -> Result<StatusCode, Failure> {
+    editor(&api, &headers, &page_id)?;
+    if request.places.len() > 2000 {
+        return Err(failure(
+            "too-many-places",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "At most 2000 places can be published at once.",
+        ));
+    }
+    let changed = api
+        .places
+        .publish(&page_id, &request.places, request.public)
+        .map_err(place_error)?;
+    if changed > 0 {
         api.remote_control.changes.notify(&page_id, Change::Page);
     }
     Ok(StatusCode::NO_CONTENT)

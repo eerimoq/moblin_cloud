@@ -242,8 +242,24 @@ class Dashboard(Client):
         if not response.ok:
             raise BackendError(response.status_code, response.text)
 
-    def add_place(self, page_id: str, place: dict) -> dict:
-        return self.post(f"/account/pages/{quote(page_id, safe='')}/places", place)
+    def add_place(self, page_id: str, place: dict, publish: bool = True) -> dict:
+        added = self.post(f"/account/pages/{quote(page_id, safe='')}/places", place)
+        if publish:
+            self.publish_places(page_id, [added["id"]])
+            added["public"] = True
+        return added
+
+    def own_places(self, page_id: str) -> list:
+        return self.get(f"/account/pages/{quote(page_id, safe='')}/places")["places"]
+
+    def publish_places(self, page_id: str, place_ids: list[str], public: bool = True):
+        response = self.request(
+            "POST",
+            f"/account/pages/{quote(page_id, safe='')}/places/publish",
+            {"places": place_ids, "public": public},
+        )
+        if not response.ok:
+            raise BackendError(response.status_code, response.text)
 
     def update_place(self, page_id: str, place_id: str, place: dict) -> dict:
         return self.post(f"/account/pages/{quote(page_id, safe='')}/places/{place_id}", place)

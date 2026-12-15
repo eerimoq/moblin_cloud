@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use log::warn;
 use reqwest::Url;
 use rusqlite::types::Value;
-use rusqlite::{Connection, Row, params, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -17,6 +17,7 @@ use crate::deliveries::now;
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Place {
     pub id: String,
+    pub public: bool,
     #[serde(flatten)]
     pub details: NewPlace,
 }
@@ -76,6 +77,8 @@ struct Listed {
     picture: Option<String>,
     #[serde(rename = "updatedAt")]
     updated_at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    public: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -784,16 +787,16 @@ impl Places {
         )
     }
 
-    pub fn list_json(&self, page: &str) -> String {
+    pub fn list_json(&self, page: &str, all: bool) -> String {
         let places: Vec<String> = query_all(
             &self.database.read(),
             "SELECT id, latitude, longitude, name, date, text, links, picture, (
                  SELECT json_group_array(tag) FROM (
                      SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
                  )
-             ), end_date, spots, updated_at FROM places
-             WHERE page = ?1 ORDER BY date IS NULL, date DESC, rowid DESC",
-            [page],
+             ), end_date, spots, updated_at, public FROM places
+             WHERE page = ?1 AND (public OR ?2) ORDER BY date IS NULL, date DESC, rowid DESC",
+            params![page, all],
             |row| {
                 let mut place = serde_json::to_string(&Listed {
                     id: row.get(0)?,
@@ -805,6 +808,7 @@ impl Places {
                     text: row.get(5)?,
                     picture: row.get(7)?,
                     updated_at: row.get(11)?,
+                    public: if all { Some(row.get(12)?) } else { None },
                 })
                 .unwrap();
                 place.pop();
@@ -824,7 +828,7 @@ impl Places {
         self.database
             .read()
             .query_row(
-                "SELECT EXISTS (SELECT 1 FROM places WHERE page = ?1)",
+                "SELECT EXISTS (SELECT 1 FROM places WHERE page = ?1 AND public)",
                 [page],
                 |row| row.get(0),
             )
@@ -886,15 +890,14 @@ impl Places {
         let updated_at = now();
         let mut added = Vec::new();
         for details in places {
-            let cell = cell(details.latitude, details.longitude);
             let id = Uuid::new_v4().to_string();
             transaction
                 .execute(
                     "INSERT INTO places
                      (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
-                      updated_at, verified)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-                             coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0))",
+                      updated_at, verified, public)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, -1, ?9, ?10, ?11, ?12,
+                             coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), 0)",
                     params![
                         id,
                         page,
@@ -904,7 +907,6 @@ impl Places {
                         details.date,
                         details.text,
                         serde_json::to_string(&details.links).unwrap(),
-                        cell,
                         details.picture,
                         details.end_date,
                         serde_json::to_string(&details.spots).unwrap(),
@@ -912,8 +914,12 @@ impl Places {
                     ],
                 )
                 .map_err(not_saved)?;
-            set_tags(&transaction, &id, &details.tags, cell).map_err(not_saved)?;
-            added.push(Place { id, details });
+            set_tags(&transaction, &id, &details.tags, -1).map_err(not_saved)?;
+            added.push(Place {
+                id,
+                public: false,
+                details,
+            });
         }
         transaction.commit().map_err(not_saved)?;
         Ok(added)
@@ -921,10 +927,23 @@ impl Places {
 
     pub fn update(&self, page: &str, id: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
-        let cell = cell(details.latitude, details.longitude);
         let mut database = self.database.lock();
         let transaction = database.transaction().map_err(not_saved)?;
-        let changed = transaction
+        let public = transaction
+            .query_row(
+                "SELECT public FROM places WHERE page = ?1 AND id = ?2",
+                [page, id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(not_saved)?
+            .ok_or(PlaceError::Unknown)?;
+        let cell = if public {
+            cell(details.latitude, details.longitude)
+        } else {
+            -1
+        };
+        transaction
             .execute(
                 "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
                  links = ?8, cell = ?9, picture = ?10, end_date = ?11, spots = ?12, updated_at = ?13
@@ -946,15 +965,55 @@ impl Places {
                 ],
             )
             .map_err(not_saved)?;
-        if changed == 0 {
-            return Err(PlaceError::Unknown);
-        }
         set_tags(&transaction, id, &details.tags, cell).map_err(not_saved)?;
         transaction.commit().map_err(not_saved)?;
         Ok(Place {
             id: id.to_string(),
+            public,
             details,
         })
+    }
+
+    pub fn publish(&self, page: &str, ids: &[String], public: bool) -> Result<usize, PlaceError> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let updated_at = now();
+        let mut changed = 0;
+        for id in ids {
+            let place: Option<(f64, f64)> = transaction
+                .query_row(
+                    "SELECT latitude, longitude FROM places
+                     WHERE page = ?1 AND id = ?2 AND public != ?3",
+                    params![page, id, public],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
+                .map_err(not_saved)?;
+            let Some((latitude, longitude)) = place else {
+                continue;
+            };
+            let cell = if public {
+                cell(latitude, longitude)
+            } else {
+                -1
+            };
+            transaction
+                .execute(
+                    "UPDATE places SET public = ?2, cell = ?3,
+                     updated_at = CASE WHEN ?2 THEN ?4 ELSE updated_at END WHERE id = ?1",
+                    params![id, public, cell, updated_at],
+                )
+                .map_err(not_saved)?;
+            transaction
+                .execute(
+                    "UPDATE place_tags SET cell = ?2 WHERE place = ?1",
+                    params![id, cell],
+                )
+                .map_err(not_saved)?;
+            changed += 1;
+        }
+        transaction.commit().map_err(not_saved)?;
+        Ok(changed)
     }
 
     pub fn remove(&self, page: &str, id: &str) -> Result<(), PlaceError> {

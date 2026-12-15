@@ -921,7 +921,7 @@ impl Accounts {
                          SELECT account FROM identities
                          WHERE platform = 'kick' AND login >= ?1 AND login < ?2 LIMIT 5000
                      )
-                 ) AND NOT banned AND EXISTS (SELECT 1 FROM places WHERE page = accounts.page_id)
+                 ) AND NOT banned AND EXISTS (SELECT 1 FROM places WHERE page = accounts.page_id AND public)
                  ORDER BY handle LIMIT 10"
             ),
             [&start, &format!("{start}\u{10FFFF}")],
@@ -1224,7 +1224,7 @@ impl Accounts {
                 .map_err(not_saved)?;
         } else {
             let places: Vec<(String, f64, f64)> = transaction
-                .prepare("SELECT id, latitude, longitude FROM places WHERE page = ?1")
+                .prepare("SELECT id, latitude, longitude FROM places WHERE page = ?1 AND public")
                 .and_then(|mut statement| {
                     statement
                         .query_map([&old.page_id], |row| {
