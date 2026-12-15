@@ -830,9 +830,6 @@ export default function Travels() {
             {t("All streamers' travels")}
           </h1>
         </div>
-        <p class="text-ink-2">
-          {t("The places streamers travel to, with their videos and images.")}
-        </p>
         {search(true)}
       </header>
       <Show
