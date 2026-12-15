@@ -32,6 +32,8 @@ export default function TravelsSearch(props: {
   const [matches, setMatches] = createSignal<string[]>([]);
   const [people, setPeople] = createSignal<FoundStreamer[]>([]);
   const [searched, setSearched] = createSignal("");
+  const [marked, setMarked] = createSignal<string | null>(null);
+  let field: HTMLLabelElement | undefined;
 
   const typed = createMemo(() => tagKey(query()));
   const row = createMemo<{ known: string[]; picked: string[]; kept: boolean; tags: string[] }>(
@@ -80,6 +82,53 @@ export default function TravelsSearch(props: {
     });
   });
 
+  const results = createMemo(() =>
+    typed() === ""
+      ? []
+      : [
+          ...found().map((person) => `streamer:${person.page}`),
+          ...tags().map((tag) => `tag:${tag}`),
+        ],
+  );
+  const active = () => {
+    const key = marked();
+    return key !== null && results().includes(key) ? key : null;
+  };
+  const activeTag = () => {
+    const key = active();
+    return key?.startsWith("tag:") ? key.slice(4) : undefined;
+  };
+  const step = (event: KeyboardEvent) => {
+    const keys = results();
+    if (event.isComposing || keys.length === 0) {
+      return;
+    }
+    const key = active();
+    if (event.key === "Enter") {
+      if (key !== null) {
+        event.preventDefault();
+        field?.parentElement?.querySelector<HTMLElement>("[data-active]")?.click();
+      }
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+      return;
+    }
+    event.preventDefault();
+    const at = key === null ? -1 : keys.indexOf(key);
+    const next =
+      event.key === "ArrowDown" ? (at + 1) % keys.length : (at <= 0 ? keys.length : at) - 1;
+    setMarked(keys[next]);
+  };
+
+  createEffect(active, (key) => {
+    if (key !== null) {
+      field?.parentElement
+        ?.querySelector("[data-active]")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  });
+
   createEffect(
     () => (props.shared ? typed() : ""),
     (start) => {
@@ -111,12 +160,19 @@ export default function TravelsSearch(props: {
   return (
     <>
       <Show when={searchable()}>
-        <label class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf">
+        <label
+          ref={(element) => (field = element)}
+          class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf"
+        >
           <Icon name="search" class="size-4 shrink-0" />
           <input
             type="search"
             value={query()}
-            onInput={(event) => setQuery(event.currentTarget.value)}
+            onInput={(event) => {
+              setQuery(event.currentTarget.value);
+              setMarked(null);
+            }}
+            onKeyDown={step}
             placeholder={props.shared ? t("Search streamers and tags") : t("Search tags")}
             aria-label={props.shared ? t("Search streamers and tags") : t("Search tags")}
             autocomplete="off"
@@ -132,7 +188,8 @@ export default function TravelsSearch(props: {
               <li {...accentAttributes(person().accent)}>
                 <a
                   href={`${person().path}${filterSearch(props.picked, props.when, props.verified, props.updated)}`}
-                  class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost"
+                  class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost data-active:bg-ghost"
+                  data-active={active() === `streamer:${person().page}` ? "" : undefined}
                   onClick={(event) => {
                     if (props.onVisit(event, person().page)) {
                       setQuery("");
@@ -170,6 +227,7 @@ export default function TravelsSearch(props: {
         <PlaceTags
           tags={tags()}
           selected={props.picked}
+          active={activeTag()}
           row
           onPick={(tag) => {
             setQuery("");
