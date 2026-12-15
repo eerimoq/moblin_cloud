@@ -12,6 +12,20 @@ import { language, t } from "../i18n";
 import { Avatar } from "./StreamerParts";
 import { VerifiedBadge } from "./VerifiedBadge";
 
+export function travelsDetail(
+  entry: { count: number; more?: boolean; updatedAt: number; date?: string },
+  updated: boolean,
+) {
+  const count =
+    entry.count === 1 && !entry.more
+      ? t("1 place")
+      : t("{count} places", { count: `${entry.count}${entry.more ? "+" : ""}` });
+  const when = updated
+    ? t("Updated {time}", { time: updatedText(entry.updatedAt, language) })
+    : entry.date && dateText(entry.date, language);
+  return [count, when].filter(Boolean).join(" · ");
+}
+
 export default function TravelsStreamers(props: {
   travelers: Traveler[];
   streamers: Streamers;
@@ -28,15 +42,6 @@ export default function TravelsStreamers(props: {
         ? [{ traveler, streamer, accent: found.accent, path: paths.travels }]
         : [];
     });
-  const count = (traveler: Traveler) =>
-    traveler.count === 1 && !traveler.more
-      ? t("1 place")
-      : t("{count} places", { count: `${traveler.count}${traveler.more ? "+" : ""}` });
-  const when = (traveler: Traveler) =>
-    props.updated
-      ? t("Updated {time}", { time: updatedText(traveler.updatedAt, language) })
-      : traveler.date && dateText(traveler.date, language);
-
   return (
     <ul class="flex flex-col px-2 pb-8 sm:px-3" aria-label={t("Streamers")}>
       <For each={rows()} keyed={(row) => row.traveler.page}>
@@ -64,7 +69,7 @@ export default function TravelsStreamers(props: {
                   {row().streamer.verified && <VerifiedBadge class="size-[18px] shrink-0" />}
                 </span>
                 <span class="truncate text-[15px] text-muted">
-                  {[count(row().traveler), when(row().traveler)].filter(Boolean).join(" · ")}
+                  {travelsDetail(row().traveler, props.updated)}
                 </span>
               </span>
             </a>

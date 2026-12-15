@@ -1,39 +1,58 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
 import { Avatar } from "./HeaderPickers";
-import Icon from "./Icon";
+import Icon, { type IconName } from "./Icon";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 export type PlacesLayout = "list" | "grid";
 
 const [chosen, setChosen] = createSignal(readStored("mapPlaces"));
 
-const [shapes, setShapes] = createSignal<Record<string, number>>({});
+const [shapes, setShapes] = createStore<Record<string, number>>({});
 
 export const placesLayout = (): PlacesLayout => (chosen() === "list" ? "list" : "grid");
 
-export function LayoutSwitch(props: { layout: PlacesLayout }) {
+export function IconSwitch<T extends string>(props: {
+  options: { kind: T; name: string; icon: IconName }[];
+  picked: T;
+  titled?: boolean;
+  onPick: (kind: T) => void;
+}) {
   return (
-    <div class="flex shrink-0 rounded-full border-[1.5px] border-line p-0.5">
-      <For each={["grid", "list"] as const}>
-        {(wanted) => (
+    <div class="flex w-fit shrink-0 rounded-full border-[1.5px] border-line p-0.5">
+      <For each={props.options} keyed={(option) => option.kind}>
+        {(option) => (
           <button
             type="button"
-            aria-label={wanted === "grid" ? t("Pictures") : t("List")}
-            aria-pressed={props.layout === wanted ? "true" : "false"}
+            title={props.titled ? option().name : undefined}
+            aria-label={option().name}
+            aria-pressed={props.picked === option().kind ? "true" : "false"}
             class="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink aria-pressed:bg-ghost aria-pressed:text-ink"
-            onClick={() => {
-              setChosen(wanted);
-              store("mapPlaces", wanted);
-            }}
+            onClick={() => props.onPick(option().kind)}
           >
-            <Icon name={wanted} class="size-4" />
+            <Icon name={option().icon} class="size-4" />
           </button>
         )}
       </For>
     </div>
+  );
+}
+
+export function LayoutSwitch() {
+  return (
+    <IconSwitch
+      options={[
+        { kind: "grid", name: t("Pictures"), icon: "grid" },
+        { kind: "list", name: t("List"), icon: "list" },
+      ]}
+      picked={placesLayout()}
+      onPick={(wanted) => {
+        setChosen(wanted);
+        store("mapPlaces", wanted);
+      }}
+    />
   );
 }
 
@@ -163,14 +182,14 @@ function PlaceTile(props: {
                 referrerpolicy="no-referrer"
                 class="w-full object-cover"
                 style={{
-                  "aspect-ratio": Math.max(9 / 16, Math.min(2, shapes()[link()] ?? 4 / 3)),
+                  "aspect-ratio": Math.max(9 / 16, Math.min(2, shapes[link()] ?? 4 / 3)),
                 }}
                 onLoad={(event) => {
                   const shape =
                     event.currentTarget.naturalWidth / event.currentTarget.naturalHeight;
-                  setShapes((known) =>
-                    known[link()] === shape ? known : { ...known, [link()]: shape },
-                  );
+                  setShapes((known) => {
+                    known[link()] = shape;
+                  });
                 }}
                 onError={() => setBroken(true)}
               />

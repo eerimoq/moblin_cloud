@@ -45,29 +45,19 @@ export default function PlaceMap(props: {
   const embedded = props.embedded === true;
   const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
-  let latest: {
-    places: Pin[];
-    selected: string | null;
-    movable: boolean;
-    onView: ((view: View, zoom: number, zoomedOut: boolean, centre: Spot) => void) | undefined;
-    view: MapView | undefined;
-    onControls: ((controls: MapControls) => void) | undefined;
-    showable: { places: Spot[]; title: string; close?: boolean } | undefined;
-    fit: boolean;
-    refit: boolean;
-    follow: boolean;
-  } = {
-    places: [],
-    selected: null,
-    movable: false,
-    onView: undefined,
-    view: undefined,
-    onControls: undefined,
-    showable: undefined,
-    fit: true,
-    refit: false,
-    follow: true,
-  };
+  const read = () => ({
+    places: props.places,
+    selected: props.selected,
+    movable: props.movable === true,
+    onView: props.onView,
+    view: props.view,
+    onControls: props.onControls,
+    showable: props.showable,
+    fit: props.fit !== false,
+    refit: props.refit === true,
+    follow: props.follow !== false,
+  });
+  let latest!: ReturnType<typeof read>;
 
   const at = (point: L.LatLng): [number, number] => [
     Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
@@ -182,25 +172,11 @@ export default function PlaceMap(props: {
     };
   };
 
-  createEffect(
-    () => ({
-      places: props.places,
-      selected: props.selected,
-      movable: props.movable === true,
-      onView: props.onView,
-      view: props.view,
-      onControls: props.onControls,
-      showable: props.showable,
-      fit: props.fit !== false,
-      refit: props.refit === true,
-      follow: props.follow !== false,
-    }),
-    (current) => {
-      latest = current;
-      offer();
-      draw();
-    },
-  );
+  createEffect(read, (current) => {
+    latest = current;
+    offer();
+    draw();
+  });
 
   onSettled(() => {
     const tiles = mapTiles();

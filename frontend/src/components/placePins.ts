@@ -83,6 +83,20 @@ const pinIcon = (
   });
 };
 
+const faceOf = (name: string, avatar: string | undefined) => {
+  const initial = document.createElement("b");
+  initial.textContent = name.slice(0, 1).toUpperCase();
+  if (!avatar) {
+    return initial;
+  }
+  const picture = document.createElement("img");
+  picture.alt = "";
+  picture.referrerPolicy = "no-referrer";
+  picture.onerror = () => picture.replaceWith(initial);
+  picture.src = avatar;
+  return picture;
+};
+
 const badgeSize = (selected: boolean) => (selected ? 44 : 28);
 
 const badgeStem = (selected: boolean, spread: number) => {
@@ -115,18 +129,7 @@ const badgeIcon = (
   drop.style.transform = `rotate(${tilt - 45}deg)`;
   const face = document.createElement("span");
   face.style.transform = `rotate(${45 - tilt}deg)`;
-  const initial = document.createElement("b");
-  initial.textContent = owner.slice(0, 1).toUpperCase();
-  if (avatar) {
-    const picture = document.createElement("img");
-    picture.alt = "";
-    picture.referrerPolicy = "no-referrer";
-    picture.onerror = () => picture.replaceWith(initial);
-    picture.src = avatar;
-    face.append(picture);
-  } else {
-    face.append(initial);
-  }
+  face.append(faceOf(owner, avatar));
   drop.append(face);
   head.append(drop);
   badge.append(head);
@@ -272,18 +275,7 @@ export function placeMarker(
     if (place.detail) {
       const detail = document.createElement("span");
       detail.textContent = place.detail;
-      const initial = document.createElement("b");
-      initial.textContent = place.detail.slice(0, 1).toUpperCase();
-      if (place.avatar) {
-        const avatar = document.createElement("img");
-        avatar.alt = "";
-        avatar.referrerPolicy = "no-referrer";
-        avatar.onerror = () => avatar.replaceWith(initial);
-        avatar.src = place.avatar;
-        detail.prepend(avatar);
-      } else {
-        detail.prepend(initial);
-      }
+      detail.prepend(faceOf(place.detail, place.avatar));
       if (place.verified) {
         detail.append(verifiedMark());
       }

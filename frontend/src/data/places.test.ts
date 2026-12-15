@@ -27,6 +27,10 @@ import {
   today,
   soonestFirst,
   tileSearch,
+  sharedFields,
+  toggledTag,
+  withLoaded,
+  withTag,
   listedPlace,
   foundPlaces,
   latestIn,
@@ -53,7 +57,6 @@ import {
   spotPicture,
   placePicture,
   tagKey,
-  tagSearch,
   tagsOf,
   tagsStarting,
   tilesIn,
@@ -516,6 +519,73 @@ describe("loadedPlace", () => {
   });
 });
 
+describe("withLoaded", () => {
+  const loaded = {
+    id: "a",
+    latitude: 59.33,
+    longitude: 18.07,
+    name: "Stockholm",
+    date: "2025-06-01",
+    updatedAt: 200,
+    text: "Old town",
+    picture: "https://example.com/new.jpg",
+    links: [],
+    spots: [],
+    tags: ["sweden"],
+  };
+  const entry = {
+    id: "a",
+    page: "erik",
+    latitude: 59,
+    longitude: 18,
+    name: "Old name",
+    date: "2025-05-01",
+    endDate: "2025-05-03",
+    picture: "https://example.com/old.jpg",
+  };
+
+  it("keeps an entry whose places are not loaded", () => {
+    expect(withLoaded([entry], () => undefined, sharedFields)).toEqual([entry]);
+  });
+
+  it("leaves out an entry the loaded places do not have", () => {
+    expect(withLoaded([entry], () => null, sharedFields)).toEqual([]);
+  });
+
+  it("shows what the loaded place says", () => {
+    expect(withLoaded([entry], () => loaded, sharedFields)).toEqual([
+      {
+        id: "a",
+        page: "erik",
+        latitude: 59.33,
+        longitude: 18.07,
+        name: "Stockholm",
+        date: "2025-06-01",
+        endDate: undefined,
+        picture: "https://example.com/new.jpg",
+        updatedAt: 200,
+      },
+    ]);
+  });
+});
+
+describe("toggledTag", () => {
+  it("picks and unpicks a tag", () => {
+    expect(toggledTag(["food"], "city")).toEqual(["food", "city"]);
+    expect(toggledTag(["food", "city"], "food")).toEqual(["city"]);
+  });
+
+  it("drops the first picked tag over the limit", () => {
+    expect(toggledTag(["a", "b", "c", "d", "e"], "f")).toEqual(["b", "c", "d", "e", "f"]);
+  });
+});
+
+describe("withTag", () => {
+  it("picks a tag last, once", () => {
+    expect(withTag(["sweden", "food"], "sweden")).toEqual(["food", "sweden"]);
+  });
+});
+
 describe("latestIn", () => {
   const place = (name: string, latitude: number, longitude: number, date?: string) => ({
     id: name,
@@ -680,20 +750,15 @@ describe("tags", () => {
   });
 
   it("are a part of the address", () => {
-    expect(tagSearch([])).toBe("");
-    expect(tagSearch(["old town & more", "food"])).toBe("?tag=old%20town%20%26%20more&tag=food");
+    expect(filterSearch({ tags: ["old town & more", "food"], when: { kind: "visited" } })).toBe(
+      "?tag=old%20town%20%26%20more&tag=food",
+    );
     expect(pickedTags("?tag=Old+Town&other=1&tag=%23food&tag=food&tag=")).toEqual([
       "old town",
       "food",
     ]);
     expect(pickedTags("")).toEqual([]);
-    expect(pickedTags(tagSearch(["a", "b", "c", "d", "e", "f"]))).toEqual([
-      "a",
-      "b",
-      "c",
-      "d",
-      "e",
-    ]);
+    expect(pickedTags("?tag=a&tag=b&tag=c&tag=d&tag=e&tag=f")).toEqual(["a", "b", "c", "d", "e"]);
   });
 });
 
@@ -782,26 +847,30 @@ describe("the days filter", () => {
       "?tag=food&from=2025-06-01&to=2025-06-30",
     ],
   ] as const)("writes %j %j as %s and reads it back", (tags, when, search) => {
-    expect(filterSearch([...tags], when)).toBe(search);
+    expect(filterSearch({ tags: [...tags], when })).toBe(search);
     expect(pickedWhen(search)).toEqual(when);
   });
 
   it("keeps only verified streamers in the address", () => {
-    expect(filterSearch(["food"], { kind: "planned" }, true)).toBe(
+    expect(filterSearch({ tags: ["food"], when: { kind: "planned" }, verified: true })).toBe(
       "?tag=food&when=planned&verified=true",
     );
-    expect(filterSearch([], { kind: "visited" }, true)).toBe("?verified=true");
+    expect(filterSearch({ tags: [], when: { kind: "visited" }, verified: true })).toBe(
+      "?verified=true",
+    );
     expect(pickedVerified("?tag=food&verified=true")).toBe(true);
     expect(pickedVerified("?verified=1")).toBe(false);
     expect(pickedVerified("")).toBe(false);
   });
 
   it("keeps the recently updated order in the address", () => {
-    expect(filterSearch(["food"], { kind: "all" }, true, true)).toBe(
-      "?tag=food&when=all&verified=true&sort=updated",
-    );
-    expect(filterSearch([], { kind: "visited" }, false, true)).toBe("?sort=updated");
-    expect(filterSearch([], { kind: "visited" })).toBe("");
+    expect(
+      filterSearch({ tags: ["food"], when: { kind: "all" }, verified: true, updated: true }),
+    ).toBe("?tag=food&when=all&verified=true&sort=updated");
+    expect(
+      filterSearch({ tags: [], when: { kind: "visited" }, verified: false, updated: true }),
+    ).toBe("?sort=updated");
+    expect(filterSearch({ tags: [], when: { kind: "visited" } })).toBe("");
     expect(pickedUpdated("?tag=food&sort=updated")).toBe(true);
     expect(pickedUpdated("?sort=date")).toBe(false);
     expect(pickedUpdated("")).toBe(false);
@@ -876,18 +945,20 @@ describe("the days filter", () => {
   });
 
   it("asks for a tile's days after its tags", () => {
-    expect(tileSearch([], {})).toBe("");
-    expect(tileSearch(["food"], { to: "2026-12-10" })).toBe("?tag=food&to=2026-12-10");
-    expect(tileSearch([], { after: "2026-12-10" })).toBe("?after=2026-12-10");
-    expect(tileSearch(["food"], { to: "2026-12-10" }, true)).toBe(
+    expect(tileSearch({ tags: [], days: {} })).toBe("");
+    expect(tileSearch({ tags: ["food"], days: { to: "2026-12-10" } })).toBe(
+      "?tag=food&to=2026-12-10",
+    );
+    expect(tileSearch({ tags: [], days: { after: "2026-12-10" } })).toBe("?after=2026-12-10");
+    expect(tileSearch({ tags: ["food"], days: { to: "2026-12-10" }, verified: true })).toBe(
       "?tag=food&to=2026-12-10&verified=true",
     );
-    expect(tileSearch([], { from: "2025-06-01", to: "2025-06-30" })).toBe(
+    expect(tileSearch({ tags: [], days: { from: "2025-06-01", to: "2025-06-30" } })).toBe(
       "?from=2025-06-01&to=2025-06-30",
     );
-    expect(tileSearch(["food"], { to: "2026-12-10" }, true, true)).toBe(
-      "?tag=food&to=2026-12-10&verified=true&sort=updated",
-    );
+    expect(
+      tileSearch({ tags: ["food"], days: { to: "2026-12-10" }, verified: true, updated: true }),
+    ).toBe("?tag=food&to=2026-12-10&verified=true&sort=updated");
   });
 
   it("sorts a streamer's places by when they were updated, keeping the order of ties", () => {

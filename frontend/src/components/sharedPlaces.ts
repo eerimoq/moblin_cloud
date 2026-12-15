@@ -7,11 +7,11 @@ import {
   tileSearch,
   tilesIn,
   travelersIn,
-  type Days,
   type SharedPlace,
   type Streamers,
   type TagCount,
   type TileEntry,
+  type TileFilters,
   type Traveler,
   type View,
   updatedLately,
@@ -32,40 +32,47 @@ export function sharedPlaces(options: {
 }) {
   const tiles = new Map<
     string,
-    { places: TileEntry[]; latest: SharedPlace[]; travelers: Traveler[]; tags: TagCount[] }
+    {
+      key: string;
+      places: TileEntry[];
+      latest: SharedPlace[];
+      travelers: Traveler[];
+      tags: TagCount[];
+    }
   >();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
   const streamers: Streamers = {};
-  let needed: string[] = [];
-  let seen: View | null = null;
-  let range: Days = {};
-  let newest = false;
-  let search = "";
+  let wanted: { view: View; filters: TileFilters; search: string; keys: string[] } | null = null;
   let drawn: string | null = null;
 
   const draw = () => {
-    if (!seen || !needed.every((key) => tiles.has(key))) {
+    if (!wanted) {
+      return;
+    }
+    const { view, filters, search, keys } = wanted;
+    const found = keys.flatMap((key) => tiles.get(key) ?? []);
+    if (found.length < keys.length) {
       return;
     }
     owners.clear();
     drawn = search;
     options.onDraw({
-      tags: commonTags(needed.flatMap((key) => tiles.get(key)?.tags ?? [])),
+      tags: commonTags(found.flatMap((tile) => tile.tags)),
       latest: latestIn(
-        seen,
-        needed.flatMap((key) => tiles.get(key)?.latest ?? []),
-        range,
-        newest,
+        view,
+        found.flatMap((tile) => tile.latest),
+        filters.days,
+        filters.updated,
       ),
       travelers: travelersIn(
-        seen,
-        needed.flatMap((key) => tiles.get(key)?.travelers ?? []),
-        range,
-        newest,
+        view,
+        found.flatMap((tile) => tile.travelers),
+        filters.days,
+        filters.updated,
       ),
-      pins: needed.flatMap((key) =>
-        (tiles.get(key)?.places ?? []).map((entry, index): Pin => {
+      pins: found.flatMap(({ key, places }) =>
+        places.map((entry, index): Pin => {
           if ("count" in entry) {
             return {
               id: `${key}/${index}`,
@@ -78,15 +85,15 @@ export function sharedPlaces(options: {
             };
           }
           owners.set(entry.id, entry.page);
-          const found = streamers[entry.page];
-          const streamer = found && shownStreamer(found, null);
+          const owner = streamers[entry.page];
+          const streamer = owner && shownStreamer(owner, null);
           return {
             ...entry,
             detail: streamer?.name,
             avatar: streamer?.avatar ?? undefined,
             owner: streamer?.name,
             verified: streamer?.verified,
-            accent: found?.accent ?? undefined,
+            accent: owner?.accent ?? undefined,
             recent: updatedLately(entry.updatedAt),
           };
         }),
@@ -94,75 +101,52 @@ export function sharedPlaces(options: {
     });
   };
 
-  const load = (
-    view: View,
-    zoom: number,
-    tags: string[],
-    days: Days,
-    verified: boolean,
-    updated: boolean,
-  ) => {
-    const query = tileSearch(tags, days, verified, updated);
-    const wanted = tilesIn(view, zoom);
-    const keys = wanted.map(({ z, x, y }) => `${z}/${x}/${y}${query}`);
-    for (const [index, tile] of wanted.entries()) {
+  const load = (view: View, zoom: number, filters: TileFilters) => {
+    const search = tileSearch(filters);
+    const inView = tilesIn(view, zoom);
+    const keys = inView.map(({ z, x, y }) => `${z}/${x}/${y}${search}`);
+    for (const [index, tile] of inView.entries()) {
       const key = keys[index];
       if (tiles.has(key) || asked.has(key)) {
         continue;
       }
       asked.add(key);
-      placeTile(tile, tags, days, verified, updated)
+      placeTile(tile, filters)
         .then((answer) => {
           Object.assign(streamers, answer.streamers);
           tiles.set(key, {
+            key,
             places: answer.places,
             latest: answer.latest ?? [],
             travelers: answer.travelers ?? [],
             tags: answer.tags ?? [],
           });
-          if (needed.includes(key)) {
+          if (wanted?.keys.includes(key)) {
             draw();
           }
         })
         .catch(() => {
-          if (needed.includes(key)) {
+          if (wanted?.keys.includes(key)) {
             options.onFail?.();
           }
         })
         .finally(() => asked.delete(key));
     }
-    return keys;
+    return { search, keys };
   };
 
-  const ask = (
-    view: View,
-    zoom: number,
-    tags: string[],
-    days: Days,
-    verified = false,
-    updated = false,
-  ) => {
-    seen = view;
-    range = days;
-    newest = updated;
-    search = tileSearch(tags, days, verified, updated);
-    needed = load(view, zoom, tags, days, verified, updated);
-    if (drawn !== null && drawn !== search && !needed.every((key) => tiles.has(key))) {
+  const ask = (view: View, zoom: number, filters: TileFilters) => {
+    const { search, keys } = load(view, zoom, filters);
+    wanted = { view, filters, search, keys };
+    if (drawn !== null && drawn !== search && !keys.every((key) => tiles.has(key))) {
       drawn = null;
       options.onWait?.();
     }
     draw();
   };
 
-  const prefetch = (
-    view: View,
-    zoom: number,
-    tags: string[],
-    days: Days,
-    verified = false,
-    updated = false,
-  ) => {
-    load(view, zoom, tags, days, verified, updated);
+  const prefetch = (view: View, zoom: number, filters: TileFilters) => {
+    load(view, zoom, filters);
   };
 
   return { ask, prefetch, owners, streamers };

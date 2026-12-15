@@ -14,9 +14,11 @@ import {
 import {
   byDays,
   filterSearch,
+  hasTags,
   listedPlace,
   streamerPlaces,
   tagsOf,
+  toggledTag,
   today,
   updatedLately,
   type Place,
@@ -111,11 +113,10 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const [places, setPlaces] = createSignal<Place[]>([]);
   const [picked, setPicked] = createSignal<string[]>([]);
   const [mapNear, setMapNear] = createSignal(false);
-  const tagged = () =>
-    places().filter((place) => picked().every((tag) => place.tags.includes(tag)));
+  const tagged = () => places().filter((place) => hasTags(place, picked()));
   const platform = () => props.platform ?? null;
   const openPlace = (place: string) => {
-    location.href = `${paths()?.travels}${filterSearch(picked(), { kind: "visited" })}#${encodeURIComponent(place)}`;
+    location.href = `${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "visited" } })}#${encodeURIComponent(place)}`;
   };
   const streamer = () => {
     const current = profile();
@@ -221,7 +222,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       {t("{name}'s travels", { name: streamer()?.name ?? "" })}
                     </h2>
                     <a
-                      href={`${paths()?.travels}${filterSearch(picked(), { kind: "visited" })}`}
+                      href={`${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "visited" } })}`}
                       class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]}
                     >
                       <Icon name="map" class="size-4 text-leaf" />
@@ -232,13 +233,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                     <PlaceTags
                       tags={tagsOf(places()).slice(0, 8)}
                       selected={picked()}
-                      onPick={(tag) =>
-                        setPicked((now) =>
-                          now.includes(tag)
-                            ? now.filter((other) => other !== tag)
-                            : [...now, tag].slice(-5),
-                        )
-                      }
+                      onPick={(tag) => setPicked((now) => toggledTag(now, tag))}
                     />
                   </Show>
                   <div

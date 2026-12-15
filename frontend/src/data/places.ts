@@ -171,6 +171,15 @@ export const findTags = async (start: string) =>
 export const pickedTags = (search: string) =>
   cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, pickedTagsLimit);
 
+export const withTag = (tags: string[], tag: string) =>
+  [...tags.filter((other) => other !== tag), tag].slice(-pickedTagsLimit);
+
+export const toggledTag = (tags: string[], tag: string) =>
+  tags.includes(tag) ? tags.filter((other) => other !== tag) : withTag(tags, tag);
+
+export const hasTags = (place: { tags: string[] }, tags: string[]) =>
+  tags.every((tag) => place.tags.includes(tag));
+
 export const pickedVerified = (search: string) =>
   new URLSearchParams(search).get("verified") === "true";
 
@@ -251,9 +260,21 @@ const searchOf = (pairs: [string, string | undefined][]) => {
 
 const tagPairs = (tags: string[]) => tags.map((tag): [string, string] => ["tag", tag]);
 
-export const tagSearch = (tags: string[]) => searchOf(tagPairs(tags));
+export type Filters = { tags: string[]; when: When; verified: boolean; updated: boolean };
 
-export const filterSearch = (tags: string[], when: When, verified = false, updated = false) =>
+export const pickedFilters = (search: string): Filters => ({
+  tags: pickedTags(search),
+  when: pickedWhen(search),
+  verified: pickedVerified(search),
+  updated: pickedUpdated(search),
+});
+
+export const filterSearch = ({
+  tags,
+  when,
+  verified = false,
+  updated = false,
+}: Pick<Filters, "tags" | "when"> & Partial<Filters>) =>
   searchOf([
     ...tagPairs(tags),
     ...(when.kind === "dates"
@@ -328,7 +349,9 @@ export function markedPlace(own: boolean, mark: string): MarkedPlace | null {
   }
 }
 
-export const tileSearch = (tags: string[], days: Days, verified = false, updated = false) =>
+export type TileFilters = { tags: string[]; days: Days; verified?: boolean; updated?: boolean };
+
+export const tileSearch = ({ tags, days, verified = false, updated = false }: TileFilters) =>
   searchOf([
     ...tagPairs(tags),
     ["from", days.from],
@@ -432,20 +455,14 @@ export type Traveler = {
   east: number;
 };
 
-export const placeTile = (
-  { z, x, y }: Tile,
-  tags: string[],
-  days: Days,
-  verified = false,
-  updated = false,
-) =>
+export const placeTile = ({ z, x, y }: Tile, filters: TileFilters) =>
   call<{
     places: TileEntry[];
     latest?: SharedPlace[];
     tags?: TagCount[];
     travelers?: Traveler[];
     streamers?: Streamers;
-  }>(`/places/tiles/${z}/${x}/${y}${tileSearch(tags, days, verified, updated)}`);
+  }>(`/places/tiles/${z}/${x}/${y}${tileSearch(filters)}`);
 
 export const placesIn = <T extends { latitude: number; longitude: number }>(
   view: View,
@@ -470,21 +487,28 @@ export function loadedPlace(
     return undefined;
   }
   const found = places.find((place) => place.id === id);
-  return found && inDays(found, days) && tags.every((tag) => found.tags.includes(tagKey(tag)))
-    ? found
-    : null;
+  return found && inDays(found, days) && hasTags(found, tags.map(tagKey)) ? found : null;
 }
 
-export const latestIn = (view: View, places: SharedPlace[], days: Days = {}, updated = false) =>
-  placesIn(view, places)
-    .sort((first, second) =>
-      updated
-        ? (second.updatedAt ?? 0) - (first.updatedAt ?? 0)
-        : soonestFirst(days)
-          ? (first.date ?? "").localeCompare(second.date ?? "")
-          : (second.date ?? "").localeCompare(first.date ?? ""),
-    )
-    .slice(0, 50);
+export const sharedFields = (place: Place) => ({
+  latitude: place.latitude,
+  longitude: place.longitude,
+  name: place.name,
+  date: place.date,
+  endDate: place.endDate,
+  picture: placePicture(place) ?? undefined,
+  updatedAt: place.updatedAt,
+});
+
+export const withLoaded = <T>(
+  entries: T[],
+  find: (entry: T) => Place | null | undefined,
+  fields: (place: Place) => Partial<T>,
+): T[] =>
+  entries.flatMap((entry) => {
+    const found = find(entry);
+    return found === undefined ? [entry] : found ? [{ ...entry, ...fields(found) }] : [];
+  });
 
 const boxIn = (view: View, box: Traveler) =>
   box.south <= view.north &&
@@ -504,34 +528,56 @@ const dayFirst = (first: string | undefined, second: string | undefined, soonest
           ? first.localeCompare(second)
           : second.localeCompare(first);
 
+type Dated = { date?: string; updatedAt?: number };
+
+export const shownOrder = (days: Days, updated: boolean) => (first: Dated, second: Dated) =>
+  updated
+    ? (second.updatedAt ?? 0) - (first.updatedAt ?? 0)
+    : dayFirst(first.date, second.date, soonestFirst(days));
+
+export const latestIn = (view: View, places: SharedPlace[], days: Days = {}, updated = false) =>
+  placesIn(view, places).sort(shownOrder(days, updated)).slice(0, 50);
+
+type Summed = { count: number; more?: boolean; updatedAt: number; date?: string };
+
+function summed<T extends Summed>(
+  entries: T[],
+  keyOf: (entry: T) => string,
+  days: Days,
+  updated: boolean,
+): T[] {
+  const soonest = soonestFirst(days);
+  const order = shownOrder(days, updated);
+  const merged = new Map<string, T>();
+  for (const entry of entries) {
+    const known = merged.get(keyOf(entry));
+    if (!known) {
+      merged.set(keyOf(entry), { ...entry });
+      continue;
+    }
+    known.count += entry.count;
+    known.more = known.more || entry.more;
+    known.updatedAt = Math.max(known.updatedAt, entry.updatedAt);
+    if (dayFirst(entry.date, known.date, soonest) < 0) {
+      known.date = entry.date;
+    }
+  }
+  return [...merged.values()].sort(
+    (first, second) => order(first, second) || keyOf(first).localeCompare(keyOf(second)),
+  );
+}
+
 export function travelersIn(
   view: View,
   travelers: Traveler[],
   days: Days = {},
   updated = false,
 ): Traveler[] {
-  const soonest = soonestFirst(days);
-  const merged = new Map<string, Traveler>();
-  for (const traveler of travelers) {
-    if (!boxIn(view, traveler)) {
-      continue;
-    }
-    const known = merged.get(traveler.page);
-    if (!known) {
-      merged.set(traveler.page, { ...traveler });
-      continue;
-    }
-    known.count += traveler.count;
-    known.more = known.more || traveler.more;
-    known.updatedAt = Math.max(known.updatedAt, traveler.updatedAt);
-    if (dayFirst(traveler.date, known.date, soonest) < 0) {
-      known.date = traveler.date;
-    }
-  }
-  return [...merged.values()].sort(
-    (first, second) =>
-      (updated ? second.updatedAt - first.updatedAt : dayFirst(first.date, second.date, soonest)) ||
-      first.page.localeCompare(second.page),
+  return summed(
+    travelers.filter((traveler) => boxIn(view, traveler)),
+    (traveler) => traveler.page,
+    days,
+    updated,
   );
 }
 
@@ -561,13 +607,10 @@ export function pinTilts(
 export function tilesIn(view: View, zoom: number): Tile[] {
   const z = Math.max(0, Math.min(18, Math.floor(zoom) - 1));
   const size = 2 ** z;
-  const column = (longitude: number) =>
-    Math.max(0, Math.min(size - 1, Math.floor(((longitude + 180) / 360) * size)));
-  const row = (latitude: number) => {
-    const angle = (Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI) / 180;
-    const y = (1 - Math.log(Math.tan(angle) + 1 / Math.cos(angle)) / Math.PI) / 2;
-    return Math.max(0, Math.min(size - 1, Math.floor(y * size)));
-  };
+  const inside = (index: number) => Math.max(0, Math.min(size - 1, Math.floor(index)));
+  const column = (longitude: number) => inside(tileAt(0, longitude, z).x);
+  const row = (latitude: number) =>
+    inside(tileAt(Math.max(-85.0511, Math.min(85.0511, latitude)), 0, z).y);
   const tiles: Tile[] = [];
   const first = column(view.west);
   const columns =
@@ -636,15 +679,19 @@ export function attachment(link: string): Attachment | null {
   return { kind: "link", link: url.href, host: url.hostname.replace(/^www\./, "") };
 }
 
+function imageLink(link: string): string | null {
+  const found = attachment(link);
+  return found?.kind === "image" ? found.link : null;
+}
+
 export function placePicture(place: PlaceDetails): string | null {
   if (place.picture !== undefined) {
-    const found = attachment(place.picture ?? "");
-    return found?.kind === "image" ? found.link : null;
+    return imageLink(place.picture ?? "");
   }
   for (const { url } of place.links) {
-    const found = attachment(url);
-    if (found?.kind === "image") {
-      return found.link;
+    const found = imageLink(url);
+    if (found) {
+      return found;
     }
   }
   return null;
@@ -662,10 +709,7 @@ export type PlacePicture = { url: string; title: string };
 export const cardPicture = (place: PlaceDetails) =>
   place.picture === undefined ? null : placePicture(place);
 
-export function spotPicture(spot: PlaceSpot): string | null {
-  const found = attachment(spot.picture ?? "");
-  return found?.kind === "image" ? found.link : null;
-}
+export const spotPicture = (spot: PlaceSpot) => imageLink(spot.picture ?? "");
 
 export function linkedClips(links: PlaceLink[]): string[] {
   const clips = new Set<string>();
@@ -739,6 +783,16 @@ export const twitchVideoEmbedUrl = (video: string, start: string | undefined, pa
 export const lastDay = (date: string | undefined, endDate: string | undefined) =>
   date && endDate && endDate > date ? endDate : undefined;
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormat(language: string, dateStyle: "long" | "medium") {
+  const key = `${language} ${dateStyle}`;
+  const format =
+    dateFormats.get(key) ?? new Intl.DateTimeFormat(language, { dateStyle, timeZone: "UTC" });
+  dateFormats.set(key, format);
+  return format;
+}
+
 export function dateText(date: string, language: string, endDate?: string): string {
   const time = Date.parse(`${date}T00:00:00Z`);
   if (Number.isNaN(time)) {
@@ -746,11 +800,8 @@ export function dateText(date: string, language: string, endDate?: string): stri
   }
   const end = Date.parse(`${lastDay(date, endDate)}T00:00:00Z`);
   return Number.isNaN(end)
-    ? new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(time)
-    : new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).formatRange(
-        time,
-        end,
-      );
+    ? dateFormat(language, "long").format(time)
+    : dateFormat(language, "medium").formatRange(time, end);
 }
 
 export type Found = {
@@ -809,31 +860,18 @@ export function countriesIn(
   days: Days = {},
   updated = false,
 ): Country[] {
-  const soonest = soonestFirst(days);
-  const merged = new Map<string, Country>();
-  for (const place of places) {
-    for (const tag of place.tags) {
-      const code = countryCode(tag);
-      if (code === null) {
-        continue;
-      }
-      const updatedAt = place.updatedAt ?? 0;
-      const known = merged.get(tag);
-      if (!known) {
-        merged.set(tag, { tag, code, count: 1, updatedAt, date: place.date });
-        continue;
-      }
-      known.count += 1;
-      known.updatedAt = Math.max(known.updatedAt, updatedAt);
-      if (dayFirst(place.date, known.date, soonest) < 0) {
-        known.date = place.date;
-      }
-    }
-  }
-  return [...merged.values()].sort(
-    (first, second) =>
-      (updated ? second.updatedAt - first.updatedAt : dayFirst(first.date, second.date, soonest)) ||
-      first.tag.localeCompare(second.tag),
+  return summed(
+    places.flatMap((place) =>
+      place.tags.flatMap((tag): Country[] => {
+        const code = countryCode(tag);
+        return code === null
+          ? []
+          : [{ tag, code, count: 1, updatedAt: place.updatedAt ?? 0, date: place.date }];
+      }),
+    ),
+    (country) => country.tag,
+    days,
+    updated,
   );
 }
 

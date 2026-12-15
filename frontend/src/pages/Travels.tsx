@@ -1,9 +1,9 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
 import { ghostButtonClass, Spinner } from "../components/PageParts";
-import PlaceCard from "../components/PlaceCard";
+import PlaceCard, { BackButton } from "../components/PlaceCard";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../components/placePins";
@@ -12,7 +12,7 @@ import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
-import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
+import { IconSwitch, LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages } from "../data/links";
@@ -22,37 +22,38 @@ import {
   dateText,
   daysOf,
   filterSearch,
+  hasTags,
   listedPlace,
   markedPlace,
   recentlyUpdated,
-  pickedUpdated,
+  pickedFilters,
   updatedLately,
   pickedView,
-  pickedWhen,
   placeMark,
   viewSearch,
   planned,
-  latestIn,
   loadedPlace,
   placePicture,
   placesIn,
   streamerPlaces,
-  pickedTags,
-  pickedVerified,
-  pickedTagsLimit,
   shownTagsLimit,
   spotId,
   spotPicture,
   spotIndex,
-  tagsOf as usedTags,
+  sharedFields,
+  shownOrder,
+  tagsOf,
   today,
+  toggledTag,
+  withLoaded,
+  withTag,
+  type Filters,
   type MapView,
   type Place,
   type SharedPlace,
   type Spot,
   type Traveler,
   type View,
-  type When,
 } from "../data/places";
 import {
   accentAttributes,
@@ -76,21 +77,20 @@ const whereOf = () =>
     .slice(import.meta.env.BASE_URL.length)
     .match(/^((twitch|kick)\/[^/]+|[A-Za-z0-9_]{3,25})\/travels\/?$/)?.[1] ?? null;
 
-const tagsOf = () => pickedTags(location.search);
-
-const whenOf = () => pickedWhen(location.search);
-
-const verifiedOf = () => pickedVerified(location.search);
-
-const updatedOf = () => pickedUpdated(location.search);
+const filtersOf = () => pickedFilters(location.search);
 
 const markedOf = () => markedPlace(whereOf() !== null, location.hash.slice(1));
 
 const pinOf = (place: Place): Pin => ({
-  ...place,
+  id: place.id,
+  latitude: place.latitude,
+  longitude: place.longitude,
+  name: place.name,
   picture: placePicture(place) ?? undefined,
   recent: updatedLately(place.updatedAt),
 });
+
+const note = (text: string) => <p class="px-5 text-ink-2 sm:px-6">{text}</p>;
 
 const linkClass =
   "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
@@ -109,10 +109,11 @@ export default function Travels() {
   const [pins, setPins] = createSignal<Pin[]>([]);
   const [bounds, setBounds] = createSignal<View | null>(null);
   const [zoomedOut, setZoomedOut] = createSignal(true);
-  const [picked, setPicked] = createSignal<string[]>(tagsOf(), { equals: sameData });
-  const [when, setWhen] = createSignal<When>(whenOf(), { equals: sameData });
-  const [verified, setVerified] = createSignal(verifiedOf());
-  const [updated, setUpdated] = createSignal(updatedOf());
+  const [filters, setFilters] = createSignal<Filters>(filtersOf(), { equals: sameData });
+  const picked = createMemo(() => filters().tags, { equals: sameData });
+  const when = createMemo(() => filters().when, { equals: sameData });
+  const verified = createMemo(() => filters().verified);
+  const updated = createMemo(() => filters().updated);
   const [used, setUsed] = createSignal<string[]>([]);
   const [listing, setListing] = createSignal<"places" | "streamers" | "countries">("places");
   const linkedSpot = markedOf()?.spot ?? null;
@@ -120,6 +121,8 @@ export default function Travels() {
     linkedSpot === null ? null : { spot: linkedSpot, scroll: true },
   );
   const day = today();
+  const days = createMemo(() => daysOf(when(), day));
+  const query = () => filterSearch(filters());
   const shared = sharedPlaces({
     onDraw: ({ pins, latest, travelers, tags }) => {
       setFailed(false);
@@ -138,7 +141,7 @@ export default function Travels() {
   const { owners, streamers } = shared;
   const resolved = new Set<string>();
   const loaded = new Set<string>();
-  let rest: { view: View; zoom: number; centre: Spot } | null = null;
+  let rest: { view: View; at: MapView } | null = null;
   let controls: MapControls | undefined;
 
   const route = createMemo(() => {
@@ -194,71 +197,27 @@ export default function Travels() {
     const known = paths();
     return found && known && { name: found.name, path: known.travels };
   };
-  const dated = createMemo(() => byDays(own()?.places ?? [], daysOf(when(), day)));
-  const tagged = createMemo(() => {
-    const wanted = picked();
-    return dated().filter((place) => wanted.every((tag) => place.tags.includes(tag)));
-  });
+  const dated = createMemo(() => byDays(own()?.places ?? [], days()));
+  const tagged = createMemo(() => dated().filter((place) => hasTags(place, picked())));
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
-  const every = createMemo(() => usedTags(dated()));
+  const every = createMemo(() => tagsOf(dated()));
   const plans = createMemo(() => (own()?.places ?? []).some((place) => planned(place, day)));
   const loadedIn = (id: string, page: string | undefined) =>
-    page === undefined
-      ? undefined
-      : loadedPlace(id, maps()[page]?.places, picked(), daysOf(when(), day));
+    page === undefined ? undefined : loadedPlace(id, maps()[page]?.places, picked(), days());
   const sharedPins = createMemo(() =>
-    pins().flatMap((pin): Pin[] => {
-      if (pin.count !== undefined) {
-        return [pin];
-      }
-      const found = loadedIn(pin.id, owners.get(pin.id));
-      if (found === undefined) {
-        return [pin];
-      }
-      return found
-        ? [
-            {
-              ...pin,
-              latitude: found.latitude,
-              longitude: found.longitude,
-              name: found.name,
-              picture: placePicture(found) ?? undefined,
-              recent: updatedLately(found.updatedAt),
-            },
-          ]
-        : [];
-    }),
+    withLoaded(
+      pins(),
+      (pin) => (pin.count === undefined ? loadedIn(pin.id, owners.get(pin.id)) : undefined),
+      (place) => ({ ...sharedFields(place), recent: updatedLately(place.updatedAt) }),
+    ),
   );
   const sharedLatest = createMemo(() => {
     const places = latest();
-    if (!places) {
-      return null;
-    }
-    const kept = places.flatMap((place): SharedPlace[] => {
-      const found = loadedIn(place.id, place.page);
-      if (found === undefined) {
-        return [place];
-      }
-      return found
-        ? [
-            {
-              ...place,
-              latitude: found.latitude,
-              longitude: found.longitude,
-              name: found.name,
-              date: found.date,
-              endDate: found.endDate,
-              picture: placePicture(found) ?? undefined,
-              updatedAt: found.updatedAt,
-            },
-          ]
-        : [];
-    });
-    return latestIn(
-      { west: -180, south: -90, east: 180, north: 90 },
-      kept,
-      daysOf(when(), day),
-      updated(),
+    return (
+      places &&
+      withLoaded(places, (place) => loadedIn(place.id, place.page), sharedFields).sort(
+        shownOrder(days(), updated()),
+      )
     );
   });
   const showable = createMemo(() => {
@@ -275,8 +234,16 @@ export default function Travels() {
     const view = bounds();
     return view ? placesIn(view, places) : places;
   });
-  const listed = createMemo(() => seen().map((place) => listedPlace(place, language)));
-  const countries = createMemo(() => countriesIn(seen(), daysOf(when(), day), updated()));
+  const rows = createMemo(
+    () => new Map((own()?.places ?? []).map((place) => [place, listedPlace(place, language)])),
+  );
+  const listed = createMemo(() => seen().flatMap((place) => rows().get(place) ?? []));
+  const countries = createMemo(() => countriesIn(seen(), days(), updated()));
+  const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
+  const ownPins = createMemo(() => {
+    const worn = face();
+    return tagged().map((place): Pin => ({ ...pinOf(place), ...worn }));
+  });
   const shown = createMemo((): Pin[] => {
     const place = current();
     const accent = route() ? undefined : (openedMap()?.profile?.accent ?? undefined);
@@ -290,12 +257,11 @@ export default function Travels() {
       marked: focused()?.spot === index,
       accent,
     }));
-    const face = { owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined };
     if (route()) {
-      return [...tagged().map((place) => ({ ...pinOf(place), ...face })), ...spots];
+      return [...ownPins(), ...spots];
     }
     return place && !sharedPins().some((pin) => pin.id === place.id)
-      ? [...sharedPins(), { ...pinOf(place), ...face, accent }, ...spots]
+      ? [...sharedPins(), { ...pinOf(place), ...face(), accent }, ...spots]
       : [...sharedPins(), ...spots];
   });
 
@@ -344,10 +310,8 @@ export default function Travels() {
     }
   };
 
-  const address = (search = filterSearch(tagsOf(), whenOf(), verifiedOf(), updatedOf())) =>
-    location.pathname +
-    viewSearch(search, rest ? { zoom: rest.zoom, ...rest.centre } : linked) +
-    location.hash;
+  const address = (search = filterSearch(filtersOf())) =>
+    location.pathname + viewSearch(search, rest?.at ?? linked) + location.hash;
 
   const rewrite = (wanted: string) => {
     if (wanted !== location.pathname + location.search + location.hash) {
@@ -358,64 +322,36 @@ export default function Travels() {
   };
 
   const follow = () => {
-    const at = whereOf();
-    setWhere(at);
+    setWhere(whereOf());
     setMark(location.hash.slice(1));
-    setPicked(tagsOf());
-    setWhen(whenOf());
-    setVerified(verifiedOf());
-    setUpdated(updatedOf());
+    setFilters(filtersOf());
     const spot = markedOf()?.spot ?? null;
     if (spot !== (focused()?.spot ?? null)) {
       setFocused(spot === null ? null : { spot, scroll: true });
     }
     const wanted = pickedView(location.search);
-    if (
-      wanted &&
-      rest &&
-      viewSearch("", wanted) !== viewSearch("", { zoom: rest.zoom, ...rest.centre })
-    ) {
+    if (wanted && rest && viewSearch("", wanted) !== viewSearch("", rest.at)) {
       controls?.moveTo(wanted);
     }
     rewrite(address());
-    if (at === null) {
-      ask();
-    }
+    ask();
   };
 
-  const filter = (
-    wanted: string[],
-    days: When = whenOf(),
-    only = verifiedOf(),
-    newest = updatedOf(),
-  ) => {
-    setPicked(wanted);
-    setWhen(days);
-    setVerified(only);
-    setUpdated(newest);
-    history.replaceState(null, "", address(filterSearch(wanted, days, only, newest)));
-    if (whereOf() === null) {
-      ask();
-    }
+  const filter = (change: Partial<Filters>) => {
+    const wanted = { ...filtersOf(), ...change };
+    setFilters(wanted);
+    history.replaceState(null, "", address(filterSearch(wanted)));
+    ask();
   };
 
-  const toggle = (tag: string) => {
-    const now = tagsOf();
-    filter(
-      now.includes(tag)
-        ? now.filter((other) => other !== tag)
-        : [...now, tag].slice(-pickedTagsLimit),
-    );
-  };
+  const toggle = (tag: string) => filter({ tags: toggledTag(filtersOf().tags, tag) });
 
   const search = (shared: boolean) => (
     <TravelsSearch
       shared={shared}
       known={shared ? used() : every()}
       picked={picked()}
-      when={when()}
-      verified={verified()}
-      updated={updated()}
+      search={query()}
       onTag={toggle}
       onVisit={visit}
     />
@@ -433,34 +369,19 @@ export default function Travels() {
     return listing() === other ? other : "places";
   };
 
-  const listingCountries = () => shownListing() === "countries";
-
   const listSwitch = () => (
     <div class="min-w-0 flex-1">
-      <div class="flex w-fit rounded-full border-[1.5px] border-line p-0.5">
-        <For
-          each={[
-            { kind: "places" as const, name: placesTitle(), icon: "location" as const },
-            route()
-              ? { kind: "countries" as const, name: t("Countries"), icon: "flag" as const }
-              : { kind: "streamers" as const, name: t("Streamers"), icon: "users" as const },
-          ]}
-          keyed={(entry) => entry.kind}
-        >
-          {(entry) => (
-            <button
-              type="button"
-              title={entry().name}
-              aria-label={entry().name}
-              aria-pressed={shownListing() === entry().kind ? "true" : "false"}
-              class="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink aria-pressed:bg-ghost aria-pressed:text-ink"
-              onClick={() => setListing(entry().kind)}
-            >
-              <Icon name={entry().icon} class="size-4" />
-            </button>
-          )}
-        </For>
-      </div>
+      <IconSwitch
+        options={[
+          { kind: "places", name: placesTitle(), icon: "location" },
+          route()
+            ? { kind: "countries", name: t("Countries"), icon: "flag" }
+            : { kind: "streamers", name: t("Streamers"), icon: "users" },
+        ]}
+        picked={shownListing()}
+        titled
+        onPick={setListing}
+      />
     </div>
   );
 
@@ -475,7 +396,7 @@ export default function Travels() {
             title={t("Only show verified streamers")}
             aria-label={t("Verified")}
             class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line transition-colors aria-pressed:border-leaf aria-pressed:bg-ghost"
-            onClick={() => filter(tagsOf(), whenOf(), !verifiedOf())}
+            onClick={() => filter({ verified: !filtersOf().verified })}
           >
             <VerifiedBadge class="size-4" decorative />
           </button>
@@ -483,7 +404,7 @@ export default function Travels() {
         <PlaceDaysPicker
           when={when()}
           planned={route() === null || plans()}
-          onPick={(days) => filter(tagsOf(), days)}
+          onPick={(when) => filter({ when })}
         />
         <Show when={shownListing() === "places"}>
           <div
@@ -496,19 +417,13 @@ export default function Travels() {
               aria-label={t("Order")}
               value={updated() ? "updated" : "date"}
               class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full text-base opacity-0"
-              onChange={(event) =>
-                filter(tagsOf(), whenOf(), verifiedOf(), event.currentTarget.value === "updated")
-              }
+              onChange={(event) => filter({ updated: event.currentTarget.value === "updated" })}
             >
               <option value="date">{t("By date")}</option>
               <option value="updated">{t("Recently updated")}</option>
             </select>
           </div>
-        </Show>
-        <Show when={shownListing() === "places"}>
-          <LayoutSwitch layout={placesLayout()} />
-        </Show>
-        <Show when={shownListing() === "places"}>
+          <LayoutSwitch />
           <button
             type="button"
             title={showable().title}
@@ -531,7 +446,7 @@ export default function Travels() {
           <Icon name="globe" class="size-4" />
         </button>
       </div>
-      <PlaceDayFields when={when()} onPick={(days) => filter(tagsOf(), days)} />
+      <PlaceDayFields when={when()} onPick={(when) => filter({ when })} />
     </div>
   );
 
@@ -553,7 +468,9 @@ export default function Travels() {
             {action(t("Zoom out"), "globe", () => controls?.zoomOutFully())}
           </Show>
           <Show when={filtered()}>
-            {action(t("Clear filters"), "close", () => filter([], { kind: "visited" }, false))}
+            {action(t("Clear filters"), "close", () =>
+              filter({ tags: [], when: { kind: "visited" }, verified: false }),
+            )}
           </Show>
         </div>
       </Show>
@@ -568,12 +485,15 @@ export default function Travels() {
           <>
             <p class="text-ink-2">{t("No places match the filters.")}</p>
             {action(t("Clear filters"), "close", () =>
-              filter(
-                [],
-                byDays(own()?.places ?? [], daysOf({ kind: "visited" }, day)).length > 0
-                  ? { kind: "visited" }
-                  : { kind: "all" },
-              ),
+              filter({
+                tags: [],
+                when: {
+                  kind:
+                    byDays(own()?.places ?? [], daysOf({ kind: "visited" }, day)).length > 0
+                      ? "visited"
+                      : "all",
+                },
+              }),
             )}
           </>
         }
@@ -609,26 +529,29 @@ export default function Travels() {
     void visit(event, opened()?.page);
 
   const pickCountry = (tag: string) => {
-    const wanted = [...tagsOf().filter((other) => other !== tag), tag].slice(-pickedTagsLimit);
-    filter(wanted);
+    filter({ tags: withTag(filtersOf().tags, tag) });
     setListing("places");
   };
 
+  const tileFilters = () => {
+    const { when, ...others } = filtersOf();
+    return { ...others, days: daysOf(when, day) };
+  };
+
   const ask = () => {
-    if (rest) {
-      shared.ask(rest.view, rest.zoom, tagsOf(), daysOf(whenOf(), day), verifiedOf(), updatedOf());
+    if (rest && whereOf() === null) {
+      shared.ask(rest.view, rest.at.zoom, tileFilters());
     }
   };
 
   const view = (seenNow: View, zoom: number, out: boolean, centre: Spot) => {
-    rest = { view: seenNow, zoom, centre };
-    setCentred({ zoom, ...centre });
+    const at = { zoom, ...centre };
+    rest = { view: seenNow, at };
+    setCentred(at);
     rewrite(address());
     setBounds(seenNow);
     setZoomedOut(out);
-    if (whereOf() === null) {
-      ask();
-    }
+    ask();
   };
 
   createEffect(
@@ -758,7 +681,7 @@ export default function Travels() {
             }}
             onTag={(tag) => {
               select(null);
-              filter([tag]);
+              filter({ tags: [tag] });
             }}
           />
         )}
@@ -767,70 +690,49 @@ export default function Travels() {
   );
 
   const places = () => (
-    <Show
-      when={!unknown()}
-      fallback={<p class="px-5 text-ink-2 sm:px-6">{t("There is no page with this name.")}</p>}
-    >
-      <Show
-        when={own()}
-        fallback={
-          <Show when={own() === null} fallback={<Spinner />}>
-            <p class="px-5 text-ink-2 sm:px-6">
-              {t("The places are unavailable right now. Try again later.")}
-            </p>
-          </Show>
-        }
-      >
-        {(found) => (
-          <Show
-            when={found().places.length > 0}
-            fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
+    <Switch fallback={<Spinner />}>
+      <Match when={unknown()}>{note(t("There is no page with this name."))}</Match>
+      <Match when={own() === null}>
+        {note(t("The places are unavailable right now. Try again later."))}
+      </Match>
+      <Match when={own()?.places.length === 0}>{note(t("No places yet."))}</Match>
+      <Match when={own()}>
+        <section class="flex flex-col gap-1">
+          {listHead()}
+          <Switch
+            fallback={
+              <div class={{ "pt-2": placesLayout() === "grid" }}>
+                <PlaceList
+                  places={listed()}
+                  layout={placesLayout()}
+                  onSelect={(place) => select({ page: only() ?? "", id: place.id })}
+                />
+              </div>
+            }
           >
-            <section class="flex flex-col gap-1">
-              {listHead()}
-              <Show when={seen().length > 0} fallback={ownEmpty()}>
-                <Show
-                  when={listingCountries()}
-                  fallback={
-                    <div class={{ "pt-2": placesLayout() === "grid" }}>
-                      <PlaceList
-                        places={listed()}
-                        layout={placesLayout()}
-                        onSelect={(place) => select({ page: only() ?? "", id: place.id })}
-                      />
-                    </div>
-                  }
-                >
-                  <Show
-                    when={countries().length > 0}
-                    fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No countries here.")}</p>}
-                  >
-                    <TravelsCountries
-                      countries={countries()}
-                      updated={updated()}
-                      onPick={pickCountry}
-                    />
-                  </Show>
-                </Show>
+            <Match when={seen().length === 0}>{ownEmpty()}</Match>
+            <Match when={shownListing() === "countries"}>
+              <Show
+                when={countries().length > 0}
+                fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No countries here.")}</p>}
+              >
+                <TravelsCountries
+                  countries={countries()}
+                  updated={updated()}
+                  onPick={pickCountry}
+                />
               </Show>
-            </section>
-          </Show>
-        )}
-      </Show>
-    </Show>
+            </Match>
+          </Switch>
+        </section>
+      </Match>
+    </Switch>
   );
 
   const missing = () => (
     <Show when={openedMap() !== undefined} fallback={<Spinner />}>
       <div class="flex flex-col gap-4 px-5 sm:px-6">
-        <button
-          type="button"
-          class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
-          onClick={() => select(null)}
-        >
-          <Icon name="arrow-left" class="size-4" />
-          {t("All places")}
-        </button>
+        <BackButton onBack={() => select(null)} />
         <p class="text-ink-2">
           {openedMap() === null
             ? t("The places are unavailable right now. Try again later.")
@@ -859,11 +761,7 @@ export default function Travels() {
       </header>
       <Show
         when={sharedLatest() !== null || !failed()}
-        fallback={
-          <p class="px-5 text-ink-2 sm:px-6">
-            {t("The places are unavailable right now. Try again later.")}
-          </p>
-        }
+        fallback={note(t("The places are unavailable right now. Try again later."))}
       >
         <section class="flex flex-col gap-1">
           {listHead()}
@@ -880,7 +778,7 @@ export default function Travels() {
                       travelers={travelers()}
                       streamers={streamers}
                       updated={updated()}
-                      search={filterSearch(picked(), when(), verified(), updated())}
+                      search={query()}
                       onVisit={visit}
                     />
                   </Show>
@@ -939,14 +837,7 @@ export default function Travels() {
             onView={view}
             onAim={(seen, zoom) => {
               if (whereOf() === null) {
-                shared.prefetch(
-                  seen,
-                  zoom,
-                  tagsOf(),
-                  daysOf(whenOf(), day),
-                  verifiedOf(),
-                  updatedOf(),
-                );
+                shared.prefetch(seen, zoom, tileFilters());
               }
             }}
             view={linked ?? undefined}
@@ -963,7 +854,7 @@ export default function Travels() {
               <Show when={current() && home()}>
                 {(found) => (
                   <a
-                    href={`${found().path}${viewSearch(filterSearch(picked(), when(), verified(), updated()), centred())}${placeMark(true, marked())}`}
+                    href={`${found().path}${viewSearch(query(), centred())}${placeMark(true, marked())}`}
                     class={linkClass}
                     onClick={go}
                   >
@@ -975,7 +866,7 @@ export default function Travels() {
             }
           >
             <a
-              href={`${asset(pages.travels)}${viewSearch(filterSearch(picked(), when(), verified(), updated()), centred())}${placeMark(false, current() && marked())}`}
+              href={`${asset(pages.travels)}${viewSearch(query(), centred())}${placeMark(false, current() && marked())}`}
               class={linkClass}
               onClick={go}
             >

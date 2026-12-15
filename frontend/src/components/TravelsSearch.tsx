@@ -1,7 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { streamerPaths } from "../data/links";
 import {
-  filterSearch,
   findStreamers,
   findTags,
   shownTagsLimit,
@@ -9,7 +8,6 @@ import {
   tagLength,
   tagsStarting,
   type FoundStreamer,
-  type When,
 } from "../data/places";
 import { accentAttributes, shownStreamer } from "../data/remoteControl";
 import { t } from "../i18n";
@@ -22,9 +20,7 @@ export default function TravelsSearch(props: {
   shared: boolean;
   known: string[];
   picked: string[];
-  when: When;
-  verified: boolean;
-  updated: boolean;
+  search: string;
   onTag: (tag: string) => void;
   onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
 }) {
@@ -187,7 +183,7 @@ export default function TravelsSearch(props: {
             {(person) => (
               <li {...accentAttributes(person().accent)}>
                 <a
-                  href={`${person().path}${filterSearch(props.picked, props.when, props.verified, props.updated)}`}
+                  href={`${person().path}${props.search}`}
                   class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost data-active:bg-ghost"
                   data-active={active() === `streamer:${person().page}` ? "" : undefined}
                   onClick={(event) => {

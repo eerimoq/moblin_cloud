@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   attachment,
@@ -135,20 +134,32 @@ export function PlaceAttachment(props: { link: string; description?: string }) {
   );
 }
 
+export function BackButton(props: { onBack: () => void }) {
+  return (
+    <button
+      type="button"
+      class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
+      onClick={() => props.onBack()}
+    >
+      <Icon name="arrow-left" class="size-4" />
+      {t("All places")}
+    </button>
+  );
+}
+
 export default function PlaceCard(props: {
   place: PlaceDetails;
   onBack: () => void;
   onTag: (tag: string) => void;
-  onSpot?: (index: number, spot: PlaceSpot) => void;
-  focused?: { spot: number; scroll: boolean } | null;
-  children?: JSX.Element;
+  onSpot: (index: number, spot: PlaceSpot) => void;
+  focused: { spot: number; scroll: boolean } | null;
 }) {
   const holders: HTMLElement[] = [];
   let article: HTMLElement | undefined;
   const groups = createMemo(() => spotGroups(props.place.links, props.place.spots));
 
   createEffect(
-    () => props.focused ?? null,
+    () => props.focused,
     (focused) => {
       if (!article) {
         return;
@@ -199,15 +210,7 @@ export default function PlaceCard(props: {
 
   return (
     <article ref={(element) => (article = element)} class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
-      <button
-        type="button"
-        class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
-        onClick={() => props.onBack()}
-      >
-        <Icon name="arrow-left" class="size-4" />
-        {t("All places")}
-      </button>
-      {props.children}
+      <BackButton onBack={() => props.onBack()} />
       <div>
         <h2 class="font-title text-[28px] leading-tight font-bold text-balance">
           {props.place.name}
@@ -238,16 +241,14 @@ export default function PlaceCard(props: {
                 <Icon name="location" class="size-5 shrink-0 text-leaf" />
                 <span class="truncate">{spotName(group.spot, group.index)}</span>
               </h3>
-              <Show when={props.onSpot}>
-                <button
-                  type="button"
-                  class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold whitespace-nowrap text-ink-2 transition-colors hover:text-ink"
-                  onClick={() => props.onSpot?.(group.index, group.spot)}
-                >
-                  <Icon name="map" class="size-4" />
-                  {t("Show on the map")}
-                </button>
-              </Show>
+              <button
+                type="button"
+                class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold whitespace-nowrap text-ink-2 transition-colors hover:text-ink"
+                onClick={() => props.onSpot(group.index, group.spot)}
+              >
+                <Icon name="map" class="size-4" />
+                {t("Show on the map")}
+              </button>
             </div>
             <Show when={spotPicture(group.spot)}>{(link) => <Picture link={link()} />}</Show>
             <For each={group.links}>
