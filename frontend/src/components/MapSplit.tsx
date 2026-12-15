@@ -60,7 +60,7 @@ export default function MapSplit(props: {
       <Show when={mapGone()}>
         <button
           type="button"
-          class="fixed right-5 bottom-5 z-[1000] inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-4 py-2 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover lg:hidden"
+          class="fixed top-5 right-5 z-[1000] inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-4 py-2 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover lg:hidden"
           onClick={() => scrollTo({ top: 0, behavior: "smooth" })}
         >
           <Icon name="map" class="size-4 shrink-0 text-leaf" />
