@@ -14,7 +14,6 @@ import {
 import { accentAttributes, shownStreamer } from "../data/remoteControl";
 import { t } from "../i18n";
 import Icon from "./Icon";
-import PlaceDays from "./PlaceDays";
 import PlaceTags from "./PlaceTags";
 import { Avatar } from "./StreamerParts";
 import { VerifiedBadge } from "./VerifiedBadge";
@@ -24,13 +23,9 @@ export default function TravelsSearch(props: {
   known: string[];
   picked: string[];
   when: When;
-  planned: boolean;
   verified: boolean;
   updated: boolean;
-  onVerified: (verified: boolean) => void;
-  onUpdated: (updated: boolean) => void;
   onTag: (tag: string) => void;
-  onWhen: (when: When) => void;
   onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
 }) {
   const [query, setQuery] = createSignal("");
@@ -100,36 +95,6 @@ export default function TravelsSearch(props: {
 
   return (
     <>
-      <PlaceDays when={props.when} planned={props.planned} onPick={props.onWhen}>
-        <Show when={props.shared}>
-          <button
-            type="button"
-            aria-pressed={props.verified ? "true" : "false"}
-            title={t("Only show verified streamers")}
-            aria-label={t("Verified")}
-            class="flex size-10 items-center justify-center rounded-full border-[1.5px] border-line transition-colors aria-pressed:border-leaf aria-pressed:bg-ghost"
-            onClick={() => props.onVerified(!props.verified)}
-          >
-            <VerifiedBadge class="size-[18px]" decorative />
-          </button>
-        </Show>
-        <div
-          title={t("Order")}
-          data-changed={props.updated ? "" : undefined}
-          class="relative size-10 rounded-full border-[1.5px] border-line text-ink-2 transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
-        >
-          <Icon name="sort" class="pointer-events-none absolute inset-0 m-auto size-[18px]" />
-          <select
-            aria-label={t("Order")}
-            value={props.updated ? "updated" : "date"}
-            class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full text-base opacity-0"
-            onChange={(event) => props.onUpdated(event.currentTarget.value === "updated")}
-          >
-            <option value="date">{t("By date")}</option>
-            <option value="updated">{t("Recently updated")}</option>
-          </select>
-        </div>
-      </PlaceDays>
       <Show when={searchable()}>
         <label class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf">
           <Icon name="search" class="size-4 shrink-0" />

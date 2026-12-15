@@ -11,7 +11,9 @@ import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers from "../components/TravelsStreamers";
+import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
+import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages } from "../data/links";
 import {
@@ -412,13 +414,9 @@ export default function Travels() {
       known={shared ? used() : every()}
       picked={picked()}
       when={when()}
-      planned={shared || plans()}
       verified={verified()}
       updated={updated()}
-      onVerified={(only) => filter(tagsOf(), whenOf(), only)}
-      onUpdated={(newest) => filter(tagsOf(), whenOf(), verifiedOf(), newest)}
       onTag={toggle}
-      onWhen={(days) => filter(tagsOf(), days)}
       onVisit={visit}
     />
   );
@@ -467,32 +465,72 @@ export default function Travels() {
   );
 
   const listHead = () => (
-    <div class="flex items-center gap-2 px-5 sm:px-6">
-      {listSwitch()}
-      <Show when={shownListing() === "places"}>
-        <LayoutSwitch layout={placesLayout()} />
-      </Show>
-      <Show when={shownListing() === "places" && showable().places.length > 0}>
+    <div class="@container flex flex-col gap-2 px-5 sm:px-6">
+      <div class="flex items-center gap-1.5 @min-[25rem]:gap-2">
+        {listSwitch()}
+        <Show when={route() === null}>
+          <button
+            type="button"
+            aria-pressed={verified() ? "true" : "false"}
+            title={t("Only show verified streamers")}
+            aria-label={t("Verified")}
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line transition-colors aria-pressed:border-leaf aria-pressed:bg-ghost"
+            onClick={() => filter(tagsOf(), whenOf(), !verifiedOf())}
+          >
+            <VerifiedBadge class="size-4" decorative />
+          </button>
+        </Show>
+        <PlaceDaysPicker
+          when={when()}
+          planned={route() === null || plans()}
+          onPick={(days) => filter(tagsOf(), days)}
+        />
+        <Show when={shownListing() === "places"}>
+          <div
+            title={t("Order")}
+            data-changed={updated() ? "" : undefined}
+            class="relative size-[39px] shrink-0 rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
+          >
+            <Icon name="sort" class="pointer-events-none absolute inset-0 m-auto size-4" />
+            <select
+              aria-label={t("Order")}
+              value={updated() ? "updated" : "date"}
+              class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full text-base opacity-0"
+              onChange={(event) =>
+                filter(tagsOf(), whenOf(), verifiedOf(), event.currentTarget.value === "updated")
+              }
+            >
+              <option value="date">{t("By date")}</option>
+              <option value="updated">{t("Recently updated")}</option>
+            </select>
+          </div>
+        </Show>
+        <Show when={shownListing() === "places"}>
+          <LayoutSwitch layout={placesLayout()} />
+        </Show>
+        <Show when={shownListing() === "places" && showable().places.length > 0}>
+          <button
+            type="button"
+            title={showable().title}
+            aria-label={showable().title}
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink @max-[25rem]:hidden"
+            onClick={() => controls?.fit()}
+          >
+            <Icon name="maximize" class="size-4" />
+          </button>
+        </Show>
         <button
           type="button"
-          title={showable().title}
-          aria-label={showable().title}
-          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink"
-          onClick={() => controls?.fit()}
+          title={t("Zoom out fully")}
+          aria-label={t("Zoom out fully")}
+          disabled={zoomedOut() || (route() !== null && seen().length >= tagged().length)}
+          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
+          onClick={() => controls?.zoomOutFully()}
         >
-          <Icon name="maximize" class="size-4" />
+          <Icon name="globe" class="size-4" />
         </button>
-      </Show>
-      <button
-        type="button"
-        title={t("Zoom out fully")}
-        aria-label={t("Zoom out fully")}
-        disabled={zoomedOut() || (route() !== null && seen().length >= tagged().length)}
-        class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40"
-        onClick={() => controls?.zoomOutFully()}
-      >
-        <Icon name="globe" class="size-4" />
-      </button>
+      </div>
+      <PlaceDayFields when={when()} onPick={(days) => filter(tagsOf(), days)} />
     </div>
   );
 
