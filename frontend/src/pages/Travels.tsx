@@ -508,12 +508,13 @@ export default function Travels() {
         <Show when={shownListing() === "places"}>
           <LayoutSwitch layout={placesLayout()} />
         </Show>
-        <Show when={shownListing() === "places" && showable().places.length > 0}>
+        <Show when={shownListing() === "places"}>
           <button
             type="button"
             title={showable().title}
             aria-label={showable().title}
-            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink @max-[25rem]:hidden"
+            disabled={showable().places.length === 0}
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
             onClick={() => controls?.fit()}
           >
             <Icon name="maximize" class="size-4" />
@@ -587,15 +588,6 @@ export default function Travels() {
         )}
       </Show>
     </div>
-  );
-
-  const noneHere = () => (
-    <section class="flex flex-col gap-1">
-      {listHead()}
-      <Show when={route()} fallback={sharedEmpty(t("No places here."))}>
-        {ownEmpty()}
-      </Show>
-    </section>
   );
 
   const visit = (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page?: string) => {
@@ -791,39 +783,34 @@ export default function Travels() {
       >
         {(found) => (
           <Show
-            when={seen().length > 0}
-            fallback={
-              <Show
-                when={found().places.length > 0}
-                fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
-              >
-                {noneHere()}
-              </Show>
-            }
+            when={found().places.length > 0}
+            fallback={<p class="px-5 text-ink-2 sm:px-6">{t("No places yet.")}</p>}
           >
             <section class="flex flex-col gap-1">
               {listHead()}
-              <Show
-                when={listingCountries()}
-                fallback={
-                  <div class={{ "pt-2": placesLayout() === "grid" }}>
-                    <PlaceList
-                      places={listed()}
-                      layout={placesLayout()}
-                      onSelect={(place) => select({ page: only() ?? "", id: place.id })}
-                    />
-                  </div>
-                }
-              >
+              <Show when={seen().length > 0} fallback={ownEmpty()}>
                 <Show
-                  when={countries().length > 0}
-                  fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No countries here.")}</p>}
+                  when={listingCountries()}
+                  fallback={
+                    <div class={{ "pt-2": placesLayout() === "grid" }}>
+                      <PlaceList
+                        places={listed()}
+                        layout={placesLayout()}
+                        onSelect={(place) => select({ page: only() ?? "", id: place.id })}
+                      />
+                    </div>
+                  }
                 >
-                  <TravelsCountries
-                    countries={countries()}
-                    updated={updated()}
-                    onPick={pickCountry}
-                  />
+                  <Show
+                    when={countries().length > 0}
+                    fallback={<p class="px-5 pt-2 text-ink-2 sm:px-6">{t("No countries here.")}</p>}
+                  >
+                    <TravelsCountries
+                      countries={countries()}
+                      updated={updated()}
+                      onPick={pickCountry}
+                    />
+                  </Show>
                 </Show>
               </Show>
             </section>
@@ -871,65 +858,57 @@ export default function Travels() {
         {search(true)}
       </header>
       <Show
-        when={sharedLatest()}
+        when={sharedLatest() !== null || !failed()}
         fallback={
-          <Show
-            when={failed()}
-            fallback={
-              <section class="flex flex-col gap-1">
-                {listHead()}
-                <Spinner />
-              </section>
-            }
-          >
-            <p class="px-5 text-ink-2 sm:px-6">
-              {t("The places are unavailable right now. Try again later.")}
-            </p>
-          </Show>
+          <p class="px-5 text-ink-2 sm:px-6">
+            {t("The places are unavailable right now. Try again later.")}
+          </p>
         }
       >
-        {(found) => (
-          <Show
-            when={shownListing() === "places"}
-            fallback={
-              <section class="flex flex-col gap-1">
-                {listHead()}
-                <Show when={travelers().length > 0} fallback={sharedEmpty(t("No streamers here."))}>
-                  <TravelsStreamers
-                    travelers={travelers()}
-                    streamers={streamers}
-                    updated={updated()}
-                    search={filterSearch(picked(), when(), verified(), updated())}
-                    onVisit={visit}
-                  />
+        <section class="flex flex-col gap-1">
+          {listHead()}
+          <Show when={sharedLatest()} fallback={<Spinner />}>
+            {(found) => (
+              <Show
+                when={shownListing() === "places"}
+                fallback={
+                  <Show
+                    when={travelers().length > 0}
+                    fallback={sharedEmpty(t("No streamers here."))}
+                  >
+                    <TravelsStreamers
+                      travelers={travelers()}
+                      streamers={streamers}
+                      updated={updated()}
+                      search={filterSearch(picked(), when(), verified(), updated())}
+                      onVisit={visit}
+                    />
+                  </Show>
+                }
+              >
+                <Show when={found().length > 0} fallback={sharedEmpty(t("No places here."))}>
+                  <div class={{ "pt-2": placesLayout() === "grid" }}>
+                    <PlaceList
+                      places={found().map((place) => ({
+                        ...place,
+                        detail: place.date
+                          ? dateText(place.date, language, place.endDate)
+                          : undefined,
+                        streamer:
+                          (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
+                          undefined,
+                        picture: place.picture ?? null,
+                        accent: streamers[place.page]?.accent,
+                      }))}
+                      layout={placesLayout()}
+                      onSelect={(place) => select({ page: place.page, id: place.id })}
+                    />
+                  </div>
                 </Show>
-              </section>
-            }
-          >
-            <Show when={found().length > 0} fallback={noneHere()}>
-              <section class="flex flex-col gap-1">
-                {listHead()}
-                <div class={{ "pt-2": placesLayout() === "grid" }}>
-                  <PlaceList
-                    places={found().map((place) => ({
-                      ...place,
-                      detail: place.date
-                        ? dateText(place.date, language, place.endDate)
-                        : undefined,
-                      streamer:
-                        (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
-                        undefined,
-                      picture: place.picture ?? null,
-                      accent: streamers[place.page]?.accent,
-                    }))}
-                    layout={placesLayout()}
-                    onSelect={(place) => select({ page: place.page, id: place.id })}
-                  />
-                </div>
-              </section>
-            </Show>
+              </Show>
+            )}
           </Show>
-        )}
+        </section>
       </Show>
     </>
   );
