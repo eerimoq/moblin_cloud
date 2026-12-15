@@ -20,7 +20,15 @@ export default function PlaceTags(props: {
     >
       <For each={props.tags}>
         {(tag) => (
-          <li class={["min-w-0", { "max-sm:max-w-60 max-sm:shrink-0": props.row }]}>
+          <li
+            class={[
+              "min-w-0",
+              {
+                "max-sm:max-w-60 max-sm:shrink-0": props.row,
+                "max-sm:-order-1": props.row && props.selected?.includes(tag),
+              },
+            ]}
+          >
             <button
               type="button"
               aria-pressed={props.selected?.includes(tag) ? "true" : "false"}
