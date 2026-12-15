@@ -373,8 +373,17 @@
   color: var(--color-moss);
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
 }
-.place-pin-selected {
-  color: var(--color-leaf-bright);
+.place-pin svg {
+  overflow: visible;
+}
+.place-pin-outline {
+  fill: none;
+  stroke: #17201a;
+  stroke-width: 5.5;
+  stroke-linejoin: round;
+}
+.place-pin-selected.place-badge em {
+  box-shadow: 0 0 0 3px #17201a;
 }
 .place-pin-recent::after,
 .place-pin-recent.place-badge > div > span::after,
@@ -452,8 +461,8 @@
   right: -2px;
 }
 .place-pin-recent.place-pin-selected.place-badge > div > span::after {
-  top: -0.5px;
-  right: -1.5px;
+  top: 1px;
+  right: 0;
 }
 .place-map .place-badge em img {
   position: absolute;
@@ -469,7 +478,7 @@
   font-weight: 600;
 }
 .place-pin-selected.place-badge b {
-  font-size: 17px;
+  font-size: 22px;
 }
 .place-badge i {
   flex: none;

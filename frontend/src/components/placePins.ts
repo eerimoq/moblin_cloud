@@ -55,27 +55,25 @@ const clusterIcon = (count: number, recent: boolean) => {
   });
 };
 
-const pinHeight = (selected: boolean, spot: boolean) => (spot ? 24 : selected ? 40 : 32);
+const pinHeight = (selected: boolean, spot: boolean) =>
+  spot ? (selected ? 36 : 24) : selected ? 48 : 32;
+
+const pinShape = "M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z";
 
 const pinIcon = (
   selected: boolean,
   picture: boolean,
   tilt: number,
   spot: boolean,
-  marked: boolean,
   recent: boolean,
 ) => {
   const height = pinHeight(selected, spot);
   const width = height * 0.75;
   return L.divIcon({
-    className: [
-      "place-pin",
-      (spot ? marked : selected) && "place-pin-selected",
-      recent && "place-pin-recent",
-    ]
+    className: ["place-pin", selected && "place-pin-selected", recent && "place-pin-recent"]
       .filter(Boolean)
       .join(" "),
-    html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
+    html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
     tooltipAnchor: [
@@ -85,7 +83,7 @@ const pinIcon = (
   });
 };
 
-const badgeSize = (selected: boolean) => (selected ? 34 : 28);
+const badgeSize = (selected: boolean) => (selected ? 44 : 28);
 
 const badgeStem = (selected: boolean, spread: number) => {
   if (spread === 0) {
@@ -190,19 +188,14 @@ export function placeMarker(
   tilt: number,
   spread: number,
 ) {
-  const owner = place.spot === true ? undefined : place.owner;
+  const spot = place.spot === true;
+  const owner = spot ? undefined : place.owner;
+  const selected = spot ? place.marked === true : picked;
   const marker = L.marker([place.latitude, place.longitude], {
     icon:
       owner !== undefined
-        ? badgeIcon(picked, owner, place.avatar, tilt, spread, place.recent === true)
-        : pinIcon(
-            picked,
-            Boolean(place.picture),
-            tilt,
-            place.spot === true,
-            place.marked === true,
-            place.recent === true,
-          ),
+        ? badgeIcon(selected, owner, place.avatar, tilt, spread, place.recent === true)
+        : pinIcon(selected, Boolean(place.picture), tilt, spot, place.recent === true),
     alt: place.name,
     draggable,
     zIndexOffset: picked ? 1000 : place.marked ? 2000 : 0,
@@ -219,8 +212,7 @@ export function placeMarker(
       }
     });
   }
-  const pin =
-    owner !== undefined ? badgeHeight(picked, spread) : pinHeight(picked, place.spot === true);
+  const pin = owner !== undefined ? badgeHeight(selected, spread) : pinHeight(selected, spot);
   let needed = place.picture ? 220 : 70;
   const position = () => {
     const preview = marker.getTooltip();
