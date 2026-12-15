@@ -251,7 +251,19 @@ export default function TravelsSettings(props: {
     );
   };
 
+  const left = () => {
+    const list = places();
+    return list === null ? null : Math.max(0, placesLimit(props.premium) - list.length);
+  };
+
+  const full = () => left() === 0;
+
+  const tight = () => (left() ?? Infinity) * 10 <= placesLimit(props.premium);
+
   const start = (latitude: number, longitude: number, name = "", country: string | null = null) => {
+    if (full()) {
+      return;
+    }
     setError(null);
     setPicked(null);
     setEditing(
@@ -521,7 +533,21 @@ export default function TravelsSettings(props: {
             {t("Open travels")}
           </a>
         </div>
-        <p class="text-ink-2">{t("Click the map or search to add a place.")}</p>
+        <Show
+          when={full()}
+          fallback={<p class="text-ink-2">{t("Click the map or search to add a place.")}</p>}
+        >
+          <Notice status>
+            {t("This map is full, since it holds at most {count} places.", {
+              count: placesLimit(props.premium),
+            })}{" "}
+            {props.premium
+              ? t("Remove a place to add another.")
+              : t("Remove a place to add another, or go premium to add up to {count}.", {
+                  count: placesLimit(true),
+                })}
+          </Notice>
+        </Show>
         <p class="text-sm text-muted">
           {tRich("Your places are also part of {link}.", {
             link: (
@@ -538,7 +564,9 @@ export default function TravelsSettings(props: {
         </p>
       </div>
       <fieldset disabled={props.readOnly} class="contents">
-        <PlaceSearch onPick={pickFound} />
+        <fieldset disabled={full()} class="contents">
+          <PlaceSearch onPick={pickFound} />
+        </fieldset>
         <PlaceMap
           places={pins()}
           selected={selected()}
@@ -619,6 +647,23 @@ export default function TravelsSettings(props: {
                     >
                       {t("Export KML")}
                     </button>
+                    <Show when={places()}>
+                      {(list) => (
+                        <p class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                          <Show when={!full() && tight()}>
+                            <span class="rounded-full border-[1.5px] border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
+                              {left() === 1
+                                ? t("1 more fits.")
+                                : t("{count} more fit.", { count: left() ?? 0 })}
+                            </span>
+                          </Show>
+                          {t("{count} of {limit} places.", {
+                            count: list().length,
+                            limit: placesLimit(props.premium),
+                          })}
+                        </p>
+                      )}
+                    </Show>
                   </div>
                   <Show when={places()} fallback={<Spinner />}>
                     {(list) => (
