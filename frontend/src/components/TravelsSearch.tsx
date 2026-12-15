@@ -34,6 +34,22 @@ export default function TravelsSearch(props: {
   const [searched, setSearched] = createSignal("");
 
   const typed = createMemo(() => tagKey(query()));
+  const row = createMemo<{ known: string[]; picked: string[]; kept: boolean; tags: string[] }>(
+    (before) => {
+      const known = props.known;
+      const picked = props.picked;
+      const found = known.slice(0, shownTagsLimit);
+      const wanted = [...picked.filter((tag) => !found.includes(tag)), ...found];
+      const kept = before !== undefined && (before.picked !== picked || before.kept);
+      const tags = kept
+        ? [
+            ...before.tags.filter((tag) => wanted.includes(tag)),
+            ...wanted.filter((tag) => !before.tags.includes(tag)),
+          ]
+        : wanted;
+      return { known, picked, kept: kept && before.known === known, tags };
+    },
+  );
   const tags = createMemo(() => {
     const start = typed();
     if (start !== "") {
@@ -41,8 +57,7 @@ export default function TravelsSearch(props: {
         ? tagsStarting(matches(), start)
         : tagsStarting(props.known, start).slice(0, shownTagsLimit);
     }
-    const found = props.known.slice(0, shownTagsLimit);
-    return [...props.picked, ...found.filter((tag) => !props.picked.includes(tag))];
+    return row().tags;
   });
   const searchable = () => query() !== "" || props.shared || props.known.length > shownTagsLimit;
   const found = createMemo(() => {
