@@ -47,7 +47,7 @@ export default function TravelsSearch(props: {
         : tagsStarting(props.known, start).slice(0, shownTagsLimit);
     }
     const found = props.known.slice(0, shownTagsLimit);
-    return [...props.picked.filter((tag) => !found.includes(tag)), ...found];
+    return [...props.picked, ...found.filter((tag) => !props.picked.includes(tag))];
   });
   const searchable = () => query() !== "" || props.shared || props.known.length > shownTagsLimit;
   const found = createMemo(() => {
@@ -106,27 +106,28 @@ export default function TravelsSearch(props: {
             type="button"
             aria-pressed={props.verified ? "true" : "false"}
             title={t("Only show verified streamers")}
-            class="flex h-10 items-center gap-1.5 rounded-full border-[1.5px] border-line pr-4 pl-3 text-base text-ink-2 transition-colors hover:text-ink aria-pressed:border-leaf aria-pressed:bg-ghost aria-pressed:text-ink"
+            aria-label={t("Verified")}
+            class="flex size-10 items-center justify-center rounded-full border-[1.5px] border-line transition-colors aria-pressed:border-leaf aria-pressed:bg-ghost"
             onClick={() => props.onVerified(!props.verified)}
           >
             <VerifiedBadge class="size-[18px]" decorative />
-            {t("Verified")}
           </button>
         </Show>
-        <div class="relative w-fit max-w-full">
+        <div
+          title={t("Order")}
+          data-changed={props.updated ? "" : undefined}
+          class="relative size-10 rounded-full border-[1.5px] border-line text-ink-2 transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
+        >
+          <Icon name="sort" class="pointer-events-none absolute inset-0 m-auto size-[18px]" />
           <select
             aria-label={t("Order")}
             value={props.updated ? "updated" : "date"}
-            class="h-10 max-w-full cursor-pointer appearance-none rounded-full border-[1.5px] border-line bg-well pr-10 pl-4 [field-sizing:content] text-base text-ink focus:border-leaf focus:outline-none"
+            class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full text-base opacity-0"
             onChange={(event) => props.onUpdated(event.currentTarget.value === "updated")}
           >
             <option value="date">{t("By date")}</option>
             <option value="updated">{t("Recently updated")}</option>
           </select>
-          <Icon
-            name="chevron-down"
-            class="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted"
-          />
         </div>
       </PlaceDays>
       <Show when={searchable()}>
@@ -189,6 +190,7 @@ export default function TravelsSearch(props: {
         <PlaceTags
           tags={tags()}
           selected={props.picked}
+          row
           onPick={(tag) => {
             setQuery("");
             props.onTag(tag);

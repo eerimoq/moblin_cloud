@@ -139,7 +139,8 @@ export type IconName =
   | "arrow-up"
   | "arrow-down"
   | "stopwatch"
-  | "flag";
+  | "flag"
+  | "sort";
 
 export const kindIcons: Record<RecentKind, IconName> = {
   tip: "heart",
@@ -980,6 +981,11 @@ const drawings: Record<IconName, () => JSX.Element> = {
   flag: () => (
     <>
       <path d="M5 20V5c2.2-1.7 4.8-1.7 7 0s4.8 1.7 7 0v9c-2.2 1.7-4.8 1.7-7 0s-4.8-1.7-7 0" />
+    </>
+  ),
+  sort: () => (
+    <>
+      <path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4" />
     </>
   ),
 };

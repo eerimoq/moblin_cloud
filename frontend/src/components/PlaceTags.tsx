@@ -4,13 +4,23 @@ import { t } from "../i18n";
 export default function PlaceTags(props: {
   tags: string[];
   selected?: string[];
+  row?: boolean;
   onPick: (tag: string) => void;
 }) {
   return (
-    <ul class="flex flex-wrap gap-1.5" aria-label={t("Tags")}>
+    <ul
+      class={[
+        "flex flex-wrap gap-1.5",
+        {
+          "max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:mask-r-from-[calc(100%-2.5rem)] max-sm:pr-10 max-sm:[scrollbar-width:thin] max-sm:pointer-coarse:[scrollbar-width:none]":
+            props.row,
+        },
+      ]}
+      aria-label={t("Tags")}
+    >
       <For each={props.tags}>
         {(tag) => (
-          <li class="min-w-0">
+          <li class={["min-w-0", { "max-sm:max-w-60 max-sm:shrink-0": props.row }]}>
             <button
               type="button"
               aria-pressed={props.selected?.includes(tag) ? "true" : "false"}
