@@ -120,6 +120,7 @@ export type IconName =
   | "plus-square-dashed"
   | "textformat"
   | "map"
+  | "pin"
   | "camera-aperture"
   | "hands-clap"
   | "play-rectangle"
@@ -873,6 +874,11 @@ const drawings: Record<IconName, () => JSX.Element> = {
   map: () => (
     <>
       <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14M15 6v14" />
+    </>
+  ),
+  pin: () => (
+    <>
+      <path d="M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
     </>
   ),
   "camera-aperture": () => (
