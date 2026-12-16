@@ -77,7 +77,7 @@ function Picture(props: { link: string }) {
           alt=""
           loading="lazy"
           referrerpolicy="no-referrer"
-          class="w-full rounded-2xl border-[1.5px] border-line bg-well"
+          class="w-full rounded-2xl border border-line bg-well"
           onError={() => setBroken(props.link)}
         />
       </a>
@@ -236,8 +236,8 @@ export default function PlaceCard(props: {
             ref={(element) => (holders[group.index] = element)}
             class="flex scroll-mt-0 flex-col gap-4"
           >
-            <div class="flex items-center justify-between gap-3 border-t-[1.5px] border-line pt-4">
-              <h3 class="flex min-w-0 items-center gap-1.5 text-[19px] font-semibold">
+            <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
+              <h3 class="flex min-w-0 items-center gap-1.5 text-lg font-bold">
                 <Icon name="location" class="size-5 shrink-0 text-leaf" />
                 <span class="truncate">{spotName(group.spot, group.index)}</span>
               </h3>

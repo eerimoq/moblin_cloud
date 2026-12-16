@@ -89,13 +89,13 @@ function LinkCard(props: { href: string; icon: IconName; title: string; text: st
   return (
     <a
       href={props.href}
-      class="flex min-w-0 items-center gap-4 rounded-3xl border-[1.5px] border-line bg-card p-4 transition-colors hover:border-leaf"
+      class="flex min-w-0 items-center gap-4 rounded-2xl border border-line bg-card p-4 transition-colors hover:border-leaf"
     >
       <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-well text-leaf">
         <Icon name={props.icon} class="size-6" />
       </span>
       <span class="flex min-w-0 flex-col">
-        <span class="font-title text-lg leading-tight font-semibold text-ink">{props.title}</span>
+        <span class="font-title text-lg leading-tight font-bold text-ink">{props.title}</span>
         <span class="text-[15px] text-ink-2 text-pretty">{props.text}</span>
       </span>
     </a>
@@ -177,11 +177,11 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
         >
           <Show when={streamer() && paths()} fallback={<Spinner />}>
             <div class="mx-auto flex max-w-[720px] flex-col gap-6 px-5 pt-4 sm:px-8">
-              <h1 class="text-center text-[40px] leading-[1.05] font-bold text-balance sm:text-5xl">
+              <h1 class="text-center text-3xl leading-[1.08] font-bold text-balance sm:text-4xl">
                 {streamer()?.name}
               </h1>
               <section class={cardClass}>
-                <h2 class="text-[23px] font-semibold">
+                <h2 class="text-xl font-bold">
                   {t("Tip {name}", { name: streamer()?.name ?? "" })}
                 </h2>
                 <Show when={ways()} fallback={<Spinner />}>
@@ -218,7 +218,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
               <Show when={places().length > 0}>
                 <section class={cardClass}>
                   <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="text-[23px] font-semibold">
+                    <h2 class="text-xl font-bold">
                       {t("{name}'s travels", { name: streamer()?.name ?? "" })}
                     </h2>
                     <a
@@ -249,7 +249,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       );
                       observer.observe(element);
                     }}
-                    class="h-[260px] overflow-hidden rounded-2xl border-[1.5px] border-line"
+                    class="h-[260px] overflow-hidden rounded-2xl border border-line"
                   >
                     <Show when={mapNear()}>
                       <Loading>

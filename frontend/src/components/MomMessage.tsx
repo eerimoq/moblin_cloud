@@ -49,9 +49,7 @@ export default function MomMessage(props: {
   return (
     <div
       class={
-        props.compact
-          ? "flex flex-col gap-2"
-          : "flex flex-col gap-3 border-t-[1.5px] border-line pt-5"
+        props.compact ? "flex flex-col gap-2" : "flex flex-col gap-3 border-t border-line pt-5"
       }
     >
       <form

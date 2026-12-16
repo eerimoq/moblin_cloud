@@ -1064,10 +1064,10 @@ export function NotConnected(props: { name: string; pane?: boolean }) {
       <div
         role="status"
         class={[
-          "cheer-pop flex flex-col items-center border-[1.5px] border-line bg-card text-center shadow-2xl",
+          "cheer-pop flex flex-col items-center border border-line bg-card text-center shadow-2xl",
           props.pane
             ? "max-w-sm gap-3 rounded-2xl px-6 py-5"
-            : "max-w-md gap-4 rounded-3xl px-10 py-8",
+            : "max-w-md gap-4 rounded-2xl px-10 py-8",
         ]}
       >
         <span
@@ -1078,7 +1078,7 @@ export function NotConnected(props: { name: string; pane?: boolean }) {
         >
           <Icon name="smartphone" class={props.pane ? "size-6" : "size-8"} />
         </span>
-        <span class={["font-display font-semibold text-ink", props.pane ? "text-lg" : "text-2xl"]}>
+        <span class={["font-display font-bold text-ink", props.pane ? "text-lg" : "text-2xl"]}>
           {t("{name} is not connected", { name: props.name })}
         </span>
         <span class={["text-ink-2", props.pane ? "text-[13px]" : "text-[15px]"]}>

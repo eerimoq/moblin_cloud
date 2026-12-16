@@ -170,7 +170,7 @@ export default function TravelsExtension() {
                 <Show when={place().tags.length > 0}>
                   <ul class="flex flex-wrap gap-1.5" aria-label={t("Tags")}>
                     {place().tags.map((tag) => (
-                      <li class="max-w-full truncate rounded-full border-[1.5px] border-line px-3 py-1 text-[15px] font-semibold text-ink-2">
+                      <li class="max-w-full truncate rounded-full border border-line px-3 py-1 text-[15px] font-semibold text-ink-2">
                         {tag}
                       </li>
                     ))}

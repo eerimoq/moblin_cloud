@@ -199,7 +199,7 @@ export function Latest(props: {
   return (
     <section class={cardClass}>
       <div class="flex flex-col gap-1">
-        <h2 class="text-[23px] font-semibold">{title()}</h2>
+        <h2 class="text-xl font-bold">{title()}</h2>
         <p class="text-[15px] text-muted">{t("From the last 30 days.")}</p>
       </div>
       <Show when={props.list} fallback={<Spinner />}>

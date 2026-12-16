@@ -28,7 +28,7 @@ export default function PlaceTagsField(props: {
         <ul class="flex flex-wrap gap-1.5">
           <For each={props.tags}>
             {(tag) => (
-              <li class="inline-flex min-w-0 items-center gap-1 rounded-full border-[1.5px] border-line py-1 pr-1 pl-3 text-[15px] font-semibold">
+              <li class="inline-flex min-w-0 items-center gap-1 rounded-full border border-line py-1 pr-1 pl-3 text-[15px] font-semibold">
                 <span class="truncate">{tag}</span>
                 <button
                   type="button"

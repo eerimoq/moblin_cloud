@@ -163,7 +163,7 @@ export default function MediaQueue(props: {
   return (
     <section class={cardClass}>
       <div class="flex flex-col gap-1">
-        <h2 class="text-[23px] font-semibold">{t("Media share queue")}</h2>
+        <h2 class="text-xl font-bold">{t("Media share queue")}</h2>
         <p class="text-[15px] text-muted">
           {t("Approved videos play one at a time in the browser widget picked in Moblin.")}
         </p>
@@ -187,7 +187,7 @@ export default function MediaQueue(props: {
               )}
             </Show>
             <div class="flex flex-col gap-3">
-              <h3 class="font-title text-sm font-semibold tracking-wider text-muted uppercase">
+              <h3 class="font-title text-sm font-bold tracking-wider text-muted uppercase">
                 {t("Waiting for approval")}
               </h3>
               <Show
@@ -225,7 +225,7 @@ export default function MediaQueue(props: {
             <Show when={queue().device !== null || queue().queued.length > 0}>
               <div class="flex flex-col gap-3 border-t border-line pt-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                  <h3 class="font-title text-sm font-semibold tracking-wider text-muted uppercase">
+                  <h3 class="font-title text-sm font-bold tracking-wider text-muted uppercase">
                     {queue().paused ? t("In Moblin · paused") : t("In Moblin")}
                   </h3>
                   <Show when={props.control}>

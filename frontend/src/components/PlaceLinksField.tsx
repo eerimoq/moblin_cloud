@@ -81,7 +81,7 @@ export default function PlaceLinksField(props: {
       <For keyed={false} each={props.links}>
         {(link, index) => (
           <div
-            class={[...drag.rowClass(index), "border-[1.5px] border-line bg-card p-3"]}
+            class={[...drag.rowClass(index), "border border-line bg-card p-3"]}
             {...drag.row(index)}
           >
             <DropMark drag={drag} index={index} />
@@ -147,7 +147,7 @@ export default function PlaceLinksField(props: {
         onClose={() => setOpen(false)}
       >
         <div class="flex flex-col gap-4">
-          <h3 class="text-[19px] font-semibold">{t("Add link")}</h3>
+          <h3 class="text-lg font-bold">{t("Add link")}</h3>
           <input
             type="url"
             maxlength={500}

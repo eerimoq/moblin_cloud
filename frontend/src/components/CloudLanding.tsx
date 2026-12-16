@@ -17,7 +17,7 @@ import CompactLanding from "./CompactLanding";
 
 function SignInButtons(props: { notSetUp?: string }) {
   return (
-    <div class="flex min-h-13 flex-wrap gap-3">
+    <div class="flex min-h-12 flex-wrap gap-3">
       <For each={signInPlatforms()}>
         {(platform) => (
           <PlatformSignIn platform={platform} large>
@@ -34,7 +34,7 @@ function SignInButtons(props: { notSetUp?: string }) {
 
 function Eyebrow(props: { children: JSX.Element }) {
   return (
-    <span class="font-display text-[15px] font-semibold tracking-[0.08em] text-leaf uppercase">
+    <span class="font-display text-[13px] font-black tracking-[0.08em] text-leaf uppercase">
       {props.children}
     </span>
   );
@@ -47,7 +47,7 @@ function TipCard() {
     { icon: kindIcons.effect, title: t("Effect") },
   ];
   return (
-    <div class="rounded-[28px] border-[1.5px] border-line bg-page p-3 shadow-2xl">
+    <div class="rounded-3xl border border-line bg-page p-3 shadow-2xl">
       <img
         src={asset("cloud-banner.svg")}
         alt=""
@@ -72,7 +72,7 @@ function TipCard() {
           {(way, index) => (
             <div
               class={[
-                "flex items-center gap-3 rounded-2xl border-[1.5px] px-3 py-2.5",
+                "flex items-center gap-3 rounded-2xl border px-3 py-2.5",
                 index() === 0 ? "border-moss bg-well" : "border-line bg-card",
               ]}
             >
@@ -84,7 +84,7 @@ function TipCard() {
               >
                 <Icon name={way.icon} class="size-[18px]" />
               </span>
-              <span class="font-display text-[16px] font-semibold">{way.title}</span>
+              <span class="font-display text-[16px] font-bold">{way.title}</span>
             </div>
           )}
         </For>
@@ -95,7 +95,7 @@ function TipCard() {
 
 function PlaceCard() {
   return (
-    <div class="w-52 overflow-hidden rounded-2xl border-[1.5px] border-line bg-card shadow-xl">
+    <div class="w-52 overflow-hidden rounded-2xl border border-line bg-card shadow-xl">
       <img src={asset("gamla-linkoping.jpg")} alt="" class="aspect-[16/10] w-full object-cover" />
       <div class="flex items-center gap-2.5 px-3.5 py-3">
         <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-moss text-white">
@@ -114,7 +114,7 @@ function PlaceCard() {
 
 function DeviceCard() {
   return (
-    <div class="flex w-56 flex-col gap-2.5 rounded-2xl border-[1.5px] border-line bg-card px-3.5 py-3 shadow-xl">
+    <div class="flex w-56 flex-col gap-2.5 rounded-2xl border border-line bg-card px-3.5 py-3 shadow-xl">
       <div class="flex items-center gap-2.5">
         <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-moss text-white">
           <Icon name="smartphone" class="size-4" />
@@ -206,16 +206,16 @@ function features(): Feature[] {
 
 function FeatureCard(props: { feature: Feature }) {
   return (
-    <li class="flex flex-col gap-4 rounded-3xl border-[1.5px] border-line bg-card p-6 sm:p-7">
+    <li class="flex flex-col gap-4 rounded-2xl border border-line bg-card p-6 sm:p-7">
       <span class="flex size-11 items-center justify-center rounded-full bg-moss text-white">
         <Icon name={props.feature.icon} class="size-5" />
       </span>
       <div class="flex flex-col gap-2">
         <Eyebrow>{props.feature.eyebrow}</Eyebrow>
-        <h3 class="text-[26px] leading-tight font-bold text-balance">{props.feature.title}</h3>
+        <h3 class="text-xl leading-tight font-bold text-balance">{props.feature.title}</h3>
       </div>
       <p class="text-base text-ink-2 text-pretty">{props.feature.text}</p>
-      <ul class="mt-auto flex flex-col gap-2.5 border-t-[1.5px] border-line pt-4">
+      <ul class="mt-auto flex flex-col gap-2.5 border-t border-line pt-4">
         <For each={props.feature.points}>
           {(point) => (
             <li class="flex items-start gap-2.5 text-[15px]">
@@ -296,10 +296,10 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
         <div class="flex flex-col gap-6">
           <SignInNotices failed={props.failed} connecting={props.connecting} />
           <Eyebrow>Moblin Cloud</Eyebrow>
-          <h1 class="text-[40px] leading-[1.05] font-bold text-balance sm:text-6xl">
+          <h1 class="text-[40px] leading-[1.08] font-bold text-balance sm:text-[52px]">
             {t("Moblin, beyond the phone.")}
           </h1>
-          <p class="text-lg text-ink-2 text-pretty sm:text-[21px]">
+          <p class="text-lg text-ink-2 text-pretty sm:text-xl">
             {t(
               "Viewers tip you from your page and follow your travels on a map, and you control your Moblin from a browser.",
             )}
@@ -312,7 +312,7 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
         <div class="mx-auto flex max-w-[1120px] flex-col gap-10 px-5 sm:px-8">
           <div class="flex max-w-[640px] flex-col gap-2.5">
             <Eyebrow>{t("Features")}</Eyebrow>
-            <h2 class="text-4xl font-bold text-balance sm:text-[46px]">
+            <h2 class="text-3xl font-bold text-balance sm:text-4xl">
               {t("What Moblin Cloud does.")}
             </h2>
           </div>

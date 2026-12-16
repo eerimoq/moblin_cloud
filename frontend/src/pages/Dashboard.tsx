@@ -170,7 +170,7 @@ const accentNames: Record<string, string> = {
 };
 
 const fontNames: Record<string, string> = {
-  rounded: t("Rounded"),
+  rounded: t("Default"),
   modern: t("Modern"),
   serif: t("Serif"),
   mono: t("Mono"),
@@ -391,7 +391,7 @@ function CurrencySettings(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">{t("Currency")}</h2>
+      <h2 class="text-xl font-bold">{t("Currency")}</h2>
       <p class="text-ink-2">{t("All tips are in this currency.")}</p>
       <Show when={props.locked}>
         <p class="text-ink-2">{t("Turn off all tips to change the currency.")}</p>
@@ -501,7 +501,7 @@ function PayPalAccount(props: {
 
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">PayPal</h2>
+      <h2 class="text-xl font-bold">PayPal</h2>
       <Show when={props.settings.paypalSandbox}>
         <Notice status>
           {t("PayPal is in sandbox mode. Tips are for testing only and no real money is moved.")}
@@ -629,7 +629,7 @@ function StripeAccount(props: {
 
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">Stripe</h2>
+      <h2 class="text-xl font-bold">Stripe</h2>
       <Show when={props.settings.stripeTest}>
         <Notice status>
           {t("Stripe is in test mode. Tips are for testing only and no real money is moved.")}
@@ -777,7 +777,7 @@ function BannerImage(props: {
       <Show
         when={props.settings.image}
         fallback={
-          <span class="flex aspect-[3/1] w-full items-center justify-center rounded-2xl border-[1.5px] border-dashed border-line bg-well text-muted">
+          <span class="flex aspect-[3/1] w-full items-center justify-center rounded-2xl border border-dashed border-line bg-well text-muted">
             <Icon name="image" class="size-8" />
           </span>
         }
@@ -860,7 +860,7 @@ function YourPage(props: { account: Account; assisting: boolean }) {
 
   return (
     <section class={cardClass}>
-      <h2 class="text-[23px] font-semibold">
+      <h2 class="text-xl font-bold">
         {props.assisting ? t("The page of {name}", { name: props.account.name }) : t("Your page")}
       </h2>
       <p class="text-ink-2">
@@ -908,7 +908,7 @@ function YourTipPage(props: {
   return (
     <form class={cardClass} onSubmit={save.submit}>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-[23px] font-semibold">
+        <h2 class="text-xl font-bold">
           {props.assisting
             ? t("The tip page of {name}", { name: props.account.name })
             : t("Your tip page")}
@@ -953,7 +953,7 @@ function Appearance(props: {
   });
   const [accent, setAccent] = createSignal(initial().accent);
   const [color, setColor] = createSignal(
-    isColor(props.page.accent) ? props.page.accent! : "#22b33a",
+    isColor(props.page.accent) ? props.page.accent! : "#1b962f",
   );
   const [font, setFont] = createSignal(initial().font);
   const current = () => ({ accent: accent(), font: font() });
@@ -969,7 +969,7 @@ function Appearance(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">{t("Appearance")}</h2>
+      <h2 class="text-xl font-bold">{t("Appearance")}</h2>
       <p class="text-ink-2">
         {t("The banner, color and font of your page, your tip page and your travel page.")}
       </p>
@@ -1052,7 +1052,7 @@ function Appearance(props: {
               {(name) => (
                 <label
                   data-font={name}
-                  class="flex h-11 cursor-pointer items-center rounded-full border-[1.5px] border-line bg-well px-5 font-title text-lg font-semibold text-ink transition-colors hover:border-leaf has-[:checked]:border-moss has-[:checked]:bg-moss has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+                  class="flex h-11 cursor-pointer items-center rounded-xl border border-line bg-well px-5 font-title text-lg font-bold text-ink transition-colors hover:border-leaf has-[:checked]:border-moss has-[:checked]:bg-moss has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
                 >
                   <input
                     type="radio"
@@ -1119,7 +1119,7 @@ function SubscriberSettings(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">
+      <h2 class="text-xl font-bold">
         {props.perk === "spin"
           ? props.twitch && !props.kick
             ? t("Spins for Twitch subscribers")
@@ -1211,7 +1211,7 @@ function AssistantSettings(props: {
   const linked = () => platforms.filter((platform) => props.account[platform] !== null);
   return (
     <section class={cardClass}>
-      <h2 class="text-[23px] font-semibold">{t("Assistants")}</h2>
+      <h2 class="text-xl font-bold">{t("Assistants")}</h2>
       <p class="text-ink-2">
         {t(
           "Assistants can see your dashboard, send tests and use the remote control. Turn on more below.",
@@ -1237,7 +1237,7 @@ function AssistantSettings(props: {
 }
 
 const tooltipClass =
-  "pointer-events-none invisible absolute bottom-full left-0 z-10 mb-1 w-max max-w-[min(100%,18rem)] lg:max-w-72 rounded-xl border-[1.5px] border-line bg-band px-3 py-2 text-[14px] whitespace-normal opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100";
+  "pointer-events-none invisible absolute bottom-full left-0 z-10 mb-1 w-max max-w-[min(100%,18rem)] lg:max-w-72 rounded-xl border border-line bg-band px-3 py-2 text-[14px] whitespace-normal opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100";
 
 function AccessPicker(props: {
   access: Access;
@@ -1274,7 +1274,7 @@ function AccessPicker(props: {
             setPending(false);
           }
         }}
-        class="h-9 rounded-xl border-[1.5px] border-line bg-well px-3 text-base text-ink focus:border-leaf focus:outline-none disabled:opacity-50"
+        class="h-9 rounded-xl border border-line bg-well px-3 text-base text-ink focus:border-leaf focus:outline-none disabled:opacity-50"
       >
         <For each={options}>{(option) => <option value={option.value}>{option.text}</option>}</For>
       </select>
@@ -1413,10 +1413,10 @@ function AssistantList(props: {
         </h3>
       </Show>
       <Show when={props.assistants.length > 0}>
-        <ul class="rounded-2xl border-[1.5px] border-line">
+        <ul class="rounded-2xl border border-line">
           <For keyed={false} each={props.assistants}>
             {(assistant) => (
-              <li class="flex items-start gap-3 border-line px-4 py-3 not-first:border-t-[1.5px] first:rounded-t-[14px] last:rounded-b-[14px] odd:bg-well even:bg-card">
+              <li class="flex items-start gap-3 border-line px-4 py-3 not-first:border-t first:rounded-t-[14px] last:rounded-b-[14px] odd:bg-well even:bg-card">
                 <div class="flex min-w-0 flex-1 flex-col gap-3">
                   <div class="flex min-w-0 items-center gap-3">
                     <Avatar picked={assistant()} class="size-10 shrink-0 text-base" />
@@ -1619,7 +1619,7 @@ function TipSettings(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">{t("Message")}</h2>
+      <h2 class="text-xl font-bold">{t("Message")}</h2>
       <p class="text-ink-2">
         {t(
           "Let viewers send you a tip with a message. Viewers pick one of your amounts or enter " +
@@ -1695,7 +1695,7 @@ function EffectSettings(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">{t("Effect")}</h2>
+      <h2 class="text-xl font-bold">{t("Effect")}</h2>
       <p class="text-ink-2">
         {t(
           "Let viewers tip to play an effect on stream. Viewers pick one of Moblin's sounds, " +
@@ -1756,7 +1756,7 @@ function MediaSettings(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">{t("Media share")}</h2>
+      <h2 class="text-xl font-bold">{t("Media share")}</h2>
       <p class="text-ink-2">
         {t(
           "Let viewers play a part of a YouTube video or a Twitch clip on stream. " +
@@ -1849,7 +1849,7 @@ function SpinSettings(props: {
 
   return (
     <form class={cardClass} onSubmit={save.submit}>
-      <h2 class="text-[23px] font-semibold">{t("Wheel of luck")}</h2>
+      <h2 class="text-xl font-bold">{t("Wheel of luck")}</h2>
       <p class="text-ink-2">
         {t(
           "Let viewers spin your wheel by sending you a tip, with a smaller tip per spin " +
@@ -1985,7 +1985,7 @@ function SendForm(props: {
 
   return (
     <form class={cardClass} onSubmit={submit}>
-      <h2 class="text-[23px] font-semibold">{props.title}</h2>
+      <h2 class="text-xl font-bold">{props.title}</h2>
       <Show when={props.description}>
         <p class="text-ink-2">{props.description}</p>
       </Show>
@@ -2660,7 +2660,7 @@ function NeedsPayments(props: {
     props.streamer === null ? props.available : paymentProviders().length > 0;
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">{props.title}</h2>
+      <h2 class="text-xl font-bold">{props.title}</h2>
       <Show
         when={available()}
         fallback={<p class="text-ink-2">{t("Payments are not available right now.")}</p>}
@@ -2787,7 +2787,7 @@ function MoblinSettings(props: {
   };
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">Moblin</h2>
+      <h2 class="text-xl font-bold">Moblin</h2>
       <p class="text-ink-2">
         {t(
           "Use the same key on up to 5 devices running Moblin. In Moblin, go to Settings → Moblin Cloud, paste the key and turn on Enabled.",
@@ -2955,7 +2955,7 @@ function DeviceList(props: {
   children: (device: Accessor<Device>) => JSX.Element;
 }) {
   return (
-    <ul class="flex flex-col divide-y-[1.5px] divide-line rounded-2xl border-[1.5px] border-line">
+    <ul class="flex flex-col divide-y divide-line rounded-2xl border border-line">
       <For keyed={false} each={props.devices}>
         {(device) => (
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
@@ -3035,7 +3035,7 @@ function DeviceRow(props: {
 function AssistedDevices(props: { account: Account; onOpen: (device: string) => void }) {
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">Moblin</h2>
+      <h2 class="text-xl font-bold">Moblin</h2>
       <p class="text-ink-2">
         {t("The devices running Moblin that this streamer has connected to Moblin Cloud.")}
       </p>
@@ -3144,7 +3144,7 @@ function GetVerified(props: { ref: (dialog: HTMLDialogElement) => void }) {
 }
 
 const smallButtonClass =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full border-[1.5px] border-ghost-line bg-ghost px-4 font-display text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-ghost-line bg-ghost px-4 font-display text-[15px] font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
 
 function SignedIn(props: {
   session: string;

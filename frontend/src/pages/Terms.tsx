@@ -171,7 +171,7 @@ export default function Terms() {
           <For each={sections()}>
             {(section) => (
               <div class={cardClass}>
-                <h2 class="text-[23px] font-semibold">{section.title}</h2>
+                <h2 class="text-xl font-bold">{section.title}</h2>
                 <For each={section.body}>
                   {(paragraph) => <p class="max-w-[720px] text-ink-2 text-pretty">{paragraph}</p>}
                 </For>

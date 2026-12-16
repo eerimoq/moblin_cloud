@@ -12,7 +12,7 @@ export default function NotFound() {
       <main>
         <section class="mx-auto flex max-w-[1120px] flex-col items-center gap-6 px-5 py-20 text-center sm:px-8 lg:py-28">
           <Mascot variant="looking" class="w-[150px] -rotate-[6deg]" />
-          <h1 class="text-[40px] leading-[1.05] font-bold text-balance sm:text-6xl">
+          <h1 class="text-[40px] leading-[1.08] font-bold text-balance sm:text-[52px]">
             {t("Page not found.")}
           </h1>
           <p class="text-lg text-ink-2 text-pretty sm:text-[21px]">

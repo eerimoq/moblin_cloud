@@ -101,13 +101,13 @@ export default function DeviceView(props: {
             <div hidden={active() !== "phone"}>
               <div class={cardClass}>
                 <div class="flex items-center justify-between gap-3">
-                  <h2 class="text-[23px] font-semibold">{t("Device")}</h2>
+                  <h2 class="text-xl font-bold">{t("Device")}</h2>
                   <div class="flex flex-wrap justify-end gap-2">
                     <button
                       type="button"
                       aria-pressed={windowed() ? "true" : "false"}
                       onClick={toggleWindow}
-                      class="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-ghost hover:text-ink"
+                      class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-ghost hover:text-ink"
                     >
                       <Icon name={windowed() ? "smartphone" : "screen"} class="size-4" />
                       {windowed() ? t("Show as a phone") : t("Show as a window")}
@@ -118,7 +118,7 @@ export default function DeviceView(props: {
                         aria-pressed={previewHidden() ? "true" : "false"}
                         title={t("Hiding the stream preview saves bandwidth on the phone.")}
                         onClick={togglePreview}
-                        class="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-ghost hover:text-ink"
+                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-ghost hover:text-ink"
                       >
                         <Icon name={previewHidden() ? "eye" : "eye-off"} class="size-4" />
                         {previewHidden() ? t("Show stream preview") : t("Hide stream preview")}

@@ -24,7 +24,7 @@ import { channelText, type Platform, platformNames, platforms } from "../data/re
 import { t } from "../i18n";
 
 const smallButtonClass =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full border-[1.5px] border-ghost-line bg-ghost px-4 font-display text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-ghost-line bg-ghost px-4 font-display text-[15px] font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
 
 const errorText = (error: unknown) =>
   error instanceof BackendError && error.status < 500 && error.message
@@ -68,7 +68,7 @@ function LinkedAccounts(props: {
 
   return (
     <section class={cardClass}>
-      <h2 class="text-[23px] font-semibold">{t("Linked accounts")}</h2>
+      <h2 class="text-xl font-bold">{t("Linked accounts")}</h2>
       <p class="text-ink-2">
         {t(
           "Sign in with any linked account to get this dashboard. Your tip page gets an address for each of them.",
@@ -95,7 +95,7 @@ function LinkedAccounts(props: {
       <ul class="flex flex-col gap-3">
         <For each={shown()}>
           {(platform) => (
-            <li class="flex items-center gap-3 rounded-2xl border-[1.5px] border-line bg-well px-4 py-3">
+            <li class="flex items-center gap-3 rounded-2xl border border-line bg-well px-4 py-3">
               <BrandIcon name={platform} class="size-9" />
               <div class="min-w-0 flex-1">
                 <div class="font-semibold">{platformNames[platform]}</div>
@@ -176,7 +176,7 @@ function Names(props: {
         void save();
       }}
     >
-      <h2 class="text-[23px] font-semibold">{t("Name")}</h2>
+      <h2 class="text-xl font-bold">{t("Name")}</h2>
       <Show when={error()}>
         {(error) => (
           <Notice error onClose={() => setError(null)}>
@@ -235,7 +235,7 @@ function SignOutEverywhere(props: { onSignOutEverywhere: () => Promise<void> }) 
   const [working, setWorking] = createSignal(false);
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">{t("Sign out everywhere")}</h2>
+      <h2 class="text-xl font-bold">{t("Sign out everywhere")}</h2>
       <p class="text-ink-2">{t("Signs you out in every browser, including this one.")}</p>
       <div>
         <button
@@ -285,7 +285,7 @@ function DeleteAccount(props: { session: string; onSignOut: () => void }) {
   };
   return (
     <div class={cardClass}>
-      <h2 class="text-[23px] font-semibold">{t("Delete account")}</h2>
+      <h2 class="text-xl font-bold">{t("Delete account")}</h2>
       <p class="text-ink-2">
         {t("Deletes your account with its tip page, Moblin devices, settings and history.")}{" "}
         <Show when={paymentProviders().length > 0}>
@@ -329,7 +329,7 @@ export default function AccountView(props: {
 
   return (
     <div class="flex flex-col gap-8">
-      <h1 class="font-display text-[34px] font-bold">{t("Account")}</h1>
+      <h1 class="font-display text-3xl font-bold">{t("Account")}</h1>
       <Names
         session={props.session}
         account={account() ?? props.account}

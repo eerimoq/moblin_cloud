@@ -82,7 +82,7 @@ export default function SectionMenu(props: {
         class="flex w-full items-center gap-3 px-4 py-3 text-left text-ink lg:hidden"
       >
         <Icon name={current().icon} class="size-5 shrink-0" />
-        <span class="font-display text-[17px] font-semibold">{current().label}</span>
+        <span class="font-display text-[17px] font-bold">{current().label}</span>
         <Show when={current().status()}>{(status) => <Status status={status()} />}</Show>
         <Icon
           name="chevron-down"
@@ -105,7 +105,7 @@ export default function SectionMenu(props: {
                 setOpen(false);
               }}
               class={[
-                "flex items-center gap-3 px-4 py-2.5 text-left transition-colors lg:rounded-2xl lg:border-[1.5px] lg:py-3 lg:whitespace-nowrap",
+                "flex items-center gap-3 px-4 py-2.5 text-left transition-colors lg:rounded-2xl lg:border lg:py-3 lg:whitespace-nowrap",
                 {
                   "pl-12 lg:ml-7 lg:py-2 lg:pl-4": section.sub,
                   "bg-ghost text-ink lg:border-line lg:bg-card": props.active === section.id,
@@ -115,9 +115,7 @@ export default function SectionMenu(props: {
               ]}
             >
               <Icon name={section.icon} class="size-5 shrink-0" />
-              <span class="font-display text-[16px] font-semibold lg:text-[17px]">
-                {section.label}
-              </span>
+              <span class="font-display text-[16px] font-bold lg:text-[17px]">{section.label}</span>
               <Show when={section.status()}>{(status) => <Status status={status()} />}</Show>
             </button>
           )}

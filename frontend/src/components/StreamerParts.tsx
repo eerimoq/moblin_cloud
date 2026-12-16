@@ -34,7 +34,7 @@ export function Avatar(props: {
       fallback={
         <span
           class={[
-            "flex shrink-0 items-center justify-center rounded-full bg-moss font-display font-semibold text-white",
+            "flex shrink-0 items-center justify-center rounded-full bg-moss font-display font-bold text-white",
             ring(),
             size(),
           ]}
@@ -217,7 +217,7 @@ export function StreamerHeader(props: {
               when={shown()}
               fallback={
                 <Show when={props.unknown}>
-                  <h1 class="text-[40px] leading-[1.05] font-bold sm:text-6xl">
+                  <h1 class="text-[40px] leading-[1.08] font-bold sm:text-[52px]">
                     {t("Page not found.")}
                   </h1>
                 </Show>

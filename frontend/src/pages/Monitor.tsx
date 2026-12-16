@@ -191,7 +191,7 @@ function PaneMenu(props: {
           class={[
             "absolute z-30 flex w-max",
             popupSide(placement()),
-            "min-w-48 flex-col overflow-y-auto rounded-xl border-[1.5px] border-line bg-card py-1.5 shadow-xl",
+            "min-w-48 flex-col overflow-y-auto rounded-xl border border-line bg-card py-1.5 shadow-xl",
           ]}
         >
           <Show when={fullscreenOffered()}>
@@ -391,7 +391,7 @@ function PanePicker(props: {
           class={[
             "absolute z-30 flex w-max",
             popupSide(placement()),
-            "max-w-72 min-w-44 flex-col overflow-y-auto rounded-xl border-[1.5px] border-line bg-card py-1.5 shadow-xl",
+            "max-w-72 min-w-44 flex-col overflow-y-auto rounded-xl border border-line bg-card py-1.5 shadow-xl",
           ]}
         >
           <For each={props.options}>
@@ -512,7 +512,7 @@ function PaneFrame(props: {
                 hidePreview: props.leaf.hidePreview ? undefined : true,
               })
             }
-            class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-ghost-hover hover:text-ink"
+            class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-ink-2 transition-colors hover:bg-ghost-hover hover:text-ink"
           >
             <Icon name={props.leaf.hidePreview ? "eye" : "eye-off"} class="size-4" />
             <span class="hidden @lg:inline">
@@ -784,12 +784,12 @@ function WebPanel(props: { leaf: Leaf; account: Account; actions: LeafActions })
               onInput={(event) => setAddress(event.currentTarget.value)}
               placeholder="https://"
               aria-label={t("Web page address")}
-              class="h-9 min-w-0 flex-1 rounded-xl border-[1.5px] border-line bg-well px-3 text-base text-ink placeholder:text-muted focus:border-leaf focus:outline-none"
+              class="h-9 min-w-0 flex-1 rounded-xl border border-line bg-well px-3 text-base text-ink placeholder:text-muted focus:border-leaf focus:outline-none"
             />
             <button
               type="submit"
               disabled={!valid()}
-              class="h-9 rounded-full bg-moss px-4 font-display text-[15px] font-semibold text-white hover:bg-moss-bright disabled:opacity-60"
+              class="h-9 rounded-lg bg-moss px-4 font-display text-[15px] font-bold text-white hover:bg-moss-bright disabled:opacity-60"
             >
               {t("Show")}
             </button>
@@ -800,7 +800,7 @@ function WebPanel(props: { leaf: Leaf; account: Account; actions: LeafActions })
               onClick={() =>
                 props.actions.change({ panel: "web", device: props.leaf.device, twitchChat: true })
               }
-              class="inline-flex h-9 items-center gap-2 self-start rounded-full border-[1.5px] border-ghost-line bg-ghost px-4 font-display text-[15px] font-semibold text-ink hover:bg-ghost-hover"
+              class="inline-flex h-9 items-center gap-2 self-start rounded-lg border border-ghost-line bg-ghost px-4 font-display text-[15px] font-bold text-ink hover:bg-ghost-hover"
             >
               <Icon name="twitch" class="size-4" />
               {t("Twitch chat")}
@@ -962,7 +962,7 @@ function EffectButton(props: { effect: string; onSend: (effect: string) => Promi
       </Show>
       <span
         aria-live="polite"
-        class="flex items-center gap-1 text-center font-display text-[15px] font-semibold text-ink"
+        class="flex items-center gap-1 text-center font-display text-[15px] font-bold text-ink"
       >
         <Show when={sent()}>
           <Icon name="check" class="size-4 shrink-0 text-leaf" />

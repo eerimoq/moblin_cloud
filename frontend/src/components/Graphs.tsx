@@ -237,7 +237,7 @@ function TimeChart(props: {
           </svg>
           <Show when={hover() !== null && props.times[hover()!] !== undefined}>
             <div
-              class="pointer-events-none absolute top-2 rounded-xl border-[1.5px] border-line bg-card px-3 py-2 text-[13px] shadow-lg"
+              class="pointer-events-none absolute top-2 rounded-xl border border-line bg-card px-3 py-2 text-[13px] shadow-lg"
               style={{
                 left: `${Math.min(x(props.times[hover()!]!) + 12, width() - 170)}px`,
               }}
@@ -329,7 +329,7 @@ export default function Graphs(props: { history: Sample[]; compact?: boolean }) 
   return (
     <div class={props.compact ? "flex h-full min-h-0 flex-col gap-3 p-3" : cardClass}>
       <Show when={!props.compact}>
-        <h2 class="text-[23px] font-semibold">{t("Last minute")}</h2>
+        <h2 class="text-xl font-bold">{t("Last minute")}</h2>
       </Show>
       <TimeChart
         title={t("Bitrate")}

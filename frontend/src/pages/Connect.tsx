@@ -42,7 +42,7 @@ export default function ConnectView(props: { session: string; onSignOut: () => v
 
   return (
     <div class="flex flex-col gap-8">
-      <h1 class="font-display text-[34px] font-bold">{t("Connect mobtop")}</h1>
+      <h1 class="font-display text-3xl font-bold">{t("Connect mobtop")}</h1>
       <div class={cardClass}>
         <Show
           when={decided()}

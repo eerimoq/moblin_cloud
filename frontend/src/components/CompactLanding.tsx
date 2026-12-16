@@ -12,16 +12,16 @@ export default function CompactLanding(props: {
 }) {
   return (
     <section class="mx-auto max-w-[800px] px-5 py-14 sm:px-8 lg:py-24">
-      <div class="overflow-hidden rounded-3xl border-[1.5px] border-line bg-card">
+      <div class="overflow-hidden rounded-2xl border border-line bg-card">
         <div class="flex flex-col items-start gap-6 p-7 sm:p-12">
           <img src={asset("logos/logo-cloud.png")} alt="" class="h-16 w-auto" />
           <div class="flex max-w-full flex-col gap-2">
-            <span class="font-display text-xl font-semibold [overflow-wrap:anywhere]">
+            <span class="font-display text-xl font-bold [overflow-wrap:anywhere]">
               {cloudName()}
             </span>
             <span class="text-sm font-semibold text-leaf">{t("Self-hosted instance")}</span>
           </div>
-          <h1 class="text-[40px] leading-[1.05] font-bold text-balance sm:text-6xl">
+          <h1 class="text-[40px] leading-[1.08] font-bold text-balance sm:text-[52px]">
             {t("Connect your Moblin.")}
           </h1>
           <p class="max-w-[520px] text-lg text-ink-2 sm:text-xl">

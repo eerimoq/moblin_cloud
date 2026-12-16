@@ -217,7 +217,7 @@ export default function PlaceMediaFields(props: {
             <div class="relative w-fit max-w-full">
               <button
                 type="button"
-                class="block overflow-hidden rounded-2xl border-[1.5px] border-line bg-well outline-offset-2 hover:outline-2 hover:outline-leaf"
+                class="block overflow-hidden rounded-2xl border border-line bg-well outline-offset-2 hover:outline-2 hover:outline-leaf"
                 title={t("Change picture")}
                 aria-label={t("Change picture")}
                 onClick={change}
@@ -258,7 +258,7 @@ export default function PlaceMediaFields(props: {
         onClose={() => setChoosing(null)}
       >
         <div class="flex flex-col gap-4">
-          <h3 class="text-[19px] font-semibold">{t("Picture")}</h3>
+          <h3 class="text-lg font-bold">{t("Picture")}</h3>
           <span class="text-sm text-muted">
             {choosing()?.spot
               ? t(

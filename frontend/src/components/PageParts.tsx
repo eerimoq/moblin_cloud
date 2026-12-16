@@ -10,18 +10,17 @@ import { t } from "../i18n";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 export const inputClass =
-  "h-13 w-full rounded-2xl border-[1.5px] border-line bg-well px-4 text-[17px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none";
+  "h-12 w-full rounded-xl border border-line bg-well px-4 text-[17px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none";
 
 export const labelClass = "text-[15px] font-semibold text-ink-2";
 
 export const buttonClass =
-  "inline-flex h-13 items-center justify-center gap-2.5 rounded-full bg-moss px-6 font-display text-lg font-semibold whitespace-nowrap text-white transition-colors hover:bg-moss-bright disabled:opacity-60";
+  "inline-flex h-12 items-center justify-center gap-2.5 rounded-xl bg-moss px-5 font-display text-base font-bold whitespace-nowrap text-white transition-colors hover:bg-moss-bright disabled:opacity-60";
 
 export const ghostButtonClass =
-  "inline-flex h-13 items-center justify-center gap-2.5 rounded-full border-[1.5px] border-ghost-line bg-ghost px-6 font-display text-lg font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
+  "inline-flex h-12 items-center justify-center gap-2.5 rounded-xl border border-ghost-line bg-ghost px-5 font-display text-base font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
 
-export const cardClass =
-  "flex flex-col gap-5 rounded-3xl border-[1.5px] border-line bg-card p-6 sm:p-8";
+export const cardClass = "flex flex-col gap-5 rounded-2xl border border-line bg-card p-6 sm:p-8";
 
 export function CloseNotice(props: { onClose: () => void }) {
   return (
@@ -46,7 +45,7 @@ export function Notice(props: {
     <p
       role={props.error ? "alert" : props.status ? "status" : undefined}
       class={[
-        "flex items-start gap-3 rounded-2xl border-[1.5px] px-4 py-3 text-[15px] font-semibold",
+        "flex items-start gap-3 rounded-2xl border px-4 py-3 text-[15px] font-semibold",
         props.error
           ? "border-danger-line bg-danger-bg text-danger-ink"
           : "border-amber-line bg-amber-bg text-amber-ink",
@@ -91,8 +90,8 @@ export function PlatformSignIn(props: {
       href={props.href ?? signInUrl(props.platform)}
       aria-label={t("Sign in with {platform}", { platform: platformNames[props.platform] })}
       class={[
-        "inline-flex items-center justify-center rounded-full font-display font-semibold whitespace-nowrap transition-colors",
-        props.large ? "h-13 gap-2.5 px-6 text-lg" : "h-11 gap-2 px-5 text-base",
+        "inline-flex items-center justify-center rounded-xl font-display font-bold whitespace-nowrap transition-colors",
+        props.large ? "h-12 gap-2.5 px-5 text-base" : "h-10 gap-2 px-4 text-[15px]",
         platformButtonClass(props.platform),
       ]}
     >
@@ -175,7 +174,7 @@ export function CloudHeader(props: {
         >
           <img src={asset("logos/logo-cloud.png")} alt="" class="h-9 w-auto" />
           <span class="flex min-w-0 flex-col">
-            <span class="font-display text-2xl leading-tight font-bold" aria-hidden="true">
+            <span class="font-brand text-2xl leading-tight font-bold" aria-hidden="true">
               <span class="block max-w-[20rem] truncate max-sm:hidden lg:max-w-[28rem]">
                 {cloudName()}
               </span>
@@ -244,7 +243,7 @@ export function AccountMenu(props: {
         <Show
           when={props.avatar}
           fallback={
-            <span class="flex size-11 items-center justify-center rounded-full bg-moss font-display text-lg font-semibold text-white">
+            <span class="flex size-11 items-center justify-center rounded-full bg-moss font-display text-lg font-bold text-white">
               {props.name.slice(0, 1).toUpperCase()}
             </span>
           }
@@ -262,9 +261,9 @@ export function AccountMenu(props: {
       <Show when={open()}>
         <div
           role="menu"
-          class="absolute top-full right-0 z-10 mt-2 w-max min-w-48 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border-[1.5px] border-line bg-card py-2 shadow-xl"
+          class="absolute top-full right-0 z-10 mt-2 w-max min-w-48 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border border-line bg-card py-2 shadow-xl"
         >
-          <p class="flex items-center gap-1.5 border-b border-line px-4 pt-1.5 pb-3 font-display text-base font-semibold">
+          <p class="flex items-center gap-1.5 border-b border-line px-4 pt-1.5 pb-3 font-display text-base font-bold">
             <span class="truncate">{props.name}</span>
             <Show when={props.verified}>
               <VerifiedBadge />
@@ -315,11 +314,13 @@ export function Hero(props: { eyebrow?: string; title: string; children: JSX.Ele
   return (
     <section class="mx-auto flex max-w-[1120px] flex-col gap-4 px-5 pt-12 pb-10 sm:px-8 lg:pt-18">
       <Show when={props.eyebrow}>
-        <span class="font-display text-[15px] font-semibold uppercase tracking-[0.08em] text-leaf">
+        <span class="font-display text-[13px] font-black uppercase tracking-[0.08em] text-leaf">
           {props.eyebrow}
         </span>
       </Show>
-      <h1 class="text-[40px] leading-[1.05] font-bold text-balance sm:text-6xl">{props.title}</h1>
+      <h1 class="text-[40px] leading-[1.08] font-bold text-balance sm:text-[52px]">
+        {props.title}
+      </h1>
       {props.children}
     </section>
   );
@@ -340,7 +341,7 @@ export function Value(props: { label: string; text: string; href?: string; secre
   return (
     <div class="flex flex-col gap-2">
       <span class="text-[15px] font-semibold text-ink-2">{props.label}</span>
-      <span class="flex items-start gap-2 rounded-2xl border-[1.5px] border-line bg-well px-4 py-3">
+      <span class="flex items-start gap-2 rounded-2xl border border-line bg-well px-4 py-3">
         <Show
           when={props.href}
           fallback={

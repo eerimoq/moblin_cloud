@@ -1,28 +1,27 @@
 @import "tailwindcss";
-@import "@fontsource/fredoka/500.css";
-@import "@fontsource/fredoka/600.css";
 @import "@fontsource/fredoka/700.css";
 @import "@fontsource/nunito-sans/400.css";
 @import "@fontsource/nunito-sans/400-italic.css";
 @import "@fontsource/nunito-sans/600.css";
 @import "@fontsource/nunito-sans/700.css";
+@import "@fontsource/nunito-sans/900.css";
 
 @theme {
-  --color-page: #121413;
-  --color-band: #161917;
-  --color-card: #1b1e1c;
-  --color-well: #101210;
-  --color-line: #2a2f2c;
-  --color-ink: #f2f0e8;
-  --color-ink-2: #c9c7bf;
-  --color-muted: #a3a89f;
-  --color-moss: #22b33a;
-  --color-moss-bright: #33c94c;
-  --color-leaf: #4cd964;
-  --color-leaf-bright: #7ce88f;
-  --color-ghost: #242825;
-  --color-ghost-hover: #2c312e;
-  --color-ghost-line: #343b36;
+  --color-page: #0e1116;
+  --color-band: #12161c;
+  --color-card: #181d25;
+  --color-well: #0b0e12;
+  --color-line: #282f3a;
+  --color-ink: #f1f4f8;
+  --color-ink-2: #c3cad4;
+  --color-muted: #97a1af;
+  --color-moss: #1b962f;
+  --color-moss-bright: #20a637;
+  --color-leaf: #43c059;
+  --color-leaf-bright: #6fd482;
+  --color-ghost: #1e242e;
+  --color-ghost-hover: #272f3b;
+  --color-ghost-line: #343d4b;
   --color-amber-bg: #2a2416;
   --color-amber-line: #4a3d1c;
   --color-amber-ink: #f0e6c8;
@@ -75,7 +74,8 @@
   --color-cushion-dark: #b3284f;
   --color-cushion-shine: rgb(255 255 255 / 0.4);
 
-  --font-display: "Fredoka", "Arial Rounded MT Bold", "Nunito Sans", sans-serif;
+  --font-brand: "Fredoka", "Arial Rounded MT Bold", "Nunito Sans", sans-serif;
+  --font-display: "Nunito Sans", "Helvetica Neue", Arial, sans-serif;
   --font-body: "Nunito Sans", "Helvetica Neue", Arial, sans-serif;
   --font-title: var(--font-display);
 }
@@ -91,16 +91,16 @@
 /* Light theme: same tokens, different values, chosen by the browser setting. */
 @media (prefers-color-scheme: light) {
   :root {
-    --color-page: #f6f5ef;
-    --color-band: #edece4;
+    --color-page: #f5f5f4;
+    --color-band: #eaeae8;
     --color-card: #ffffff;
-    --color-well: #f0efe8;
-    --color-line: #e2e3da;
-    --color-ink: #17201a;
-    --color-ink-2: #454c45;
-    --color-muted: #5f665f;
-    --color-moss: #0f9d1c;
-    --color-moss-bright: #0c8a18;
+    --color-well: #f0f0ee;
+    --color-line: #d9d9d6;
+    --color-ink: #10161f;
+    --color-ink-2: #414b59;
+    --color-muted: #5b6675;
+    --color-moss: #0d8a19;
+    --color-moss-bright: #0b7616;
     --color-leaf: #0a7a1c;
     --color-leaf-bright: #08601a;
     --color-chart-1: #eb6834;
@@ -108,8 +108,8 @@
     --color-chart-3: #2a78d6;
     --color-chart-4: #eda100;
     --color-ghost: #ffffff;
-    --color-ghost-hover: #f0efe8;
-    --color-ghost-line: #d8d9cf;
+    --color-ghost-hover: #f0f0ee;
+    --color-ghost-line: #d0d0cd;
     --color-amber-bg: #fdf3d0;
     --color-amber-line: #ecd68a;
     --color-amber-ink: #5a4a10;
@@ -235,7 +235,7 @@
   h2,
   h3 {
     font-family: var(--font-title);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   section {
     scroll-margin-top: calc(3.5rem + 1px);
@@ -340,7 +340,7 @@
   font: inherit;
 }
 .place-map .leaflet-bar {
-  border: 1.5px solid var(--color-line);
+  border: 1px solid var(--color-line);
 }
 .place-map .leaflet-bar a,
 .place-map .leaflet-bar a.leaflet-disabled {
@@ -378,12 +378,12 @@
 }
 .place-pin-outline {
   fill: none;
-  stroke: #17201a;
+  stroke: #10161f;
   stroke-width: 5.5;
   stroke-linejoin: round;
 }
 .place-pin-selected.place-badge em {
-  box-shadow: 0 0 0 3px #17201a;
+  box-shadow: 0 0 0 3px #10161f;
 }
 .place-pin-recent::after,
 .place-pin-recent.place-badge > div > span::after,
@@ -475,7 +475,7 @@
   color: white;
   font-family: var(--font-display);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .place-pin-selected.place-badge b {
   font-size: 22px;
@@ -489,7 +489,7 @@
 .place-map .place-preview {
   max-width: 204px;
   padding: 5px;
-  border: 1.5px solid var(--color-line);
+  border: 1px solid var(--color-line);
   border-radius: 16px;
   background: var(--color-card);
   color: var(--color-ink);
@@ -549,7 +549,7 @@
   color: white;
   font-family: var(--font-display);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 16px;
   text-align: center;
   vertical-align: 1px;

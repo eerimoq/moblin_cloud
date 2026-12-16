@@ -14,7 +14,7 @@ export default function PlaceTags(props: {
       type="button"
       aria-pressed={picked(tag) ? "true" : "false"}
       data-active={props.active === tag ? "" : undefined}
-      class="max-w-full truncate rounded-full border-[1.5px] border-line px-3 py-1 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink data-active:border-ink-2 data-active:text-ink aria-pressed:border-leaf aria-pressed:bg-ghost aria-pressed:text-ink"
+      class="max-w-full truncate rounded-full border border-line px-3 py-1 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink data-active:border-ink-2 data-active:text-ink aria-pressed:border-leaf aria-pressed:bg-ghost aria-pressed:text-ink"
       onClick={() => props.onPick(tag)}
     >
       {tag}

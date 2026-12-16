@@ -93,7 +93,7 @@ const pinOf = (place: Place): Pin => ({
 const note = (text: string) => <p class="px-5 text-ink-2 sm:px-6">{text}</p>;
 
 const linkClass =
-  "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
+  "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
 
 export default function Travels() {
   const [where, setWhere] = createSignal(whereOf());
@@ -395,7 +395,7 @@ export default function Travels() {
             aria-pressed={verified() ? "true" : "false"}
             title={t("Only show verified streamers")}
             aria-label={t("Verified")}
-            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line transition-colors aria-pressed:border-leaf aria-pressed:bg-ghost"
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line transition-colors aria-pressed:border-leaf aria-pressed:bg-ghost"
             onClick={() => filter({ verified: !filtersOf().verified })}
           >
             <VerifiedBadge class="size-4" decorative />
@@ -410,7 +410,7 @@ export default function Travels() {
           <div
             title={t("Order")}
             data-changed={updated() ? "" : undefined}
-            class="relative size-[39px] shrink-0 rounded-full border-[1.5px] border-line text-muted transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
+            class="relative size-[39px] shrink-0 rounded-full border border-line text-muted transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
           >
             <Icon name="sort" class="pointer-events-none absolute inset-0 m-auto size-4" />
             <select
@@ -429,7 +429,7 @@ export default function Travels() {
             title={showable().title}
             aria-label={showable().title}
             disabled={showable().places.length === 0}
-            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
             onClick={() => controls?.fit()}
           >
             <Icon name="maximize" class="size-4" />
@@ -440,7 +440,7 @@ export default function Travels() {
           title={t("Zoom out fully")}
           aria-label={t("Zoom out fully")}
           disabled={zoomedOut() || (route() !== null && seen().length >= tagged().length)}
-          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
+          class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
           onClick={() => controls?.zoomOutFully()}
         >
           <Icon name="globe" class="size-4" />

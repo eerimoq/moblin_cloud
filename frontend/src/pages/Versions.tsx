@@ -27,7 +27,7 @@ export default function Versions() {
             {(version) => (
               <div class={cardClass}>
                 <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h2 class="text-[23px] font-semibold">
+                  <h2 class="text-xl font-bold">
                     {t("Version {version}", { version: version.version })}
                   </h2>
                   <time datetime={version.date} class="text-[15px] text-muted">

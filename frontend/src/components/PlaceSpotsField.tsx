@@ -98,11 +98,11 @@ export default function PlaceSpotsField(props: {
       </span>
       <For keyed={false} each={props.spots}>
         {(spot, index) => (
-          <div class="flex items-start gap-3 rounded-2xl border-[1.5px] border-ghost-line bg-ghost p-3 sm:p-4">
+          <div class="flex items-start gap-3 rounded-2xl border border-ghost-line bg-ghost p-3 sm:p-4">
             <div class="flex min-w-0 flex-1 flex-col gap-2">
               <button
                 type="button"
-                class="relative h-28 w-full overflow-hidden rounded-2xl border-[1.5px] border-line bg-well outline-offset-2 hover:outline-2 hover:outline-leaf"
+                class="relative h-28 w-full overflow-hidden rounded-2xl border border-line bg-well outline-offset-2 hover:outline-2 hover:outline-leaf"
                 title={t("Change location")}
                 aria-label={t("Change the location of spot {number}", { number: index + 1 })}
                 onClick={() => props.onLocate(index)}

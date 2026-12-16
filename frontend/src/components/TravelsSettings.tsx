@@ -144,7 +144,7 @@ function PlaceLabel(props: { place: Place }) {
 }
 
 const publishedChipClass = (published: boolean) => [
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[15px] font-semibold whitespace-nowrap",
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[15px] font-semibold whitespace-nowrap",
   published ? "border-line text-leaf" : "border-amber-line bg-amber-bg text-amber-ink",
 ];
 
@@ -552,7 +552,7 @@ export default function TravelsSettings(props: {
     <div class={cardClass}>
       <div class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-[23px] font-semibold">
+          <h2 class="text-xl font-bold">
             {props.streamer
               ? t("The travel page of {name}", { name: props.streamer })
               : t("Your travel page")}
@@ -631,7 +631,7 @@ export default function TravelsSettings(props: {
           showable={shown()}
           movable={!props.readOnly}
           label={t("Map")}
-          class="h-[420px] overflow-hidden rounded-2xl border-[1.5px] border-line"
+          class="h-[420px] overflow-hidden rounded-2xl border border-line"
         />
         <Show when={error()}>
           {(text) => (
@@ -687,7 +687,7 @@ export default function TravelsSettings(props: {
                       {(list) => (
                         <p class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
                           <Show when={!full() && tight()}>
-                            <span class="rounded-full border-[1.5px] border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
+                            <span class="rounded-full border border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
                               {left() === 1
                                 ? t("1 more fits.")
                                 : t("{count} more fit.", { count: left() ?? 0 })}
@@ -781,7 +781,7 @@ export default function TravelsSettings(props: {
                           when={listed().length > 0}
                           fallback={<p class="text-muted">{t("No places match.")}</p>}
                         >
-                          <ul class="flex flex-col divide-y-[1.5px] divide-line">
+                          <ul class="flex flex-col divide-y divide-line">
                             <For each={listed()} keyed={(place) => place.id}>
                               {(place) => (
                                 <li class="flex items-center gap-2 py-2">
@@ -803,7 +803,7 @@ export default function TravelsSettings(props: {
                                         <Show when={!isPublished(place())}>
                                           <button
                                             type="button"
-                                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
+                                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
                                             title={t("Publish {name}", { name: place().name })}
                                             disabled={working()}
                                             onClick={() => void publish([place().id], true, null)}
@@ -905,7 +905,7 @@ export default function TravelsSettings(props: {
                     </Notice>
                   </Show>
                   <Show when={current().places.length > 0}>
-                    <ul class="flex max-h-80 flex-col divide-y-[1.5px] divide-line overflow-y-auto">
+                    <ul class="flex max-h-80 flex-col divide-y divide-line overflow-y-auto">
                       <For each={current().places}>
                         {(place) => (
                           <li class="flex min-w-0 items-start gap-3 px-2 py-2">
@@ -1069,7 +1069,7 @@ export default function TravelsSettings(props: {
                   setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
                 }
               />
-              <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t-[1.5px] border-line bg-card py-4">
+              <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-line bg-card py-4">
                 <button
                   type="submit"
                   class={buttonClass}

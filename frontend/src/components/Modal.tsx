@@ -20,7 +20,7 @@ export default function Modal(props: {
         props.ref(element);
       }}
       class={[
-        "m-auto w-[calc(100%-2rem)] rounded-3xl border-[1.5px] border-line bg-card text-ink backdrop:bg-black/60",
+        "m-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60",
         props.class ?? "max-w-md p-6 sm:p-8",
       ]}
       onClick={(event) => {

@@ -446,7 +446,7 @@ function Info(props: { icon?: IconName; label?: string; children: JSX.Element })
         ref={(element) => (tooltip = element)}
         role="tooltip"
         class={[
-          "absolute top-full left-0 z-10 mt-1.5 w-max max-w-[min(24rem,calc(100vw-4rem))] rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-left font-body text-[14px] leading-snug font-normal tracking-normal text-ink-2 normal-case shadow-xl text-pretty",
+          "absolute top-full left-0 z-10 mt-1.5 w-max max-w-[min(24rem,calc(100vw-4rem))] rounded-2xl border border-line bg-card px-4 py-3 text-left font-body text-[14px] leading-snug font-normal tracking-normal text-ink-2 normal-case shadow-xl text-pretty",
           open() ? "block" : "hidden peer-hover:block peer-focus-visible:block",
         ]}
       >
@@ -484,7 +484,7 @@ function StepTable(props: { steps: Step[] }) {
             const never = () => step().failures.filter((failure) => failure.counts.total === 0);
             const failed = () => seen().reduce((sum, failure) => add(sum, failure.counts), zero);
             return (
-              <tbody class="border-t-[1.5px] border-line [&>tr:last-child>td]:pb-3">
+              <tbody class="border-t border-line [&>tr:last-child>td]:pb-3">
                 <tr>
                   <td
                     class={[
@@ -590,7 +590,7 @@ function StatusTable(props: { statuses: (readonly [number, number])[]; total: nu
             <th class="w-16 px-2 pt-3 pb-2 text-right sm:px-4">Share</th>
           </tr>
         </thead>
-        <tbody class="border-t-[1.5px] border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
+        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
           <Show
             when={props.statuses.length > 0}
             fallback={
@@ -653,7 +653,7 @@ function EndpointTable(props: { endpoints: AdminStats["server"]["requests"]["end
             <th class="w-14 px-2 pt-3 pb-2 text-right sm:w-20 sm:px-4">5xx</th>
           </tr>
         </thead>
-        <tbody class="border-t-[1.5px] border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
+        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
           <Show
             when={props.endpoints.length > 0}
             fallback={
@@ -720,7 +720,7 @@ function DatabaseTable(props: { database: AdminStats["database"] }) {
             <th class="w-32 px-2 pt-3 pb-2 text-right sm:px-4">Bytes</th>
           </tr>
         </thead>
-        <tbody class="border-t-[1.5px] border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
+        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
           <Show
             when={props.database.files.length > 0}
             fallback={
@@ -778,7 +778,7 @@ function MessageTable(props: {
             <th class="w-24 px-2 pt-3 pb-2 text-right sm:px-4">Bytes</th>
           </tr>
         </thead>
-        <tbody class="border-t-[1.5px] border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
+        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
           <Show
             when={props.kinds.length > 0}
             fallback={
@@ -874,7 +874,7 @@ function Status(props: { counters: Counters; problems: Problem[]; services: stri
     <Show
       when={issues().length > 0}
       fallback={
-        <div class="flex items-center gap-4 rounded-3xl border-[1.5px] border-moss/40 bg-moss/10 px-6 py-5">
+        <div class="flex items-center gap-4 rounded-2xl border border-moss/40 bg-moss/10 px-6 py-5">
           <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-moss text-white">
             <Icon name="check" class="size-6" />
           </span>
@@ -887,7 +887,7 @@ function Status(props: { counters: Counters; problems: Problem[]; services: stri
         </div>
       }
     >
-      <div class="flex items-start gap-4 rounded-3xl border-[1.5px] border-amber-line bg-amber-bg px-6 py-5 text-amber-ink">
+      <div class="flex items-start gap-4 rounded-2xl border border-amber-line bg-amber-bg px-6 py-5 text-amber-ink">
         <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber text-page">
           <Icon name="warning" class="size-6" />
         </span>

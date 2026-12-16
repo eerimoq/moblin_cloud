@@ -21,7 +21,7 @@ export function IconSwitch<T extends string>(props: {
   onPick: (kind: T) => void;
 }) {
   return (
-    <div class="flex w-fit shrink-0 rounded-full border-[1.5px] border-line p-0.5">
+    <div class="flex w-fit shrink-0 rounded-full border border-line p-0.5">
       <For each={props.options} keyed={(option) => option.kind}>
         {(option) => (
           <button
@@ -169,7 +169,7 @@ function PlaceTile(props: {
         class="group flex w-full flex-col gap-2 text-left"
         onClick={() => props.onSelect()}
       >
-        <span class="flex w-full items-center justify-center overflow-hidden rounded-2xl border-[1.5px] border-line bg-well transition-colors group-hover:border-leaf/50">
+        <span class="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-line bg-well transition-colors group-hover:border-leaf/50">
           <Show
             when={picture()}
             fallback={<Icon name="location" class="my-[calc(20%-12px)] size-6 text-leaf" />}

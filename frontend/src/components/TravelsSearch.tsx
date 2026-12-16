@@ -158,7 +158,7 @@ export default function TravelsSearch(props: {
       <Show when={searchable()}>
         <label
           ref={(element) => (field = element)}
-          class="flex h-10 items-center gap-2 rounded-full border-[1.5px] border-line bg-well px-3 text-muted focus-within:border-leaf"
+          class="flex h-10 items-center gap-2 rounded-xl border border-line bg-well px-3 text-muted focus-within:border-leaf"
         >
           <Icon name="search" class="size-4 shrink-0" />
           <input

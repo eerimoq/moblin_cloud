@@ -69,7 +69,7 @@ export default function PlaceSearch(props: { onPick: (place: Found) => void }) {
                 when={list().length > 0}
                 fallback={<p class="text-[15px] text-muted">{t("No places found.")}</p>}
               >
-                <ul class="flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-line bg-well">
+                <ul class="flex flex-col overflow-hidden rounded-2xl border border-line bg-well">
                   <For each={list()}>
                     {(place) => (
                       <li>

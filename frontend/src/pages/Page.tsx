@@ -366,7 +366,7 @@ function PayPalButton(props: { config: PayPalConfig; options: PayOptions; disabl
 }
 
 const stripeButtonClass =
-  "inline-flex items-center justify-center gap-2.5 bg-stripe font-display text-lg font-semibold whitespace-nowrap text-white transition-colors not-disabled:hover:bg-stripe-bright disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2.5 bg-stripe font-display text-lg font-bold whitespace-nowrap text-white transition-colors not-disabled:hover:bg-stripe-bright disabled:opacity-60";
 
 type CardPayment = {
   order: Order;
@@ -594,10 +594,10 @@ function PayFooter(props: {
   return (
     <div class="flex w-full flex-col gap-4 border-t border-line pt-6">
       <p class="flex flex-col items-center gap-1 text-center">
-        <span class="font-title text-sm font-semibold tracking-wider text-muted uppercase">
+        <span class="font-title text-sm font-bold tracking-wider text-muted uppercase">
           {props.label ?? t("Your tip")}
         </span>
-        <span class="font-display text-4xl font-semibold">{props.price}</span>
+        <span class="font-display text-4xl font-bold">{props.price}</span>
         {props.detail}
       </p>
       <ResultLine result={props.pay.result()} onClose={props.pay.closeResult} />
@@ -645,11 +645,11 @@ function CheerCard(props: {
         type="button"
         aria-label={t("Close")}
         onClick={() => props.onClose()}
-        class="absolute top-4 right-4 z-10 grid size-11 place-items-center rounded-full border-[1.5px] border-ghost-line bg-ghost text-ink hover:bg-ghost-hover"
+        class="absolute top-4 right-4 z-10 grid size-11 place-items-center rounded-full border border-ghost-line bg-ghost text-ink hover:bg-ghost-hover"
       >
         <Icon name="close" class="size-5" />
       </button>
-      <div class="cheer-pop relative z-10 flex max-w-md flex-col items-center gap-2 rounded-3xl border-[1.5px] border-moss bg-card px-10 pt-24 pb-8 text-center shadow-2xl">
+      <div class="cheer-pop relative z-10 flex max-w-md flex-col items-center gap-2 rounded-2xl border border-moss bg-card px-10 pt-24 pb-8 text-center shadow-2xl">
         <Show
           when={props.streamer}
           fallback={
@@ -666,7 +666,7 @@ function CheerCard(props: {
             />
           )}
         </Show>
-        <span class="font-display text-3xl font-semibold text-ink">{props.title}</span>
+        <span class="font-display text-3xl font-bold text-ink">{props.title}</span>
         <span class="text-lg text-ink-2">{props.text}</span>
       </div>
     </div>
@@ -871,7 +871,7 @@ function ResultLine(props: { result: Result | null; onClose: () => void }) {
       {(result) => (
         <p
           role="alert"
-          class="flex items-start gap-3 rounded-2xl border-[1.5px] border-danger-line bg-danger-bg px-4 py-3 text-[17px] font-semibold text-danger-ink"
+          class="flex items-start gap-3 rounded-2xl border border-danger-line bg-danger-bg px-4 py-3 text-[17px] font-semibold text-danger-ink"
         >
           <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
           <span>{result().text}</span>
@@ -883,7 +883,7 @@ function ResultLine(props: { result: Result | null; onClose: () => void }) {
 }
 
 const chipClass =
-  "relative inline-flex h-12 min-w-20 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-line bg-well px-5 font-display text-lg font-semibold text-ink transition-colors hover:border-leaf has-[:checked]:border-moss has-[:checked]:bg-moss has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+  "relative inline-flex h-12 min-w-20 cursor-pointer items-center justify-center rounded-xl border border-line bg-well px-5 font-display text-lg font-bold text-ink transition-colors hover:border-leaf has-[:checked]:border-moss has-[:checked]:bg-moss has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 
 function AmountChips(props: {
   group: string;
@@ -1158,11 +1158,11 @@ function EffectJar(props: {
     >
       <fieldset class="flex flex-col gap-3">
         <legend class="mb-2 text-[15px] font-semibold text-ink-2">{t("Sound")}</legend>
-        <div class="divide-y divide-line rounded-2xl border-[1.5px] border-line bg-well">
+        <div class="divide-y divide-line rounded-2xl border border-line bg-well">
           <For each={props.options}>
             {(option) => (
               <div class="flex items-center first:rounded-t-[14px] last:rounded-b-[14px] has-[:checked]:bg-moss/15">
-                <label class="flex min-h-14 flex-1 cursor-pointer items-center gap-3 px-4 font-display text-lg font-semibold text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink">
+                <label class="flex min-h-14 flex-1 cursor-pointer items-center gap-3 px-4 font-display text-lg font-bold text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink">
                   <input
                     type="radio"
                     name="effect"
@@ -1180,7 +1180,7 @@ function EffectJar(props: {
                 </Show>
                 <button
                   type="button"
-                  class="mr-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-line bg-card text-ink transition-colors hover:border-leaf"
+                  class="mr-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-card text-ink transition-colors hover:border-leaf"
                   aria-label={
                     playingEffect() === option.id
                       ? t("Stop {name}", { name: effectName(option.id) })
@@ -1426,7 +1426,7 @@ function MediaJar(props: {
           <img
             src={youTubeThumbnail(id)}
             alt=""
-            class="aspect-video w-full max-w-80 self-center rounded-2xl border-[1.5px] border-line bg-well object-cover"
+            class="aspect-video w-full max-w-80 self-center rounded-2xl border border-line bg-well object-cover"
           />
         )}
       </Show>
@@ -1528,7 +1528,7 @@ function SoundInfo(props: {
         ref={(element) => (tooltip = element)}
         role="tooltip"
         class={[
-          "absolute right-0 bottom-full z-10 w-max max-w-[min(18rem,calc(100vw-5rem))] rounded-2xl border-[1.5px] border-line bg-card px-4 py-3 text-[14px] leading-snug text-ink-2 shadow-xl",
+          "absolute right-0 bottom-full z-10 w-max max-w-[min(18rem,calc(100vw-5rem))] rounded-2xl border border-line bg-card px-4 py-3 text-[14px] leading-snug text-ink-2 shadow-xl",
           open() ? "block" : "hidden group-hover:block group-has-[:focus-visible]:block",
         ]}
       >
@@ -1801,7 +1801,7 @@ function WaysToTip(props: {
   return (
     <div class="flex flex-col gap-6">
       <div class="flex flex-col items-center gap-4 text-center">
-        <h2 class="text-[40px] leading-[1.05] font-bold text-balance sm:text-5xl">
+        <h2 class="text-3xl leading-[1.08] font-bold text-balance sm:text-4xl">
           {props.streamer ? t("Tip {name}", { name: props.streamer }) : t("Tip the streamer")}
         </h2>
         <p class="text-lg text-ink-2 text-pretty sm:text-[21px]">
@@ -1843,7 +1843,7 @@ function WaysToTip(props: {
                 title={way.text}
                 onClick={() => props.onSection(way.section)}
                 class={[
-                  "flex min-w-0 flex-col items-center gap-2 rounded-3xl border-[1.5px] px-2 py-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+                  "flex min-w-0 flex-col items-center gap-2 rounded-2xl border px-2 py-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-45",
                   selected()
                     ? "border-moss bg-well"
                     : "border-line bg-card enabled:hover:border-leaf",
@@ -1861,7 +1861,7 @@ function WaysToTip(props: {
                 >
                   <Icon name={kindIcons[way.section]} class="size-6" />
                 </span>
-                <span class="font-title text-[17px] leading-tight font-semibold text-balance text-ink sm:text-lg">
+                <span class="font-title text-[17px] leading-tight font-bold text-balance text-ink sm:text-lg">
                   {way.title}
                 </span>
               </button>

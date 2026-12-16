@@ -126,7 +126,7 @@ function Picker(props: {
           role="listbox"
           aria-label={props.label}
           onKeyDown={onKeyDown}
-          class="absolute top-full z-10 mt-2 flex max-h-[min(24rem,calc(100dvh-6rem))] flex-col overflow-y-auto rounded-2xl border-[1.5px] border-line bg-card py-2 shadow-xl max-sm:inset-x-5 sm:right-0 sm:w-max sm:max-w-80 sm:min-w-64"
+          class="absolute top-full z-10 mt-2 flex max-h-[min(24rem,calc(100dvh-6rem))] flex-col overflow-y-auto rounded-2xl border border-line bg-card py-2 shadow-xl max-sm:inset-x-5 sm:right-0 sm:w-max sm:max-w-80 sm:min-w-64"
         >
           <For each={props.options}>
             {(option) => (
@@ -144,7 +144,7 @@ function Picker(props: {
               >
                 <span class="shrink-0">{option.badge()}</span>
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate font-display text-base font-semibold">{option.label}</span>
+                  <span class="truncate font-display text-base font-bold">{option.label}</span>
                   <Show when={option.detail}>
                     <span class="truncate text-[13px] text-muted">{option.detail}</span>
                   </Show>
@@ -170,7 +170,7 @@ export function Avatar(props: { picked: { name: string; avatar: string | null };
       fallback={
         <span
           class={[
-            "flex items-center justify-center rounded-full bg-moss font-display font-semibold text-white",
+            "flex items-center justify-center rounded-full bg-moss font-display font-bold text-white",
             props.class ?? "size-8 text-sm",
           ]}
         >
