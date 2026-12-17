@@ -468,6 +468,7 @@ export type LiveStream = {
   page: string;
   place: string;
   name: string;
+  picture?: string;
   latitude: number;
   longitude: number;
   login: string;

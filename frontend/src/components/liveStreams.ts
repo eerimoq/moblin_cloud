@@ -50,6 +50,7 @@ export function withLive(pins: Pin[], streams: LiveStream[], streamers: Streamer
               latitude: stream.latitude,
               longitude: stream.longitude,
               name: stream.name,
+              picture: stream.picture,
               detail: streamer.name,
               avatar: streamer.avatar ?? undefined,
               owner: streamer.name,

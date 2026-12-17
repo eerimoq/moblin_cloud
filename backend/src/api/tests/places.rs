@@ -94,6 +94,7 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                     "longitude": 18.07,
                     "name": "Stockholm",
                     "date": today,
+                    "picture": "https://example.com/square.jpg",
                 }))
                 .unwrap(),
             )
@@ -119,6 +120,7 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                 "page": bob.page_id,
                 "place": place_ids[1],
                 "name": "Stockholm",
+                "picture": "https://example.com/square.jpg",
                 "latitude": 59.33,
                 "longitude": 18.07,
                 "login": "bob",
@@ -130,6 +132,7 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                 "page": page_id,
                 "place": place_ids[0],
                 "name": "Stockholm",
+                "picture": "https://example.com/square.jpg",
                 "latitude": 59.33,
                 "longitude": 18.07,
                 "login": "erik",

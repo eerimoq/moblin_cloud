@@ -15,6 +15,7 @@ pub struct Candidate {
     pub page: String,
     pub place: String,
     pub name: String,
+    pub picture: Option<String>,
     pub latitude: f64,
     pub longitude: f64,
     pub user_id: String,
@@ -25,6 +26,8 @@ pub struct LiveStream {
     pub page: String,
     pub place: String,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
     pub latitude: f64,
     pub longitude: f64,
     pub login: String,
@@ -63,6 +66,7 @@ pub fn streaming(
                 page: candidate.page.clone(),
                 place: candidate.place.clone(),
                 name: candidate.name.clone(),
+                picture: candidate.picture.clone(),
                 latitude: candidate.latitude,
                 longitude: candidate.longitude,
                 login: stream.login.clone(),
@@ -104,7 +108,7 @@ impl Live {
         let rows: Vec<Candidate> = query_all(
             &self.database.read(),
             "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
-                 identities.user_id
+                 identities.user_id, places.picture
              FROM accounts
              CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
              CROSS JOIN places ON places.page = accounts.page_id
@@ -122,6 +126,7 @@ impl Live {
                     latitude: row.get(3)?,
                     longitude: row.get(4)?,
                     user_id: row.get(5)?,
+                    picture: row.get(6)?,
                 })
             },
             "read the places to check for live streams",
