@@ -435,13 +435,13 @@ export default function Travels() {
           <div
             title={t("Order")}
             data-changed={updated() ? "" : undefined}
-            class="relative size-[39px] shrink-0 rounded-full border border-line text-muted transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
+            class="relative size-[39px] shrink-0 overflow-hidden rounded-full border border-line text-muted transition-colors hover:text-ink has-focus-visible:border-leaf data-changed:border-leaf data-changed:bg-ghost data-changed:text-ink"
           >
             <Icon name="sort" class="pointer-events-none absolute inset-0 m-auto size-4" />
             <select
               aria-label={t("Order")}
               value={updated() ? "updated" : "date"}
-              class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full px-4 text-base opacity-0"
+              class="absolute top-0 left-0 h-full min-w-full cursor-pointer appearance-none px-4 text-base opacity-0"
               onChange={(event) => filter({ updated: event.currentTarget.value === "updated" })}
             >
               <option value="date">{t("By date")}</option>
