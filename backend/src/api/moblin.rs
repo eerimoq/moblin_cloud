@@ -38,6 +38,17 @@ pub(super) async fn handle_remote_control_streamer(
             api.remote_control.refuse(socket).await;
             return;
         };
+        if api
+            .accounts
+            .page_of_moblin_cloud_key(&moblin_cloud_key)
+            .as_ref()
+            != Some(&page_id)
+        {
+            info!("remote control streamer {page_id} device {device} rejected, old key");
+            api.remote_control.leave(connection);
+            api.remote_control.refuse(socket).await;
+            return;
+        }
         api.accounts.seen_device(&page_id, &device);
         api.deliveries.notify();
         api.remote_control

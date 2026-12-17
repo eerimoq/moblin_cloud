@@ -1171,6 +1171,10 @@ impl Streamers {
         )
     }
 
+    pub fn leave(&self, connection: Connection) {
+        self.remove(&connection.page_id, &connection.device, connection.number);
+    }
+
     pub async fn refuse(&self, mut socket: Socket) {
         let refused = MessageToStreamer::Identified {
             result: Outcome::Error {},
