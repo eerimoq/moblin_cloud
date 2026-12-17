@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -94,6 +95,8 @@ class FakeTwitch:
         self.signed_in: set[str] = set()
         self.logins: dict[str, str] = {}
         self.down = False
+        self.app_requests: list[float] = []
+        self.lock = threading.Lock()
         self.url = ""
         self._port = port
         self._server: ThreadingHTTPServer | None = None
@@ -117,6 +120,16 @@ class FakeTwitch:
             self._server.server_close()
             self._server = None
 
+    def app_request(self) -> dict[str, str]:
+        now = time.time()
+        with self.lock:
+            self.app_requests = [at for at in self.app_requests if at > now - 60] + [now]
+            return {
+                "ratelimit-limit": "800",
+                "ratelimit-remaining": str(max(0, 800 - len(self.app_requests))),
+                "ratelimit-reset": str(int(self.app_requests[0] + 60)),
+            }
+
     def _handler(self):
         fake = self
 
@@ -127,6 +140,9 @@ class FakeTwitch:
             def do_GET(self):  # pylint: disable=invalid-name
                 parts = urlsplit(self.path)
                 query = {key: values[0] for key, values in parse_qs(parts.query).items()}
+                self.limit_headers = {}
+                if self.headers.get("authorization") == f"Bearer {APP_TOKEN}":
+                    self.limit_headers = fake.app_request()
                 if parts.path == "/oauth2/authorize":
                     self.authorize(query)
                 elif fake.down:
@@ -270,6 +286,8 @@ class FakeTwitch:
                 self.send_response(status)
                 self.send_header("content-type", content_type)
                 self.send_header("content-length", str(len(body)))
+                for name, value in getattr(self, "limit_headers", {}).items():
+                    self.send_header(name, value)
                 self.end_headers()
                 self.wfile.write(body)
 

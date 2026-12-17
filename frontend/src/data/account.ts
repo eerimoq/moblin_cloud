@@ -391,6 +391,12 @@ export type AdminStats = {
         statuses: Record<string, number>;
       }[];
     };
+    twitchRateLimit: {
+      bucket: { limit: number; remaining: number; reset: number; seen: number } | null;
+      peak: number;
+      requests: number;
+      throttled: number;
+    };
   };
   accounts: { total: number; paypal: number; stripe: number; premium: number; verified: number };
   places: { most: number };

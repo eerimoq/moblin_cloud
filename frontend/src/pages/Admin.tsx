@@ -1378,6 +1378,18 @@ function Loaded(props: {
   const serverErrors = () =>
     statuses().reduce((sum, [status, count]) => (status >= 500 ? sum + count : sum), 0);
 
+  const twitch = () => server().twitchRateLimit;
+  const twitchShare = (points: number) => {
+    const bucket = twitch().bucket;
+    return bucket && bucket.limit > 0 ? (100 * points) / bucket.limit : null;
+  };
+  const twitchUsed = () => {
+    const bucket = twitch().bucket;
+    return bucket && twitchShare(bucket.limit - bucket.remaining);
+  };
+  const twitchPeak = () => twitchShare(twitch().peak);
+  const percent = (share: number | null) => (share === null ? "–" : `${Math.round(share)}%`);
+
   const integrations = () =>
     [
       [
@@ -1451,9 +1463,11 @@ function Loaded(props: {
         const off = integrations().filter(([, , on]) => !on).length;
         return serverErrors() > 0
           ? { attention: true, text: plural(serverErrors(), "error", "errors") }
-          : off > 0
-            ? { attention: true, text: `${format(off)} off` }
-            : { text: server().version };
+          : twitch().throttled > 0
+            ? { attention: true, text: "Twitch rate limited" }
+            : off > 0
+              ? { attention: true, text: `${format(off)} off` }
+              : { text: server().version };
       },
     },
     {
@@ -1640,6 +1654,43 @@ function Loaded(props: {
               )}
             </For>
           </div>
+          <Show when={server().integrations.twitch}>
+            <Part
+              title="Twitch rate limit"
+              hint="Twitch's bucket for the requests the backend makes with its own credentials: looking up assistants and clips. Signing in and subscriber checks use the viewer's own bucket. Counted in memory since the backend started, so a restart starts over."
+            >
+              <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Tile
+                  label="Used now"
+                  value={percent(twitchUsed())}
+                  hint={(() => {
+                    const bucket = twitch().bucket;
+                    return bucket
+                      ? `${format(bucket.limit - bucket.remaining)} of the ${format(bucket.limit)} points Twitch allows, as of its last answer at ${new Date(bucket.seen * 1000).toLocaleString("en")}. The bucket is full again at ${new Date(bucket.reset * 1000).toLocaleString("en")}. Amber from 80%.`
+                      : "Twitch has not answered a request since the backend started.";
+                  })()}
+                  attention={(twitchUsed() ?? 0) >= 80}
+                />
+                <Tile
+                  label="Peak"
+                  value={percent(twitchPeak())}
+                  hint={`The most points in use at once since the backend started, ${format(twitch().peak)}. Amber from 80%.`}
+                  attention={(twitchPeak() ?? 0) >= 80}
+                />
+                <Tile
+                  label="Requests"
+                  value={format(twitch().requests)}
+                  hint="Requests to Twitch with the backend's own credentials since the backend started."
+                />
+                <Tile
+                  label="Rate limited"
+                  value={format(twitch().throttled)}
+                  hint="Requests Twitch refused with 429 Too Many Requests since the backend started."
+                  attention={twitch().throttled > 0}
+                />
+              </div>
+            </Part>
+          </Show>
           <DatabaseTable database={props.stats.database} />
           <Part
             title="Requests"

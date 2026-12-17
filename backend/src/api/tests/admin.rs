@@ -109,6 +109,10 @@ async fn admin_stats() {
         json!({"twitch": false, "kick": false, "paypal": false, "stripe": false})
     );
     assert_eq!(
+        server["twitchRateLimit"],
+        json!({"bucket": null, "peak": 0, "requests": 0, "throttled": 0})
+    );
+    assert_eq!(
         server["requests"],
         json!({
             "total": 5,

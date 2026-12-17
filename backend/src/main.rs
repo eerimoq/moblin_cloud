@@ -16,6 +16,7 @@ mod payments;
 mod paypal;
 mod pictures;
 mod places;
+mod rate_limit;
 mod remote_control;
 mod requests;
 mod stripe;

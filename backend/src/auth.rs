@@ -16,6 +16,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::accounts::{Assistant, Identity, Platform};
 use crate::clips::{self, Clip};
 use crate::pictures::{self, PlaceClip, Window};
+use crate::rate_limit::RateLimit;
 
 const STATE_LIFETIME: Duration = Duration::from_secs(600);
 const CODE_LIFETIME: Duration = Duration::from_secs(60);
@@ -235,6 +236,7 @@ pub struct Auth {
     codes: Mutex<HashMap<String, TerminalCode>>,
     connects: Mutex<ConnectSignIns>,
     app_tokens: Mutex<HashMap<String, (String, Instant)>>,
+    pub twitch_rate_limit: RateLimit,
 }
 
 impl Auth {
@@ -264,6 +266,7 @@ impl Auth {
             codes: Mutex::new(HashMap::new()),
             connects: Mutex::default(),
             app_tokens: Mutex::default(),
+            twitch_rate_limit: RateLimit::default(),
         })
     }
 
@@ -750,9 +753,6 @@ impl Auth {
 
     pub async fn twitch_clip(&self, slug: &str) -> Result<Option<Clip>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
-        let token = self
-            .app_token(&app.token_url, &app.client_id, &app.client_secret)
-            .await?;
         #[derive(Deserialize)]
         struct Clips {
             data: Vec<Found>,
@@ -764,14 +764,8 @@ impl Auth {
             thumbnail_url: Option<String>,
         }
         let clips: Clips = self
-            .client
-            .get(&app.clips_url)
-            .query(&[("id", slug)])
-            .bearer_auth(&token)
-            .header("Client-Id", &app.client_id)
-            .fetch("the clip")
-            .await
-            .map_err(|error| self.refused(&app.token_url, error))?;
+            .twitch_get(app, &app.clips_url, &[("id", slug)], "the clip")
+            .await?;
         Ok(clips.data.into_iter().next().map(|clip| Clip {
             title: clips::title(clip.title),
             seconds: clip.duration.ceil() as u32,
@@ -822,9 +816,6 @@ impl Auth {
 
     async fn twitch_clips(&self, query: &[(&str, &str)]) -> Result<Vec<PlaceClip>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
-        let token = self
-            .app_token(&app.token_url, &app.client_id, &app.client_secret)
-            .await?;
         #[derive(Deserialize)]
         struct Clips {
             data: Vec<Found>,
@@ -836,14 +827,8 @@ impl Auth {
             thumbnail_url: Option<String>,
         }
         let clips: Clips = self
-            .client
-            .get(&app.clips_url)
-            .query(query)
-            .bearer_auth(&token)
-            .header("Client-Id", &app.client_id)
-            .fetch("the clips")
-            .await
-            .map_err(|error| self.refused(&app.token_url, error))?;
+            .twitch_get(app, &app.clips_url, query, "the clips")
+            .await?;
         Ok(clips
             .data
             .into_iter()
@@ -894,6 +879,33 @@ impl Auth {
         Ok(token.access_token)
     }
 
+    async fn twitch_get<T: DeserializeOwned>(
+        &self,
+        app: &OAuthApp,
+        url: &str,
+        query: &[(&str, &str)],
+        what: &str,
+    ) -> Result<T> {
+        let token = self
+            .app_token(&app.token_url, &app.client_id, &app.client_secret)
+            .await?;
+        let response = self
+            .client
+            .get(url)
+            .query(query)
+            .bearer_auth(&token)
+            .header("Client-Id", &app.client_id)
+            .send()
+            .await
+            .with_context(|| format!("failed to get {what}"))?;
+        self.twitch_rate_limit
+            .record(response.headers(), response.status(), now());
+        response
+            .answer(what)
+            .await
+            .map_err(|error| self.refused(&app.token_url, error))
+    }
+
     fn refused(&self, token_url: &str, error: anyhow::Error) -> anyhow::Error {
         if error
             .downcast_ref::<reqwest::Error>()
@@ -942,9 +954,6 @@ impl Auth {
 
     async fn twitch_user(&self, username: &str) -> Result<Option<Assistant>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
-        let token = self
-            .app_token(&app.token_url, &app.client_id, &app.client_secret)
-            .await?;
         #[derive(Deserialize)]
         struct Users {
             data: Vec<User>,
@@ -956,14 +965,8 @@ impl Auth {
             display_name: Option<String>,
         }
         let users: Users = self
-            .client
-            .get(&app.users_url)
-            .query(&[("login", username)])
-            .bearer_auth(&token)
-            .header("Client-Id", &app.client_id)
-            .fetch("the user")
-            .await
-            .map_err(|error| self.refused(&app.token_url, error))?;
+            .twitch_get(app, &app.users_url, &[("login", username)], "the user")
+            .await?;
         Ok(users
             .data
             .into_iter()

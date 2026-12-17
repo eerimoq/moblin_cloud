@@ -641,7 +641,17 @@ class AccountAdmin(AccountTestCase):
         server = stats["server"]
         self.assert_equal(
             sorted(server),
-            ["cores", "cpu", "integrations", "memory", "now", "requests", "started", "version"],
+            [
+                "cores",
+                "cpu",
+                "integrations",
+                "memory",
+                "now",
+                "requests",
+                "started",
+                "twitchRateLimit",
+                "version",
+            ],
         )
         self.assert_true(0 < server["started"] <= server["now"])
         self.assert_true(server["memory"] > 0)
@@ -659,6 +669,7 @@ class AccountAdmin(AccountTestCase):
         before = served["total"]
         self.assert_true(admin.admin_stats()["server"]["requests"]["total"] > before)
         self.assert_equal(sorted(server["integrations"]), ["kick", "paypal", "stripe", "twitch"])
+        self.assert_equal(sorted(server["twitchRateLimit"]), ["bucket", "peak", "requests", "throttled"])
         self.assert_equal(sorted(stats["accounts"]), ["paypal", "premium", "stripe", "total", "verified"])
         self.assert_true(stats["accounts"]["total"] >= 2)
         self.assert_true(stats["accounts"]["premium"] >= 1)

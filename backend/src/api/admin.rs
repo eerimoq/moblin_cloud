@@ -12,6 +12,7 @@ use crate::access::SignInState;
 use crate::accounts::{Account, AccountError, AccountStats, Platform};
 use crate::counters::Counter;
 use crate::deliveries;
+use crate::rate_limit::RateLimitStats;
 use crate::requests::RequestStats;
 use crate::traffic::TrafficStats;
 
@@ -144,6 +145,7 @@ pub(super) struct ServerStats {
     cores: usize,
     integrations: Integrations,
     requests: RequestStats,
+    twitch_rate_limit: RateLimitStats,
 }
 
 #[derive(Serialize)]
@@ -254,6 +256,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
                 stripe: api.stripe.is_some(),
             },
             requests: api.requests.stats(),
+            twitch_rate_limit: api.auth.twitch_rate_limit.stats(deliveries::now()),
         },
         accounts: api.accounts.stats(),
         places: PlaceStats {

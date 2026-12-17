@@ -5,6 +5,7 @@ use crate::accounts::Platform;
 use crate::api::test_utils::*;
 use crate::images;
 use crate::pages::{Feature, Settings, Spin, SpinOption, Tips};
+use crate::rate_limit::{Bucket, RateLimitStats};
 
 #[tokio::test]
 async fn kick_assistants_are_an_allow_list() {
@@ -234,6 +235,20 @@ async fn twitch_assistants_are_added_by_username() {
         json!([{"id": "9", "login": "bob", "name": "Bob", "avatar": null, "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "lastActive": null, "lastRemoteControl": null}])
     );
     assert!(api.accounts.assists(Platform::Twitch, "9", "1"));
+    assert_eq!(
+        api.auth.twitch_rate_limit.stats(0),
+        RateLimitStats {
+            bucket: Some(Bucket {
+                limit: 800,
+                remaining: 795,
+                reset: 4102444800,
+                seen: api.auth.twitch_rate_limit.stats(0).bucket.unwrap().seen,
+            }),
+            peak: 5,
+            requests: 4,
+            throttled: 0,
+        }
+    );
     create_account(&api, "9", "Robert", "robert");
     let assistant = api.auth.session("9", 0);
     let account = account_of(&address, &assistant).await;

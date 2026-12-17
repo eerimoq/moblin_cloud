@@ -50,7 +50,12 @@ pub(crate) async fn start_twitch() -> String {
                         }
                         login => json!({"id": login, "login": login, "display_name": ""}),
                     };
-                    Json(json!({"data": [user]})).into_response()
+                    let limit = [
+                        ("ratelimit-limit", "800"),
+                        ("ratelimit-remaining", "795"),
+                        ("ratelimit-reset", "4102444800"),
+                    ];
+                    (limit, Json(json!({"data": [user]}))).into_response()
                 },
             ),
         )
