@@ -378,6 +378,7 @@ pub enum AccountError {
     UnknownDevice,
     TooManyAssistants,
     IdentityTaken(Platform),
+    PlatformLinked(Platform),
     UnknownIdentity,
     LastIdentity,
     HandleTaken,
@@ -693,7 +694,7 @@ impl Accounts {
     pub fn link(&self, id: &str, identity: &Identity) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
         let transaction = database.transaction().map_err(not_saved)?;
-        read(&transaction, id)
+        let account = read(&transaction, id)
             .map_err(not_saved)?
             .ok_or(AccountError::Unknown)?;
         if let Some(other) = account_of_identity(&transaction, identity.platform, &identity.user_id)
@@ -701,6 +702,11 @@ impl Accounts {
             && other != id
         {
             return Err(AccountError::IdentityTaken(identity.platform));
+        }
+        if account.identities.iter().any(|linked| {
+            linked.platform == identity.platform && linked.user_id != identity.user_id
+        }) {
+            return Err(AccountError::PlatformLinked(identity.platform));
         }
         save_identity(&transaction, id, identity).map_err(not_saved)?;
         let account = read(&transaction, id)

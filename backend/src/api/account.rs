@@ -236,6 +236,13 @@ pub(super) fn account_error(error: AccountError) -> (StatusCode, String) {
                 platform.title()
             ),
         ),
+        AccountError::PlatformLinked(platform) => (
+            StatusCode::CONFLICT,
+            format!(
+                "Your account already has a {} account. Unlink it first.",
+                platform.title()
+            ),
+        ),
         AccountError::UnknownIdentity => {
             (StatusCode::NOT_FOUND, "no such linked account".to_string())
         }
