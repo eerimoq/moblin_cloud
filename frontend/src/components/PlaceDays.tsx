@@ -30,7 +30,7 @@ export function PlaceDaysPicker(props: {
       <select
         aria-label={t("Dates")}
         value={props.when.kind}
-        class="cursor-pointer appearance-none rounded-full pl-4 text-base @max-[30rem]:absolute @max-[30rem]:inset-0 @max-[30rem]:size-full @max-[30rem]:opacity-0 @min-[30rem]:h-[39px] @min-[30rem]:border @min-[30rem]:border-line @min-[30rem]:bg-well @min-[30rem]:pr-10 @min-[30rem]:[field-sizing:content] @min-[30rem]:text-ink @min-[30rem]:focus:border-leaf @min-[30rem]:focus:outline-none"
+        class="cursor-pointer appearance-none rounded-full px-4 text-base @max-[30rem]:absolute @max-[30rem]:inset-0 @max-[30rem]:size-full @max-[30rem]:opacity-0 @min-[30rem]:h-[39px] @min-[30rem]:border @min-[30rem]:border-line @min-[30rem]:bg-well @min-[30rem]:pr-10 @min-[30rem]:[field-sizing:content] @min-[30rem]:text-ink @min-[30rem]:focus:border-leaf @min-[30rem]:focus:outline-none"
         onChange={(event) => props.onPick({ kind: event.currentTarget.value as When["kind"] })}
       >
         <For each={kinds()} keyed={(entry) => entry.kind}>

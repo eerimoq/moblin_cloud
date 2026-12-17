@@ -441,7 +441,7 @@ export default function Travels() {
             <select
               aria-label={t("Order")}
               value={updated() ? "updated" : "date"}
-              class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full pl-4 text-base opacity-0"
+              class="absolute inset-0 size-full cursor-pointer appearance-none rounded-full px-4 text-base opacity-0"
               onChange={(event) => filter({ updated: event.currentTarget.value === "updated" })}
             >
               <option value="date">{t("By date")}</option>
