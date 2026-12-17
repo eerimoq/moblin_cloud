@@ -2492,6 +2492,8 @@ function Admin(props: {
               page={page()}
               readOnly={!account().editSettings}
               premium={account().premium}
+              autoClips={account().autoClips ?? false}
+              twitch={account().twitch !== null}
               streamer={assisting() ? account().name : null}
               owner={{
                 name: account().name,
@@ -3117,7 +3119,7 @@ function GoPremium(props: { ref: (dialog: HTMLDialogElement) => void }) {
       ref={props.ref}
       title={t("Go premium")}
       description={t(
-        "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page, and add 2000 places to your travels instead of 500.",
+        "With a premium account you can add a banner image, pick any color and choose a font for your tip page and your travel page, add 2000 places to your travels instead of 500 and have your Twitch clips added to your places automatically.",
       )}
       request={tRich(
         "To go premium, join the {discord} and request it in the {channel} channel.",

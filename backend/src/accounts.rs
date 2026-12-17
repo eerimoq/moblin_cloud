@@ -318,6 +318,7 @@ pub struct Account {
     pub display_name: Option<String>,
     pub banned: bool,
     pub verified: bool,
+    pub auto_clips: bool,
 }
 
 impl Account {
@@ -525,14 +526,14 @@ pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     )
 }
 
-const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified";
+const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified, auto_clips";
 
 const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform) FROM identities WHERE account = accounts.id)";
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
-    let identities: String = row.get(13)?;
+    let identities: String = row.get(14)?;
     let identities = serde_json::from_str(&identities).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(13, rusqlite::types::Type::Text, error.into())
+        rusqlite::Error::FromSqlConversionFailure(14, rusqlite::types::Type::Text, error.into())
     })?;
     Ok(Account {
         id: row.get(0)?,
@@ -549,6 +550,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
         display_name: row.get(10)?,
         banned: row.get(11)?,
         verified: row.get(12)?,
+        auto_clips: row.get(13)?,
     })
 }
 
@@ -669,7 +671,7 @@ impl Accounts {
                 let handle = free_handle(&transaction, &identity.login).map_err(not_saved)?;
                 transaction
                     .execute(
-                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0)"),
+                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0, 0)"),
                         params![id, page_id, moblin_cloud_key, handle],
                     )
                     .map_err(not_saved)?;
@@ -847,7 +849,7 @@ impl Accounts {
                     .query_row([page_id], |row| {
                         Ok((
                             account(row)?,
-                            Look::new(page_id, row.get(14)?, row.get(15)?, row.get(16)?),
+                            Look::new(page_id, row.get(15)?, row.get(16)?, row.get(17)?),
                         ))
                     })
                     .optional()
@@ -888,7 +890,7 @@ impl Accounts {
             [pages],
             |row| {
                 let account = account(row)?;
-                Ok((account.page_id.clone(), (account, row.get(14)?)))
+                Ok((account.page_id.clone(), (account, row.get(15)?)))
             },
             "read accounts",
         )
@@ -925,7 +927,7 @@ impl Accounts {
                  ORDER BY handle LIMIT 10"
             ),
             [&start, &format!("{start}\u{10FFFF}")],
-            |row| Ok((account(row)?, row.get(14)?)),
+            |row| Ok((account(row)?, row.get(15)?)),
             "read accounts",
         )
     }
@@ -1189,6 +1191,13 @@ impl Accounts {
     pub fn set_premium(&self, id: &str, premium: bool) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.premium = premium;
+            Ok(())
+        })
+    }
+
+    pub fn set_auto_clips(&self, id: &str, auto_clips: bool) -> Result<Account, AccountError> {
+        self.change(id, |account| {
+            account.auto_clips = auto_clips;
             Ok(())
         })
     }
@@ -1540,7 +1549,7 @@ impl Accounts {
                 arm(Platform::Kick, "?2")
             ),
             assistants,
-            |row| Ok((row.get(14)?, account(row)?)),
+            |row| Ok((row.get(15)?, account(row)?)),
             "read assistants",
         )
         .into_iter()
@@ -1636,6 +1645,10 @@ impl Accounts {
                 "DELETE FROM place_tags WHERE place IN (SELECT id FROM places WHERE page = ?1)",
                 page_id,
             ),
+            (
+                "DELETE FROM place_auto_clips WHERE place IN (SELECT id FROM places WHERE page = ?1)",
+                page_id,
+            ),
             ("DELETE FROM places WHERE page = ?1", page_id),
             ("DELETE FROM orders WHERE streamer = ?1", page_id),
             ("DELETE FROM deliveries WHERE streamer = ?1", page_id),
@@ -1712,7 +1725,7 @@ impl Accounts {
         }
         transaction
             .execute(
-                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
+                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"),
                 params![
                     id,
                     account.page_id,
@@ -1727,6 +1740,7 @@ impl Accounts {
                     account.display_name,
                     account.banned,
                     account.verified,
+                    account.auto_clips,
                     account.display_name.as_deref().map(str::to_lowercase),
                 ],
             )

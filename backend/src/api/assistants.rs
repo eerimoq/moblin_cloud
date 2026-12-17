@@ -219,6 +219,7 @@ pub(super) async fn handle_assistant_account(
         admin: false,
         premium: account.premium,
         verified: account.verified,
+        auto_clips: account.auto_clips,
         preview: user.rights.preview,
         go_live: user.rights.go_live,
         edit_settings: user.rights.edit_settings,

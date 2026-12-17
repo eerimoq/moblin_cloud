@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -14,6 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::accounts::{Assistant, Identity, Platform};
+use crate::auto_clips::ChannelClip;
 use crate::clips::{self, Clip};
 use crate::pictures::{self, PlaceClip, Window};
 use crate::rate_limit::RateLimit;
@@ -38,6 +39,16 @@ pub struct OAuthApp {
     pub subscriptions_url: String,
     pub clips_url: String,
     pub streams_url: String,
+}
+
+#[derive(Deserialize)]
+struct FoundClip {
+    id: String,
+    title: Option<String>,
+    thumbnail_url: Option<String>,
+    created_at: Option<String>,
+    view_count: Option<u64>,
+    is_featured: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -846,17 +857,64 @@ impl Auth {
         Ok(streams.data)
     }
 
+    pub async fn twitch_channel_clips(
+        &self,
+        broadcaster: &str,
+        window: &Window,
+    ) -> Result<Vec<ChannelClip>> {
+        let query = [
+            ("broadcaster_id", broadcaster),
+            ("started_at", &window.start),
+            ("ended_at", &window.end),
+            ("first", "100"),
+        ];
+        let mut featured_query = query.to_vec();
+        featured_query.push(("is_featured", "true"));
+        let (featured, all) =
+            tokio::join!(self.found_clips(&featured_query), self.found_clips(&query));
+        let featured: Vec<FoundClip> = featured?
+            .into_iter()
+            .map(|clip| FoundClip {
+                is_featured: Some(true),
+                ..clip
+            })
+            .collect();
+        let mut seen: HashSet<String> = featured.iter().map(|clip| clip.id.clone()).collect();
+        let all = all?.into_iter().filter(|clip| seen.insert(clip.id.clone()));
+        Ok(featured
+            .into_iter()
+            .chain(all)
+            .filter_map(|clip| {
+                Some(ChannelClip {
+                    created_at: clip.created_at?,
+                    views: clip.view_count.unwrap_or_default(),
+                    featured: clip.is_featured.unwrap_or_default(),
+                    title: clips::title(clip.title),
+                    thumbnail: clip.thumbnail_url.as_deref().and_then(pictures::thumbnail),
+                    slug: clip.id,
+                })
+            })
+            .collect())
+    }
+
     async fn twitch_clips(&self, query: &[(&str, &str)]) -> Result<Vec<PlaceClip>> {
+        Ok(self
+            .found_clips(query)
+            .await?
+            .into_iter()
+            .map(|clip| PlaceClip {
+                slug: clip.id,
+                title: clips::title(clip.title),
+                thumbnail: clip.thumbnail_url.as_deref().and_then(pictures::thumbnail),
+            })
+            .collect())
+    }
+
+    async fn found_clips(&self, query: &[(&str, &str)]) -> Result<Vec<FoundClip>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
         #[derive(Deserialize)]
         struct Clips {
-            data: Vec<Found>,
-        }
-        #[derive(Deserialize)]
-        struct Found {
-            id: String,
-            title: Option<String>,
-            thumbnail_url: Option<String>,
+            data: Vec<FoundClip>,
         }
         let clips: Clips = self
             .twitch_get(app, &app.clips_url, query, "the clips")
@@ -865,11 +923,6 @@ impl Auth {
             .data
             .into_iter()
             .filter(|clip| clips::is_slug(&clip.id))
-            .map(|clip| PlaceClip {
-                slug: clip.id,
-                title: clips::title(clip.title),
-                thumbnail: clip.thumbnail_url.as_deref().and_then(pictures::thumbnail),
-            })
             .collect())
     }
 

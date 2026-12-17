@@ -66,6 +66,43 @@ pub(crate) async fn start_twitch() -> String {
                     assert_eq!(headers["client-id"], "id");
                     assert_eq!(headers[AUTHORIZATION], "Bearer app");
                     if let Some(broadcaster) = query.get("broadcaster_id") {
+                        if query["first"] == "100" {
+                            assert_eq!(broadcaster, "1");
+                            let started = &query["started_at"];
+                            if query.get("is_featured").is_some_and(|featured| featured == "true") {
+                                return Json(json!({"data": [{
+                                    "id": "Starred-4",
+                                    "title": "Starred",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/starred.jpg",
+                                    "created_at": started,
+                                    "view_count": 1,
+                                    "is_featured": true,
+                                }]}))
+                                .into_response();
+                            }
+                            return Json(json!({"data": [
+                                {
+                                    "id": "Quiet-1",
+                                    "title": "Quiet",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/quiet.jpg",
+                                    "created_at": started,
+                                    "view_count": 5,
+                                },
+                                {
+                                    "id": "Popular-2",
+                                    "title": "Popular",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/popular.jpg",
+                                    "created_at": started,
+                                    "view_count": 50,
+                                },
+                                {
+                                    "id": "Undated-3",
+                                    "title": "Undated",
+                                    "view_count": 500,
+                                },
+                            ]}))
+                            .into_response();
+                        }
                         assert_eq!(query["first"], "20");
                         if broadcaster == "3" {
                             return StatusCode::INTERNAL_SERVER_ERROR.into_response();

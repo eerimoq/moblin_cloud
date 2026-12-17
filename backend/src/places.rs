@@ -521,6 +521,11 @@ pub struct Tile {
 
 type Kept = HashMap<(u8, u32, u32, Vec<String>, Days, bool, bool), (Instant, Arc<Tile>)>;
 
+fn forget_clips(database: &Connection, id: &str) -> rusqlite::Result<()> {
+    database.execute("DELETE FROM place_auto_clips WHERE place = ?1", [id])?;
+    Ok(())
+}
+
 fn set_tags(database: &Connection, id: &str, tags: &[String], cell: i64) -> rusqlite::Result<()> {
     database.execute("DELETE FROM place_tags WHERE place = ?1", [id])?;
     for (position, tag) in tags.iter().enumerate() {
@@ -1026,6 +1031,7 @@ impl Places {
             return Err(PlaceError::Unknown);
         }
         set_tags(&transaction, id, &[], 0).map_err(not_saved)?;
+        forget_clips(&transaction, id).map_err(not_saved)?;
         transaction.commit().map_err(not_saved)
     }
 
@@ -1040,6 +1046,7 @@ impl Places {
                 > 0
             {
                 set_tags(&transaction, id, &[], 0).map_err(not_saved)?;
+                forget_clips(&transaction, id).map_err(not_saved)?;
                 removed += 1;
             }
         }

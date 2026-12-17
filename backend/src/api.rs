@@ -17,6 +17,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 use crate::access::SignInAccess;
 use crate::accounts::{Access, Account, Accounts, Permission, Platform, Rights};
 use crate::auth::Auth;
+use crate::auto_clips::AutoClips;
 use crate::changes::Change;
 use crate::counters::Counters;
 use crate::cpu::Cpu;
@@ -72,8 +73,8 @@ use monitor::*;
 pub use orders::settle_orders;
 use orders::*;
 use pictures::*;
-pub use places::watch_live;
 use places::*;
+pub use places::{watch_clips, watch_live};
 use providers::*;
 use public::*;
 use recent::*;
@@ -91,6 +92,7 @@ pub struct Timing {
     pub settle: Duration,
     pub moblin_answer: Duration,
     pub live: Duration,
+    pub clips: Duration,
 }
 
 impl Default for Timing {
@@ -101,6 +103,7 @@ impl Default for Timing {
             settle: Duration::from_secs(60),
             moblin_answer: Duration::from_secs(5),
             live: Duration::from_secs(60),
+            clips: Duration::from_secs(15 * 60),
         }
     }
 }
@@ -110,6 +113,7 @@ pub struct Api {
     pub pages: Pages,
     pub places: Places,
     pub live: Live,
+    pub auto_clips: AutoClips,
     pub paypal: Option<PayPal>,
     pub stripe: Option<Stripe>,
     pub youtube: YouTube,
@@ -277,6 +281,10 @@ pub fn router(api: Arc<Api>) -> Router {
             post(handle_places_remove),
         )
         .route("/account/pages/{id}/places/clips", get(handle_place_clips))
+        .route(
+            "/account/pages/{id}/places/auto-clips",
+            post(handle_place_auto_clips),
+        )
         .route(
             "/account/pages/{id}/places/{place}",
             post(handle_place_update).layer(DefaultBodyLimit::max(16 * 1024)),

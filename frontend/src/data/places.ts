@@ -795,6 +795,9 @@ export const placeClips = (
     session,
   );
 
+export const setAutoClips = (session: string, page: string, enabled: boolean) =>
+  call<{ autoClips: boolean }>(placesPath(page, "/auto-clips"), session, post({ enabled }));
+
 export const youTubeEmbedUrl = (video: string, start: number | null) =>
   `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}${start ? `?start=${start}` : ""}`;
 

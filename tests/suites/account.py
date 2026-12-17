@@ -89,6 +89,7 @@ class AccountSignIn(AccountTestCase):
                 "admin": False,
                 "premium": False,
                 "verified": False,
+                "autoClips": False,
                 "preview": True,
                 "goLive": True,
                 "editSettings": True,

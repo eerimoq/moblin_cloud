@@ -39,6 +39,7 @@ export type Account = {
   admin: boolean;
   premium: boolean;
   verified?: boolean;
+  autoClips?: boolean;
   preview: boolean;
   goLive: boolean;
   editSettings: boolean;

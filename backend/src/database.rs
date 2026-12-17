@@ -81,6 +81,19 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             [],
         )?;
     }
+    let auto_clips = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'auto_clips'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if auto_clips.is_none() {
+        connection.execute(
+            "ALTER TABLE accounts ADD COLUMN auto_clips INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
     let handle = connection
         .query_row(
             "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'handle'",
@@ -446,7 +459,8 @@ impl Database {
                      display_name TEXT,
                      display_name_key TEXT,
                      banned INTEGER NOT NULL DEFAULT 0,
-                     verified INTEGER NOT NULL DEFAULT 0
+                     verified INTEGER NOT NULL DEFAULT 0,
+                     auto_clips INTEGER NOT NULL DEFAULT 0
                  );
                  DROP INDEX IF EXISTS accounts_page_id;
                  CREATE UNIQUE INDEX IF NOT EXISTS accounts_page_id_unique ON accounts (page_id);
@@ -516,6 +530,12 @@ impl Database {
                      position INTEGER NOT NULL,
                      cell INTEGER,
                      PRIMARY KEY (place, tag)
+                 );
+                 CREATE TABLE IF NOT EXISTS place_auto_clips (
+                     place TEXT NOT NULL,
+                     slug TEXT NOT NULL,
+                     thumbnail TEXT,
+                     PRIMARY KEY (place, slug)
                  );
                  CREATE TABLE IF NOT EXISTS assistant_activity (
                      account TEXT NOT NULL,

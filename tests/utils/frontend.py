@@ -274,6 +274,9 @@ class Dashboard(Client):
         )
         return self.get(f"/account/pages/{quote(page_id, safe='')}/places/clips?{query}")
 
+    def set_auto_clips(self, page_id: str, enabled: bool) -> dict:
+        return self.post(f"/account/pages/{quote(page_id, safe='')}/places/auto-clips", {"enabled": enabled})
+
     def remove_place(self, page_id: str, place_id: str):
         response = self.request("POST", f"/account/pages/{quote(page_id, safe='')}/places/{place_id}/remove")
         if not response.ok:

@@ -15,6 +15,8 @@ import logging
 import re
 import threading
 import time
+from datetime import datetime
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -181,8 +183,29 @@ class FakeTwitch:
                         self.json({"error": "Unauthorized", "status": 401, "message": "bad token"}, 401)
                     elif slug.startswith("Missing"):
                         self.json({"data": []})
+                    elif "broadcaster_id" in query and query.get("is_featured") == "true":
+                        day = f"{query['broadcaster_id']}/{query.get('started_at', '')[:10]}_{query.get('ended_at', '')[:10]}"
+                        started = datetime.strptime(query["started_at"], "%Y-%m-%dT%H:%M:%SZ")
+                        self.json(
+                            {
+                                "data": [
+                                    {
+                                        "id": "FeaturedClip",
+                                        "title": "Featured clip",
+                                        "duration": 28.3,
+                                        "thumbnail_url": f"https://static-cdn.jtvnw.net/{day}/Featured.jpg",
+                                        "created_at": (started + timedelta(hours=15)).strftime(
+                                            "%Y-%m-%dT%H:%M:%SZ"
+                                        ),
+                                        "view_count": 1,
+                                        "is_featured": True,
+                                    }
+                                ]
+                            }
+                        )
                     elif "broadcaster_id" in query:
                         day = f"{query['broadcaster_id']}/{query.get('started_at', '')[:10]}_{query.get('ended_at', '')[:10]}"
+                        started = datetime.strptime(query["started_at"], "%Y-%m-%dT%H:%M:%SZ")
                         self.json(
                             {
                                 "data": [
@@ -191,8 +214,12 @@ class FakeTwitch:
                                         "title": f"{name} clip",
                                         "duration": 28.3,
                                         "thumbnail_url": f"https://static-cdn.jtvnw.net/{day}/{name}.jpg",
+                                        "created_at": (started + timedelta(hours=hours)).strftime(
+                                            "%Y-%m-%dT%H:%M:%SZ"
+                                        ),
+                                        "view_count": views,
                                     }
-                                    for name in ["First", "Second"]
+                                    for name, hours, views in [("First", 13, 20), ("Second", 14, 10)]
                                 ]
                             }
                         )

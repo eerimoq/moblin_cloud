@@ -1,12 +1,14 @@
 import math
 import time
 from datetime import datetime
+from datetime import timedelta
 from datetime import timezone
 
 import requests
 
 from ..utils.context import Context
 from ..utils.fake_twitch import user_id_of
+from ..utils.frontend import Dashboard
 from ..utils.test_case import TestCase
 
 STOCKHOLM = {
@@ -511,6 +513,61 @@ class PlacesClips(PlacesTestCase):
         self.backend.fake_twitch.down = False
 
 
+class PlacesAutoClips(PlacesTestCase):
+    """Add a premium streamer's featured and then most viewed Twitch clips to their places around today once they turn it on, never adding again a clip they removed, and only for premium accounts."""
+
+    def links(self, streamer: Dashboard, page_id: str, place_id: str) -> tuple:
+        place = next(place for place in streamer.own_places(page_id) if place["id"] == place_id)
+        return [link["url"] for link in place["links"]], place["picture"]
+
+    def run(self):
+        streamer = self.sign_in("mapauto")
+        page_id = streamer.page_id()
+        now = datetime.now(timezone.utc)
+        today = now.date().isoformat()
+        window = (
+            f"{(now - timedelta(days=1)).date().isoformat()}_{(now + timedelta(days=1)).date().isoformat()}"
+        )
+        here = streamer.add_place(
+            page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "date": today}
+        )
+        old = streamer.add_place(
+            page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
+        )
+        self.assert_backend_error(
+            403,
+            lambda: streamer.set_auto_clips(page_id, True),
+            "Adding clips automatically is only for premium accounts.",
+        )
+        admin = self.sign_in("admin")
+        admin.set_premium(self.account_id_of(admin, "mapauto"), True)
+        self.assert_equal(streamer.set_auto_clips(page_id, True), {"autoClips": True})
+        self.assert_equal(streamer.account()["autoClips"], True)
+        featured = "https://clips.twitch.tv/FeaturedClip"
+        first = "https://clips.twitch.tv/FirstClip"
+        second = "https://clips.twitch.tv/SecondClip"
+        thumbnail = f"https://static-cdn.jtvnw.net/{user_id_of('mapauto')}/{window}/Featured.jpg"
+        self.wait_until(
+            lambda: self.links(streamer, page_id, here["id"]) == ([featured, first, second], thumbnail),
+            "the clips to be added",
+        )
+        streamer.update_place(
+            page_id,
+            here["id"],
+            {
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "name": "Stockholm",
+                "date": today,
+                "links": [{"url": second, "description": "Second clip"}],
+            },
+        )
+        time.sleep(2.5)
+        self.assert_equal(self.links(streamer, page_id, here["id"]), ([second], None))
+        self.assert_equal(self.links(streamer, page_id, old["id"]), ([], None))
+        self.assert_equal(streamer.set_auto_clips(page_id, False), {"autoClips": False})
+
+
 class PlacesLive(PlacesTestCase):
     """Show a premium streamer as live at their published place around today while they stream on Twitch, in any category, and stop when they leave it, end the stream or are no longer premium."""
 
@@ -591,5 +648,6 @@ def tests(context: Context):
         PlacesTags(context),
         PlacesStreamers(context),
         PlacesClips(context),
+        PlacesAutoClips(context),
         PlacesLive(context),
     ]

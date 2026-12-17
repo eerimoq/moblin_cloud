@@ -2,6 +2,7 @@ mod access;
 mod accounts;
 mod api;
 mod auth;
+mod auto_clips;
 mod changes;
 mod clips;
 mod counters;
@@ -42,6 +43,7 @@ use crate::access::SignInAccess;
 use crate::accounts::Accounts;
 use crate::api::{Api, Timing};
 use crate::auth::{Auth, KickApp, OAuthApp};
+use crate::auto_clips::AutoClips;
 use crate::counters::Counters;
 use crate::cpu::Cpu;
 use crate::database::Database;
@@ -180,6 +182,8 @@ struct Cli {
     moblin_answer_timeout: u64,
     #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().live.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
     live_interval: u64,
+    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().clips.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    clips_interval: u64,
 }
 
 fn extension_client_id(value: &str) -> Result<String, String> {
@@ -360,6 +364,7 @@ async fn main() -> Result<()> {
         pages,
         places,
         live: Live::new(database.clone()),
+        auto_clips: AutoClips::new(database.clone()),
         paypal,
         stripe,
         youtube: YouTube::new(
@@ -391,6 +396,7 @@ async fn main() -> Result<()> {
             settle: Duration::from_secs(cli.settle_interval),
             moblin_answer: Duration::from_secs(cli.moblin_answer_timeout),
             live: Duration::from_secs(cli.live_interval),
+            clips: Duration::from_secs(cli.clips_interval),
         },
     });
     tokio::spawn({
@@ -403,6 +409,7 @@ async fn main() -> Result<()> {
     });
     tokio::spawn(api::settle_orders(api.clone()));
     tokio::spawn(api::watch_live(api.clone()));
+    tokio::spawn(api::watch_clips(api.clone()));
     tokio::spawn({
         let api = api.clone();
         async move { api.cpu.run().await }

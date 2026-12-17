@@ -153,6 +153,102 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
 }
 
 #[tokio::test]
+async fn premium_streamers_who_turn_it_on_get_their_clips_on_their_places_around_today() {
+    let (address, api) = start_clips().await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places/auto-clips");
+    let today = crate::live::day(crate::deliveries::now());
+    let place = api
+        .places
+        .add(
+            &page_id,
+            serde_json::from_value(json!({
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "name": "Stockholm",
+                "date": today,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(
+        post(&address, Some(&session), &path, &json!({"enabled": true})).await,
+        (
+            StatusCode::FORBIDDEN,
+            json!("Adding clips automatically is only for premium accounts.")
+        )
+    );
+    assert_eq!(account_of(&address, &session).await["autoClips"], false);
+    api.accounts.set_premium("1", true).unwrap();
+    assert_eq!(
+        post(&address, Some(&session), &path, &json!({"enabled": true})).await,
+        (StatusCode::OK, json!({"autoClips": true}))
+    );
+    assert_eq!(account_of(&address, &session).await["autoClips"], true);
+    let mut found = Value::Null;
+    for _ in 0..100 {
+        found = own(&address, Some(&session), &page_id).await.1;
+        if found[0]["links"] != json!([]) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(found[0]["id"], place.id);
+    assert_eq!(
+        found[0]["links"],
+        json!([
+            {"url": "https://clips.twitch.tv/Starred-4", "description": "Starred"},
+            {"url": "https://clips.twitch.tv/Popular-2", "description": "Popular"},
+            {"url": "https://clips.twitch.tv/Quiet-1", "description": "Quiet"},
+        ])
+    );
+    assert_eq!(
+        found[0]["picture"],
+        "https://static-cdn.jtvnw.net/starred.jpg"
+    );
+    api.accounts.set_premium("1", false).unwrap();
+    assert_eq!(
+        post(&address, Some(&session), &path, &json!({"enabled": false})).await,
+        (StatusCode::OK, json!({"autoClips": false}))
+    );
+    assert_eq!(
+        post(&address, None, &path, &json!({"enabled": false}))
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
+async fn clips_are_only_added_from_a_twitch_channel() {
+    let (address, api) = start_clips().await;
+    let account = api
+        .accounts
+        .signed_in(
+            &crate::accounts::Identity::kick("5", "Kicker", "kicker"),
+            "kick5".to_string(),
+            api.remote_control.new_page_id().unwrap(),
+            api.remote_control.new_moblin_cloud_key(),
+        )
+        .unwrap();
+    api.accounts.set_premium("kick5", true).unwrap();
+    let session = api.auth.session("kick5", 0);
+    assert_eq!(
+        post(
+            &address,
+            Some(&session),
+            &format!("{}/places/auto-clips", account.page_id),
+            &json!({"enabled": true})
+        )
+        .await,
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("Clips are only added from a Twitch channel. Link your Twitch account first.")
+        )
+    );
+}
+
+#[tokio::test]
 async fn places_are_added_updated_and_removed() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

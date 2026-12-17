@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::accounts::{Account, Platform};
+use crate::auto_clips::{Target, share};
 use crate::places::{Days, NewPlace, Place, PlaceError, Tile, TileEntry, is_date};
 
 use super::*;
@@ -173,6 +174,108 @@ pub async fn watch_live(api: Arc<Api>) {
         }
         tokio::time::sleep(api.timing.live).await;
     }
+}
+
+pub async fn watch_clips(api: Arc<Api>) {
+    loop {
+        let started = tokio::time::Instant::now();
+        if api.auth.has(Platform::Twitch) {
+            let targets = api.auto_clips.targets(crate::deliveries::now());
+            let pause = api.timing.clips / targets.len().max(1) as u32;
+            for target in targets {
+                add_clips(&api, &target).await;
+                tokio::time::sleep(pause).await;
+            }
+        }
+        tokio::time::sleep_until(started + api.timing.clips).await;
+    }
+}
+
+async fn add_clips(api: &Api, target: &Target) {
+    let Some(window) = target.window() else {
+        return;
+    };
+    let clips = match api
+        .auth
+        .twitch_channel_clips(&target.user_id, &window)
+        .await
+    {
+        Ok(clips) => {
+            api.auto_clips.checked(target, crate::deliveries::now());
+            clips
+        }
+        Err(error) => {
+            warn!("{error:#}");
+            return;
+        }
+    };
+    let mut changed = false;
+    for (place, clips) in share(&target.places, clips) {
+        match api.auto_clips.add(&target.page, &place, &clips) {
+            Ok(added) => changed |= added,
+            Err(error) => warn!("failed to add clips to place {place}: {error:#}"),
+        }
+    }
+    if changed {
+        api.remote_control
+            .changes
+            .notify(&target.page, Change::Page);
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct AutoClipsRequest {
+    enabled: bool,
+}
+
+pub(super) async fn handle_place_auto_clips(
+    State(api): State<Arc<Api>>,
+    Path(page_id): Path<String>,
+    headers: HeaderMap,
+    Json(request): Json<AutoClipsRequest>,
+) -> Result<Json<Value>, Failure> {
+    let user = editor(&api, &headers, &page_id)?;
+    let streamer = &user.streamer;
+    if request.enabled && !streamer.auto_clips {
+        if !streamer.premium {
+            return Err(failure(
+                "not-premium",
+                StatusCode::FORBIDDEN,
+                "Adding clips automatically is only for premium accounts.",
+            ));
+        }
+        if streamer.identity(Platform::Twitch).is_none() {
+            return Err(failure(
+                "no-twitch",
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Clips are only added from a Twitch channel. Link your Twitch account first.",
+            ));
+        }
+    }
+    let account = api
+        .accounts
+        .set_auto_clips(&streamer.id, request.enabled)
+        .map_err(|_| {
+            failure(
+                "not-saved",
+                StatusCode::SERVICE_UNAVAILABLE,
+                "This is unavailable right now. Try again later.",
+            )
+        })?;
+    api.remote_control.changes.notify(&page_id, Change::Account);
+    if account.auto_clips
+        && api.auth.has(Platform::Twitch)
+        && within_limit(&api.lookups, &page_id, 10)
+    {
+        let api = api.clone();
+        tokio::spawn(async move {
+            let targets = api.auto_clips.targets(crate::deliveries::now());
+            if let Some(target) = targets.iter().find(|target| target.page == page_id) {
+                add_clips(&api, target).await;
+            }
+        });
+    }
+    Ok(Json(json!({ "autoClips": account.auto_clips })))
 }
 
 pub(super) async fn handle_live_places(State(api): State<Arc<Api>>) -> Response {

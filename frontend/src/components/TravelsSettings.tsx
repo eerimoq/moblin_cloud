@@ -16,6 +16,7 @@ import {
   publishPlaces,
   removePlace,
   removePlaces,
+  setAutoClips,
   spotId,
   spotIndex,
   planned,
@@ -162,6 +163,8 @@ export default function TravelsSettings(props: {
   page: string;
   readOnly: boolean;
   premium: boolean;
+  autoClips: boolean;
+  twitch: boolean;
   streamer: string | null;
   owner: { name: string; avatar: string | null; accent: string | null };
   address: string;
@@ -214,6 +217,27 @@ export default function TravelsSettings(props: {
       }
       return set;
     });
+
+  const [autoClips, setAutoClipsShown] = createSignal<boolean | null>(null);
+  const autoClipsOn = () => autoClips() ?? props.autoClips;
+
+  const toggleAutoClips = async (enabled: boolean) => {
+    setError(null);
+    setAutoClipsShown(enabled);
+    try {
+      setAutoClipsShown((await setAutoClips(props.session, props.page, enabled)).autoClips);
+    } catch (error) {
+      setAutoClipsShown(null);
+      if (isSignedOut(error)) {
+        props.onSignOut();
+      }
+      setError(
+        error instanceof BackendError && [403, 422, 503].includes(error.status)
+          ? error.message
+          : t("Something went wrong. Try again."),
+      );
+    }
+  };
 
   const refresh = () =>
     ownPlaces(props.session, props.page)
@@ -1123,6 +1147,27 @@ export default function TravelsSettings(props: {
             </form>
           )}
         </Show>
+        <div class="flex flex-col gap-1">
+          <label class="flex items-center gap-3 text-ink-2 has-[:disabled]:opacity-60">
+            <input
+              type="checkbox"
+              checked={autoClipsOn()}
+              disabled={!autoClipsOn() && !(props.premium && props.twitch)}
+              onChange={(event) => void toggleAutoClips(event.currentTarget.checked)}
+              class="size-5 accent-moss"
+            />
+            {t("Add the featured and most viewed Twitch clips to the places automatically")}
+          </label>
+          <p class="pl-8 text-sm text-muted">
+            {!props.premium
+              ? t("Only for premium accounts.")
+              : !props.twitch
+                ? t("Only for a Twitch channel.")
+                : t(
+                    "Featured clips first, then the most viewed, in the links left free on each place, kept up to date from the day before it starts until a week after it ends. A clip removed from a place is not added again.",
+                  )}
+          </p>
+        </div>
       </fieldset>
     </div>
   );

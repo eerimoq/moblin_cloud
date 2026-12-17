@@ -636,6 +636,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         pages: Pages::new(database.clone()),
         places: crate::places::Places::new(database.clone()),
         live: crate::live::Live::new(database.clone()),
+        auto_clips: crate::auto_clips::AutoClips::new(database.clone()),
         paypal: None,
         stripe: None,
         youtube: crate::youtube::YouTube::new(

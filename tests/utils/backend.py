@@ -181,6 +181,7 @@ class Backend:
             ["--access-recheck-interval", "1"],
             ["--moblin-answer-timeout", "2"],
             ["--live-interval", "1"],
+            ["--clips-interval", "1"],
             ["--twitch-sign-in-url", self.fake_twitch.url],
             ["--kick-sign-in-url", self.fake_kick.url],
             ["--paypal-url", self.fake_paypal.url],

@@ -13,6 +13,7 @@ use super::*;
 use crate::access::SignInAccess;
 use crate::accounts::{Account, Accounts, Assistant, Identity};
 use crate::auth::{Auth, KickApp, OAuthApp};
+use crate::auto_clips::AutoClips;
 use crate::counters::Counters;
 use crate::cpu::Cpu;
 use crate::database::Database;
@@ -85,6 +86,7 @@ pub(crate) fn build_api(
         pages,
         places: Places::new(database.clone()),
         live: Live::new(database.clone()),
+        auto_clips: AutoClips::new(database.clone()),
         paypal,
         stripe,
         youtube: YouTube::new(reqwest::Client::new(), "http://127.0.0.1:9".to_string()),
