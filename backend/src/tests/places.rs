@@ -278,6 +278,18 @@ fn in_spot(url: &str, spot: usize) -> Link {
 }
 
 #[test]
+fn a_place_is_refused_at_its_eleventh_tag() {
+    let numbered = |count: usize| (0..count).map(|tag| tag.to_string()).collect::<Vec<_>>();
+    assert_eq!(super::tags(numbered(10)), Ok(numbered(10)));
+    assert_eq!(super::tags(numbered(11)), Err(PlaceError::Invalid));
+    assert_eq!(super::tags(numbered(300_000)), Err(PlaceError::Invalid));
+    assert_eq!(
+        super::tags(vec![" #Food ".to_string(); 300_000]),
+        Ok(vec!["food".to_string()])
+    );
+}
+
+#[test]
 fn places_are_listed_with_their_stored_links_and_spots() {
     let places = Places::new(Database::temporary());
     assert_eq!(places.list_json("page", false), r#"{"places":[]}"#);
