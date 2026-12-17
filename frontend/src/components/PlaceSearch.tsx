@@ -3,7 +3,7 @@ import { links } from "../data/links";
 import { searchPlaces, type Found } from "../data/places";
 import { language, t, tRich } from "../i18n";
 import Icon from "./Icon";
-import { ghostButtonClass, inputClass, labelClass } from "./PageParts";
+import { ghostButtonClass, inputClass } from "./PageParts";
 
 export default function PlaceSearch(props: { onPick: (place: Found) => void }) {
   const inputId = createUniqueId();
@@ -35,7 +35,7 @@ export default function PlaceSearch(props: { onPick: (place: Found) => void }) {
         void search();
       }}
     >
-      <label for={inputId} class={labelClass}>
+      <label for={inputId} class="sr-only">
         {t("Search for a place")}
       </label>
       <div class="flex gap-3">
@@ -46,6 +46,7 @@ export default function PlaceSearch(props: { onPick: (place: Found) => void }) {
           onInput={(event) => setQuery(event.currentTarget.value)}
           placeholder={t("A city, an address or a landmark")}
           autocomplete="off"
+          autofocus
           maxlength={200}
           class={inputClass}
         />

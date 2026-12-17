@@ -9,6 +9,7 @@ import { ghostButtonClass } from "./PageParts";
 export default function Modal(props: {
   ref: (dialog: HTMLDialogElement) => void;
   onClose?: () => void;
+  onCancel?: () => void;
   class?: string;
   children: JSX.Element;
 }) {
@@ -24,8 +25,19 @@ export default function Modal(props: {
         props.class ?? "max-w-md p-6 sm:p-8",
       ]}
       onClick={(event) => {
-        if (event.target === dialog) {
+        if (event.target !== dialog) {
+          return;
+        }
+        if (props.onCancel) {
+          props.onCancel();
+        } else {
           dialog?.close();
+        }
+      }}
+      onCancel={(event) => {
+        if (props.onCancel) {
+          event.preventDefault();
+          props.onCancel();
         }
       }}
       onClose={() => props.onClose?.()}

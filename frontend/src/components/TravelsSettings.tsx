@@ -1,4 +1,4 @@
-import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import { kmlPlaces, kmlText, newPlaces, placesKml } from "../data/kml";
@@ -24,8 +24,10 @@ import {
   today,
   updatePlace,
   type Found,
+  type MapView,
   type Place,
   type PlaceDetails,
+  type Spot,
   movedSpot,
   withoutSpot,
 } from "../data/places";
@@ -37,7 +39,7 @@ import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
 import { keepInWindow } from "../tooltip";
 import Icon from "./Icon";
-import { ask } from "./Modal";
+import Modal, { ask } from "./Modal";
 import {
   buttonClass,
   cardClass,
@@ -53,8 +55,9 @@ import PlaceSearch from "./PlaceSearch";
 import PlaceSpotPicker from "./PlaceSpotPicker";
 import PlaceSpotsField, { spotName, type Locating } from "./PlaceSpotsField";
 import PlaceTagsField from "./PlaceTagsField";
+import type { Pin } from "./placePins";
 
-const newPlace = "new";
+const editedPin = "place";
 
 type Importing = {
   file: string;
@@ -72,6 +75,8 @@ type Editing = {
   country: string | null;
   saved: PlaceDetails | null;
   locating: Locating;
+  located: boolean;
+  view: MapView | null;
 };
 
 function inCountry(current: Editing, country: string | null): Editing {
@@ -95,6 +100,8 @@ const editingOf = (id: string | null, form: PlaceDetails, country: string | null
   country,
   saved: id === null ? null : form,
   locating: null,
+  located: true,
+  view: null,
 });
 
 const cleaned = (form: PlaceDetails): PlaceDetails => ({
@@ -126,6 +133,21 @@ const formOf = (current: Editing) =>
 
 const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
+
+const entered = (current: Editing) => {
+  if (current.saved !== null) {
+    return changed(current);
+  }
+  const form = formOf(current);
+  return (
+    form.name !== "" ||
+    form.date !== undefined ||
+    form.text !== undefined ||
+    form.picture !== null ||
+    form.links.length > 0 ||
+    form.spots.length > 0
+  );
+};
 
 function PlaceLabel(props: { place: Place }) {
   const notes = () => {
@@ -302,41 +324,71 @@ export default function TravelsSettings(props: {
 
   const tight = () => (left() ?? Infinity) * 10 <= placesLimit(props.premium);
 
-  const start = (latitude: number, longitude: number, name = "", country: string | null = null) => {
-    if (full()) {
+  let controls: MapControls | undefined;
+  let editorControls: MapControls | undefined;
+  let mainView: MapView | undefined;
+
+  const start = (at: Spot | null) => {
+    if (full() || props.readOnly || working() || importing() || editing()) {
       return;
     }
     setError(null);
     setPicked(null);
-    setEditing(
-      editingOf(
+    setEditing({
+      ...editingOf(
         null,
-        { latitude, longitude, name, links: [], spots: [], tags: country ? [country] : [] },
-        country,
+        {
+          latitude: at?.latitude ?? 0,
+          longitude: at?.longitude ?? 0,
+          name: "",
+          links: [],
+          spots: [],
+          tags: [],
+        },
+        null,
       ),
-    );
+      located: at !== null,
+      view: mainView ? { ...mainView, ...at } : null,
+    });
+    if (at) {
+      findCountry(at.latitude, at.longitude);
+    }
   };
-
-  let controls: MapControls | undefined;
 
   const edit = ({ id, ...form }: Place) => {
     forgetCountry();
     setPicked(null);
-    setEditing(editingOf(id, form, null));
+    setEditing((current) => ({
+      ...editingOf(id, form, null),
+      view: current?.view ?? null,
+    }));
   };
 
-  const close = (fitted: Place[]) => {
+  const close = () => {
     forgetCountry();
     setEditing(null);
-    controls?.show(fitted);
+  };
+
+  const dismiss = async () => {
+    const current = editing();
+    if (
+      current === null ||
+      working() ||
+      (entered(current) &&
+        !props.readOnly &&
+        !(await ask(t("Discard the changes to this place?"), t("Discard"))))
+    ) {
+      return;
+    }
+    setError(null);
+    close();
   };
 
   const open = (id: string) => {
     const place = places()?.find((place) => place.id === id);
-    if (place && editing()?.id !== id && !importing()) {
+    if (place && editing() === null && !importing()) {
       setError(null);
       edit(place);
-      controls?.zoomInTo([place, ...place.spots]);
     }
   };
 
@@ -362,46 +414,47 @@ export default function TravelsSettings(props: {
     );
 
   const pick = (latitude: number, longitude: number) => {
+    if (!picked()) {
+      start({ latitude, longitude });
+    }
+  };
+
+  const relocate = (latitude: number, longitude: number) => {
     const current = editing();
-    if (props.readOnly || working() || importing() || picked()) {
+    if (props.readOnly || working() || !current) {
       return;
     }
-    if (!current) {
-      start(latitude, longitude);
-      findCountry(latitude, longitude);
-    } else if (current.id === null) {
-      change({ latitude, longitude });
+    setEditing({ ...current, located: true, form: { ...current.form, latitude, longitude } });
+    if (current.id === null) {
       findCountry(latitude, longitude);
     }
   };
 
   const pickFound = ({ name, latitude, longitude, country }: Found) => {
-    if (importing()) {
+    const current = editing();
+    if (props.readOnly || working() || !current || current.id !== null) {
       return;
     }
     forgetCountry();
-    const current = editing();
-    if (current && current.id === null) {
-      const typed = current.form.name.trim();
-      const replaced = typed === "" || typed === current.foundName.trim();
-      setEditing(
-        inCountry(
-          {
-            ...current,
-            foundName: replaced ? name : current.foundName,
-            form: {
-              ...current.form,
-              latitude,
-              longitude,
-              name: replaced ? name : current.form.name,
-            },
+    const typed = current.form.name.trim();
+    const replaced = typed === "" || typed === current.foundName.trim();
+    setEditing(
+      inCountry(
+        {
+          ...current,
+          located: true,
+          foundName: replaced ? name : current.foundName,
+          form: {
+            ...current.form,
+            latitude,
+            longitude,
+            name: replaced ? name : current.form.name,
           },
-          country ?? null,
-        ),
-      );
-    } else {
-      start(latitude, longitude, name, country ?? null);
-    }
+        },
+        country ?? null,
+      ),
+    );
+    editorControls?.zoomInTo([{ latitude, longitude }]);
   };
 
   const run = async (action: () => Promise<string | null>) => {
@@ -414,7 +467,7 @@ export default function TravelsSettings(props: {
       if (place) {
         edit(place);
       } else {
-        close(found);
+        close();
       }
     } catch (error) {
       if (isSignedOut(error)) {
@@ -465,6 +518,11 @@ export default function TravelsSettings(props: {
   const editedPlace = () => {
     const id = editing()?.id;
     return places()?.find((place) => place.id === id);
+  };
+
+  const editedPublished = () => {
+    const place = editedPlace();
+    return place !== undefined && isPublished(place);
   };
 
   const removePicked = async () => {
@@ -520,52 +578,51 @@ export default function TravelsSettings(props: {
     });
 
   const shown = () => {
-    const form = editing()?.form;
     const imported = importing()?.places;
-    if (form) {
-      return { places: [form, ...form.spots], title: t("Show the place"), close: true };
-    }
     return imported?.length
       ? { places: imported, title: t("Show the places to import") }
       : { places: places() ?? [], title: t("Show all places") };
   };
 
-  const selected = () => {
-    const current = editing();
-    return current && (current.id ?? newPlace);
-  };
+  const ownerPin = (place: Spot & { id: string; name: string }): Pin => ({
+    id: place.id,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    name: place.name,
+    spot: false,
+    owner: props.owner.name,
+    avatar: props.owner.avatar ?? undefined,
+    accent: props.owner.accent ?? undefined,
+  });
 
-  const pins = () => {
-    const current = editing();
-    const saved = (places() ?? []).map((place) =>
-      current?.id === place.id ? { ...place, ...current.form } : place,
-    );
-    const pinned = (
-      current && current.id === null
-        ? [...saved, { id: newPlace, ...current.form, name: current.form.name || t("New place") }]
-        : saved
-    ).map((place) => ({
-      id: place.id,
-      latitude: place.latitude,
-      longitude: place.longitude,
-      name: place.name,
-      spot: false,
-      owner: props.owner.name,
-      avatar: props.owner.avatar ?? undefined,
-      accent: props.owner.accent ?? undefined,
-    }));
-    const imported = (importing()?.places ?? []).map((place, index) => ({
+  const pins = (): Pin[] => [
+    ...(places() ?? []).map(ownerPin),
+    ...(importing()?.places ?? []).map((place, index) => ({
       id: `import:${index}`,
       latitude: place.latitude,
       longitude: place.longitude,
       name: place.name,
       spot: true,
       fixed: true,
-    }));
+    })),
+  ];
+
+  const editorPins = (): Pin[] => {
+    const current = editing();
+    if (!current) {
+      return [];
+    }
     return [
-      ...pinned,
-      ...imported,
-      ...(current?.form.spots ?? []).map((spot, index) => ({
+      ...(current.located
+        ? [
+            ownerPin({
+              ...current.form,
+              id: editedPin,
+              name: current.form.name || t("New place"),
+            }),
+          ]
+        : []),
+      ...current.form.spots.map((spot, index) => ({
         id: spotId(index),
         latitude: spot.latitude,
         longitude: spot.longitude,
@@ -574,6 +631,31 @@ export default function TravelsSettings(props: {
       })),
     ];
   };
+
+  const editorShown = () => {
+    const current = editing();
+    return {
+      places: current?.located ? [current.form, ...current.form.spots] : [],
+      title: t("Show the place"),
+      close: true,
+    };
+  };
+
+  const formId = createUniqueId();
+  let dialog: HTMLDialogElement | undefined;
+  const [dialogOpen, setDialogOpen] = createSignal(false);
+
+  createEffect(
+    () => editing() !== null,
+    (shown) => {
+      if (!shown) {
+        dialog?.close();
+      } else if (dialog && !dialog.open) {
+        dialog.showModal();
+        setDialogOpen(true);
+      }
+    },
+  );
 
   return (
     <div class={cardClass}>
@@ -593,38 +675,6 @@ export default function TravelsSettings(props: {
             {t("Open travels")}
           </a>
         </div>
-        <Show
-          when={full()}
-          fallback={<p class="text-ink-2">{t("Click the map or search to add a place.")}</p>}
-        >
-          <Notice status>
-            {t("This map is full, since it holds at most {count} places.", {
-              count: placesLimit(props.premium),
-            })}{" "}
-            {props.premium
-              ? t("Remove a place to add another.")
-              : t("Remove a place to add another, or go premium to add up to {count}.", {
-                  count: placesLimit(true),
-                })}
-          </Notice>
-        </Show>
-        <p class="text-sm text-muted">
-          {tRich(
-            "A new place is not on any map until you publish it. Your published places are also part of {link}.",
-            {
-              link: (
-                <a
-                  href={asset(pages.travels)}
-                  target="_blank"
-                  rel="noopener"
-                  class="underline hover:text-ink"
-                >
-                  {t("all streamers' travels")}
-                </a>
-              ),
-            },
-          )}
-        </p>
       </div>
       <fieldset disabled={props.readOnly} class="contents">
         <div class="flex flex-col gap-1">
@@ -671,530 +721,624 @@ export default function TravelsSettings(props: {
             </p>
           </Show>
         </div>
-        <fieldset disabled={full()} class="contents">
-          <PlaceSearch onPick={pickFound} />
-        </fieldset>
+        <Show when={full()}>
+          <Notice status>
+            {t("This map is full, since it holds at most {count} places.", {
+              count: placesLimit(props.premium),
+            })}{" "}
+            {props.premium
+              ? t("Remove a place to add another.")
+              : t("Remove a place to add another, or go premium to add up to {count}.", {
+                  count: placesLimit(true),
+                })}
+          </Notice>
+        </Show>
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            class={buttonClass}
+            disabled={full() || working() || places() === null || importing() !== null}
+            onClick={() => start(null)}
+          >
+            <Icon name="plus" class="size-5" />
+            {t("Add place")}
+          </button>
+          <label
+            title={t(
+              "Export a map from Google My Maps or Google Earth as KML or KMZ to add its places here. Its folders become tags.",
+            )}
+            class={[
+              ghostButtonClass,
+              "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
+            ]}
+          >
+            <input
+              type="file"
+              accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
+              disabled={working() || places() === null || importing() !== null}
+              class="sr-only"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0] ?? null;
+                event.currentTarget.value = "";
+                if (file) {
+                  void read(file);
+                }
+              }}
+            />
+            {t("Import KML or KMZ")}
+          </label>
+          <button
+            type="button"
+            title={t(
+              "Export KML saves your places with everything they have, for Google Earth, Google My Maps or importing here again.",
+            )}
+            class={ghostButtonClass}
+            disabled={!places()?.length}
+            onClick={() => exported(places() ?? [])}
+          >
+            {t("Export KML")}
+          </button>
+        </div>
         <PlaceMap
           places={pins()}
-          selected={selected()}
+          selected={null}
           onSelect={(id) => {
-            if (spotIndex(id) !== null) {
-              return;
-            } else if (picked() && id !== newPlace) {
+            if (picked()) {
               togglePicked(id);
-            } else if (id !== newPlace && !working()) {
+            } else if (!working()) {
               open(id);
             }
           }}
           onPick={pick}
-          onMove={(id, latitude, longitude) => {
-            const spot = spotIndex(id);
-            if (spot !== null) {
-              put(spot, latitude, longitude);
-              return;
-            }
-            change({ latitude, longitude });
-            if (editing()?.id === null) {
-              findCountry(latitude, longitude);
-            }
-          }}
+          onView={(_, zoom, __, centre) => (mainView = { zoom, ...centre })}
           onControls={(given) => (controls = given)}
           showable={shown()}
-          movable={!props.readOnly}
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border border-line"
         />
-        <Show when={error()}>
-          {(text) => (
-            <Notice status onClose={() => setError(null)}>
-              {text()}
-            </Notice>
-          )}
+        <Show when={error() !== null && editing() === null}>
+          <Notice status onClose={() => setError(null)}>
+            {error()}
+          </Notice>
         </Show>
         <Show
-          when={editing()}
+          when={importing()}
           fallback={
-            <Show
-              when={importing()}
-              fallback={
-                <>
+            <Show when={places()} fallback={<Spinner />}>
+              {(list) => (
+                <Show
+                  when={list().length > 0}
+                  fallback={<p class="text-muted">{t("No places yet.")}</p>}
+                >
+                  <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                    <Show when={!full() && tight()}>
+                      <span class="rounded-full border border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
+                        {left() === 1
+                          ? t("1 more fits.")
+                          : t("{count} more fit.", { count: left() ?? 0 })}
+                      </span>
+                    </Show>
+                    {t("{count} of {limit} places.", {
+                      count: list().length,
+                      limit: placesLimit(props.premium),
+                    })}
+                    <Show when={unpublished() > 0}>
+                      <span class="text-muted">
+                        {t("{count} not published.", { count: unpublished() })}
+                      </span>
+                    </Show>
+                  </p>
                   <div class="flex flex-wrap items-center gap-3">
-                    <label
-                      title={t(
-                        "Export a map from Google My Maps or Google Earth as KML or KMZ to add its places here. Its folders become tags.",
-                      )}
-                      class={[
-                        ghostButtonClass,
-                        "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
-                      ]}
-                    >
-                      <input
-                        type="file"
-                        accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz"
-                        disabled={working() || places() === null}
-                        class="sr-only"
-                        onChange={(event) => {
-                          const file = event.currentTarget.files?.[0] ?? null;
-                          event.currentTarget.value = "";
-                          if (file) {
-                            void read(file);
-                          }
-                        }}
-                      />
-                      {t("Import KML or KMZ")}
-                    </label>
+                    <input
+                      type="search"
+                      value={filter()}
+                      onInput={(event) => setFilter(event.currentTarget.value)}
+                      placeholder={t("Filter by name or tag")}
+                      aria-label={t("Filter places")}
+                      autocomplete="off"
+                      class={[inputClass, "w-auto! min-w-0 flex-1"]}
+                    />
                     <button
                       type="button"
-                      title={t(
-                        "Export KML saves your places with everything they have, for Google Earth, Google My Maps or importing here again.",
-                      )}
                       class={ghostButtonClass}
-                      disabled={!places()?.length}
-                      onClick={() => exported(places() ?? [])}
+                      onClick={() => setPicked((current) => (current ? null : new Set()))}
                     >
-                      {t("Export KML")}
+                      {picked() ? t("Done") : t("Select")}
                     </button>
-                    <Show when={places()}>
-                      {(list) => (
-                        <p class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                          <Show when={!full() && tight()}>
-                            <span class="rounded-full border border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
-                              {left() === 1
-                                ? t("1 more fits.")
-                                : t("{count} more fit.", { count: left() ?? 0 })}
-                            </span>
-                          </Show>
-                          {t("{count} of {limit} places.", {
-                            count: list().length,
-                            limit: placesLimit(props.premium),
-                          })}
-                          <Show when={unpublished() > 0}>
-                            <span class="text-muted">
-                              {t("{count} not published.", { count: unpublished() })}
-                            </span>
-                          </Show>
-                        </p>
-                      )}
-                    </Show>
                   </div>
-                  <Show when={places()} fallback={<Spinner />}>
-                    {(list) => (
-                      <Show
-                        when={list().length > 0}
-                        fallback={<p class="text-muted">{t("No places yet.")}</p>}
-                      >
-                        <div class="flex flex-wrap items-center gap-3">
-                          <input
-                            type="search"
-                            value={filter()}
-                            onInput={(event) => setFilter(event.currentTarget.value)}
-                            placeholder={t("Filter by name or tag")}
-                            aria-label={t("Filter places")}
-                            autocomplete="off"
-                            class={[inputClass, "w-auto! min-w-0 flex-1"]}
-                          />
-                          <button
-                            type="button"
-                            class={ghostButtonClass}
-                            onClick={() => setPicked((current) => (current ? null : new Set()))}
-                          >
-                            {picked() ? t("Done") : t("Select")}
-                          </button>
-                        </div>
-                        <Show when={picked()}>
-                          <div class="flex flex-wrap items-center justify-between gap-3">
-                            <label class="flex items-center gap-3 px-2 text-ink-2">
-                              <input
-                                type="checkbox"
-                                checked={allPicked()}
-                                disabled={listed().length === 0}
-                                onChange={pickAll}
-                                class="size-5 accent-moss"
-                              />
-                              {t("Select all")}
-                            </label>
-                            <div class="flex flex-wrap items-center gap-3">
-                              <button
-                                type="button"
-                                class={ghostButtonClass}
-                                disabled={working() || pickedToPublish(true).length === 0}
-                                onClick={() => void publish(pickedToPublish(true), true, null)}
-                              >
-                                <Icon name="eye" class="size-5" />
-                                {t("Publish")}
-                              </button>
-                              <button
-                                type="button"
-                                class={ghostButtonClass}
-                                disabled={working() || pickedToPublish(false).length === 0}
-                                onClick={() => void publish(pickedToPublish(false), false, null)}
-                              >
-                                <Icon name="eye-off" class="size-5" />
-                                {t("Unpublish")}
-                              </button>
-                              <button
-                                type="button"
-                                class={ghostButtonClass}
-                                disabled={working() || pickedListed().length === 0}
-                                onClick={() => void removePicked()}
-                              >
-                                <Icon name="trash" class="size-5" />
-                                {pickedListed().length === 0
-                                  ? t("Remove")
-                                  : pickedListed().length === 1
-                                    ? t("Remove 1 place")
-                                    : t("Remove {count} places", { count: pickedListed().length })}
-                              </button>
-                            </div>
-                          </div>
-                        </Show>
-                        <Show
-                          when={listed().length > 0}
-                          fallback={<p class="text-muted">{t("No places match.")}</p>}
+                  <Show when={picked()}>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <label class="flex items-center gap-3 px-2 text-ink-2">
+                        <input
+                          type="checkbox"
+                          checked={allPicked()}
+                          disabled={listed().length === 0}
+                          onChange={pickAll}
+                          class="size-5 accent-moss"
+                        />
+                        {t("Select all")}
+                      </label>
+                      <div class="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          class={ghostButtonClass}
+                          disabled={working() || pickedToPublish(true).length === 0}
+                          onClick={() => void publish(pickedToPublish(true), true, null)}
                         >
-                          <ul class="flex flex-col divide-y divide-line">
-                            <For each={listed()} keyed={(place) => place.id}>
-                              {(place) => (
-                                <li class="flex items-center gap-2 py-2">
-                                  <Show
-                                    when={picked()}
-                                    fallback={
-                                      <>
-                                        <button
-                                          type="button"
-                                          class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
-                                          onClick={() => open(place().id)}
-                                        >
-                                          <Icon
-                                            name="location"
-                                            class={`mt-0.5 size-5 shrink-0 ${isPublished(place()) ? "text-leaf" : "text-muted"}`}
-                                          />
-                                          <PlaceLabel place={place()} />
-                                        </button>
-                                        <Show when={!isPublished(place())}>
-                                          <button
-                                            type="button"
-                                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
-                                            title={t("Publish {name}", { name: place().name })}
-                                            disabled={working()}
-                                            onClick={() => void publish([place().id], true, null)}
-                                          >
-                                            <Icon name="eye" class="size-4" />
-                                            {t("Publish")}
-                                          </button>
-                                        </Show>
-                                        <button
-                                          type="button"
-                                          class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
-                                          aria-label={t("Remove {name}", { name: place().name })}
-                                          disabled={working()}
-                                          onClick={() => void remove(place().id, place().name)}
-                                        >
-                                          <Icon name="trash" class="size-5" />
-                                        </button>
-                                      </>
-                                    }
-                                  >
-                                    {(set) => (
-                                      <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 hover:bg-ghost">
-                                        <input
-                                          type="checkbox"
-                                          checked={set().has(place().id)}
-                                          onChange={() => togglePicked(place().id)}
-                                          class="mt-0.5 size-5 shrink-0 accent-moss"
-                                        />
-                                        <PlaceLabel place={place()} />
-                                        <span
-                                          class={[
-                                            publishedChipClass(isPublished(place())),
-                                            "ml-auto",
-                                          ]}
-                                        >
-                                          <PublishedChip published={isPublished(place())} />
-                                        </span>
-                                      </label>
-                                    )}
-                                  </Show>
-                                </li>
-                              )}
-                            </For>
-                          </ul>
-                        </Show>
-                      </Show>
-                    )}
+                          <Icon name="eye" class="size-5" />
+                          {t("Publish")}
+                        </button>
+                        <button
+                          type="button"
+                          class={ghostButtonClass}
+                          disabled={working() || pickedToPublish(false).length === 0}
+                          onClick={() => void publish(pickedToPublish(false), false, null)}
+                        >
+                          <Icon name="eye-off" class="size-5" />
+                          {t("Unpublish")}
+                        </button>
+                        <button
+                          type="button"
+                          class={ghostButtonClass}
+                          disabled={working() || pickedListed().length === 0}
+                          onClick={() => void removePicked()}
+                        >
+                          <Icon name="trash" class="size-5" />
+                          {pickedListed().length === 0
+                            ? t("Remove")
+                            : pickedListed().length === 1
+                              ? t("Remove 1 place")
+                              : t("Remove {count} places", { count: pickedListed().length })}
+                        </button>
+                      </div>
+                    </div>
                   </Show>
-                </>
-              }
-            >
-              {(current) => (
-                <div class="flex flex-col gap-4">
-                  <p class="font-semibold">
-                    {current().places.length === 0
-                      ? t("There are no new places in {file}.", { file: current().file })
-                      : current().places.length === 1
-                        ? t("1 place will be added from {file}.", { file: current().file })
-                        : t("{count} places will be added from {file}.", {
-                            count: current().places.length,
-                            file: current().file,
-                          })}
-                  </p>
-                  <Show when={current().duplicates > 0}>
-                    <p class="text-[15px] text-muted">
-                      {current().duplicates === 1
-                        ? t("1 place already on the map is left out.")
-                        : t("{count} places already on the map are left out.", {
-                            count: current().duplicates,
-                          })}
-                    </p>
-                  </Show>
-                  <Show when={current().shapes > 0}>
-                    <p class="text-[15px] text-muted">
-                      {current().shapes === 1
-                        ? t("1 line or shape is left out, since the map only has places.")
-                        : t(
-                            "{count} lines and shapes are left out, since the map only has places.",
-                            {
-                              count: current().shapes,
-                            },
-                          )}
-                    </p>
-                  </Show>
-                  <Show when={current().unnamed > 0}>
-                    <p class="text-[15px] text-muted">
-                      {current().unnamed === 1
-                        ? t("1 place without a name is left out.")
-                        : t("{count} places without a name are left out.", {
-                            count: current().unnamed,
-                          })}
-                    </p>
-                  </Show>
-                  <Show when={!fits(current())}>
-                    <Notice status>
-                      {t("A map holds at most {count} places, so these don't fit.", {
-                        count: placesLimit(props.premium),
-                      })}
-                    </Notice>
-                  </Show>
-                  <Show when={current().places.length > 0}>
-                    <ul class="flex max-h-80 flex-col divide-y divide-line overflow-y-auto">
-                      <For each={current().places}>
+                  <Show
+                    when={listed().length > 0}
+                    fallback={<p class="text-muted">{t("No places match.")}</p>}
+                  >
+                    <ul class="flex flex-col divide-y divide-line">
+                      <For each={listed()} keyed={(place) => place.id}>
                         {(place) => (
-                          <li class="flex min-w-0 items-start gap-3 px-2 py-2">
-                            <Icon name="location" class="mt-0.5 size-5 shrink-0 text-muted" />
-                            <span class="flex min-w-0 flex-col">
-                              <span class="truncate font-semibold">{place.name}</span>
-                              <Show when={place.date || place.tags.length > 0}>
-                                <span class="truncate text-[15px] text-muted">
-                                  {[
-                                    place.date && dateText(place.date, language, place.endDate),
-                                    ...place.tags,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              </Show>
-                            </span>
+                          <li class="flex items-center gap-2 py-2">
+                            <Show
+                              when={picked()}
+                              fallback={
+                                <>
+                                  <button
+                                    type="button"
+                                    class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
+                                    onClick={() => open(place().id)}
+                                  >
+                                    <Icon
+                                      name="location"
+                                      class={`mt-0.5 size-5 shrink-0 ${isPublished(place()) ? "text-leaf" : "text-muted"}`}
+                                    />
+                                    <PlaceLabel place={place()} />
+                                  </button>
+                                  <Show when={!isPublished(place())}>
+                                    <button
+                                      type="button"
+                                      class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
+                                      title={t("Publish {name}", { name: place().name })}
+                                      disabled={working()}
+                                      onClick={() => void publish([place().id], true, null)}
+                                    >
+                                      <Icon name="eye" class="size-4" />
+                                      {t("Publish")}
+                                    </button>
+                                  </Show>
+                                  <button
+                                    type="button"
+                                    class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
+                                    aria-label={t("Remove {name}", { name: place().name })}
+                                    disabled={working()}
+                                    onClick={() => void remove(place().id, place().name)}
+                                  >
+                                    <Icon name="trash" class="size-5" />
+                                  </button>
+                                </>
+                              }
+                            >
+                              {(set) => (
+                                <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 hover:bg-ghost">
+                                  <input
+                                    type="checkbox"
+                                    checked={set().has(place().id)}
+                                    onChange={() => togglePicked(place().id)}
+                                    class="mt-0.5 size-5 shrink-0 accent-moss"
+                                  />
+                                  <PlaceLabel place={place()} />
+                                  <span
+                                    class={[publishedChipClass(isPublished(place())), "ml-auto"]}
+                                  >
+                                    <PublishedChip published={isPublished(place())} />
+                                  </span>
+                                </label>
+                              )}
+                            </Show>
                           </li>
                         )}
                       </For>
                     </ul>
                   </Show>
-                  <div class="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      class={buttonClass}
-                      disabled={working() || current().places.length === 0 || !fits(current())}
-                      onClick={() => void add(current())}
-                    >
-                      {t("Import")}
-                    </button>
-                    <button
-                      type="button"
-                      class={ghostButtonClass}
-                      onClick={() => {
-                        if (!working()) {
-                          setImporting(null);
-                          controls?.show(places() ?? []);
-                        }
-                      }}
-                    >
-                      {t("Cancel")}
-                    </button>
-                  </div>
-                </div>
+                </Show>
               )}
             </Show>
           }
         >
           {(current) => (
-            <form
-              class="flex flex-col gap-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save(current());
-              }}
-            >
-              <p class="text-[15px] text-muted">
-                {current().id === null
-                  ? t("Click the map or drag the pin to move the place.")
-                  : t("Drag the pin to move the place.")}
+            <div class="flex flex-col gap-4">
+              <p class="font-semibold">
+                {current().places.length === 0
+                  ? t("There are no new places in {file}.", { file: current().file })
+                  : current().places.length === 1
+                    ? t("1 place will be added from {file}.", { file: current().file })
+                    : t("{count} places will be added from {file}.", {
+                        count: current().places.length,
+                        file: current().file,
+                      })}
               </p>
-              <label class="flex flex-col gap-2">
-                <span class={labelClass}>{t("Name (required)")}</span>
-                <input
-                  type="text"
-                  required
-                  maxlength={100}
-                  value={current().form.name}
-                  onInput={(event) => change({ name: event.currentTarget.value })}
-                  class={inputClass}
-                />
-              </label>
-              <div class="flex flex-col gap-5 sm:flex-row">
-                <label class="flex flex-col gap-2">
-                  <span class={labelClass}>{t("Date")}</span>
-                  <input
-                    type="date"
-                    min="1900-01-01"
-                    max="9999-12-31"
-                    value={current().form.date ?? ""}
-                    onInput={(event) => change({ date: event.currentTarget.value })}
-                    class={[inputClass, "sm:w-60"]}
-                  />
-                </label>
-                <label class="flex flex-col gap-2">
-                  <span class={labelClass}>{t("End date")}</span>
-                  <input
-                    type="date"
-                    min={current().form.date || "1900-01-01"}
-                    max="9999-12-31"
-                    disabled={!current().form.date}
-                    value={current().form.endDate ?? ""}
-                    onInput={(event) => change({ endDate: event.currentTarget.value })}
-                    class={[inputClass, "sm:w-60"]}
-                  />
-                </label>
-              </div>
-              <label class="flex flex-col gap-2">
-                <span class={labelClass}>{t("Description")}</span>
-                <textarea
-                  maxlength={1000}
-                  rows={4}
-                  value={current().form.text ?? ""}
-                  onInput={(event) => change({ text: event.currentTarget.value })}
-                  class={[inputClass, "h-auto resize-y py-3"]}
-                />
-                <span class="text-sm text-muted">
-                  {t(
-                    "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.",
-                  )}
-                </span>
-              </label>
-              <PlaceMediaFields
-                suggest={!props.readOnly}
-                session={props.session}
-                page={props.page}
-                date={current().form.date}
-                endDate={current().form.endDate}
-                links={current().form.links}
-                picture={current().form.picture ?? ""}
-                spots={current().form.spots}
-                onLinks={(links) => change({ links })}
-                onPicture={(picture) => change({ picture })}
-              >
-                {(clips, picture) => (
-                  <>
-                    <PlaceSpotsField
-                      spots={current().form.spots}
-                      links={current().form.links}
-                      onLinks={(links) => change({ links })}
-                      clips={clips}
-                      picture={picture}
-                      onChange={(spots) => change({ spots })}
-                      onRemove={(index) => {
-                        locate(null);
-                        change(withoutSpot(current().form, index));
-                      }}
-                      onMove={(from, to) => change(movedSpot(current().form, from, to))}
-                      onLocate={locate}
-                    />
-                    <PlaceSpotPicker
-                      place={{
-                        latitude: current().form.latitude,
-                        longitude: current().form.longitude,
-                        name: current().form.name || t("New place"),
-                      }}
-                      spots={current().form.spots}
-                      locating={current().locating}
-                      onPut={put}
-                      onClose={() => locate(null)}
-                    />
-                  </>
-                )}
-              </PlaceMediaFields>
-              <PlaceTagsField
-                tags={current().form.tags}
-                typed={current().tag}
-                suggested={suggested()}
-                onChange={(tags, tag) =>
-                  setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
-                }
-              />
-              <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-line bg-card py-4">
+              <Show when={current().duplicates > 0}>
+                <p class="text-[15px] text-muted">
+                  {current().duplicates === 1
+                    ? t("1 place already on the map is left out.")
+                    : t("{count} places already on the map are left out.", {
+                        count: current().duplicates,
+                      })}
+                </p>
+              </Show>
+              <Show when={current().shapes > 0}>
+                <p class="text-[15px] text-muted">
+                  {current().shapes === 1
+                    ? t("1 line or shape is left out, since the map only has places.")
+                    : t("{count} lines and shapes are left out, since the map only has places.", {
+                        count: current().shapes,
+                      })}
+                </p>
+              </Show>
+              <Show when={current().unnamed > 0}>
+                <p class="text-[15px] text-muted">
+                  {current().unnamed === 1
+                    ? t("1 place without a name is left out.")
+                    : t("{count} places without a name are left out.", {
+                        count: current().unnamed,
+                      })}
+                </p>
+              </Show>
+              <Show when={!fits(current())}>
+                <Notice status>
+                  {t("A map holds at most {count} places, so these don't fit.", {
+                    count: placesLimit(props.premium),
+                  })}
+                </Notice>
+              </Show>
+              <Show when={current().places.length > 0}>
+                <ul class="flex max-h-80 flex-col divide-y divide-line overflow-y-auto">
+                  <For each={current().places}>
+                    {(place) => (
+                      <li class="flex min-w-0 items-start gap-3 px-2 py-2">
+                        <Icon name="location" class="mt-0.5 size-5 shrink-0 text-muted" />
+                        <span class="flex min-w-0 flex-col">
+                          <span class="truncate font-semibold">{place.name}</span>
+                          <Show when={place.date || place.tags.length > 0}>
+                            <span class="truncate text-[15px] text-muted">
+                              {[
+                                place.date && dateText(place.date, language, place.endDate),
+                                ...place.tags,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </Show>
+                        </span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
+              <div class="flex flex-wrap items-center gap-3">
                 <button
-                  type="submit"
+                  type="button"
                   class={buttonClass}
-                  disabled={working() || !changed(current())}
+                  disabled={working() || current().places.length === 0 || !fits(current())}
+                  onClick={() => void add(current())}
                 >
-                  {t("Save")}
+                  {t("Import")}
                 </button>
                 <button
                   type="button"
                   class={ghostButtonClass}
                   onClick={() => {
-                    if (working()) {
-                      return;
+                    if (!working()) {
+                      setImporting(null);
+                      controls?.show(places() ?? []);
                     }
-                    setError(null);
-                    close(places() ?? []);
                   }}
                 >
                   {t("Cancel")}
                 </button>
-                <Show when={editedPlace()}>
-                  {(place) => (
-                    <button
-                      type="button"
-                      class={ghostButtonClass}
-                      title={
-                        isPublished(place())
-                          ? t("Unpublish takes the place off your map and the shared map.")
-                          : t("Publish puts the place on your map and the shared map.")
-                      }
-                      disabled={working() || changed(current())}
-                      onClick={() => void publish([place().id], !isPublished(place()), place().id)}
-                    >
-                      <Icon name={isPublished(place()) ? "eye-off" : "eye"} class="size-5" />
-                      {isPublished(place()) ? t("Unpublish") : t("Publish")}
-                    </button>
-                  )}
-                </Show>
-                <Show when={current().id}>
-                  {(id) => (
-                    <button
-                      type="button"
-                      class={ghostButtonClass}
-                      onClick={() => void remove(id(), current().form.name)}
-                    >
-                      {t("Remove")}
-                    </button>
-                  )}
-                </Show>
               </div>
-            </form>
+            </div>
           )}
         </Show>
       </fieldset>
+      <Modal
+        ref={(element) => (dialog = element)}
+        class="max-w-3xl overflow-hidden p-0"
+        onCancel={() => void dismiss()}
+        onClose={() => {
+          setDialogOpen(false);
+          if (editing() !== null) {
+            setError(null);
+            close();
+          }
+        }}
+      >
+        <Show when={editing()}>
+          {(current) => (
+            <div class="flex max-h-[calc(100dvh-2rem)] flex-col">
+              <div class="flex items-center gap-3 border-b border-line py-3 pr-3 pl-5 sm:pl-6">
+                <h2 class="min-w-0 flex-1 truncate text-lg font-bold">
+                  {current().saved?.name ?? t("New place")}
+                </h2>
+                <Show when={editedPlace()}>
+                  {(place) => (
+                    <span class={publishedChipClass(isPublished(place()))}>
+                      <PublishedChip published={isPublished(place())} />
+                    </span>
+                  )}
+                </Show>
+                <button
+                  type="button"
+                  aria-label={t("Close")}
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
+                  onClick={() => void dismiss()}
+                >
+                  <Icon name="close" class="size-5" />
+                </button>
+              </div>
+              <div class="min-h-0 flex-1 overflow-y-auto">
+                <fieldset
+                  disabled={props.readOnly}
+                  class="flex min-w-0 flex-col gap-5 px-5 py-5 sm:px-6"
+                >
+                  <Show when={current().id === null}>
+                    <PlaceSearch onPick={pickFound} />
+                  </Show>
+                  <div class="flex flex-col gap-2">
+                    <Show when={dialogOpen()}>
+                      <PlaceMap
+                        places={editorPins()}
+                        selected={editedPin}
+                        onSelect={() => {}}
+                        onPick={(latitude, longitude) => {
+                          if (current().id === null) {
+                            relocate(latitude, longitude);
+                          }
+                        }}
+                        onMove={(id, latitude, longitude) => {
+                          const spot = spotIndex(id);
+                          if (spot !== null) {
+                            put(spot, latitude, longitude);
+                          } else {
+                            relocate(latitude, longitude);
+                          }
+                        }}
+                        onControls={(given) => (editorControls = given)}
+                        view={current().view ?? undefined}
+                        follow={false}
+                        fitZoom={12}
+                        showable={editorShown()}
+                        movable={!props.readOnly}
+                        label={t("Map")}
+                        class="h-64 shrink-0 overflow-hidden rounded-2xl border border-line sm:h-80"
+                      />
+                    </Show>
+                    <p class="text-[15px] text-muted" aria-live="polite">
+                      {current().id !== null
+                        ? t("Drag the pin to move the place.")
+                        : current().located
+                          ? t("Click the map or drag the pin to move the place.")
+                          : t("Search for the place or click the map to put it there.")}
+                    </p>
+                  </div>
+                  <form
+                    id={formId}
+                    class="flex flex-col gap-5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (current().located) {
+                        void save(current());
+                      }
+                    }}
+                  >
+                    <label class="flex flex-col gap-2">
+                      <span class={labelClass}>{t("Name (required)")}</span>
+                      <input
+                        type="text"
+                        required
+                        maxlength={100}
+                        value={current().form.name}
+                        onInput={(event) => change({ name: event.currentTarget.value })}
+                        class={inputClass}
+                      />
+                    </label>
+                    <div class="flex flex-col gap-5 sm:flex-row">
+                      <label class="flex flex-col gap-2">
+                        <span class={labelClass}>{t("Date")}</span>
+                        <input
+                          type="date"
+                          min="1900-01-01"
+                          max="9999-12-31"
+                          value={current().form.date ?? ""}
+                          onInput={(event) => change({ date: event.currentTarget.value })}
+                          class={[inputClass, "sm:w-60"]}
+                        />
+                      </label>
+                      <label class="flex flex-col gap-2">
+                        <span class={labelClass}>{t("End date")}</span>
+                        <input
+                          type="date"
+                          min={current().form.date || "1900-01-01"}
+                          max="9999-12-31"
+                          disabled={!current().form.date}
+                          value={current().form.endDate ?? ""}
+                          onInput={(event) => change({ endDate: event.currentTarget.value })}
+                          class={[inputClass, "sm:w-60"]}
+                        />
+                      </label>
+                    </div>
+                    <label class="flex flex-col gap-2">
+                      <span class={labelClass}>{t("Description")}</span>
+                      <textarea
+                        maxlength={1000}
+                        rows={4}
+                        value={current().form.text ?? ""}
+                        onInput={(event) => change({ text: event.currentTarget.value })}
+                        class={[inputClass, "h-auto resize-y py-3"]}
+                      />
+                      <span class="text-sm text-muted">
+                        {t(
+                          "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.",
+                        )}
+                      </span>
+                    </label>
+                    <PlaceMediaFields
+                      suggest={!props.readOnly}
+                      session={props.session}
+                      page={props.page}
+                      date={current().form.date}
+                      endDate={current().form.endDate}
+                      links={current().form.links}
+                      picture={current().form.picture ?? ""}
+                      spots={current().form.spots}
+                      onLinks={(links) => change({ links })}
+                      onPicture={(picture) => change({ picture })}
+                    >
+                      {(clips, picture) => (
+                        <>
+                          <PlaceSpotsField
+                            spots={current().form.spots}
+                            links={current().form.links}
+                            onLinks={(links) => change({ links })}
+                            clips={clips}
+                            picture={picture}
+                            onChange={(spots) => change({ spots })}
+                            onRemove={(index) => {
+                              locate(null);
+                              change(withoutSpot(current().form, index));
+                            }}
+                            onMove={(from, to) => change(movedSpot(current().form, from, to))}
+                            onLocate={locate}
+                          />
+                          <PlaceSpotPicker
+                            place={{
+                              latitude: current().form.latitude,
+                              longitude: current().form.longitude,
+                              name: current().form.name || t("New place"),
+                            }}
+                            spots={current().form.spots}
+                            locating={current().locating}
+                            onPut={put}
+                            onClose={() => locate(null)}
+                          />
+                        </>
+                      )}
+                    </PlaceMediaFields>
+                    <PlaceTagsField
+                      tags={current().form.tags}
+                      typed={current().tag}
+                      suggested={suggested()}
+                      onChange={(tags, tag) =>
+                        setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
+                      }
+                    />
+                  </form>
+                </fieldset>
+              </div>
+              <div class="flex flex-col gap-3 border-t border-line px-5 py-4 sm:px-6">
+                <Show when={!editedPublished()}>
+                  <p class="text-sm text-muted">
+                    {tRich(
+                      "A new place is not on any map until you publish it. Your published places are also part of {link}.",
+                      {
+                        link: (
+                          <a
+                            href={asset(pages.travels)}
+                            target="_blank"
+                            rel="noopener"
+                            class="underline hover:text-ink"
+                          >
+                            {t("all streamers' travels")}
+                          </a>
+                        ),
+                      },
+                    )}
+                  </p>
+                </Show>
+                <Show when={error()}>
+                  {(text) => (
+                    <Notice status onClose={() => setError(null)}>
+                      {text()}
+                    </Notice>
+                  )}
+                </Show>
+                <div class="flex flex-wrap items-center gap-3">
+                  <Show when={!props.readOnly}>
+                    <button
+                      type="submit"
+                      form={formId}
+                      class={buttonClass}
+                      disabled={working() || !changed(current()) || !current().located}
+                    >
+                      {t("Save")}
+                    </button>
+                  </Show>
+                  <button type="button" class={ghostButtonClass} onClick={() => void dismiss()}>
+                    {entered(current()) && !props.readOnly ? t("Cancel") : t("Close")}
+                  </button>
+                  <fieldset disabled={props.readOnly} class="contents">
+                    <Show when={editedPlace()}>
+                      {(place) => (
+                        <button
+                          type="button"
+                          class={ghostButtonClass}
+                          title={
+                            isPublished(place())
+                              ? t("Unpublish takes the place off your map and the shared map.")
+                              : t("Publish puts the place on your map and the shared map.")
+                          }
+                          disabled={working() || changed(current())}
+                          onClick={() =>
+                            void publish([place().id], !isPublished(place()), place().id)
+                          }
+                        >
+                          <Icon name={isPublished(place()) ? "eye-off" : "eye"} class="size-5" />
+                          {isPublished(place()) ? t("Unpublish") : t("Publish")}
+                        </button>
+                      )}
+                    </Show>
+                    <Show when={current().id}>
+                      {(id) => (
+                        <button
+                          type="button"
+                          class={[ghostButtonClass, "sm:ml-auto"]}
+                          disabled={working()}
+                          onClick={() => void remove(id(), current().form.name)}
+                        >
+                          <Icon name="trash" class="size-5" />
+                          {t("Remove")}
+                        </button>
+                      )}
+                    </Show>
+                  </fieldset>
+                </div>
+              </div>
+            </div>
+          )}
+        </Show>
+      </Modal>
     </div>
   );
 }
