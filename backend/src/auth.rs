@@ -25,6 +25,7 @@ const MAX_PENDING: usize = 10_000;
 const SESSION_LIFETIME: u64 = 30 * 24 * 60 * 60;
 const VIEWER_LIFETIME: u64 = 24 * 60 * 60;
 const LINK_LIFETIME: u64 = 600;
+const FRESH: u64 = 600;
 const VIEWER_PREFIX: &str = "viewer:";
 const LINK_PREFIX: &str = "link:";
 pub const STATE_COOKIE: &str = "moblin_sign_in_state";
@@ -127,7 +128,7 @@ pub struct Session {
 
 impl Session {
     pub fn is_fresh(&self) -> bool {
-        now() < self.issued + 600
+        now() < self.issued + FRESH
     }
 }
 
@@ -1027,6 +1028,10 @@ impl Auth {
 
     pub fn session(&self, account: &str, generation: u64) -> String {
         self.session_at(account, generation, now())
+    }
+
+    pub fn handed_over_session(&self, account: &str, generation: u64) -> String {
+        self.session_at(account, generation, now() - FRESH)
     }
 
     pub fn session_at(&self, account: &str, generation: u64, issued: u64) -> String {

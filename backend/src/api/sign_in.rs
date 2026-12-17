@@ -383,7 +383,7 @@ pub(super) async fn handle_account_connect(
     }
     let session = request
         .approve
-        .then(|| api.auth.session(id, account.sessions));
+        .then(|| api.auth.handed_over_session(id, account.sessions));
     if !api.auth.decide_connect(&request.code, session) {
         return Err((
             StatusCode::NOT_FOUND,

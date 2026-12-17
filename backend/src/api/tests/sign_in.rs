@@ -855,7 +855,7 @@ async fn terminals_sign_in_through_a_loopback_redirect() {
 #[tokio::test]
 async fn terminals_sign_in_with_a_code_approved_on_another_device() {
     let twitch = start_twitch().await;
-    let (address, _) = start_api_with(None, None, Some(twitch_app(&twitch)), None, None).await;
+    let (address, api) = start_api_with(None, None, Some(twitch_app(&twitch)), None, None).await;
     let flow = SignInFlow::new(&address, FakeKick::default());
     let session = session_of(&flow.sign_in("twitch", "c").await);
     let client = reqwest::Client::new();
@@ -915,6 +915,8 @@ async fn terminals_sign_in_with_a_code_approved_on_another_device() {
         account_of(&address, &terminal).await["settings"]["id"],
         account_of(&address, &session).await["settings"]["id"]
     );
+    assert!(api.auth.session_of(&session).unwrap().is_fresh());
+    assert!(!api.auth.session_of(&terminal).unwrap().is_fresh());
     assert_eq!(
         post("/auth/connect/session", None, poll).await,
         (
