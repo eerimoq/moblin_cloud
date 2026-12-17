@@ -598,3 +598,113 @@ fn featured_clips_come_before_more_viewed_ones() {
         )
     );
 }
+
+impl Setup {
+    fn stored(&self, page: &str) -> Vec<Link> {
+        let listed: serde_json::Value =
+            serde_json::from_str(&self.places.list_json(page, true)).unwrap();
+        serde_json::from_value(listed["places"][0]["links"].clone()).unwrap()
+    }
+
+    fn save(&self, page: &str, id: &str, links: Vec<Link>) {
+        self.places
+            .update(
+                page,
+                id,
+                NewPlace {
+                    links,
+                    ..place("Today", Some("2026-12-17"), None)
+                },
+            )
+            .unwrap();
+    }
+}
+
+#[test]
+fn an_added_clip_the_streamer_changed_is_never_replaced() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = with_own_links(&setup, &page);
+    let mut views = vec![("A", 50), ("B", 40), ("C", 30), ("D", 20), ("E", 10)];
+    setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap();
+    let mut links = setup.stored(&page);
+    links[9].description = Some("Our favourite".to_string());
+    setup.save(&page, &id, links);
+    views.push(("F", 90));
+    assert!(setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap());
+    assert_eq!(
+        added(&setup, &page).0,
+        vec![link("A"), link("B"), link("C"), link("E"), link("F")]
+    );
+    assert_eq!(
+        setup.stored(&page)[8].description.as_deref(),
+        Some("Our favourite")
+    );
+}
+
+#[test]
+fn an_added_clip_the_streamer_removed_and_linked_again_is_theirs() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = with_own_links(&setup, &page);
+    let mut views = vec![("A", 50), ("B", 40), ("C", 30), ("D", 20), ("E", 10)];
+    setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap();
+    let mut links = setup.stored(&page);
+    let removed = links.remove(5);
+    setup.save(&page, &id, links.clone());
+    links.push(removed);
+    setup.save(&page, &id, links);
+    views.push(("F", 90));
+    assert!(setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap());
+    assert_eq!(
+        added(&setup, &page).0,
+        vec![link("B"), link("C"), link("D"), link("A"), link("F")]
+    );
+    views[0] = ("A", 1);
+    views.push(("G", 80));
+    setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap();
+    assert!(added(&setup, &page).0.contains(&link("A")));
+}
+
+#[test]
+fn the_streamers_own_copy_of_an_added_clip_stays_when_the_added_one_is_replaced() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = with_own_links(&setup, &page);
+    let mut views = vec![("A", 50), ("B", 40), ("C", 30), ("D", 20)];
+    setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap();
+    let mut links = setup.stored(&page);
+    links.push(links[8].clone());
+    setup.save(&page, &id, links);
+    views.push(("E", 90));
+    assert!(setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap());
+    assert_eq!(
+        added(&setup, &page).0,
+        vec![link("A"), link("B"), link("C"), link("D"), link("E")]
+    );
+    views[3] = ("D", 95);
+    setup.auto_clips.add(&page, &id, &ranked(&views)).unwrap();
+    assert_eq!(
+        added(&setup, &page).0,
+        vec![link("A"), link("B"), link("C"), link("D"), link("E")]
+    );
+}
+
+#[test]
+fn an_added_clips_title_is_cut_to_what_a_link_may_have_so_the_place_still_saves() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = with_own_links(&setup, &page);
+    let mut long = clip("Long", "2026-12-17T10:00:00Z", 10);
+    long.title = format!("{}  {}", "a".repeat(99), "b".repeat(50));
+    setup.auto_clips.add(&page, &id, &[long.clone()]).unwrap();
+    let links = setup.stored(&page);
+    assert_eq!(links[5].description, Some("a".repeat(99)));
+    setup.save(&page, &id, links);
+    let mut ranked: Vec<ChannelClip> = (0..5)
+        .map(|index| clip(&format!("Clip{index}"), "2026-12-17T10:00:00Z", 100))
+        .collect();
+    ranked.push(long);
+    assert!(setup.auto_clips.add(&page, &id, &ranked).unwrap());
+    assert!(!added(&setup, &page).0.contains(&link("Long")));
+}

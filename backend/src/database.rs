@@ -10,6 +10,7 @@ use log::warn;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, params};
 
 use crate::accounts::{free_handle, reserved_handle, valid_handle};
+use crate::auto_clips::adopt;
 use crate::deliveries::now;
 use crate::places::{cell, first_image};
 
@@ -286,6 +287,29 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         connection
             .execute_batch("ALTER TABLE places ADD COLUMN spots TEXT NOT NULL DEFAULT '[]';")?;
     }
+    let handed_over = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('place_auto_clips') WHERE name = 'removed'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if handed_over.is_none() {
+        connection.execute_batch(
+            "ALTER TABLE place_auto_clips ADD COLUMN description TEXT;
+             ALTER TABLE place_auto_clips ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;",
+        )?;
+        let places: Vec<(String, String)> = query_all(
+            connection,
+            "SELECT id, links FROM places WHERE id IN (SELECT place FROM place_auto_clips)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read the places with added clips",
+        );
+        for (place, links) in places {
+            adopt(connection, &place, &links)?;
+        }
+    }
     connection.execute_batch(
         "DROP INDEX IF EXISTS places_x_y;
          DROP INDEX IF EXISTS place_tags_tag;",
@@ -535,6 +559,8 @@ impl Database {
                      place TEXT NOT NULL,
                      slug TEXT NOT NULL,
                      thumbnail TEXT,
+                     description TEXT,
+                     removed INTEGER NOT NULL DEFAULT 0,
                      PRIMARY KEY (place, slug)
                  );
                  CREATE TABLE IF NOT EXISTS assistant_activity (

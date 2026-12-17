@@ -10,9 +10,12 @@ use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::auto_clips::hand_over;
 use crate::clips::is_https;
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
+
+pub const LINK_DESCRIPTION: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Place {
@@ -369,7 +372,7 @@ impl NewPlace {
                 }
                 Ok(Link {
                     url: link.url.trim().to_string(),
-                    description: text(link.description, 100)?,
+                    description: text(link.description, LINK_DESCRIPTION)?,
                     spot: link.spot,
                 })
             })
@@ -971,6 +974,7 @@ impl Places {
             )
             .map_err(not_saved)?;
         set_tags(&transaction, id, &details.tags, cell).map_err(not_saved)?;
+        hand_over(&transaction, id, &details.links).map_err(not_saved)?;
         transaction.commit().map_err(not_saved)?;
         Ok(Place {
             id: id.to_string(),

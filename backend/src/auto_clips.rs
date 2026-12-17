@@ -1,14 +1,14 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::clips::twitch_slug;
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
 use crate::live::day;
 use crate::pictures::Window;
-use crate::places::Link;
+use crate::places::{LINK_DESCRIPTION, Link};
 
 const DAY: u64 = 24 * 60 * 60;
 const ENDED_INTERVAL: u64 = 12 * 60 * 60;
@@ -162,71 +162,74 @@ impl AutoClips {
         let Some((links, mut picture)) = found else {
             return Ok(false);
         };
-        let mut links: Vec<Link> = serde_json::from_str(&links).unwrap_or_default();
-        let remembered: HashMap<String, Option<String>> = transaction
-            .prepare("SELECT slug, thumbnail FROM place_auto_clips WHERE place = ?1")?
-            .query_map([place], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+        let links: Vec<Link> = serde_json::from_str(&links).unwrap_or_default();
+        let mut remembered = remembered(&transaction, place)?;
+        let ours = ours(&links, &remembered);
+        hand_over_unmatched(&transaction, place, &mut remembered, &ours)?;
         let linked: HashSet<String> = links
             .iter()
             .filter_map(|link| twitch_slug(&link.url))
             .collect();
-        let current: Vec<String> = links
-            .iter()
-            .filter_map(|link| twitch_slug(&link.url))
-            .filter(|slug| remembered.contains_key(slug))
-            .collect();
-        let slots = 10usize.saturating_sub(links.len() - current.len());
+        let mut current: Vec<(&String, &usize)> = ours.iter().collect();
+        current.sort_by_key(|(_, index)| **index);
+        let slots = 10usize.saturating_sub(links.len() - ours.len());
         let wanted: Vec<&ChannelClip> = clips
             .iter()
-            .filter(|clip| remembered.contains_key(&clip.slug) == linked.contains(&clip.slug))
+            .filter(|clip| {
+                ours.contains_key(&clip.slug)
+                    || !(remembered.contains_key(&clip.slug) || linked.contains(&clip.slug))
+            })
             .take(slots)
             .collect();
         let answered: HashSet<&str> = clips.iter().map(|clip| clip.slug.as_str()).collect();
         let mut kept: HashSet<&str> = wanted.iter().map(|clip| clip.slug.as_str()).collect();
-        for slug in &current {
+        for (slug, _) in &current {
             if kept.len() < slots && !answered.contains(slug.as_str()) {
                 kept.insert(slug);
             }
         }
-        let dropped: HashSet<&String> = current
-            .iter()
-            .filter(|slug| !kept.contains(slug.as_str()))
+        let dropped: Vec<(&String, &usize)> = current
+            .into_iter()
+            .filter(|(slug, _)| !kept.contains(slug.as_str()))
             .collect();
         let added: Vec<&&ChannelClip> = wanted
             .iter()
-            .filter(|clip| !linked.contains(&clip.slug))
+            .filter(|clip| !ours.contains_key(&clip.slug))
             .collect();
-        let ours = picture.as_ref().is_some_and(|picture| {
+        let ours_picture = picture.as_ref().is_some_and(|picture| {
             remembered
                 .values()
-                .any(|thumbnail| thumbnail.as_ref() == Some(picture))
+                .any(|clip| clip.thumbnail.as_ref() == Some(picture))
         });
         let mut changed = !dropped.is_empty() || !added.is_empty();
-        if (ours || (picture.is_none() && remembered.is_empty()))
+        if (ours_picture || (picture.is_none() && remembered.is_empty()))
             && let Some(thumbnail) = wanted.first().and_then(|clip| clip.thumbnail.clone())
             && picture.as_ref() != Some(&thumbnail)
         {
             picture = Some(thumbnail);
             changed = true;
         }
-        links.retain(|link| twitch_slug(&link.url).is_none_or(|slug| !dropped.contains(&slug)));
-        for slug in &dropped {
+        let removed: HashSet<usize> = dropped.iter().map(|(_, index)| **index).collect();
+        let mut links: Vec<Link> = links
+            .into_iter()
+            .enumerate()
+            .filter(|(index, _)| !removed.contains(index))
+            .map(|(_, link)| link)
+            .collect();
+        for (slug, _) in &dropped {
             transaction.execute(
                 "DELETE FROM place_auto_clips WHERE place = ?1 AND slug = ?2",
                 [place, slug.as_str()],
             )?;
         }
         for clip in added {
-            links.push(Link {
-                url: format!("https://clips.twitch.tv/{}", clip.slug),
-                description: Some(clip.title.clone()),
-                spot: None,
-            });
+            let link = clip_link(&clip.slug, &clip.title);
             transaction.execute(
-                "INSERT OR REPLACE INTO place_auto_clips (place, slug, thumbnail) VALUES (?1, ?2, ?3)",
-                params![place, clip.slug, clip.thumbnail],
+                "INSERT OR REPLACE INTO place_auto_clips (place, slug, thumbnail, description, removed)
+                 VALUES (?1, ?2, ?3, ?4, 0)",
+                params![place, clip.slug, clip.thumbnail, link.description],
             )?;
+            links.push(link);
         }
         if changed {
             transaction.execute(
@@ -242,6 +245,128 @@ impl AutoClips {
         transaction.commit()?;
         Ok(changed)
     }
+}
+
+struct Remembered {
+    thumbnail: Option<String>,
+    link: Link,
+    removed: bool,
+}
+
+fn clip_url(slug: &str) -> String {
+    format!("https://clips.twitch.tv/{slug}")
+}
+
+fn clip_link(slug: &str, title: &str) -> Link {
+    let description: String = title.trim().chars().take(LINK_DESCRIPTION).collect();
+    let description = description.trim_end();
+    Link {
+        url: clip_url(slug),
+        description: (!description.is_empty()).then(|| description.to_string()),
+        spot: None,
+    }
+}
+
+fn remembered(database: &Connection, place: &str) -> rusqlite::Result<HashMap<String, Remembered>> {
+    database
+        .prepare_cached(
+            "SELECT slug, thumbnail, description, removed FROM place_auto_clips WHERE place = ?1",
+        )?
+        .query_map([place], |row| {
+            let slug: String = row.get(0)?;
+            Ok((
+                slug.clone(),
+                Remembered {
+                    thumbnail: row.get(1)?,
+                    link: Link {
+                        url: clip_url(&slug),
+                        description: row.get(2)?,
+                        spot: None,
+                    },
+                    removed: row.get(3)?,
+                },
+            ))
+        })?
+        .collect()
+}
+
+fn ours(links: &[Link], remembered: &HashMap<String, Remembered>) -> HashMap<String, usize> {
+    let mut ours = HashMap::new();
+    for (index, link) in links.iter().enumerate() {
+        if let Some(slug) = twitch_slug(&link.url)
+            && remembered
+                .get(&slug)
+                .is_some_and(|clip| !clip.removed && clip.link == *link)
+        {
+            ours.entry(slug).or_insert(index);
+        }
+    }
+    ours
+}
+
+fn hand_over_unmatched(
+    database: &Connection,
+    place: &str,
+    remembered: &mut HashMap<String, Remembered>,
+    ours: &HashMap<String, usize>,
+) -> rusqlite::Result<()> {
+    for (slug, clip) in remembered.iter_mut() {
+        if !clip.removed && !ours.contains_key(slug) {
+            database.execute(
+                "UPDATE place_auto_clips SET removed = 1 WHERE place = ?1 AND slug = ?2",
+                [place, slug.as_str()],
+            )?;
+            clip.removed = true;
+        }
+    }
+    Ok(())
+}
+
+pub fn hand_over(database: &Connection, place: &str, links: &[Link]) -> rusqlite::Result<()> {
+    let mut remembered = remembered(database, place)?;
+    let ours = ours(links, &remembered);
+    hand_over_unmatched(database, place, &mut remembered, &ours)
+}
+
+pub fn adopt(database: &Connection, place: &str, links: &str) -> rusqlite::Result<()> {
+    let mut links: Vec<Link> = serde_json::from_str(links).unwrap_or_default();
+    let slugs: Vec<String> = query_all(
+        database,
+        "SELECT slug FROM place_auto_clips WHERE place = ?1",
+        [place],
+        |row| row.get(0),
+        "read the added clips",
+    );
+    let mut changed = false;
+    for slug in slugs {
+        let Some(index) = links
+            .iter()
+            .position(|link| link.url == clip_url(&slug) && link.spot.is_none())
+        else {
+            database.execute(
+                "UPDATE place_auto_clips SET removed = 1 WHERE place = ?1 AND slug = ?2",
+                [place, slug.as_str()],
+            )?;
+            continue;
+        };
+        let link = clip_link(
+            &slug,
+            links[index].description.as_deref().unwrap_or_default(),
+        );
+        changed |= link != links[index];
+        database.execute(
+            "UPDATE place_auto_clips SET description = ?3 WHERE place = ?1 AND slug = ?2",
+            params![place, slug, link.description],
+        )?;
+        links[index] = link;
+    }
+    if changed {
+        database.execute(
+            "UPDATE places SET links = ?2 WHERE id = ?1",
+            params![place, serde_json::to_string(&links).unwrap()],
+        )?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -686,3 +686,48 @@ impl Database {
         Self::open(&folder.join(format!("{}.sqlite", uuid::Uuid::new_v4()))).unwrap()
     }
 }
+
+#[test]
+fn added_clips_get_the_link_they_were_added_as() {
+    let path = temporary_path("place-auto-clips");
+    let long = "a".repeat(120);
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(&format!(
+            r#"CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0, spots TEXT NOT NULL DEFAULT '[]');
+               CREATE TABLE place_auto_clips (place TEXT NOT NULL, slug TEXT NOT NULL, thumbnail TEXT, PRIMARY KEY (place, slug));
+               INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '[{{"url":"https://clips.twitch.tv/Long","description":"{long}"}},{{"url":"https://clips.twitch.tv/Spot","spot":0}},{{"url":"https://example.com"}}]', 0, NULL, NULL, 0, '[{{"latitude":0,"longitude":0}}]');
+               INSERT INTO place_auto_clips VALUES ('1', 'Long', NULL), ('1', 'Spot', NULL), ('1', 'Gone', NULL);"#
+        ))
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(&path).unwrap();
+        let clips: Vec<(String, Option<String>, bool)> = query_all(
+            &database.lock(),
+            "SELECT slug, description, removed FROM place_auto_clips ORDER BY slug",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            "read clips",
+        );
+        assert_eq!(
+            clips,
+            [
+                ("Gone".to_string(), None, true),
+                ("Long".to_string(), Some("a".repeat(100)), false),
+                ("Spot".to_string(), None, true),
+            ]
+        );
+        let links: String = database
+            .lock()
+            .query_row("SELECT links FROM places", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(
+            links,
+            format!(
+                r#"[{{"url":"https://clips.twitch.tv/Long","description":"{}"}},{{"url":"https://clips.twitch.tv/Spot","spot":0}},{{"url":"https://example.com"}}]"#,
+                "a".repeat(100)
+            )
+        );
+    }
+    remove(&path);
+}
