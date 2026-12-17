@@ -64,6 +64,7 @@ fn stream(user_id: &str, viewers: u64) -> TwitchStream {
         title: format!("Title {user_id}"),
         viewers,
         started_at: "2026-12-17T12:00:00Z".to_string(),
+        thumbnail: String::new(),
     }
 }
 
@@ -217,6 +218,7 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
             title: "Title 2".to_string(),
             viewers: 50,
             started_at: "2026-12-17T12:00:00Z".to_string(),
+            thumbnail: None,
         }
     );
     assert_eq!(
@@ -225,4 +227,36 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
             .collect::<Vec<_>>(),
         vec![("b", 50), ("c", 20), ("a", 5)]
     );
+}
+
+#[test]
+fn the_live_thumbnail_is_twitchs_preview_sized_for_the_map() {
+    let candidate = Candidate {
+        page: "a".to_string(),
+        place: "place1".to_string(),
+        name: "Place 1".to_string(),
+        picture: None,
+        latitude: 1.0,
+        longitude: 2.0,
+        user_id: "1".to_string(),
+    };
+    let thumbnail = |url: &str| {
+        let mut found = stream("1", 5);
+        found.thumbnail = url.to_string();
+        streaming(
+            std::slice::from_ref(&candidate),
+            &HashMap::from([("1".to_string(), found)]),
+        )[0]
+        .thumbnail
+        .clone()
+    };
+    assert_eq!(
+        thumbnail(
+            "https://static-cdn.jtvnw.net/previews-ttv/live_user_login1-{width}x{height}.jpg"
+        )
+        .as_deref(),
+        Some("https://static-cdn.jtvnw.net/previews-ttv/live_user_login1-440x248.jpg")
+    );
+    assert_eq!(thumbnail(""), None);
+    assert_eq!(thumbnail("http://static-cdn.jtvnw.net/live.jpg"), None);
 }

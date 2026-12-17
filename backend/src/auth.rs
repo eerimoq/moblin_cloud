@@ -51,6 +51,8 @@ pub struct TwitchStream {
     pub viewers: u64,
     #[serde(default)]
     pub started_at: String,
+    #[serde(rename = "thumbnail_url", default)]
+    pub thumbnail: String,
 }
 
 impl OAuthApp {

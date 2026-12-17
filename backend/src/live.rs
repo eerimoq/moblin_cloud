@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::auth::{Auth, TwitchStream};
 use crate::database::{Database, query_all};
+use crate::pictures;
 
 const DAY: u64 = 24 * 60 * 60;
 
@@ -35,6 +36,8 @@ pub struct LiveStream {
     pub viewers: u64,
     #[serde(rename = "startedAt")]
     pub started_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
 }
 
 pub fn day(seconds: u64) -> String {
@@ -73,6 +76,12 @@ pub fn streaming(
                 title: stream.title.clone(),
                 viewers: stream.viewers,
                 started_at: stream.started_at.clone(),
+                thumbnail: pictures::thumbnail(
+                    &stream
+                        .thumbnail
+                        .replace("{width}", "440")
+                        .replace("{height}", "248"),
+                ),
             })
         })
         .collect();

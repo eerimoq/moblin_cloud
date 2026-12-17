@@ -35,8 +35,11 @@ export function followLive(
 }
 
 export function withLive(pins: Pin[], streams: LiveStream[], streamers: Streamers): Pin[] {
-  const live = new Set(streams.map((stream) => stream.place));
-  const marked = pins.map((pin) => (live.has(pin.id) ? { ...pin, live: true } : pin));
+  const live = new Map(streams.map((stream) => [stream.place, stream]));
+  const marked = pins.map((pin) => {
+    const stream = live.get(pin.id);
+    return stream ? { ...pin, picture: stream.thumbnail ?? pin.picture, live: true } : pin;
+  });
   const drawn = new Set(pins.map((pin) => pin.id));
   return [
     ...marked,
@@ -50,7 +53,7 @@ export function withLive(pins: Pin[], streams: LiveStream[], streamers: Streamer
               latitude: stream.latitude,
               longitude: stream.longitude,
               name: stream.name,
-              picture: stream.picture,
+              picture: stream.thumbnail ?? stream.picture,
               detail: streamer.name,
               avatar: streamer.avatar ?? undefined,
               owner: streamer.name,

@@ -138,6 +138,7 @@ pub(crate) async fn start_twitch() -> String {
                                 "title": "Walking in Stockholm",
                                 "viewer_count": 120,
                                 "started_at": "2026-12-17T10:00:00Z",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/previews-ttv/live_user_erik-{width}x{height}.jpg",
                             })),
                             "9" => Some(json!({
                                 "user_id": "9",

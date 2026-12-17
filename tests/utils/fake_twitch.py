@@ -133,6 +133,7 @@ class FakeTwitch:
                 "title": title,
                 "viewer_count": viewers,
                 "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "thumbnail_url": f"https://static-cdn.jtvnw.net/previews-ttv/live_user_{login}-{{width}}x{{height}}.jpg",
             }
 
     def go_offline(self, login: str):

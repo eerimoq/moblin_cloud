@@ -562,6 +562,7 @@ class PlacesLive(PlacesTestCase):
                 "login": "maplive",
                 "title": "Walking in Stockholm",
                 "viewers": 120,
+                "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_maplive-440x248.jpg",
             },
         )
         streamer.publish_places(page_id, [here["id"]], False)

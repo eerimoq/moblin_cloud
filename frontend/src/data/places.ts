@@ -475,6 +475,7 @@ export type LiveStream = {
   title: string;
   viewers: number;
   startedAt: string;
+  thumbnail?: string;
 };
 
 export const liveStreams = async () => {
