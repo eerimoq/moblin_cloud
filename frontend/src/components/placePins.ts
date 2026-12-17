@@ -90,7 +90,7 @@ const pinIcon = (
     className: [
       "place-pin",
       selected && "place-pin-selected",
-      recent && !live && "place-pin-recent",
+      recent && "place-pin-recent",
       live && "place-pin-live",
     ]
       .filter(Boolean)
@@ -170,7 +170,7 @@ const badgeIcon = (
     className: [
       "place-pin place-badge",
       selected && "place-pin-selected",
-      recent && !live && "place-pin-recent",
+      recent && "place-pin-recent",
       live && "place-pin-live",
     ]
       .filter(Boolean)

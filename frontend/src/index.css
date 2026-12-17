@@ -464,6 +464,16 @@
   top: 1px;
   right: 0;
 }
+.place-pin-live.place-pin-recent::after,
+.place-pin-live.place-pin-recent.place-badge > div > span::after {
+  top: 13px;
+  right: -6px;
+}
+.place-pin-live.place-pin-recent.place-pin-selected::after,
+.place-pin-live.place-pin-recent.place-pin-selected.place-badge > div > span::after {
+  top: 19px;
+  right: -3px;
+}
 .place-map .place-badge em img {
   position: absolute;
   inset: 0;
