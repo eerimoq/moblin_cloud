@@ -75,7 +75,7 @@ export default function PlaceSpotPicker(props: {
       }}
     >
       <div class="flex flex-col">
-        <p class="px-5 py-4 text-[15px] text-ink-2" aria-live="polite">
+        <p class="px-4 py-4 text-[15px] text-ink-2 sm:px-5" aria-live="polite">
           {props.locating === "new"
             ? t("Click the map to put the spot there. Drag its pin to adjust.")
             : t("Click the map or drag the pin to move the spot.")}
@@ -93,7 +93,7 @@ export default function PlaceSpotPicker(props: {
             class="h-[60dvh]"
           />
         </Show>
-        <div class="flex flex-wrap justify-end gap-3 px-5 py-4">
+        <div class="flex flex-wrap justify-end gap-3 px-4 py-4 sm:px-5">
           <button type="button" class={ghostButtonClass} onClick={() => dialog?.close()}>
             {t("Cancel")}
           </button>

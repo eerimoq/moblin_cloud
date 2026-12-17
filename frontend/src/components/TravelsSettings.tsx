@@ -1083,7 +1083,7 @@ export default function TravelsSettings(props: {
         <Show when={editing()}>
           {(current) => (
             <div class="flex max-h-[calc(100dvh-2rem)] flex-col">
-              <div class="flex items-center gap-3 border-b border-line py-3 pr-3 pl-5 sm:pl-6">
+              <div class="flex items-center gap-3 border-b border-line py-3 pr-2 pl-4 sm:pr-3 sm:pl-6">
                 <h2 class="min-w-0 flex-1 truncate text-lg font-bold">
                   {current().saved?.name ?? t("New place")}
                 </h2>
@@ -1103,10 +1103,10 @@ export default function TravelsSettings(props: {
                   <Icon name="close" class="size-5" />
                 </button>
               </div>
-              <div class="min-h-0 flex-1 overflow-y-auto">
+              <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
                 <fieldset
                   disabled={props.readOnly}
-                  class="flex min-w-0 flex-col gap-5 px-5 py-5 sm:px-6"
+                  class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6"
                 >
                   <Show when={current().id === null}>
                     <PlaceSearch onPick={pickFound} />
@@ -1178,7 +1178,7 @@ export default function TravelsSettings(props: {
                           max="9999-12-31"
                           value={current().form.date ?? ""}
                           onInput={(event) => change({ date: event.currentTarget.value })}
-                          class={[inputClass, "sm:w-60"]}
+                          class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
                         />
                       </label>
                       <label class="flex flex-col gap-2">
@@ -1190,7 +1190,7 @@ export default function TravelsSettings(props: {
                           disabled={!current().form.date}
                           value={current().form.endDate ?? ""}
                           onInput={(event) => change({ endDate: event.currentTarget.value })}
-                          class={[inputClass, "sm:w-60"]}
+                          class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
                         />
                       </label>
                     </div>
@@ -1262,7 +1262,7 @@ export default function TravelsSettings(props: {
                   </form>
                 </fieldset>
               </div>
-              <div class="flex flex-col gap-3 border-t border-line px-5 py-4 sm:px-6">
+              <div class="flex flex-col gap-3 border-t border-line px-4 py-4 sm:px-6">
                 <Show when={!editedPublished()}>
                   <p class="text-sm text-muted max-sm:hidden">
                     {tRich(

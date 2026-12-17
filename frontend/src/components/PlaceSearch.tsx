@@ -46,7 +46,6 @@ export default function PlaceSearch(props: { onPick: (place: Found) => void }) {
           onInput={(event) => setQuery(event.currentTarget.value)}
           placeholder={t("A city, an address or a landmark")}
           autocomplete="off"
-          autofocus
           maxlength={200}
           class={inputClass}
         />

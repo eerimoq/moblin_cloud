@@ -143,7 +143,7 @@ export default function PlaceLinksField(props: {
       </div>
       <Modal
         ref={(element) => (dialog = element)}
-        class="max-w-2xl p-6 sm:p-8"
+        class="max-w-2xl p-5 sm:p-8"
         onClose={() => setOpen(false)}
       >
         <div class="flex flex-col gap-4">
