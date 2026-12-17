@@ -78,6 +78,7 @@ Stripe:
 - A device is told apart by the `streamerId` of `identify`, Moblin's per install id. One without it and a sixth device of a page are answered `identified` with an `error` result, so Moblin keeps retrying, before the socket is closed.
 - Moblin pushes status only while a page is open: the first watcher sends `startStatus` and the last one's guard `stopStatus`. The periodic event only carries `topRight`, so `poll_status` sends `getStatus` every 5 s for the rest.
 - A `Monitor` outlives the device's sessions, so watchers keep it when the device reconnects, and a device connecting while watched is sent the requests again (`resume_watching`). The preview works the same way apart from the status monitors.
+- Whoever has a Moblin Cloud key may send anything, and a device's status, state and settings are merged and kept under the lock every session shares. So they are only taken from messages up to 256 kB, a state keeps at most 100 keys and 100 filters, and a message over 16 MB closes the connection.
 - Moblin's `identify` carries an `appAttest` the backend ignores: whoever has the Moblin Cloud key may connect, with any client.
 - Older Moblins answer empty settings, push nothing and ignore the controls, and their settings have no `moblinCloud`.
 - Moblin never reports its tally, so the session keeps the last one shown through the backend for the device list, and a change is an `account` change. Moblin hides it whenever the connection drops, so a device connecting again while its session lingers is sent it again, and it is forgotten with the session.

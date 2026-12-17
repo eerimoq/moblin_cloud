@@ -403,6 +403,25 @@ async fn a_moblin_that_stops_reading_is_disconnected() {
 }
 
 #[tokio::test]
+async fn a_moblin_sending_too_large_a_message_is_disconnected() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let _ = socket
+        .send(Message::text(json!({"ping": {}}).to_string()))
+        .await;
+    assert!(api.remote_control.is_connected(&page_id));
+    let _ = socket.send(Message::text("x".repeat(17_000_000))).await;
+    for _ in 0..100 {
+        if !api.remote_control.is_connected(&page_id) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("still connected");
+}
+
+#[tokio::test]
 async fn spins_go_to_the_first_device_with_a_wheel_and_tips_to_all() {
     let (address, api) = start_api(None).await;
     let client = reqwest::Client::new();
