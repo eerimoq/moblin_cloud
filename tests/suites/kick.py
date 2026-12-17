@@ -5,6 +5,7 @@ from ..utils.config import FRONTEND_URL
 from ..utils.context import Context
 from ..utils.devices import RecordingMoblin
 from ..utils.fake_kick import user_id_of as kick_user_id_of
+from ..utils.frontend import LINK_CHALLENGE
 from ..utils.frontend import Dashboard
 from ..utils.frontend import Subscriber
 from ..utils.frontend import viewer_of
@@ -81,6 +82,8 @@ class KickLinkRefused(KickTestCase):
         self.assert_equal(self.page_of("kick", "takenkick"), owner.page_id())
         for broken in ["", "garbage", token[:-2], taker.session or ""]:
             self.assert_refused(lambda broken=broken: taker.link(broken))
+        for verifier in ["", "another-browser", LINK_CHALLENGE]:
+            self.assert_refused(lambda verifier=verifier: taker.link(token, verifier))
         self.assert_signed_out(Dashboard(self.backend.url, token))
         self.assert_backend_error(401, lambda: Dashboard(self.backend.url, None).link(token))
         owner.delete_account()
@@ -99,7 +102,7 @@ class KickLinkCancelled(KickTestCase):
     def run(self):
         dashboard = self.sign_in("linkcancel")
         callback_url, browser = self.frontend._start_sign_in(  # pylint: disable=protected-access
-            {"link": "1"}, "linkcancelkick", "kick"
+            {"link": LINK_CHALLENGE}, "linkcancelkick", "kick"
         )
         state = parse_qs(urlsplit(callback_url).query)["state"][0]
         returned = self.frontend.finish_sign_in(
