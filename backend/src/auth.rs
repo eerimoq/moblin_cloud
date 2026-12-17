@@ -46,8 +46,6 @@ pub struct TwitchStream {
     #[serde(rename = "user_login")]
     pub login: String,
     #[serde(default)]
-    pub game_id: String,
-    #[serde(default)]
     pub title: String,
     #[serde(rename = "viewer_count", default)]
     pub viewers: u64,

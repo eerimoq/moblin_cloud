@@ -8,8 +8,6 @@ use serde::Serialize;
 use crate::auth::{Auth, TwitchStream};
 use crate::database::{Database, query_all};
 
-pub const IRL: &str = "509672";
-
 const DAY: u64 = 24 * 60 * 60;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,7 +59,7 @@ pub fn streaming(
         .iter()
         .filter_map(|candidate| {
             let stream = streams.get(&candidate.user_id)?;
-            (stream.game_id == IRL).then(|| LiveStream {
+            Some(LiveStream {
                 page: candidate.page.clone(),
                 place: candidate.place.clone(),
                 name: candidate.name.clone(),

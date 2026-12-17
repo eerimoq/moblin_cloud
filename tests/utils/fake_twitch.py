@@ -4,8 +4,7 @@
 Any login signs in. Its Twitch user id is a number of 9 digits made from the login, like a real one.
 A login ending in 1, 2 or 3 is a subscriber of that tier to everyone, and any login (except nobody)
 resolves to a Twitch user, so a streamer can add it as an assistant. A test takes Twitch down with
-down, which leaves only its sign in page working. The logins in live are streaming, in the IRL
-category unless a test gives another game id.
+down, which leaves only its sign in page working. The logins in live are streaming.
 """
 
 import argparse
@@ -25,7 +24,6 @@ from urllib.parse import urlsplit
 LOGGER = logging.getLogger(__name__)
 LOGIN_RE = re.compile(r"^[a-z0-9_]{1,25}$")
 APP_TOKEN = "app-token"
-IRL = "509672"
 USERS = [
     ("admin", "an admin"),
     ("premium", "one to make premium on the admin page"),
@@ -123,14 +121,14 @@ class FakeTwitch:
             self._server.server_close()
             self._server = None
 
-    def go_live(self, login: str, title: str = "Walking around", viewers: int = 42, game_id: str = IRL):
+    def go_live(self, login: str, title: str = "Walking around", viewers: int = 42):
         with self.lock:
             self.live[login] = {
                 "user_id": user_id_of(login),
                 "user_login": login,
                 "user_name": login,
-                "game_id": game_id,
-                "game_name": "IRL" if game_id == IRL else "Just Chatting",
+                "game_id": "509672",
+                "game_name": "IRL",
                 "type": "live",
                 "title": title,
                 "viewer_count": viewers,
@@ -330,9 +328,7 @@ class FakeTwitch:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8081)
-    parser.add_argument(
-        "--live", action="append", default=[], metavar="LOGIN", help="a login streaming in IRL"
-    )
+    parser.add_argument("--live", action="append", default=[], metavar="LOGIN", help="a login streaming")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     with FakeTwitch(args.port) as fake:

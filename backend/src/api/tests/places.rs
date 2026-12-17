@@ -70,7 +70,7 @@ fn stockholm() -> Value {
 }
 
 #[tokio::test]
-async fn premium_streamers_live_in_irl_are_on_the_map_at_their_place_around_today() {
+async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
     let twitch = start_twitch().await;
     let (address, api) = start_api_with(None, None, Some(twitch_app(&twitch)), None, None).await;
     let (_, _, page_id) = streamer(&api);
@@ -114,24 +114,38 @@ async fn premium_streamers_live_in_irl_are_on_the_map_at_their_place_around_toda
     let body: Value = response.json().await.unwrap();
     assert_eq!(
         body["streams"],
-        json!([{
-            "page": page_id,
-            "place": place_ids[0],
-            "name": "Stockholm",
-            "latitude": 59.33,
-            "longitude": 18.07,
-            "login": "erik",
-            "title": "Walking in Stockholm",
-            "viewers": 120,
-            "startedAt": "2026-12-17T10:00:00Z",
-        }])
+        json!([
+            {
+                "page": bob.page_id,
+                "place": place_ids[1],
+                "name": "Stockholm",
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "login": "bob",
+                "title": "Chatting",
+                "viewers": 300,
+                "startedAt": "2026-12-17T09:00:00Z",
+            },
+            {
+                "page": page_id,
+                "place": place_ids[0],
+                "name": "Stockholm",
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "login": "erik",
+                "title": "Walking in Stockholm",
+                "viewers": 120,
+                "startedAt": "2026-12-17T10:00:00Z",
+            },
+        ])
     );
     assert_eq!(body["streamers"][&page_id]["handle"], "erik");
-    assert_eq!(body["streamers"].as_object().unwrap().len(), 1);
+    assert_eq!(body["streamers"].as_object().unwrap().len(), 2);
     api.accounts.set_premium("1", false).unwrap();
     api.live.check(&api.auth, now).await;
     let (_, body) = get_json(&address, "/places/live").await;
-    assert_eq!(body["streams"], json!([]));
+    assert_eq!(body["streams"][0]["login"], "bob");
+    assert_eq!(body["streams"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]

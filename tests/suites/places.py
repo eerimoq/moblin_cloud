@@ -512,7 +512,7 @@ class PlacesClips(PlacesTestCase):
 
 
 class PlacesLive(PlacesTestCase):
-    """Show a premium streamer as live at their published place around today while they stream on Twitch in the IRL category, and stop when they leave it, end the stream or are no longer premium."""
+    """Show a premium streamer as live at their published place around today while they stream on Twitch, in any category, and stop when they leave it, end the stream or are no longer premium."""
 
     def live(self, page_id: str) -> list:
         response = requests.get(f"{self.backend.url}/places/live", timeout=10)
@@ -564,10 +564,6 @@ class PlacesLive(PlacesTestCase):
                 "viewers": 120,
             },
         )
-        twitch.go_live("maplive", "Chatting", 120, "509658")
-        self.wait_until(lambda: self.live(page_id) == [], "a stream in another category to not be live")
-        twitch.go_live("maplive", "Walking in Stockholm", 120)
-        self.wait_until(lambda: self.live(page_id) != [], "the streamer to be live again")
         streamer.publish_places(page_id, [here["id"]], False)
         self.wait_until(lambda: self.live(page_id) == [], "an unpublished place to not be live")
         streamer.publish_places(page_id, [here["id"]])

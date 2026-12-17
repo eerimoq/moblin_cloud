@@ -57,11 +57,10 @@ impl Setup {
     }
 }
 
-fn stream(user_id: &str, game_id: &str, viewers: u64) -> TwitchStream {
+fn stream(user_id: &str, viewers: u64) -> TwitchStream {
     TwitchStream {
         user_id: user_id.to_string(),
         login: format!("login{user_id}"),
-        game_id: game_id.to_string(),
         title: format!("Title {user_id}"),
         viewers,
         started_at: "2026-12-17T12:00:00Z".to_string(),
@@ -182,7 +181,7 @@ fn at_most_500_streamers_are_checked_those_with_the_latest_places_first() {
 }
 
 #[test]
-fn only_irl_streams_are_live_with_the_most_viewers_first() {
+fn streams_in_any_category_are_live_with_the_most_viewers_first() {
     let candidate = |page: &str, user_id: &str| Candidate {
         page: page.to_string(),
         place: format!("place{user_id}"),
@@ -198,35 +197,29 @@ fn only_irl_streams_are_live_with_the_most_viewers_first() {
         candidate("d", "4"),
     ];
     let streams = HashMap::from([
-        ("1".to_string(), stream("1", IRL, 5)),
-        ("2".to_string(), stream("2", "509658", 50)),
-        ("3".to_string(), stream("3", IRL, 20)),
+        ("1".to_string(), stream("1", 5)),
+        ("2".to_string(), stream("2", 50)),
+        ("3".to_string(), stream("3", 20)),
     ]);
+    let live = streaming(&candidates, &streams);
     assert_eq!(
-        streaming(&candidates, &streams),
-        vec![
-            LiveStream {
-                page: "c".to_string(),
-                place: "place3".to_string(),
-                name: "Place 3".to_string(),
-                latitude: 1.0,
-                longitude: 2.0,
-                login: "login3".to_string(),
-                title: "Title 3".to_string(),
-                viewers: 20,
-                started_at: "2026-12-17T12:00:00Z".to_string(),
-            },
-            LiveStream {
-                page: "a".to_string(),
-                place: "place1".to_string(),
-                name: "Place 1".to_string(),
-                latitude: 1.0,
-                longitude: 2.0,
-                login: "login1".to_string(),
-                title: "Title 1".to_string(),
-                viewers: 5,
-                started_at: "2026-12-17T12:00:00Z".to_string(),
-            },
-        ]
+        live[0],
+        LiveStream {
+            page: "b".to_string(),
+            place: "place2".to_string(),
+            name: "Place 2".to_string(),
+            latitude: 1.0,
+            longitude: 2.0,
+            login: "login2".to_string(),
+            title: "Title 2".to_string(),
+            viewers: 50,
+            started_at: "2026-12-17T12:00:00Z".to_string(),
+        }
+    );
+    assert_eq!(
+        live.iter()
+            .map(|stream| (stream.page.as_str(), stream.viewers))
+            .collect::<Vec<_>>(),
+        vec![("b", 50), ("c", 20), ("a", 5)]
     );
 }
