@@ -492,7 +492,7 @@ async fn linked_platforms_share_one_account() {
         client
             .post(format!("http://{address}/account/link"))
             .bearer_auth(session)
-            .json(&json!({"token": token}))
+            .json(&json!({"token": token, "verifier": LINK_VERIFIER}))
             .send()
     };
     let unlink = |platform: &str, session: &str| {
@@ -518,13 +518,37 @@ async fn linked_platforms_share_one_account() {
         "https://cloud.moblin.app/account/#linkFailed"
     );
     let token = link_of(&flow.link("kick", "kick-a").await);
-    assert_eq!(api.auth.link_of(&token).unwrap().user_id, "123".to_string());
+    assert_eq!(
+        api.auth.link_of(&token, LINK_VERIFIER).unwrap().user_id,
+        "123".to_string()
+    );
     assert_eq!(
         api.accounts.get(&twitch_account).unwrap().identities.len(),
         1
     );
     let response = link(&token, "garbage").await.unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    for body in [
+        json!({"token": token, "verifier": "another-browser"}),
+        json!({"token": token, "verifier": ""}),
+    ] {
+        let response = client
+            .post(format!("http://{address}/account/link"))
+            .bearer_auth(&session)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response.text().await.unwrap(),
+            "Linking took too long. Try again."
+        );
+    }
+    assert_eq!(
+        api.accounts.get(&twitch_account).unwrap().identities.len(),
+        1
+    );
     let account: Value = link(&token, &session).await.unwrap().json().await.unwrap();
     assert_eq!(account["twitch"]["login"], "erik");
     assert_eq!(account["kick"]["login"], "kickerik");
@@ -811,8 +835,9 @@ async fn terminals_sign_in_through_a_loopback_redirect() {
     let id = twitch_account["settings"]["id"].as_str().unwrap();
     for path in [
         format!("/auth/twitch/login?port=1&challenge={challenge}&page={id}"),
-        format!("/auth/twitch/login?port=1&challenge={challenge}&link=1"),
-        format!("/auth/twitch/login?challenge={challenge}&link=1"),
+        format!("/auth/twitch/login?port=1&challenge={challenge}&link={challenge}"),
+        format!("/auth/twitch/login?challenge={challenge}&link={challenge}"),
+        "/auth/twitch/login?link=1".to_string(),
         "/auth/twitch/login?port=1".to_string(),
         format!("/auth/twitch/login?challenge={challenge}"),
         "/auth/twitch/login?port=1&challenge=short".to_string(),

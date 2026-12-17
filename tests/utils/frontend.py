@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json as jsonlib
 import logging
 import time
@@ -12,6 +14,10 @@ from .config import FRONTEND_URL
 
 LOGGER = logging.getLogger(__name__)
 TIMEOUT = 60
+LINK_VERIFIER = "the-verifier-the-account-page-keeps"
+LINK_CHALLENGE = (
+    base64.urlsafe_b64encode(hashlib.sha256(LINK_VERIFIER.encode()).digest()).rstrip(b"=").decode()
+)
 
 
 class BackendError(Exception):
@@ -160,7 +166,7 @@ class Frontend(Client):
     def fake_link(self, platform: str, login: str) -> str:
         """Runs the link flow of the Account page's Link button as the made-up user, returning where
         the backend's callback redirects to, /account/#link=<token> or /account/#linkFailed."""
-        callback_url, browser = self._start_sign_in({"link": "1"}, login, platform)
+        callback_url, browser = self._start_sign_in({"link": LINK_CHALLENGE}, login, platform)
         return self.finish_sign_in(callback_url, browser)
 
     def link_token(self, platform: str, login: str) -> str:
@@ -433,8 +439,8 @@ class Dashboard(Client):
         if not response.ok:
             raise BackendError(response.status_code, response.text)
 
-    def link(self, token: str) -> dict:
-        return self.post("/account/link", {"token": token})
+    def link(self, token: str, verifier: str = LINK_VERIFIER) -> dict:
+        return self.post("/account/link", {"token": token, "verifier": verifier})
 
     def unlink(self, platform: str) -> dict:
         return self.post(f"/account/unlink/{platform}")

@@ -88,7 +88,7 @@ Stripe:
 - Session, viewer (`viewer:`) and link (`link:`) tokens are signed the same way and none is accepted as another. A session is only accepted while its generation matches the account's `sessions` counter.
 - `signed_in` also accepts a session whose account id is a Twitch user id, from before the ids were renamed, so renaming signed nobody out.
 - The sign in state must match the `moblin_sign_in_state` cookie, so a callback URL only works in the browser that started it.
-- A link's callback touches no account: the Account page posts the token with its session, so a callback link handed to someone else links their own identity to their own account. Nothing is ever merged: an identity of another account is refused.
+- A link's callback touches no account: the Account page posts the token with its session, so a callback link handed to someone else links their own identity to their own account. The link token is no proof of who started the link, so a link is started with a challenge (`link=<challenge>`) and its token only links with the verifier, which only the browser that started it has. Without that, a streamer who opens someone else's `#link=` address links that person's identity to their own account, who then signs in to it. Nothing is ever merged: an identity of another account is refused.
 - mobtop's code from `port` and `challenge` is traded for the session with the verifier, so neither another program that gets the code nor a website that started the sign in can use it.
 - The Connect `url` never has the code, so a link someone sends can't fill it in.
 - An account's last identity can't be unlinked, nor one that would leave only unconfigured platforms, since those can't sign in.

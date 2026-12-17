@@ -71,7 +71,8 @@ class SignInFromTheTerminalRefused(SignInTestCase):
             {"port": str(PORT), "challenge": challenge[:-1]},
             {"port": str(PORT), "challenge": challenge[:-1] + "!"},
             {"port": "0x1", "challenge": challenge},
-            {"port": str(PORT), "challenge": challenge, "link": "1"},
+            {"port": str(PORT), "challenge": challenge, "link": challenge},
+            {"link": "1"},
             {"port": str(PORT), "challenge": challenge, "page": page_id},
         ]:
             self.assert_equal(self.login_status(**params), 400, f"{params}")

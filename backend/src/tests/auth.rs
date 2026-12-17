@@ -117,7 +117,7 @@ fn terminal_codes_are_single_use_and_need_the_verifier() {
 #[test]
 fn states_are_single_use() {
     let auth = new_auth("secret");
-    let (url, state) = auth.twitch_login_url(None, false, None).unwrap();
+    let (url, state) = auth.twitch_login_url(None, None, None).unwrap();
     let url = Url::parse(&url).unwrap();
     let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert_eq!(url.host_str(), Some("id.twitch.tv"));
@@ -138,7 +138,7 @@ fn states_are_single_use() {
         (Instant::now() - STATE_LIFETIME * 2, SignInState::default()),
     );
     assert!(auth.consume_state("old", Some("old")).is_err());
-    let (url, state) = auth.twitch_login_url(Some("page"), false, None).unwrap();
+    let (url, state) = auth.twitch_login_url(Some("page"), None, None).unwrap();
     let url = Url::parse(&url).unwrap();
     let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert_eq!(query["scope"], "user:read:subscriptions");
@@ -149,7 +149,7 @@ fn states_are_single_use() {
             .as_deref(),
         Some("page")
     );
-    let (_, state) = auth.twitch_login_url(Some("page"), false, None).unwrap();
+    let (_, state) = auth.twitch_login_url(Some("page"), None, None).unwrap();
     assert_eq!(
         auth.consume_state(&state, Some(&state))
             .unwrap()
@@ -157,14 +157,23 @@ fn states_are_single_use() {
             .as_deref(),
         Some("page")
     );
-    let (_, state) = auth.twitch_login_url(None, true, None).unwrap();
-    assert!(auth.consume_state(&state, Some(&state)).unwrap().link);
+    let challenge = challenge_of("verifier");
+    let (_, state) = auth
+        .twitch_login_url(None, Some(challenge.clone()), None)
+        .unwrap();
+    assert_eq!(
+        auth.consume_state(&state, Some(&state)).unwrap().link,
+        Some(challenge)
+    );
 }
 
 #[test]
 fn kick_signs_in_with_pkce() {
     let auth = new_auth("secret");
-    let (url, state) = auth.kick_login_url(None, true, None).unwrap();
+    let challenge = challenge_of("verifier");
+    let (url, state) = auth
+        .kick_login_url(None, Some(challenge.clone()), None)
+        .unwrap();
     let parsed = Url::parse(&url).unwrap();
     assert_eq!(parsed.host_str(), Some("id.kick.com"));
     assert_eq!(parsed.path(), "/oauth/authorize");
@@ -179,7 +188,7 @@ fn kick_signs_in_with_pkce() {
     assert_eq!(query["code_challenge_method"], "S256");
     assert_eq!(query["state"], state);
     let pending = auth.consume_state(&state, Some(&state)).unwrap();
-    assert!(pending.link);
+    assert_eq!(pending.link, Some(challenge));
     assert_eq!(pending.page_id, None);
     let verifier = pending.verifier.unwrap();
     assert!(verifier.len() >= 43);
@@ -187,12 +196,12 @@ fn kick_signs_in_with_pkce() {
         query["code_challenge"],
         BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes()))
     );
-    let (other, _) = auth.kick_login_url(None, false, None).unwrap();
+    let (other, _) = auth.kick_login_url(None, None, None).unwrap();
     assert_ne!(query_of(&other)["code_challenge"], query["code_challenge"]);
-    let (_, state) = auth.kick_login_url(Some("page"), false, None).unwrap();
+    let (_, state) = auth.kick_login_url(Some("page"), None, None).unwrap();
     let pending = auth.consume_state(&state, Some(&state)).unwrap();
     assert_eq!(pending.page_id.as_deref(), Some("page"));
-    assert!(!pending.link);
+    assert_eq!(pending.link, None);
     let without = Auth::new(
         Client::new(),
         "https://api.example.com".to_string(),
@@ -202,8 +211,8 @@ fn kick_signs_in_with_pkce() {
         None,
     )
     .unwrap();
-    assert!(without.kick_login_url(None, false, None).is_none());
-    assert!(without.twitch_login_url(None, false, None).is_none());
+    assert!(without.kick_login_url(None, None, None).is_none());
+    assert!(without.twitch_login_url(None, None, None).is_none());
 }
 
 #[test]
@@ -253,7 +262,7 @@ fn viewer_sessions_are_not_streamer_sessions() {
 }
 
 #[test]
-fn link_tokens_carry_the_identity_for_ten_minutes() {
+fn link_tokens_carry_the_identity_for_ten_minutes_to_who_started_linking() {
     let auth = new_auth("secret");
     let identity = Identity {
         platform: Platform::Kick,
@@ -262,21 +271,26 @@ fn link_tokens_carry_the_identity_for_ten_minutes() {
         name: "Erik".to_string(),
         avatar: Some("https://files.kick.com/erik.png".to_string()),
     };
-    let token = auth.link_token(identity.clone());
-    assert_eq!(auth.link_of(&token), Some(identity.clone()));
+    let challenge = challenge_of("verifier");
+    let token = auth.link_token(identity.clone(), challenge.clone());
+    assert_eq!(auth.link_of(&token, "verifier"), Some(identity.clone()));
+    assert_eq!(auth.link_of(&token, "other"), None);
+    assert_eq!(auth.link_of(&token, ""), None);
+    assert_eq!(auth.link_of(&token, &challenge), None);
     assert_eq!(auth.session_of(&token), None);
     assert_eq!(auth.viewer_of(&token), None);
-    assert_eq!(new_auth("other").link_of(&token), None);
-    assert_eq!(auth.link_of(&auth.session("1", 0)), None);
+    assert_eq!(new_auth("other").link_of(&token, "verifier"), None);
+    assert_eq!(auth.link_of(&auth.session("1", 0), "verifier"), None);
     let expired = auth.sign(&format!(
         "{LINK_PREFIX}{}",
         serde_json::to_string(&Link {
             identity,
+            challenge,
             issued: now() - LINK_LIFETIME,
         })
         .unwrap()
     ));
-    assert_eq!(auth.link_of(&expired), None);
+    assert_eq!(auth.link_of(&expired, "verifier"), None);
 }
 
 #[test]
