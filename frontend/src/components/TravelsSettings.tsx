@@ -1,4 +1,4 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import { kmlPlaces, kmlText, newPlaces, placesKml } from "../data/kml";
@@ -35,6 +35,7 @@ import { language, t, tRich } from "../i18n";
 import { download } from "../download";
 import { sameData } from "../same";
 import { subscribeChanges } from "../sse";
+import { keepInWindow } from "../tooltip";
 import Icon from "./Icon";
 import { ask } from "./Modal";
 import {
@@ -218,6 +219,8 @@ export default function TravelsSettings(props: {
       return set;
     });
 
+  const autoClipsHelp = createUniqueId();
+  let autoClipsTooltip: HTMLSpanElement | undefined;
   const [autoClips, setAutoClipsShown] = createSignal<boolean | null>(null);
   const autoClipsOn = () => autoClips() ?? props.autoClips;
 
@@ -624,6 +627,50 @@ export default function TravelsSettings(props: {
         </p>
       </div>
       <fieldset disabled={props.readOnly} class="contents">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-1">
+            <label class="flex items-center gap-3 text-ink-2 has-[:disabled]:opacity-60">
+              <input
+                type="checkbox"
+                checked={autoClipsOn()}
+                disabled={!autoClipsOn() && !(props.premium && props.twitch)}
+                aria-describedby={autoClipsHelp}
+                onChange={(event) => void toggleAutoClips(event.currentTarget.checked)}
+                class="size-5 accent-moss"
+              />
+              {t("Add Twitch clips to places automatically")}
+            </label>
+            <span
+              class="group relative flex"
+              onPointerEnter={() => keepInWindow(autoClipsTooltip)}
+              onFocusIn={() => keepInWindow(autoClipsTooltip)}
+            >
+              <button
+                type="button"
+                aria-label={t("How clips are added")}
+                aria-describedby={autoClipsHelp}
+                class="flex size-8 items-center justify-center rounded-full text-muted hover:text-ink focus-visible:text-ink"
+              >
+                <Icon name="info" class="size-5" />
+              </button>
+              <span
+                ref={(element) => (autoClipsTooltip = element)}
+                id={autoClipsHelp}
+                role="tooltip"
+                class="pointer-events-none invisible absolute bottom-full left-0 z-10 mb-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-band px-3 py-2 text-[14px] text-ink-2 opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+              >
+                {t(
+                  "Featured clips come first, then the most viewed, as long as a place has free links. A place gets clips from the day before it starts until a week after it ends, so older places are left as they are. A clip removed from a place is not added again.",
+                )}
+              </span>
+            </span>
+          </div>
+          <Show when={!props.premium || !props.twitch}>
+            <p class="pl-8 text-sm text-muted">
+              {!props.premium ? t("Only for premium accounts.") : t("Only for a Twitch channel.")}
+            </p>
+          </Show>
+        </div>
         <fieldset disabled={full()} class="contents">
           <PlaceSearch onPick={pickFound} />
         </fieldset>
@@ -1147,27 +1194,6 @@ export default function TravelsSettings(props: {
             </form>
           )}
         </Show>
-        <div class="flex flex-col gap-1">
-          <label class="flex items-center gap-3 text-ink-2 has-[:disabled]:opacity-60">
-            <input
-              type="checkbox"
-              checked={autoClipsOn()}
-              disabled={!autoClipsOn() && !(props.premium && props.twitch)}
-              onChange={(event) => void toggleAutoClips(event.currentTarget.checked)}
-              class="size-5 accent-moss"
-            />
-            {t("Add the featured and most viewed Twitch clips to the places automatically")}
-          </label>
-          <p class="pl-8 text-sm text-muted">
-            {!props.premium
-              ? t("Only for premium accounts.")
-              : !props.twitch
-                ? t("Only for a Twitch channel.")
-                : t(
-                    "Featured clips first, then the most viewed, in the links left free on each place, kept up to date from the day before it starts until a week after it ends. A clip removed from a place is not added again.",
-                  )}
-          </p>
-        </div>
       </fieldset>
     </div>
   );
