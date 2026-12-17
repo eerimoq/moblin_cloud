@@ -244,6 +244,7 @@ export default function TravelsSettings(props: {
     });
 
   const autoClipsHelp = createUniqueId();
+  const autoClipsLabel = createUniqueId();
   let autoClipsTooltip: HTMLSpanElement | undefined;
   const [autoClips, setAutoClipsShown] = createSignal<boolean | null>(null);
   const autoClipsOn = () => autoClips() ?? props.autoClips;
@@ -263,6 +264,19 @@ export default function TravelsSettings(props: {
           ? error.message
           : t("Something went wrong. Try again."),
       );
+    }
+  };
+
+  const confirmAutoClips = async (enabled: boolean) => {
+    if (
+      await ask(
+        enabled
+          ? t("Add Twitch clips to places automatically?")
+          : t("Stop adding Twitch clips to places automatically?"),
+        enabled ? t("Turn on") : t("Turn off"),
+      )
+    ) {
+      await toggleAutoClips(enabled);
     }
   };
 
@@ -681,17 +695,21 @@ export default function TravelsSettings(props: {
       <fieldset disabled={props.readOnly} class="contents">
         <div class="flex flex-col gap-1">
           <div class="flex items-center gap-1">
-            <label class="flex items-center gap-3 text-ink-2 has-[:disabled]:opacity-60">
+            <div class="flex items-center gap-3 text-ink-2 has-[:disabled]:opacity-60">
               <input
                 type="checkbox"
                 checked={autoClipsOn()}
                 disabled={!autoClipsOn() && !(props.premium && props.twitch)}
+                aria-labelledby={autoClipsLabel}
                 aria-describedby={autoClipsHelp}
-                onChange={(event) => void toggleAutoClips(event.currentTarget.checked)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void confirmAutoClips(!autoClipsOn());
+                }}
                 class="size-5 accent-moss"
               />
-              {t("Add Twitch clips to places automatically")}
-            </label>
+              <span id={autoClipsLabel}>{t("Add Twitch clips to places automatically")}</span>
+            </div>
             <span
               class="group relative flex"
               onPointerEnter={() => keepInWindow(autoClipsTooltip)}
