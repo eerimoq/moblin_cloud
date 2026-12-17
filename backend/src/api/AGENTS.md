@@ -6,6 +6,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 
 - `page_user` loads the page's account once and merges the assistant's `Rights` over both platforms, the owner getting `Rights::all`. Handlers take the page's account and the rights from the `PageUser` instead of looking them up again.
 - Pick the check that matches the route: `assistant()`, `watcher()`, `previewer()` or `editor()`.
+- A control that answers with a picture of the stream, like `getVideoSourceSnapshot`, needs the preview permission too, or an assistant without it sees the stream anyway.
 - Assistants are an allow list kept by hand; Moblin Cloud never asks Twitch or Kick who moderates a channel.
 - The assistant tables hold platform user ids on both sides, never account ids, so a rename changes nothing and a channel's list survives unlinking and relinking it.
 - `editSettings` covers the settings, banner and place routes; test sends and Send again are always allowed.

@@ -194,6 +194,11 @@ pub(super) async fn handle_device_control(
             "The streamer has not let you go live.",
         ));
     }
+    if matches!(control, Control::GetVideoSourceSnapshot { .. })
+        && !user.rights.permits(Permission::Preview)
+    {
+        return Err(no_preview());
+    }
     if let Control::SendMessage { name, .. } = &mut control {
         *name = Some(user.signed_in.account.name().to_string()).filter(|name| !name.is_empty());
     }

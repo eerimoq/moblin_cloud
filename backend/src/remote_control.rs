@@ -736,6 +736,8 @@ impl Default for Monitor {
     }
 }
 
+const MONITOR_MESSAGE_BYTES: usize = 262_144;
+
 fn merge_filters(filters: Option<&Value>, changes: &Value) -> Value {
     let mut merged = filters
         .and_then(Value::as_array)
@@ -747,6 +749,8 @@ fn merge_filters(filters: Option<&Value>, changes: &Value) -> Value {
         .unwrap_or_default()
         .as_chunks::<2>()
         .0
+        .iter()
+        .take(100)
     {
         match merged
             .as_chunks_mut::<2>()
@@ -755,7 +759,11 @@ fn merge_filters(filters: Option<&Value>, changes: &Value) -> Value {
             .find(|[existing, _]| existing == filter)
         {
             Some([_, existing]) => *existing = on.clone(),
-            None => merged.extend([filter.clone(), on.clone()]),
+            None => {
+                if merged.len() < 200 {
+                    merged.extend([filter.clone(), on.clone()]);
+                }
+            }
         }
     }
     Value::Array(merged)
@@ -1163,6 +1171,10 @@ impl Streamers {
         )
     }
 
+    pub fn leave(&self, connection: Connection) {
+        self.remove(&connection.page_id, &connection.device, connection.number);
+    }
+
     pub async fn refuse(&self, mut socket: Socket) {
         let refused = MessageToStreamer::Identified {
             result: Outcome::Error {},
@@ -1427,8 +1439,14 @@ impl Streamers {
                     match message {
                         Message::Text(text) => {
                             if let Some(message) = self.receive(text.as_str(), socket_traffic)
-                                && let Some(reply) =
-                                    self.handle(&page_id, &device, number, message, &on_icon)
+                                && let Some(reply) = self.handle(
+                                    &page_id,
+                                    &device,
+                                    number,
+                                    message,
+                                    text.len(),
+                                    &on_icon,
+                                )
                                 && let Some(replies) = replies.upgrade()
                             {
                                 let _ = replies.send(reply);
@@ -1475,6 +1493,7 @@ impl Streamers {
         device: &str,
         number: u64,
         message: MessageToAssistant,
+        bytes: usize,
         on_icon: &impl Fn(&'static Icon),
     ) -> Option<MessageToStreamer> {
         match message {
@@ -1485,7 +1504,9 @@ impl Streamers {
                 data,
             } => {
                 let mut sessions = self.sessions.lock().unwrap();
-                if let Some((traffic, monitor)) = sessions.monitor_of(page_id, device, number) {
+                if bytes <= MONITOR_MESSAGE_BYTES
+                    && let Some((traffic, monitor)) = sessions.monitor_of(page_id, device, number)
+                {
                     if let Some(settings) = data
                         .as_ref()
                         .and_then(|data| data.get("getSettings"))
@@ -1526,7 +1547,9 @@ impl Streamers {
                     },
             } => {
                 let mut sessions = self.sessions.lock().unwrap();
-                if let Some((traffic, monitor)) = sessions.monitor_of(page_id, device, number) {
+                if bytes <= MONITOR_MESSAGE_BYTES
+                    && let Some((traffic, monitor)) = sessions.monitor_of(page_id, device, number)
+                {
                     monitor.merge_status(general, top_left, top_right, true, traffic);
                 }
             }
@@ -1535,7 +1558,8 @@ impl Streamers {
             } => {
                 let mut data = data;
                 let mut sessions = self.sessions.lock().unwrap();
-                if let Some((_, monitor)) = sessions.monitor_of(page_id, device, number)
+                if bytes <= MONITOR_MESSAGE_BYTES
+                    && let Some((_, monitor)) = sessions.monitor_of(page_id, device, number)
                     && let Some(changes) = data.as_object_mut()
                 {
                     if let Some(state) = monitor.state.as_object_mut() {
@@ -1543,7 +1567,9 @@ impl Streamers {
                             *filters = merge_filters(state.get("filters"), filters);
                         }
                         for (key, value) in changes.iter() {
-                            state.insert(key.clone(), value.clone());
+                            if state.len() < 100 || state.contains_key(key) {
+                                state.insert(key.clone(), value.clone());
+                            }
                         }
                     }
                     monitor.publish(Update::State { data });

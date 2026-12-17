@@ -282,13 +282,10 @@ fn tags(tags: Vec<String>) -> Result<Vec<String>, PlaceError> {
         if tag.is_empty() || cleaned.contains(&tag) {
             continue;
         }
-        if tag.chars().count() > 30 {
+        if tag.chars().count() > 30 || cleaned.len() == 10 {
             return Err(PlaceError::Invalid);
         }
         cleaned.push(tag);
-    }
-    if cleaned.len() > 10 {
-        return Err(PlaceError::Invalid);
     }
     Ok(cleaned)
 }

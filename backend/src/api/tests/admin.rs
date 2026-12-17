@@ -7,6 +7,28 @@ use serde_json::{Value, json};
 use crate::api::test_utils::*;
 
 #[tokio::test]
+async fn requests_with_made_up_methods_are_counted_together() {
+    let (address, api) = start_api(None).await;
+    let client = reqwest::Client::new();
+    for method in ["MADEUP", "ANOTHER"] {
+        client
+            .request(
+                reqwest::Method::from_bytes(method.as_bytes()).unwrap(),
+                format!("http://{address}/account"),
+            )
+            .send()
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        serde_json::to_value(api.requests.stats()).unwrap()["endpoints"],
+        json!([
+            {"method": "OTHER", "path": "/account", "total": 2, "statuses": {"405": 2}},
+        ])
+    );
+}
+
+#[tokio::test]
 async fn admin_stats() {
     let (address, api) = start_api(None).await;
     let client = reqwest::Client::new();

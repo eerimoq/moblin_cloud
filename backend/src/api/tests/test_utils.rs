@@ -351,6 +351,8 @@ pub(crate) fn location(response: &reqwest::Response) -> String {
     response.headers()["location"].to_str().unwrap().to_string()
 }
 
+pub(crate) const LINK_VERIFIER: &str = "link-verifier";
+
 pub(crate) struct SignInFlow {
     pub(crate) client: reqwest::Client,
     pub(crate) address: String,
@@ -421,7 +423,12 @@ impl SignInFlow {
     }
 
     pub(crate) async fn link(&self, platform: &str, code: &str) -> String {
-        let (query, cookie) = self.start(&format!("/auth/{platform}/login?link=1")).await;
+        let (query, cookie) = self
+            .start(&format!(
+                "/auth/{platform}/login?link={}",
+                crate::auth::challenge_of(LINK_VERIFIER)
+            ))
+            .await;
         self.finish(platform, code, &query["state"], &cookie).await
     }
 }

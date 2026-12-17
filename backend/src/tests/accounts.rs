@@ -104,6 +104,16 @@ fn platforms_are_linked_and_unlinked() {
         ]
     );
     assert_eq!(account.name(), "Erik");
+    for another in [
+        Identity::kick("70", "Another", "another"),
+        Identity::twitch("10", "Another", "another"),
+    ] {
+        assert_eq!(
+            accounts.link("1", &another),
+            Err(AccountError::PlatformLinked(another.platform))
+        );
+    }
+    assert_eq!(accounts.get("1").unwrap().identities, account.identities);
     assert_eq!(
         accounts.page_of_login(Platform::Kick, "erik").as_deref(),
         Some("p")

@@ -10,7 +10,7 @@ use log::{info, warn};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{AccountError, Platform};
-use crate::auth::{ConnectPoll, STATE_COOKIE, SignIn, StateError, Terminal};
+use crate::auth::{ConnectPoll, STATE_COOKIE, SignIn, StateError, Terminal, is_challenge};
 
 use super::*;
 
@@ -60,14 +60,16 @@ fn login(
         (None, None) => None,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
+    if query
+        .link
+        .as_deref()
+        .is_some_and(|link| !is_challenge(link))
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
     let (url, state) = api
         .auth
-        .login_url(
-            platform,
-            query.page_id.as_deref(),
-            query.link.is_some(),
-            terminal,
-        )
+        .login_url(platform, query.page_id.as_deref(), query.link, terminal)
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     Ok((
         [(SET_COOKIE, api.auth.state_cookie(&state))],
@@ -174,14 +176,18 @@ async fn signed_in_redirect(
         Err(error) => {
             warn!(
                 "{} with {} failed: {error:#}",
-                if state.link { "linking" } else { "signing in" },
+                if state.link.is_some() {
+                    "linking"
+                } else {
+                    "signing in"
+                },
                 platform.title()
             );
-            return failed(state.link, port);
+            return failed(state.link.is_some(), port);
         }
     };
     let identity = &sign_in.identity;
-    if state.link {
+    if let Some(challenge) = state.link {
         info!(
             "{} user {} ({}) is being linked",
             platform.title(),
@@ -190,7 +196,7 @@ async fn signed_in_redirect(
         );
         return Redirect::to(&format!(
             "{account}#link={}",
-            api.auth.link_token(sign_in.identity)
+            api.auth.link_token(sign_in.identity, challenge)
         ));
     }
     let existing = api
@@ -377,7 +383,7 @@ pub(super) async fn handle_account_connect(
     }
     let session = request
         .approve
-        .then(|| api.auth.session(id, account.sessions));
+        .then(|| api.auth.handed_over_session(id, account.sessions));
     if !api.auth.decide_connect(&request.code, session) {
         return Err((
             StatusCode::NOT_FOUND,
@@ -485,6 +491,7 @@ async fn viewer_redirect(
 #[derive(Deserialize)]
 pub(super) struct LinkRequest {
     token: String,
+    verifier: String,
 }
 
 pub(super) async fn handle_account_link(
@@ -493,7 +500,7 @@ pub(super) async fn handle_account_link(
     Json(request): Json<LinkRequest>,
 ) -> Result<Json<AccountResponse>, (StatusCode, String)> {
     let signed_in = signed_in(&api, &headers)?;
-    let identity = api.auth.link_of(&request.token).ok_or((
+    let identity = api.auth.link_of(&request.token, &request.verifier).ok_or((
         StatusCode::BAD_REQUEST,
         "Linking took too long. Try again.".to_string(),
     ))?;

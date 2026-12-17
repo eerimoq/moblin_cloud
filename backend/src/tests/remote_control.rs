@@ -782,6 +782,7 @@ async fn a_disconnect_forgets_the_status_and_state() {
         "device",
         old.number,
         decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
+        0,
         &on_icon,
     );
     streamers.handle(
@@ -789,6 +790,7 @@ async fn a_disconnect_forgets_the_status_and_state() {
         "device",
         old.number,
         decode(r#"{"event":{"data":{"state":{"data":{"streaming":true}}}}}"#),
+        0,
         &on_icon,
     );
     let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
@@ -843,6 +845,7 @@ async fn filter_changes_are_merged_into_the_state() {
             decode(&format!(
                 r#"{{"event":{{"data":{{"state":{{"data":{{"filters":{filters}}}}}}}}}}}"#
             )),
+            0,
             &on_icon,
         );
     }
@@ -856,4 +859,47 @@ async fn filter_changes_are_merged_into_the_state() {
     );
     let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
     assert_eq!(snapshot.state["filters"], merged);
+}
+
+#[tokio::test]
+async fn a_device_only_has_a_bounded_state() {
+    let streamers = Streamers::new(Duration::ZERO);
+    let session = streamers.connect("page", "device", Arc::default()).unwrap();
+    let watch = streamers.watch(("page", "device"), "viewer");
+    let on_icon = |_: &'static Icon| {};
+    let state = |data: Value, bytes: usize| {
+        let event = serde_json::json!({"event": {"data": {"state": {"data": data}}}});
+        streamers.handle(
+            "page",
+            "device",
+            session.number,
+            decode(&event.to_string()),
+            bytes,
+            &on_icon,
+        );
+    };
+    let filters: Vec<Value> = (0..300)
+        .flat_map(|filter| [Value::from(filter), Value::from(true)])
+        .collect();
+    state(serde_json::json!({"filters": filters}), 0);
+    state(serde_json::json!({"filters": [300, true, 0, false]}), 0);
+    let keys: serde_json::Map<String, Value> = (0..300)
+        .map(|key| (format!("key{key}"), Value::from(true)))
+        .collect();
+    state(Value::Object(keys), 0);
+    state(
+        serde_json::json!({"streaming": true}),
+        MONITOR_MESSAGE_BYTES + 1,
+    );
+    let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
+    let filters = snapshot.state["filters"].as_array().unwrap();
+    assert_eq!(filters.len(), 200);
+    assert_eq!(filters[..2], [Value::from(0), Value::from(false)]);
+    assert_eq!(snapshot.state.as_object().unwrap().len(), 100);
+    assert_eq!(snapshot.state.get("streaming"), None);
+    state(serde_json::json!({"streaming": true, "key0": false}), 0);
+    let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
+    assert_eq!(snapshot.state["key0"], false);
+    assert_eq!(snapshot.state.get("streaming"), None);
+    drop(watch);
 }

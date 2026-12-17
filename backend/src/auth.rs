@@ -26,6 +26,7 @@ const MAX_PENDING: usize = 10_000;
 const SESSION_LIFETIME: u64 = 30 * 24 * 60 * 60;
 const VIEWER_LIFETIME: u64 = 24 * 60 * 60;
 const LINK_LIFETIME: u64 = 600;
+const FRESH: u64 = 600;
 const VIEWER_PREFIX: &str = "viewer:";
 const LINK_PREFIX: &str = "link:";
 pub const STATE_COOKIE: &str = "moblin_sign_in_state";
@@ -138,7 +139,7 @@ pub struct Session {
 
 impl Session {
     pub fn is_fresh(&self) -> bool {
-        now() < self.issued + 600
+        now() < self.issued + FRESH
     }
 }
 
@@ -150,7 +151,7 @@ pub struct SignIn {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SignInState {
     pub page_id: Option<String>,
-    pub link: bool,
+    pub link: Option<String>,
     pub verifier: Option<String>,
     pub terminal: Option<Terminal>,
 }
@@ -163,12 +164,15 @@ pub struct Terminal {
 
 impl Terminal {
     pub fn new(port: u16, challenge: String) -> Option<Self> {
-        (challenge.len() == 43
-            && challenge
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'))
-        .then_some(Self { port, challenge })
+        is_challenge(&challenge).then_some(Self { port, challenge })
     }
+}
+
+pub fn is_challenge(text: &str) -> bool {
+    text.len() == 43
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 struct TerminalCode {
@@ -249,6 +253,7 @@ impl Viewer {
 struct Link {
     #[serde(flatten)]
     identity: Identity,
+    challenge: String,
     issued: u64,
 }
 
@@ -313,7 +318,7 @@ impl Auth {
         &self,
         platform: Platform,
         page_id: Option<&str>,
-        link: bool,
+        link: Option<String>,
         terminal: Option<Terminal>,
     ) -> Option<(String, String)> {
         match platform {
@@ -325,7 +330,7 @@ impl Auth {
     fn twitch_login_url(
         &self,
         page_id: Option<&str>,
-        link: bool,
+        link: Option<String>,
         terminal: Option<Terminal>,
     ) -> Option<(String, String)> {
         let app = self.twitch.as_ref()?;
@@ -357,7 +362,7 @@ impl Auth {
     fn kick_login_url(
         &self,
         page_id: Option<&str>,
-        link: bool,
+        link: Option<String>,
         terminal: Option<Terminal>,
     ) -> Option<(String, String)> {
         let app = self.kick.as_ref()?;
@@ -1078,6 +1083,10 @@ impl Auth {
         self.session_at(account, generation, now())
     }
 
+    pub fn handed_over_session(&self, account: &str, generation: u64) -> String {
+        self.session_at(account, generation, now() - FRESH)
+    }
+
     pub fn session_at(&self, account: &str, generation: u64, issued: u64) -> String {
         self.sign(&format!("{account}:{generation}:{issued}"))
     }
@@ -1126,9 +1135,10 @@ impl Auth {
         (viewer.issued + VIEWER_LIFETIME > now()).then_some(viewer)
     }
 
-    pub fn link_token(&self, identity: Identity) -> String {
+    pub fn link_token(&self, identity: Identity, challenge: String) -> String {
         let link = Link {
             identity,
+            challenge,
             issued: now(),
         };
         self.sign(&format!(
@@ -1137,10 +1147,11 @@ impl Auth {
         ))
     }
 
-    pub fn link_of(&self, token: &str) -> Option<Identity> {
+    pub fn link_of(&self, token: &str, verifier: &str) -> Option<Identity> {
         let payload = self.verified(token)?;
         let link: Link = serde_json::from_str(payload.strip_prefix(LINK_PREFIX)?).ok()?;
-        (link.issued + LINK_LIFETIME > now()).then_some(link.identity)
+        (link.issued + LINK_LIFETIME > now() && challenge_of(verifier) == link.challenge)
+            .then_some(link.identity)
     }
 
     fn sign(&self, payload: &str) -> String {

@@ -486,7 +486,30 @@ export function paymentProvidersText() {
 
 export const signInUrl = (platform: Platform) => `${backendUrl}/auth/${platform}/login`;
 
-export const linkUrl = (platform: Platform) => `${backendUrl}/auth/${platform}/login?link=1`;
+const linkVerifierKey = "linkVerifier";
+
+const base64Url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+
+export async function startLink(platform: Platform) {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64Url(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+  );
+  sessionStorage.setItem(linkVerifierKey, verifier);
+  location.assign(
+    `${backendUrl}/auth/${platform}/login?${new URLSearchParams({ link: challenge })}`,
+  );
+}
+
+function takeLinkVerifier() {
+  const verifier = sessionStorage.getItem(linkVerifierKey);
+  sessionStorage.removeItem(linkVerifierKey);
+  return verifier;
+}
 
 export type LinkResult = { linked: true } | { linked: false; error: string | null };
 
@@ -504,16 +527,17 @@ export function createAccountSession() {
         saveSession(result.session);
       }
       setSignInFailed(result.failed);
-      if (result.linkFailed) {
+      const verifier = result.link || result.linkFailed ? takeLinkVerifier() : null;
+      if (result.linkFailed || (result.link && verifier === null)) {
         setLinkResult({ linked: false, error: null });
       }
       const stored = readSession();
       if (stored) {
         try {
           let account = await fetchAccount(stored);
-          if (result.link) {
+          if (result.link && verifier !== null) {
             try {
-              account = await linkAccount(stored, result.link);
+              account = await linkAccount(stored, result.link, verifier);
               setLinkResult({ linked: true });
             } catch (error) {
               setLinkResult({
@@ -697,8 +721,8 @@ export const setAssistantRemoteControl = (
   access: Access,
 ) => assistantCall(session, platform, assistant, "remote-control", { access });
 
-const linkAccount = (session: string, token: string) =>
-  call<Account>("/account/link", session, post({ token }));
+const linkAccount = (session: string, token: string, verifier: string) =>
+  call<Account>("/account/link", session, post({ token, verifier }));
 
 export const unlinkAccount = (session: string, platform: Platform) =>
   call<Account>(`/account/unlink/${platform}`, session, post());

@@ -10,11 +10,11 @@ import {
 } from "../components/PageParts";
 import {
   deleteAccount,
-  linkUrl,
   type LinkResult,
   paymentProviders,
   saveNames,
   signInPlatforms,
+  startLink,
   unlinkAccount,
   type Account,
 } from "../data/account";
@@ -51,6 +51,16 @@ function LinkedAccounts(props: {
     );
   const lastSignIn = (platform: Platform) =>
     !linked().some((other) => other !== platform && signInPlatforms().includes(other));
+  const link = async (platform: Platform) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await startLink(platform);
+    } catch (error) {
+      setError(errorText(error));
+      setBusy(false);
+    }
+  };
   const unlink = async (platform: Platform) => {
     setBusy(true);
     setError(null);
@@ -108,9 +118,14 @@ function LinkedAccounts(props: {
               <Show
                 when={props.account[platform]}
                 fallback={
-                  <a href={linkUrl(platform)} class={smallButtonClass}>
+                  <button
+                    type="button"
+                    class={smallButtonClass}
+                    disabled={busy()}
+                    onClick={() => void link(platform)}
+                  >
                     {t("Link")}
-                  </a>
+                  </button>
                 }
               >
                 <button

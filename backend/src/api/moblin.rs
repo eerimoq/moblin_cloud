@@ -16,6 +16,7 @@ pub(super) async fn handle_remote_control_streamer(
     let Some(page_id) = api.accounts.page_of_moblin_cloud_key(&moblin_cloud_key) else {
         return Err(StatusCode::NOT_FOUND);
     };
+    let upgrade = upgrade.max_message_size(16 * 1024 * 1024);
     Ok(upgrade.on_upgrade(move |socket| async move {
         let mut socket = Socket::new(socket);
         let device = match api.remote_control.identify(&mut socket).await {
@@ -37,6 +38,17 @@ pub(super) async fn handle_remote_control_streamer(
             api.remote_control.refuse(socket).await;
             return;
         };
+        if api
+            .accounts
+            .page_of_moblin_cloud_key(&moblin_cloud_key)
+            .as_ref()
+            != Some(&page_id)
+        {
+            info!("remote control streamer {page_id} device {device} rejected, old key");
+            api.remote_control.leave(connection);
+            api.remote_control.refuse(socket).await;
+            return;
+        }
         api.accounts.seen_device(&page_id, &device);
         api.deliveries.notify();
         api.remote_control
