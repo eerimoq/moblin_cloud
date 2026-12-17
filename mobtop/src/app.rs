@@ -1473,8 +1473,11 @@ impl App {
                 } else {
                     leaf.url.clone()
                 };
-                if let Some(address) = address {
-                    let _ = open::that_detached(address);
+                if let Some(address) = address
+                    .and_then(|address| url::Url::parse(&address).ok())
+                    .filter(|address| address.scheme() == "https")
+                {
+                    let _ = open::that_detached(address.as_str());
                 }
             }
             _ => {}
