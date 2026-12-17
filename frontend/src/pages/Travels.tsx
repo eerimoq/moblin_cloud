@@ -7,6 +7,7 @@ import PlaceCard, { BackButton } from "../components/PlaceCard";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../components/placePins";
+import { followLive, withLive } from "../components/liveStreams";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
@@ -24,6 +25,7 @@ import {
   filterSearch,
   hasTags,
   listedPlace,
+  liveFirst,
   markedPlace,
   recentlyUpdated,
   pickedFilters,
@@ -48,10 +50,12 @@ import {
   withLoaded,
   withTag,
   type Filters,
+  type LiveStream,
   type MapView,
   type Place,
   type SharedPlace,
   type Spot,
+  type Streamers,
   type Traveler,
   type View,
 } from "../data/places";
@@ -115,6 +119,11 @@ export default function Travels() {
   const verified = createMemo(() => filters().verified);
   const updated = createMemo(() => filters().updated);
   const [used, setUsed] = createSignal<string[]>([]);
+  const [live, setLive] = createSignal<LiveStream[]>([], { equals: sameData });
+  const [liveStreamers, setLiveStreamers] = createSignal<Streamers>({}, { equals: sameData });
+  const livePlaces = createMemo(() => new Map(live().map((stream) => [stream.place, stream])));
+  const livePages = createMemo(() => new Set(live().map((stream) => stream.page)));
+  const isLive = (place: { id: string }) => livePlaces().has(place.id);
   const [listing, setListing] = createSignal<"places" | "streamers" | "countries">("places");
   const linkedSpot = markedOf()?.spot ?? null;
   const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(
@@ -237,14 +246,19 @@ export default function Travels() {
   const rows = createMemo(
     () => new Map((own()?.places ?? []).map((place) => [place, listedPlace(place, language)])),
   );
-  const listed = createMemo(() => seen().flatMap((place) => rows().get(place) ?? []));
+  const listed = createMemo(() =>
+    liveFirst(
+      seen().flatMap((place) => rows().get(place) ?? []),
+      isLive,
+    ).map((place) => ({ ...place, live: isLive(place) })),
+  );
   const countries = createMemo(() => countriesIn(seen(), days(), updated()));
   const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
   const ownPins = createMemo(() => {
     const worn = face();
     return tagged().map((place): Pin => ({ ...pinOf(place), ...worn }));
   });
-  const shown = createMemo((): Pin[] => {
+  const pinned = createMemo((): Pin[] => {
     const place = current();
     const accent = route() ? undefined : (openedMap()?.profile?.accent ?? undefined);
     const spots = (place?.spots ?? []).map((spot, index): Pin => ({
@@ -264,6 +278,12 @@ export default function Travels() {
       ? [...sharedPins(), { ...pinOf(place), ...face(), accent }, ...spots]
       : [...sharedPins(), ...spots];
   });
+  const shownLive = createMemo(() =>
+    verified() ? live().filter((stream) => liveStreamers()[stream.page]?.verified) : live(),
+  );
+  const shown = createMemo((): Pin[] =>
+    withLive(pinned(), shownLive(), route() ? {} : liveStreamers()),
+  );
 
   const load = (page: string) => {
     if (loaded.has(page)) {
@@ -594,7 +614,12 @@ export default function Travels() {
     document.documentElement.style.scrollbarGutter = "auto";
     addEventListener("hashchange", follow);
     addEventListener("popstate", follow);
+    const stopLive = followLive((answer) => {
+      setLive(answer.streams);
+      setLiveStreamers(answer.streamers);
+    });
     return () => {
+      stopLive();
       document.documentElement.style.scrollbarGutter = "";
       removeEventListener("hashchange", follow);
       removeEventListener("popstate", follow);
@@ -675,6 +700,7 @@ export default function Travels() {
             place={place()}
             onBack={() => select(null)}
             focused={focused()}
+            live={livePlaces().get(place().id)}
             onSpot={(index, spot) => {
               focus(index, false);
               controls?.panTo([spot]);
@@ -779,6 +805,7 @@ export default function Travels() {
                       streamers={streamers}
                       updated={updated()}
                       search={query()}
+                      live={livePages()}
                       onVisit={visit}
                     />
                   </Show>
@@ -787,7 +814,7 @@ export default function Travels() {
                 <Show when={found().length > 0} fallback={sharedEmpty(t("No places here."))}>
                   <div class={{ "pt-2": placesLayout() === "grid" }}>
                     <PlaceList
-                      places={found().map((place) => ({
+                      places={liveFirst(found(), isLive).map((place) => ({
                         ...place,
                         detail: place.date
                           ? dateText(place.date, language, place.endDate)
@@ -797,6 +824,7 @@ export default function Travels() {
                           undefined,
                         picture: place.picture ?? null,
                         accent: streamers[place.page]?.accent,
+                        live: isLive(place),
                       }))}
                       layout={placesLayout()}
                       onSelect={(place) => select({ page: place.page, id: place.id })}
@@ -828,7 +856,8 @@ export default function Travels() {
                 focus(spot, true);
                 return;
               }
-              const page = where() !== null ? only() : owners.get(id);
+              const page =
+                where() !== null ? only() : (owners.get(id) ?? livePlaces().get(id)?.page);
               if (page) {
                 select({ page, id });
               }

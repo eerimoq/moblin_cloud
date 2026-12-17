@@ -5,10 +5,12 @@ import {
   dateText,
   spotGroups,
   spotPicture,
+  twitchChannelEmbedUrl,
   twitchClipEmbedUrl,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
   type Attachment,
+  type LiveStream,
   type PlaceDetails,
   type PlaceSpot,
 } from "../data/places";
@@ -17,6 +19,7 @@ import { language, t } from "../i18n";
 import Icon from "./Icon";
 import Markdown from "./Markdown";
 import { spotName } from "./PlaceSpotsField";
+import { LiveBadge } from "./PlaceTiles";
 import PlaceTags from "./PlaceTags";
 
 const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:underline";
@@ -134,6 +137,27 @@ export function PlaceAttachment(props: { link: string; description?: string }) {
   );
 }
 
+function LivePlayer(props: { stream: LiveStream }) {
+  return (
+    <figure class="flex flex-col gap-2">
+      <iframe
+        src={twitchChannelEmbedUrl(props.stream.login, location.hostname)}
+        title={props.stream.title || t("Live stream")}
+        class={playerClass}
+        allow="autoplay; fullscreen"
+        referrerpolicy="strict-origin-when-cross-origin"
+      />
+      <figcaption class="flex min-w-0 items-center gap-2 text-[15px] text-muted">
+        <LiveBadge />
+        <span class="truncate font-semibold text-ink">{props.stream.title}</span>
+        <span class="shrink-0">
+          {t("{count} watching", { count: props.stream.viewers.toLocaleString(language) })}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
 export function BackButton(props: { onBack: () => void }) {
   return (
     <button
@@ -153,6 +177,7 @@ export default function PlaceCard(props: {
   onTag: (tag: string) => void;
   onSpot: (index: number, spot: PlaceSpot) => void;
   focused: { spot: number; scroll: boolean } | null;
+  live?: LiveStream;
 }) {
   const holders: HTMLElement[] = [];
   let article: HTMLElement | undefined;
@@ -223,6 +248,7 @@ export default function PlaceCard(props: {
           )}
         </Show>
       </div>
+      <Show when={props.live}>{(stream) => <LivePlayer stream={stream()} />}</Show>
       <Show when={props.place.text}>
         {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>

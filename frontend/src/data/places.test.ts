@@ -61,6 +61,8 @@ import {
   tagsStarting,
   tilesIn,
   twitchVideoEmbedUrl,
+  twitchChannelEmbedUrl,
+  liveFirst,
   youTubeEmbedUrl,
 } from "./places";
 
@@ -288,6 +290,21 @@ describe("twitchVideoEmbedUrl", () => {
     expect(twitchVideoEmbedUrl("123", "1h2m3s", "localhost")).toBe(
       "https://player.twitch.tv/?video=123&parent=localhost&autoplay=false&time=1h2m3s",
     );
+  });
+});
+
+describe("twitchChannelEmbedUrl", () => {
+  it("shows the channel's live stream without playing it", () => {
+    expect(twitchChannelEmbedUrl("erik", "cloud.moblin.app")).toBe(
+      "https://player.twitch.tv/?channel=erik&parent=cloud.moblin.app&autoplay=false",
+    );
+  });
+});
+
+describe("liveFirst", () => {
+  it("moves the live entries first and keeps the order of both", () => {
+    expect(liveFirst([1, 2, 3, 4, 5], (entry) => entry % 2 === 0)).toEqual([2, 4, 1, 3, 5]);
+    expect(liveFirst([1, 2], () => false)).toEqual([1, 2]);
   });
 });
 

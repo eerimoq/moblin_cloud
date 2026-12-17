@@ -37,6 +37,22 @@ pub struct OAuthApp {
     pub users_url: String,
     pub subscriptions_url: String,
     pub clips_url: String,
+    pub streams_url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct TwitchStream {
+    pub user_id: String,
+    #[serde(rename = "user_login")]
+    pub login: String,
+    #[serde(default)]
+    pub game_id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(rename = "viewer_count", default)]
+    pub viewers: u64,
+    #[serde(default)]
+    pub started_at: String,
 }
 
 impl OAuthApp {
@@ -60,6 +76,7 @@ impl OAuthApp {
             users_url: format!("{api_url}/helix/users"),
             subscriptions_url: format!("{api_url}/helix/subscriptions/user"),
             clips_url: format!("{api_url}/helix/clips"),
+            streams_url: format!("{api_url}/helix/streams"),
         }
     }
 }
@@ -812,6 +829,21 @@ impl Auth {
             })
         };
         (found(linked), found(dated), failed)
+    }
+
+    pub async fn twitch_streams(&self, user_ids: &[&str]) -> Result<Vec<TwitchStream>> {
+        let app = self.twitch.as_ref().context("Twitch not configured")?;
+        #[derive(Deserialize)]
+        struct Streams {
+            data: Vec<TwitchStream>,
+        }
+        let mut query: Vec<(&str, &str)> = user_ids.iter().map(|id| ("user_id", *id)).collect();
+        query.push(("type", "live"));
+        query.push(("first", "100"));
+        let streams: Streams = self
+            .twitch_get(app, &app.streams_url, &query, "the live streams")
+            .await?;
+        Ok(streams.data)
     }
 
     async fn twitch_clips(&self, query: &[(&str, &str)]) -> Result<Vec<PlaceClip>> {

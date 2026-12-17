@@ -70,6 +70,71 @@ fn stockholm() -> Value {
 }
 
 #[tokio::test]
+async fn premium_streamers_live_in_irl_are_on_the_map_at_their_place_around_today() {
+    let twitch = start_twitch().await;
+    let (address, api) = start_api_with(None, None, Some(twitch_app(&twitch)), None, None).await;
+    let (_, _, page_id) = streamer(&api);
+    let bob = create_account(&api, "9", "Bob", "bob");
+    let offline = create_account(&api, "7", "Offline", "offline");
+    let now = crate::deliveries::now();
+    let today = crate::live::day(now);
+    let mut place_ids = Vec::new();
+    for (account, page) in [
+        ("1", &page_id),
+        ("9", &bob.page_id),
+        ("7", &offline.page_id),
+    ] {
+        api.accounts.set_premium(account, true).unwrap();
+        let place = api
+            .places
+            .add(
+                page,
+                serde_json::from_value(json!({
+                    "latitude": 59.33,
+                    "longitude": 18.07,
+                    "name": "Stockholm",
+                    "date": today,
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        api.places
+            .publish(page, std::slice::from_ref(&place.id), true)
+            .unwrap();
+        place_ids.push(place.id);
+    }
+    let (status, body) = get_json(&address, "/places/live").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({"streams": [], "streamers": {}}));
+    api.live.check(&api.auth, now).await;
+    let response = reqwest::get(format!("http://{address}/places/live"))
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["cache-control"], "public, max-age=60");
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(
+        body["streams"],
+        json!([{
+            "page": page_id,
+            "place": place_ids[0],
+            "name": "Stockholm",
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "login": "erik",
+            "title": "Walking in Stockholm",
+            "viewers": 120,
+            "startedAt": "2026-12-17T10:00:00Z",
+        }])
+    );
+    assert_eq!(body["streamers"][&page_id]["handle"], "erik");
+    assert_eq!(body["streamers"].as_object().unwrap().len(), 1);
+    api.accounts.set_premium("1", false).unwrap();
+    api.live.check(&api.auth, now).await;
+    let (_, body) = get_json(&address, "/places/live").await;
+    assert_eq!(body["streams"], json!([]));
+}
+
+#[tokio::test]
 async fn places_are_added_updated_and_removed() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

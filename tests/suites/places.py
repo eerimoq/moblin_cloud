@@ -1,5 +1,7 @@
 import math
 import time
+from datetime import datetime
+from datetime import timezone
 
 import requests
 
@@ -509,6 +511,78 @@ class PlacesClips(PlacesTestCase):
         self.backend.fake_twitch.down = False
 
 
+class PlacesLive(PlacesTestCase):
+    """Show a premium streamer as live at their published place around today while they stream on Twitch in the IRL category, and stop when they leave it, end the stream or are no longer premium."""
+
+    def live(self, page_id: str) -> list:
+        response = requests.get(f"{self.backend.url}/places/live", timeout=10)
+        response.raise_for_status()
+        self.assert_equal(response.headers["cache-control"], "public, max-age=60")
+        answer: dict = response.json()
+        streams: list = [stream for stream in answer["streams"] if stream["page"] == page_id]
+        for stream in streams:
+            self.assert_equal(answer["streamers"][page_id]["handle"], "maplive")
+        return streams
+
+    def run(self):
+        twitch = self.backend.fake_twitch
+        streamer = self.sign_in("maplive")
+        page_id = streamer.page_id()
+        today = datetime.now(timezone.utc).date().isoformat()
+        here = streamer.add_place(
+            page_id,
+            {
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "name": "Stockholm",
+                "date": "2025-06-21",
+                "endDate": today,
+            },
+        )
+        streamer.add_place(
+            page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
+        )
+        twitch.go_live("maplive", "Walking in Stockholm", 120)
+        time.sleep(2.5)
+        self.assert_equal(self.live(page_id), [])
+        admin = self.sign_in("admin")
+        account_id = self.account_id_of(admin, "maplive")
+        admin.set_premium(account_id, True)
+        self.wait_until(lambda: self.live(page_id) != [], "the streamer to be live")
+        stream = self.live(page_id)[0]
+        self.assert_true(isinstance(stream.pop("startedAt"), str))
+        self.assert_equal(
+            stream,
+            {
+                "page": page_id,
+                "place": here["id"],
+                "name": "Stockholm",
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "login": "maplive",
+                "title": "Walking in Stockholm",
+                "viewers": 120,
+            },
+        )
+        twitch.go_live("maplive", "Chatting", 120, "509658")
+        self.wait_until(lambda: self.live(page_id) == [], "a stream in another category to not be live")
+        twitch.go_live("maplive", "Walking in Stockholm", 120)
+        self.wait_until(lambda: self.live(page_id) != [], "the streamer to be live again")
+        streamer.publish_places(page_id, [here["id"]], False)
+        self.wait_until(lambda: self.live(page_id) == [], "an unpublished place to not be live")
+        streamer.publish_places(page_id, [here["id"]])
+        self.wait_until(lambda: self.live(page_id) != [], "the published place to be live")
+        twitch.go_offline("maplive")
+        self.wait_until(lambda: self.live(page_id) == [], "an ended stream to not be live")
+        twitch.go_live("maplive", "Walking in Stockholm", 120)
+        self.wait_until(lambda: self.live(page_id) != [], "the stream to be live again")
+        admin.set_premium(account_id, False)
+        self.wait_until(lambda: self.live(page_id) == [], "a streamer no longer premium to not be live")
+
+    def teardown(self):
+        self.backend.fake_twitch.go_offline("maplive")
+
+
 def tests(context: Context):
     return [
         PlacesMap(context),
@@ -520,4 +594,5 @@ def tests(context: Context):
         PlacesTags(context),
         PlacesStreamers(context),
         PlacesClips(context),
+        PlacesLive(context),
     ]

@@ -635,6 +635,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         remote_control: Streamers::new(std::time::Duration::ZERO),
         pages: Pages::new(database.clone()),
         places: crate::places::Places::new(database.clone()),
+        live: crate::live::Live::new(database.clone()),
         paypal: None,
         stripe: None,
         youtube: crate::youtube::YouTube::new(

@@ -21,6 +21,22 @@ export type Pin = {
   verified?: boolean;
   accent?: string;
   recent?: boolean;
+  live?: boolean;
+};
+
+const liveLabel = () => {
+  const label = document.createElement("strong");
+  label.className = "place-live-label";
+  label.textContent = t("Live");
+  return label;
+};
+
+const liveIcon = () => {
+  const icon = document.createElement("span");
+  icon.className = "place-live-icon";
+  icon.innerHTML =
+    '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 1.2 9 5l-6.5 3.8z" fill="white"/></svg>';
+  return icon;
 };
 
 const verifiedMark = () => {
@@ -66,14 +82,20 @@ const pinIcon = (
   tilt: number,
   spot: boolean,
   recent: boolean,
+  live: boolean,
 ) => {
   const height = pinHeight(selected, spot);
   const width = height * 0.75;
   return L.divIcon({
-    className: ["place-pin", selected && "place-pin-selected", recent && "place-pin-recent"]
+    className: [
+      "place-pin",
+      selected && "place-pin-selected",
+      recent && !live && "place-pin-recent",
+      live && "place-pin-live",
+    ]
       .filter(Boolean)
       .join(" "),
-    html: `<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
+    html: `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
     tooltipAnchor: [
@@ -118,6 +140,7 @@ const badgeIcon = (
   tilt: number,
   spread: number,
   recent: boolean,
+  live: boolean,
 ) => {
   const size = badgeSize(selected);
   const height = badgeHeight(selected, spread);
@@ -132,6 +155,9 @@ const badgeIcon = (
   face.append(faceOf(owner, avatar));
   drop.append(face);
   head.append(drop);
+  if (live) {
+    head.append(liveIcon());
+  }
   badge.append(head);
   const stem = badgeStem(selected, spread);
   if (stem > 0) {
@@ -144,7 +170,8 @@ const badgeIcon = (
     className: [
       "place-pin place-badge",
       selected && "place-pin-selected",
-      recent && "place-pin-recent",
+      recent && !live && "place-pin-recent",
+      live && "place-pin-live",
     ]
       .filter(Boolean)
       .join(" "),
@@ -209,14 +236,15 @@ export function placeMarker(
   const spot = place.spot === true;
   const owner = spot ? undefined : place.owner;
   const selected = spot ? place.marked === true : picked;
+  const live = !spot && place.live === true;
   const marker = L.marker([place.latitude, place.longitude], {
     icon:
       owner !== undefined
-        ? badgeIcon(selected, owner, place.avatar, tilt, spread, place.recent === true)
-        : pinIcon(selected, Boolean(place.picture), tilt, spot, place.recent === true),
+        ? badgeIcon(selected, owner, place.avatar, tilt, spread, place.recent === true, live)
+        : pinIcon(selected, Boolean(place.picture), tilt, spot, place.recent === true, live),
     alt: place.name,
     draggable,
-    zIndexOffset: picked ? 1000 : place.marked ? 2000 : 0,
+    zIndexOffset: picked ? 1000 : place.marked ? 2000 : live ? 500 : 0,
   });
   if (place.accent) {
     const accent = place.accent;
@@ -280,6 +308,11 @@ export function placeMarker(
         detail.append(verifiedMark());
       }
       preview.append(detail);
+    }
+    if (live) {
+      const now = document.createElement("span");
+      now.append(liveLabel(), t("Streaming here now"));
+      preview.append(now);
     }
     if (place.recent) {
       const recent = document.createElement("span");

@@ -464,6 +464,28 @@ export const placeTile = ({ z, x, y }: Tile, filters: TileFilters) =>
     streamers?: Streamers;
   }>(`/places/tiles/${z}/${x}/${y}${tileSearch(filters)}`);
 
+export type LiveStream = {
+  page: string;
+  place: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  login: string;
+  title: string;
+  viewers: number;
+  startedAt: string;
+};
+
+export const liveStreams = async () => {
+  const answer = await call<{ streams?: LiveStream[]; streamers?: Streamers }>("/places/live");
+  return { streams: answer.streams ?? [], streamers: answer.streamers ?? {} };
+};
+
+export const liveFirst = <T>(entries: T[], live: (entry: T) => boolean) => [
+  ...entries.filter(live),
+  ...entries.filter((entry) => !live(entry)),
+];
+
 export const placesIn = <T extends { latitude: number; longitude: number }>(
   view: View,
   places: T[],
@@ -779,6 +801,9 @@ export const twitchClipEmbedUrl = (clip: string, parent: string) =>
 
 export const twitchVideoEmbedUrl = (video: string, start: string | undefined, parent: string) =>
   `https://player.twitch.tv/?video=${encodeURIComponent(video)}&parent=${encodeURIComponent(parent)}&autoplay=false${start ? `&time=${start}` : ""}`;
+
+export const twitchChannelEmbedUrl = (channel: string, parent: string) =>
+  `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(parent)}&autoplay=false`;
 
 export const lastDay = (date: string | undefined, endDate: string | undefined) =>
   date && endDate && endDate > date ? endDate : undefined;

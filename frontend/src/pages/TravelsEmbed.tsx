@@ -1,28 +1,45 @@
-import { createSignal, onSettled } from "solid-js";
+import { createMemo, createSignal, onSettled } from "solid-js";
 import { asset } from "../asset";
 import PlaceMap from "../components/PlaceMap";
 import type { Pin } from "../components/placePins";
+import { followLive, withLive } from "../components/liveStreams";
 import { sharedPlaces } from "../components/sharedPlaces";
 import { pages } from "../data/links";
-import { placeMark, today, type TileFilters } from "../data/places";
+import {
+  placeMark,
+  today,
+  type LiveStream,
+  type Streamers,
+  type TileFilters,
+} from "../data/places";
 import { t } from "../i18n";
 
 const filters = (): TileFilters => ({ tags: [], days: { to: today() }, verified: true });
 
 export default function TravelsEmbed() {
   const [pins, setPins] = createSignal<Pin[]>([]);
+  const [live, setLive] = createSignal<{ streams: LiveStream[]; streamers: Streamers }>({
+    streams: [],
+    streamers: {},
+  });
   const shared = sharedPlaces({ onDraw: ({ pins }) => setPins(pins) });
+  const verified = createMemo(() =>
+    live().streams.filter((stream) => live().streamers[stream.page]?.verified),
+  );
+  const shown = createMemo(() => withLive(pins(), verified(), live().streamers));
 
   onSettled(() => {
     document.documentElement.style.scrollbarGutter = "auto";
+    return followLive(setLive);
   });
 
   return (
     <PlaceMap
-      places={pins()}
+      places={shown()}
       selected={null}
       onSelect={(id) => {
-        const page = shared.owners.get(id);
+        const page =
+          shared.owners.get(id) ?? verified().find((stream) => stream.place === id)?.page;
         if (page) {
           open(
             `${asset(pages.travels)}${placeMark(false, { page, id, spot: null })}`,

@@ -398,7 +398,7 @@
   box-sizing: border-box;
   border: 2px solid white;
   border-radius: 9999px;
-  background: #ff3b30;
+  background: #bf5af2;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 .place-recent-avatar::after {
@@ -485,6 +485,49 @@
   width: 2px;
   background: white;
   pointer-events: auto;
+}
+.place-live-icon {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 9999px;
+  background: var(--color-live);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+.place-live-icon svg {
+  width: 8px;
+  height: 8px;
+}
+.place-pin-selected .place-live-icon {
+  top: -3px;
+  right: -4px;
+  width: 20px;
+  height: 20px;
+}
+.place-pin-selected .place-live-icon svg {
+  width: 10px;
+  height: 10px;
+}
+.place-map .place-preview .place-live-label {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--color-live);
+  color: white;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
 }
 .place-map .place-preview {
   max-width: 204px;

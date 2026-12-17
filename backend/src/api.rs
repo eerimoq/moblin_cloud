@@ -22,6 +22,7 @@ use crate::counters::Counters;
 use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
+use crate::live::Live;
 use crate::pages::Pages;
 use crate::payments::Orders;
 use crate::paypal::PayPal;
@@ -71,6 +72,7 @@ use monitor::*;
 pub use orders::settle_orders;
 use orders::*;
 use pictures::*;
+pub use places::watch_live;
 use places::*;
 use providers::*;
 use public::*;
@@ -88,6 +90,7 @@ pub struct Timing {
     pub access_recheck: Duration,
     pub settle: Duration,
     pub moblin_answer: Duration,
+    pub live: Duration,
 }
 
 impl Default for Timing {
@@ -97,6 +100,7 @@ impl Default for Timing {
             access_recheck: Duration::from_secs(60),
             settle: Duration::from_secs(60),
             moblin_answer: Duration::from_secs(5),
+            live: Duration::from_secs(60),
         }
     }
 }
@@ -105,6 +109,7 @@ pub struct Api {
     pub remote_control: Streamers,
     pub pages: Pages,
     pub places: Places,
+    pub live: Live,
     pub paypal: Option<PayPal>,
     pub stripe: Option<Stripe>,
     pub youtube: YouTube,
@@ -337,6 +342,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/places/tiles/{z}/{x}/{y}", get(handle_place_tile))
         .route("/places/tags", get(handle_place_tags))
         .route("/places/streamers", get(handle_place_streamers))
+        .route("/places/live", get(handle_live_places))
         .route(
             "/pages/{id}/spin/subscriber",
             get(handle_subscriber_spin_allowance).post(handle_subscriber_spin),

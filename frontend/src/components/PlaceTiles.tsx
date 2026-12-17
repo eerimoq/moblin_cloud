@@ -63,13 +63,28 @@ export type ListedPlace = {
   streamer?: ListedStreamer;
   picture: string | null;
   accent?: string | null;
+  live?: boolean;
 };
+
+export function LiveBadge() {
+  return (
+    <span class="shrink-0 rounded-md bg-live px-1.5 py-0.5 text-[11px] leading-none font-bold tracking-[0.06em] text-white uppercase">
+      {t("Live")}
+    </span>
+  );
+}
 
 type ListedStreamer = { name: string; avatar: string | null; verified?: boolean };
 
-function Details(props: { streamer?: ListedStreamer; detail?: string }) {
+function Details(props: { streamer?: ListedStreamer; detail?: string; live?: boolean }) {
   return (
     <>
+      <Show when={props.live}>
+        <span class="flex min-w-0 items-center gap-1.5 text-[15px] text-muted">
+          <LiveBadge />
+          <span class="truncate">{t("Streaming here now")}</span>
+        </span>
+      </Show>
       <Show when={props.streamer}>
         {(streamer) => (
           <span class="flex min-w-0 items-center gap-1.5 text-[15px] text-muted">
@@ -106,6 +121,7 @@ export function PlaceList<T extends ListedPlace>(props: {
                 streamer={place().streamer}
                 picture={place().picture}
                 accent={place().accent}
+                live={place().live}
                 onSelect={() => props.onSelect(place())}
               />
             )}
@@ -125,7 +141,11 @@ export function PlaceList<T extends ListedPlace>(props: {
                 <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
                 <span class="flex min-w-0 flex-col">
                   <span class="truncate text-[17px] font-semibold">{place().name}</span>
-                  <Details streamer={place().streamer} detail={place().detail} />
+                  <Details
+                    streamer={place().streamer}
+                    detail={place().detail}
+                    live={place().live}
+                  />
                 </span>
               </button>
             </li>
@@ -142,6 +162,7 @@ function PlaceTile(props: {
   streamer?: ListedStreamer;
   picture: string | null;
   accent?: string | null;
+  live?: boolean;
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal(false);
@@ -198,7 +219,7 @@ function PlaceTile(props: {
         </span>
         <span class="flex min-w-0 flex-col px-1">
           <span class="truncate text-[17px] font-semibold">{props.name}</span>
-          <Details streamer={props.streamer} detail={props.detail} />
+          <Details streamer={props.streamer} detail={props.detail} live={props.live} />
         </span>
       </button>
     </li>

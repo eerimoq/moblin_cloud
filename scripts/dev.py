@@ -94,7 +94,9 @@ def parse_platforms(platforms: str) -> list[str]:
 def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: list[str], args: list[str]):
     sign_in = []
     if "twitch" in platforms:
-        stack.enter_context(FakeTwitch(8081))
+        fake_twitch = stack.enter_context(FakeTwitch(8081))
+        for login in ["admin", "premium"]:
+            fake_twitch.go_live(login)
         sign_in += ["--twitch-sign-in-url", "http://localhost:8081"]
     if "kick" in platforms:
         stack.enter_context(FakeKick(8082))

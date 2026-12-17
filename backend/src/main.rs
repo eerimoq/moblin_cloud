@@ -11,6 +11,7 @@ mod deliveries;
 mod effects;
 mod icons;
 mod images;
+mod live;
 mod pages;
 mod payments;
 mod paypal;
@@ -45,6 +46,7 @@ use crate::counters::Counters;
 use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
+use crate::live::Live;
 use crate::pages::Pages;
 use crate::payments::Orders;
 use crate::paypal::PayPal;
@@ -176,6 +178,8 @@ struct Cli {
     access_recheck_interval: u64,
     #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().moblin_answer.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
     moblin_answer_timeout: u64,
+    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().live.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    live_interval: u64,
 }
 
 fn extension_client_id(value: &str) -> Result<String, String> {
@@ -355,6 +359,7 @@ async fn main() -> Result<()> {
         remote_control,
         pages,
         places,
+        live: Live::new(database.clone()),
         paypal,
         stripe,
         youtube: YouTube::new(
@@ -385,6 +390,7 @@ async fn main() -> Result<()> {
             access_recheck: Duration::from_secs(cli.access_recheck_interval),
             settle: Duration::from_secs(cli.settle_interval),
             moblin_answer: Duration::from_secs(cli.moblin_answer_timeout),
+            live: Duration::from_secs(cli.live_interval),
         },
     });
     tokio::spawn({
@@ -396,6 +402,7 @@ async fn main() -> Result<()> {
         }
     });
     tokio::spawn(api::settle_orders(api.clone()));
+    tokio::spawn(api::watch_live(api.clone()));
     tokio::spawn({
         let api = api.clone();
         async move { api.cpu.run().await }

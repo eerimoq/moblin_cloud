@@ -61,7 +61,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - The WebSocket, Twitch and Kick callback and PayPal webhook paths are registered outside this repo (in Moblin and in Twitch's, Kick's and PayPal's consoles) and must not be renamed. `GET /pages/addresses` is a contract with the Moblin website's backend, which reads each page's `url`, `name` (the display name, or the handle without one) and `verified`.
 - Tables are created with `CREATE TABLE IF NOT EXISTS`, which never changes an existing table, so a column added to one needs a step in `migrate` (`backend/src/database.rs`).
 - The web Monitor and mobtop do the same things and read and write the same saved layout, so a change to one usually needs the other.
-- Nothing is polled: what changes on the backend is pushed as server-sent events. The one exception is mobtop waiting for a sign in on another device.
+- Nothing is polled: what changes on the backend is pushed as server-sent events. The exceptions are mobtop waiting for a sign in on another device, and the map pages asking for the live streams again every 5 minutes, since a stream starts and ends during a visit and the map pages follow no changes.
 - There is no fake logic in the backend: the fakes are in `tests/utils/`, and the options pointing the backend at them and shortening its timers are for local development and the system tests only.
 - Viewer-facing backend errors are full sentences the page shows as they are, and stay English like the Terms and admin pages.
 - An assistant must never get a streamer's Moblin Cloud key or payment details.

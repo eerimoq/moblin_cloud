@@ -2,6 +2,7 @@ import { For } from "solid-js";
 import { streamerPaths } from "../data/links";
 import {
   dateText,
+  liveFirst,
   updatedLately,
   updatedText,
   type Streamers,
@@ -9,6 +10,7 @@ import {
 } from "../data/places";
 import { accentAttributes, shownStreamer } from "../data/remoteControl";
 import { language, t } from "../i18n";
+import { LiveBadge } from "./PlaceTiles";
 import { Avatar } from "./StreamerParts";
 import { VerifiedBadge } from "./VerifiedBadge";
 
@@ -31,10 +33,11 @@ export default function TravelsStreamers(props: {
   streamers: Streamers;
   updated: boolean;
   search: string;
+  live: Set<string>;
   onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
 }) {
   const rows = () =>
-    props.travelers.flatMap((traveler) => {
+    liveFirst(props.travelers, (traveler) => props.live.has(traveler.page)).flatMap((traveler) => {
       const found = props.streamers[traveler.page];
       const streamer = found && shownStreamer(found, null);
       const paths = streamer && streamerPaths(found.handle, streamer);
@@ -67,6 +70,7 @@ export default function TravelsStreamers(props: {
                 <span class="flex min-w-0 items-center gap-1.5">
                   <span class="truncate text-[17px] font-semibold">{row().streamer.name}</span>
                   {row().streamer.verified && <VerifiedBadge class="size-[18px] shrink-0" />}
+                  {props.live.has(row().traveler.page) && <LiveBadge />}
                 </span>
                 <span class="truncate text-[15px] text-muted">
                   {travelsDetail(row().traveler, props.updated)}

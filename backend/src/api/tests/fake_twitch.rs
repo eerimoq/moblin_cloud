@@ -118,6 +118,45 @@ pub(crate) async fn start_twitch() -> String {
             ),
         )
         .route(
+            "/streams",
+            get(
+                |headers: HeaderMap, Query(query): Query<Vec<(String, String)>>| async move {
+                    assert_eq!(headers["client-id"], "id");
+                    assert_eq!(headers[AUTHORIZATION], "Bearer app");
+                    assert!(query.contains(&("type".to_string(), "live".to_string())));
+                    assert!(query.contains(&("first".to_string(), "100".to_string())));
+                    let streams: Vec<_> = query
+                        .iter()
+                        .filter(|(name, _)| name == "user_id")
+                        .filter_map(|(_, user_id)| match user_id.as_str() {
+                            "1" => Some(json!({
+                                "user_id": "1",
+                                "user_login": "erik",
+                                "game_id": "509672",
+                                "game_name": "IRL",
+                                "type": "live",
+                                "title": "Walking in Stockholm",
+                                "viewer_count": 120,
+                                "started_at": "2026-12-17T10:00:00Z",
+                            })),
+                            "9" => Some(json!({
+                                "user_id": "9",
+                                "user_login": "bob",
+                                "game_id": "509658",
+                                "game_name": "Just Chatting",
+                                "type": "live",
+                                "title": "Chatting",
+                                "viewer_count": 300,
+                                "started_at": "2026-12-17T09:00:00Z",
+                            })),
+                            _ => None,
+                        })
+                        .collect();
+                    Json(json!({"data": streams}))
+                },
+            ),
+        )
+        .route(
             "/subscriptions",
             get(
                 |headers: HeaderMap, Query(query): Query<HashMap<String, String>>| async move {
@@ -145,5 +184,6 @@ pub(crate) fn twitch_app(twitch: &str) -> OAuthApp {
         users_url: format!("{twitch}/users"),
         subscriptions_url: format!("{twitch}/subscriptions"),
         clips_url: format!("{twitch}/clips"),
+        streams_url: format!("{twitch}/streams"),
     }
 }

@@ -2,7 +2,7 @@ import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
 import Icon, { kindIcons, type IconName } from "../components/Icon";
 import { cardClass, ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceTags from "../components/PlaceTags";
-import { PlaceList } from "../components/PlaceTiles";
+import { LiveBadge, PlaceList } from "../components/PlaceTiles";
 import {
   dashboardLink,
   pathsOf,
@@ -16,11 +16,13 @@ import {
   filterSearch,
   hasTags,
   listedPlace,
+  liveStreams,
   streamerPlaces,
   tagsOf,
   toggledTag,
   today,
   updatedLately,
+  type LiveStream,
   type Place,
 } from "../data/places";
 import {
@@ -113,6 +115,8 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const [places, setPlaces] = createSignal<Place[]>([]);
   const [picked, setPicked] = createSignal<string[]>([]);
   const [mapNear, setMapNear] = createSignal(false);
+  const [live, setLive] = createSignal<LiveStream | null>(null);
+  const livePlace = () => places().find((place) => place.id === live()?.place);
   const tagged = () => places().filter((place) => hasTags(place, picked()));
   const platform = () => props.platform ?? null;
   const openPlace = (place: string) => {
@@ -144,8 +148,14 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
           document.title = `${name} – Moblin`;
         }
         if (current.map) {
-          const every = await streamerPlaces(found).catch(() => []);
+          const [every, streams] = await Promise.all([
+            streamerPlaces(found).catch(() => []),
+            liveStreams()
+              .then((answer) => answer.streams)
+              .catch(() => []),
+          ]);
           setPlaces(byDays(every, { to: today() }));
+          setLive(streams.find((stream) => stream.page === found) ?? null);
         }
       } catch {
         setUnknown(true);
@@ -229,6 +239,20 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       {t("Open the map")}
                     </a>
                   </div>
+                  <Show when={livePlace()}>
+                    {(place) => (
+                      <a
+                        href={`${paths()?.travels}#${encodeURIComponent(place().id)}`}
+                        class="flex min-w-0 items-center gap-2.5 rounded-2xl border border-line bg-well px-4 py-3 transition-colors hover:border-leaf/50"
+                      >
+                        <LiveBadge />
+                        <span class="truncate text-[15px] font-semibold">
+                          {t("Streaming from {place} now", { place: place().name })}
+                        </span>
+                        <Icon name="map" class="ml-auto size-4 shrink-0 text-leaf" />
+                      </a>
+                    )}
+                  </Show>
                   <Show when={tagsOf(places()).length > 0}>
                     <PlaceTags
                       tags={tagsOf(places()).slice(0, 8)}
@@ -258,6 +282,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                             ...place,
                             picture: undefined,
                             recent: updatedLately(place.updatedAt),
+                            live: place.id === live()?.place,
                             owner: streamer()?.name,
                             avatar: streamer()?.avatar ?? undefined,
                           }))}

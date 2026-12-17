@@ -17,6 +17,7 @@ use crate::counters::Counters;
 use crate::cpu::Cpu;
 use crate::database::Database;
 use crate::deliveries::Deliveries;
+use crate::live::Live;
 use crate::pages::Pages;
 use crate::payments::{DEADLINE, Orders};
 use crate::paypal::PayPal;
@@ -83,6 +84,7 @@ pub(crate) fn build_api(
         remote_control: Streamers::new(linger),
         pages,
         places: Places::new(database.clone()),
+        live: Live::new(database.clone()),
         paypal,
         stripe,
         youtube: YouTube::new(reqwest::Client::new(), "http://127.0.0.1:9".to_string()),

@@ -166,6 +166,28 @@ pub(super) async fn handle_place_tile(
         .into_response())
 }
 
+pub async fn watch_live(api: Arc<Api>) {
+    loop {
+        if api.auth.has(Platform::Twitch) {
+            api.live.check(&api.auth, crate::deliveries::now()).await;
+        }
+        tokio::time::sleep(api.timing.live).await;
+    }
+}
+
+pub(super) async fn handle_live_places(State(api): State<Arc<Api>>) -> Response {
+    let streams = api.live.streams();
+    let streamers = streamers(
+        &api,
+        streams.iter().map(|stream| stream.page.as_str()).collect(),
+    );
+    (
+        [(CACHE_CONTROL, "public, max-age=60")],
+        Json(json!({ "streams": *streams, "streamers": streamers })),
+    )
+        .into_response()
+}
+
 fn streamers(api: &Api, mut pages: Vec<&str>) -> HashMap<String, Value> {
     pages.sort_unstable();
     pages.dedup();
