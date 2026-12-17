@@ -165,9 +165,9 @@ function PlaceTile(props: {
   live?: boolean;
   onSelect: () => void;
 }) {
-  const [broken, setBroken] = createSignal(false);
+  const [broken, setBroken] = createSignal<string | null>(null);
   const [rows, setRows] = createSignal(60);
-  const picture = () => (broken() ? null : props.picture);
+  const picture = () => (props.picture === broken() ? null : props.picture);
   let button: HTMLButtonElement | undefined;
 
   onSettled(() => {
@@ -212,7 +212,7 @@ function PlaceTile(props: {
                     known[link()] = shape;
                   });
                 }}
-                onError={() => setBroken(true)}
+                onError={() => setBroken(link())}
               />
             )}
           </Show>

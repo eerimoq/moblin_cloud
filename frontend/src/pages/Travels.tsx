@@ -124,6 +124,7 @@ export default function Travels() {
   const livePlaces = createMemo(() => new Map(live().map((stream) => [stream.place, stream])));
   const livePages = createMemo(() => new Set(live().map((stream) => stream.page)));
   const isLive = (place: { id: string }) => livePlaces().has(place.id);
+  const thumbnail = (place: { id: string }) => livePlaces().get(place.id)?.thumbnail;
   const [listing, setListing] = createSignal<"places" | "streamers" | "countries">("places");
   const linkedSpot = markedOf()?.spot ?? null;
   const [focused, setFocused] = createSignal<{ spot: number; scroll: boolean } | null>(
@@ -250,7 +251,11 @@ export default function Travels() {
     liveFirst(
       seen().flatMap((place) => rows().get(place) ?? []),
       isLive,
-    ).map((place) => ({ ...place, live: isLive(place) })),
+    ).map((place) => ({
+      ...place,
+      picture: thumbnail(place) ?? place.picture,
+      live: isLive(place),
+    })),
   );
   const countries = createMemo(() => countriesIn(seen(), days(), updated()));
   const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
@@ -822,7 +827,7 @@ export default function Travels() {
                         streamer:
                           (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
                           undefined,
-                        picture: place.picture ?? null,
+                        picture: thumbnail(place) ?? place.picture ?? null,
                         accent: streamers[place.page]?.accent,
                         live: isLive(place),
                       }))}
