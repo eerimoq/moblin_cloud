@@ -847,6 +847,69 @@ async fn assistants_go_live_only_when_allowed_but_always_end_the_stream() {
 }
 
 #[tokio::test]
+async fn assistants_get_snapshots_only_when_allowed_the_preview() {
+    let (address, api) = start_api(None).await;
+    let client = reqwest::Client::new();
+    let (session, moblin_cloud_key, page_id) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    create_account(&api, "21", "Mod 21", "mod21");
+    api.accounts
+        .add_assistant(
+            Platform::Twitch,
+            "1",
+            &twitch_assistant("21", "mod21", "Mod 21"),
+        )
+        .unwrap();
+    api.accounts
+        .set_assistant_access(Platform::Twitch, "1", "21", Access::Control)
+        .unwrap();
+    let assistant = api.auth.session("21", 0);
+    let url = format!("http://{address}/account/pages/{page_id}/devices/A/control");
+    let snapshot =
+        json!({"getVideoSourceSnapshot": {"id": "3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b"}});
+    let control = |session: &str| {
+        client
+            .post(&url)
+            .bearer_auth(session)
+            .json(&snapshot)
+            .send()
+    };
+    let response = control(&assistant).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+        response.text().await.unwrap(),
+        "The streamer has not let you see the stream preview."
+    );
+    let response = client
+        .post(format!(
+            "http://{address}/account/assistants/twitch/21/preview"
+        ))
+        .bearer_auth(&session)
+        .json(&json!({"on": true}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    for session in [&assistant, &session] {
+        let call = tokio::spawn(control(session));
+        let request = receive(&mut socket).await;
+        assert_eq!(request["request"]["data"], snapshot);
+        answer(
+            &mut socket,
+            &request,
+            json!({"getVideoSourceSnapshot": {"image": "/9j/1"}}),
+        )
+        .await;
+        let response = call.await.unwrap().unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.json::<Value>().await.unwrap(),
+            json!({"image": "/9j/1"})
+        );
+    }
+}
+
+#[tokio::test]
 async fn assistants_get_the_preview_only_when_allowed() {
     let (address, api) = start_api(None).await;
     let client = reqwest::Client::new();

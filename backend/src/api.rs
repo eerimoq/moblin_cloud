@@ -592,13 +592,17 @@ pub(super) fn watcher(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUs
 pub(super) fn previewer(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUser, Failure> {
     let user = watcher(api, headers, id)?;
     if !user.rights.permits(Permission::Preview) {
-        return Err(failure(
-            "no-preview",
-            StatusCode::FORBIDDEN,
-            "The streamer has not let you see the stream preview.",
-        ));
+        return Err(no_preview());
     }
     Ok(user)
+}
+
+fn no_preview() -> Failure {
+    failure(
+        "no-preview",
+        StatusCode::FORBIDDEN,
+        "The streamer has not let you see the stream preview.",
+    )
 }
 
 pub(super) fn editor(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUser, Failure> {
