@@ -172,11 +172,13 @@ const publishedChipClass = (published: boolean) => [
   published ? "border-line text-leaf" : "border-amber-line bg-amber-bg text-amber-ink",
 ];
 
-function PublishedChip(props: { published: boolean }) {
+function PublishedChip(props: { published: boolean; compact?: boolean }) {
   return (
     <>
       <Icon name={props.published ? "eye" : "eye-off"} class="size-4" />
-      {props.published ? t("Published") : t("Not published")}
+      <span class={props.compact ? "max-sm:sr-only" : undefined}>
+        {props.published ? t("Published") : t("Not published")}
+      </span>
     </>
   );
 }
@@ -707,7 +709,7 @@ export default function TravelsSettings(props: {
                 ref={(element) => (autoClipsTooltip = element)}
                 id={autoClipsHelp}
                 role="tooltip"
-                class="pointer-events-none invisible absolute bottom-full left-0 z-10 mb-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-band px-3 py-2 text-[14px] text-ink-2 opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+                class="pointer-events-none absolute bottom-full left-0 z-10 mb-1 hidden w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-band px-3 py-2 text-[14px] text-ink-2 shadow-lg group-focus-within:block group-hover:block"
               >
                 {t(
                   "Featured clips come first, then the most viewed, as long as a place has free links. A place gets clips from the day before it starts until a week after it ends, so older places are left as they are. A clip removed from a place is not added again.",
@@ -749,7 +751,7 @@ export default function TravelsSettings(props: {
             )}
             class={[
               ghostButtonClass,
-              "cursor-pointer has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
+              "cursor-pointer max-sm:hidden has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink",
             ]}
           >
             <input
@@ -772,7 +774,7 @@ export default function TravelsSettings(props: {
             title={t(
               "Export KML saves your places with everything they have, for Google Earth, Google My Maps or importing here again.",
             )}
-            class={ghostButtonClass}
+            class={[ghostButtonClass, "max-sm:hidden"]}
             disabled={!places()?.length}
             onClick={() => exported(places() ?? [])}
           >
@@ -861,21 +863,21 @@ export default function TravelsSettings(props: {
                       <div class="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
-                          class={ghostButtonClass}
+                          class={[ghostButtonClass, "max-sm:px-3.5"]}
                           disabled={working() || pickedToPublish(true).length === 0}
                           onClick={() => void publish(pickedToPublish(true), true, null)}
                         >
                           <Icon name="eye" class="size-5" />
-                          {t("Publish")}
+                          <span class="max-sm:sr-only">{t("Publish")}</span>
                         </button>
                         <button
                           type="button"
-                          class={ghostButtonClass}
+                          class={[ghostButtonClass, "max-sm:px-3.5"]}
                           disabled={working() || pickedToPublish(false).length === 0}
                           onClick={() => void publish(pickedToPublish(false), false, null)}
                         >
                           <Icon name="eye-off" class="size-5" />
-                          {t("Unpublish")}
+                          <span class="max-sm:sr-only">{t("Unpublish")}</span>
                         </button>
                         <button
                           type="button"
@@ -919,13 +921,13 @@ export default function TravelsSettings(props: {
                                   <Show when={!isPublished(place())}>
                                     <button
                                       type="button"
-                                      class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
+                                      class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] max-sm:px-2 font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
                                       title={t("Publish {name}", { name: place().name })}
                                       disabled={working()}
                                       onClick={() => void publish([place().id], true, null)}
                                     >
                                       <Icon name="eye" class="size-4" />
-                                      {t("Publish")}
+                                      <span class="max-sm:sr-only">{t("Publish")}</span>
                                     </button>
                                   </Show>
                                   <button
@@ -950,9 +952,12 @@ export default function TravelsSettings(props: {
                                   />
                                   <PlaceLabel place={place()} />
                                   <span
-                                    class={[publishedChipClass(isPublished(place())), "ml-auto"]}
+                                    class={[
+                                      publishedChipClass(isPublished(place())),
+                                      "ml-auto max-sm:px-2",
+                                    ]}
                                   >
-                                    <PublishedChip published={isPublished(place())} />
+                                    <PublishedChip published={isPublished(place())} compact />
                                   </span>
                                 </label>
                               )}
@@ -1259,7 +1264,7 @@ export default function TravelsSettings(props: {
               </div>
               <div class="flex flex-col gap-3 border-t border-line px-5 py-4 sm:px-6">
                 <Show when={!editedPublished()}>
-                  <p class="text-sm text-muted">
+                  <p class="text-sm text-muted max-sm:hidden">
                     {tRich(
                       "A new place is not on any map until you publish it. Your published places are also part of {link}.",
                       {
@@ -1303,7 +1308,7 @@ export default function TravelsSettings(props: {
                       {(place) => (
                         <button
                           type="button"
-                          class={ghostButtonClass}
+                          class={[ghostButtonClass, "max-sm:px-3.5"]}
                           title={
                             isPublished(place())
                               ? t("Unpublish takes the place off your map and the shared map.")
@@ -1315,7 +1320,9 @@ export default function TravelsSettings(props: {
                           }
                         >
                           <Icon name={isPublished(place()) ? "eye-off" : "eye"} class="size-5" />
-                          {isPublished(place()) ? t("Unpublish") : t("Publish")}
+                          <span class="max-sm:sr-only">
+                            {isPublished(place()) ? t("Unpublish") : t("Publish")}
+                          </span>
                         </button>
                       )}
                     </Show>
@@ -1323,12 +1330,12 @@ export default function TravelsSettings(props: {
                       {(id) => (
                         <button
                           type="button"
-                          class={[ghostButtonClass, "sm:ml-auto"]}
+                          class={[ghostButtonClass, "ml-auto max-sm:px-3.5"]}
                           disabled={working()}
                           onClick={() => void remove(id(), current().form.name)}
                         >
                           <Icon name="trash" class="size-5" />
-                          {t("Remove")}
+                          <span class="max-sm:sr-only">{t("Remove")}</span>
                         </button>
                       )}
                     </Show>

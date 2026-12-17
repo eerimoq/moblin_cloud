@@ -89,7 +89,7 @@ export default function PlaceSpotsField(props: {
   const groups = createMemo(() => spotGroups(props.links, props.spots));
 
   return (
-    <fieldset class="flex flex-col gap-3">
+    <fieldset class="flex min-w-0 flex-col gap-3">
       <legend class={`mb-2 ${labelClass}`}>{t("Spots")}</legend>
       <span class="text-sm text-muted">
         {t(
