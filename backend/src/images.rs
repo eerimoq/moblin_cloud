@@ -17,8 +17,20 @@ pub fn banner(bytes: &[u8]) -> Option<Vec<u8>> {
     if image.width() < 600 {
         return None;
     }
+    let (width, height) = (image.width(), image.height());
+    let (cropped_width, cropped_height) = if width > height * 3 {
+        (height * 3, height)
+    } else {
+        (width, width / 3)
+    };
     let image = image
-        .resize_to_fill(1500, 500, FilterType::Lanczos3)
+        .crop_imm(
+            (width - cropped_width) / 2,
+            (height - cropped_height) / 2,
+            cropped_width,
+            cropped_height,
+        )
+        .resize_exact(1500, 500, FilterType::Lanczos3)
         .to_rgb8();
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, 85)

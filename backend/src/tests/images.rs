@@ -44,6 +44,16 @@ fn other_shapes_are_cropped() {
 }
 
 #[test]
+fn flat_images_are_cropped_before_they_are_scaled() {
+    let flat = decode(&banner(&png(4000, 1)).unwrap());
+    assert_eq!(flat.dimensions(), (1500, 500));
+    assert!(flat.get_pixel(10, 250)[0] > 200);
+    assert!(flat.get_pixel(1490, 250)[2] > 200);
+    let thin = decode(&banner(&png(600, 4000)).unwrap());
+    assert_eq!(thin.dimensions(), (1500, 500));
+}
+
+#[test]
 fn bad_images_are_refused() {
     assert_eq!(banner(b"not an image"), None);
     assert_eq!(banner(&png(300, 100)), None);
