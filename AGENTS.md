@@ -10,7 +10,6 @@ The landing page for Moblin (moblin.app) is its own repository, `moblin_website`
 
 - `frontend/` — a static site (SolidJS + TypeScript + Tailwind v4 + Vite), deployed to GitHub Pages.
 - `backend/` — a small Rust (axum) service deployed at `https://cloud-api.moblin.app` as a Docker image. It serves the pages, the dashboard and Moblin's Moblin Cloud WebSocket.
-- `mobtop/` — a terminal monitor (Rust, ratatui + crossterm), the web Monitor page in a terminal, talking to the backend's API like the frontend.
 - `deploy/` — runs a copy of the frontend and backend on one server with Docker Compose, from the images the deploy workflow publishes on every tag; see its README.
 
 ## Where the details are
@@ -24,7 +23,6 @@ Read the file for the part you are working on before changing it:
 - `frontend/src/components/macrosSettings/AGENTS.md` — the macros settings.
 - `backend/AGENTS.md` — the backend's modules, payments, Moblin sessions, sign in and running a single test.
 - `backend/src/api/AGENTS.md` — the routes and who may call them.
-- `mobtop/AGENTS.md` — running mobtop and its pitfalls.
 - `tests/AGENTS.md` — `just system-test [pattern]` and the fakes.
 - `deploy/AGENTS.md` — what routing and backups have to keep.
 
@@ -33,11 +31,11 @@ Read the file for the part you are working on before changing it:
 All checks are driven by the `justfile` at the repo root:
 
 ```
-just style          # oxfmt (frontend) + cargo fmt (backend, mobtop)
+just style          # oxfmt (frontend) + cargo fmt (backend)
 just style-check
-just lint           # oxlint --deny-warnings + cargo clippy --all-targets -D warnings (backend, mobtop)
+just lint           # oxlint --deny-warnings + cargo clippy --all-targets -D warnings (backend)
 just spell-check    # codespell, configured in .codespellrc
-just test           # vitest (frontend) + cargo test (backend, mobtop)
+just test           # vitest (frontend) + cargo test (backend)
 ```
 
 CI runs these, with `just style-check` instead of `just style`. It runs neither `npm run build` nor `just system-test`, so a passing CI says nothing about the frontend's type errors or the system tests.
@@ -49,7 +47,7 @@ just dev-backend    # starts the fake Twitch and Kick, then cargo run with backe
 just dev-frontend   # vite dev server; proxies /api -> localhost:8080
 ```
 
-`just dev-frontend production` proxies `/api` to the production backend instead, to see a frontend change with real data. Production sends a sign in back to cloud.moblin.app, so the dev server signs in like mobtop instead: it starts it with its own port and a challenge and trades the code production sends to `127.0.0.1:<port>` for the session. Linking an identity and a viewer's sign in still end on cloud.moblin.app.
+`just dev-frontend production` proxies `/api` to the production backend instead, to see a frontend change with real data. Production sends a sign in back to cloud.moblin.app, so the dev server signs in like a program on the streamer's machine instead: it starts it with its own port and a challenge and trades the code production sends to `127.0.0.1:<port>` for the session. Linking an identity and a viewer's sign in still end on cloud.moblin.app.
 
 The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes in their own process and start the backend and the frontend each in a new session, killing the whole process group on exit: killing only `cargo run` or `npm` leaves the backend or vite running.
 
@@ -60,8 +58,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - Moblin's remote control messages are a contract with the Moblin iOS app and must match `Moblin/RemoteControl/RemoteControl.swift`; changing them requires an app change too.
 - The WebSocket, Twitch and Kick callback and PayPal webhook paths are registered outside this repo (in Moblin and in Twitch's, Kick's and PayPal's consoles) and must not be renamed. `GET /pages/addresses` is a contract with the Moblin website's backend, which reads each page's `url`, `name` (the display name, or the handle without one) and `verified`.
 - Tables are created with `CREATE TABLE IF NOT EXISTS`, which never changes an existing table, so a column added to one needs a step in `migrate` (`backend/src/database.rs`).
-- The web Monitor and mobtop do the same things and read and write the same saved layout, so a change to one usually needs the other.
-- Nothing is polled: what changes on the backend is pushed as server-sent events. The exceptions are mobtop waiting for a sign in on another device, and the map pages asking for the live streams again every 5 minutes, since a stream starts and ends during a visit and the map pages follow no changes.
+- Nothing is polled: what changes on the backend is pushed as server-sent events. The exception is the map pages asking for the live streams again every 5 minutes, since a stream starts and ends during a visit and the map pages follow no changes.
 - There is no fake logic in the backend: the fakes are in `tests/utils/`, and the options pointing the backend at them and shortening its timers are for local development and the system tests only.
 - Viewer-facing backend errors are full sentences the page shows as they are, and stay English like the Terms and admin pages.
 - An assistant must never get a streamer's Moblin Cloud key or payment details.

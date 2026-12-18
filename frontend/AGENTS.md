@@ -19,7 +19,6 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - The dashboard is at `/`. `dashboard/index.html` stays for the backend's sign in, PayPal and Stripe redirects and old links. An assisted streamer's dashboard stays under `/dashboard/<platform>/<login>`, since `/<platform>/<login>` is their tip page.
 - Dashboard, Monitor, Admin, Account, Connect and the devices are one page (`SignedIn` in `pages/Dashboard.tsx`) switched in place with `history.pushState`. Sentinels like `monitorPage` and `adminPage` are values no `streamerId` can be.
 - A link token is only posted with the session stored on that browser, so a link always lands on the account signed in there.
-- The Connect code is always typed, never taken from the address, so a link someone sends can't fill it in. `src/dashboard.tsx` marks a visit to `/connect/` in `sessionStorage`, since signing in loses the address.
 
 ## Rules
 
@@ -93,7 +92,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 
 ## Monitor
 
-- `components/Tiles.tsx` and mobtop's `layout.rs` share one format. `sizes` are exact fractions of the split, and the gaps are each pane's padding with the dividers lying over the boundaries, so splitting or removing a pane never moves its neighbours.
+- In `components/Tiles.tsx`, `sizes` are exact fractions of the split, and the gaps are each pane's padding with the dividers lying over the boundaries, so splitting or removing a pane never moves its neighbours.
 - A leaf keeps its `device` when another panel is picked, so picking a device panel again shows the same device.
 - Device panels share one event stream per device through the reference counted `useDeviceFeed` and `usePreviewFeed`. A feed is kept 3 s after its last user goes, so switching a panel or page does not send Moblin `stopStatus` and `startStatus` again.
 - `sanitize` checks the saved layout and falls back to the default one.

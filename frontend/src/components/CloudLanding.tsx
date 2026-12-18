@@ -277,7 +277,7 @@ export function LandingNav(props: { signIn: () => JSX.Element }) {
   );
 }
 
-export default function CloudLanding(props: { failed: SignInFailure | null; connecting: boolean }) {
+export default function CloudLanding(props: { failed: SignInFailure | null }) {
   if (isCompactLanding()) {
     return (
       <CompactLanding {...props}>
@@ -294,7 +294,7 @@ export default function CloudLanding(props: { failed: SignInFailure | null; conn
     <>
       <section class="mx-auto grid max-w-[1120px] items-center gap-14 px-5 pt-10 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 lg:pt-16 lg:pb-28">
         <div class="flex flex-col gap-6">
-          <SignInNotices failed={props.failed} connecting={props.connecting} />
+          <SignInNotices failed={props.failed} />
           <Eyebrow>Moblin Cloud</Eyebrow>
           <h1 class="text-[40px] leading-[1.08] font-bold text-balance sm:text-[52px]">
             {t("Moblin, beyond the phone.")}

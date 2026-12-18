@@ -21,7 +21,6 @@ use crate::rate_limit::RateLimit;
 
 const STATE_LIFETIME: Duration = Duration::from_secs(600);
 const CODE_LIFETIME: Duration = Duration::from_secs(60);
-const CONNECT_LIFETIME: Duration = Duration::from_secs(600);
 const MAX_PENDING: usize = 10_000;
 const SESSION_LIFETIME: u64 = 30 * 24 * 60 * 60;
 const VIEWER_LIFETIME: u64 = 24 * 60 * 60;
@@ -177,47 +176,6 @@ struct TerminalCode {
     session: String,
 }
 
-enum Decision {
-    Pending,
-    Approved(String),
-    Denied,
-}
-
-struct ConnectSignIn {
-    created: Instant,
-    user_code: String,
-    decision: Decision,
-}
-
-#[derive(Default)]
-struct ConnectSignIns {
-    by_device: HashMap<String, ConnectSignIn>,
-    by_user: HashMap<String, String>,
-}
-
-impl ConnectSignIns {
-    fn remove(&mut self, device_code: &str) -> Option<ConnectSignIn> {
-        let sign_in = self.by_device.remove(device_code)?;
-        self.by_user.remove(&sign_in.user_code);
-        Some(sign_in)
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub enum ConnectPoll {
-    Pending,
-    Session(String),
-    Denied,
-    Gone,
-}
-
-pub fn user_code_of(code: &str) -> String {
-    code.chars()
-        .filter(char::is_ascii_alphabetic)
-        .map(|letter| letter.to_ascii_uppercase())
-        .collect()
-}
-
 pub fn challenge_of(verifier: &str) -> String {
     BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes()))
 }
@@ -262,7 +220,6 @@ pub struct Auth {
     random: SystemRandom,
     pending: Mutex<HashMap<String, (Instant, SignInState)>>,
     codes: Mutex<HashMap<String, TerminalCode>>,
-    connects: Mutex<ConnectSignIns>,
     app_tokens: Mutex<HashMap<String, (String, Instant)>>,
     pub twitch_rate_limit: RateLimit,
 }
@@ -292,7 +249,6 @@ impl Auth {
             random,
             pending: Mutex::new(HashMap::new()),
             codes: Mutex::new(HashMap::new()),
-            connects: Mutex::default(),
             app_tokens: Mutex::default(),
             twitch_rate_limit: RateLimit::default(),
         })
@@ -443,97 +399,6 @@ impl Auth {
         let code = self.codes.lock().unwrap().remove(code)?;
         (code.created.elapsed() < CODE_LIFETIME && challenge_of(verifier) == code.challenge)
             .then_some(code.session)
-    }
-
-    fn user_code(&self) -> Option<String> {
-        let mut code = String::new();
-        while code.len() < 8 {
-            let mut bytes = [0; 16];
-            self.random.fill(&mut bytes).ok()?;
-            for byte in bytes.into_iter().filter(|byte| *byte < 240) {
-                if code.len() < 8 {
-                    code.push(b"BCDFGHJKLMNPQRSTVWXZ"[usize::from(byte % 20)].into());
-                }
-            }
-        }
-        Some(code)
-    }
-
-    pub fn start_connect(&self) -> Option<(String, String)> {
-        let device_code = self.random_token()?;
-        let mut connects = self.connects.lock().unwrap();
-        if connects.by_device.len() >= MAX_PENDING {
-            let expired: Vec<String> = connects
-                .by_device
-                .iter()
-                .filter(|(_, sign_in)| sign_in.created.elapsed() >= CONNECT_LIFETIME)
-                .map(|(device_code, _)| device_code.clone())
-                .collect();
-            for device_code in expired {
-                connects.remove(&device_code);
-            }
-            if connects.by_device.len() >= MAX_PENDING {
-                return None;
-            }
-        }
-        let user_code = loop {
-            let code = self.user_code()?;
-            if !connects.by_user.contains_key(&code) {
-                break code;
-            }
-        };
-        connects
-            .by_user
-            .insert(user_code.clone(), device_code.clone());
-        connects.by_device.insert(
-            device_code.clone(),
-            ConnectSignIn {
-                created: Instant::now(),
-                user_code: user_code.clone(),
-                decision: Decision::Pending,
-            },
-        );
-        Some((device_code, user_code))
-    }
-
-    pub fn decide_connect(&self, user_code: &str, session: Option<String>) -> bool {
-        let mut connects = self.connects.lock().unwrap();
-        let Some(device_code) = connects.by_user.get(&user_code_of(user_code)).cloned() else {
-            return false;
-        };
-        let Some(sign_in) = connects.by_device.get_mut(&device_code) else {
-            return false;
-        };
-        if sign_in.created.elapsed() >= CONNECT_LIFETIME
-            || !matches!(sign_in.decision, Decision::Pending)
-        {
-            return false;
-        }
-        sign_in.decision = match session {
-            Some(session) => Decision::Approved(session),
-            None => Decision::Denied,
-        };
-        true
-    }
-
-    pub fn connect_session(&self, device_code: &str) -> ConnectPoll {
-        let mut connects = self.connects.lock().unwrap();
-        let Some(sign_in) = connects.by_device.get(device_code) else {
-            return ConnectPoll::Gone;
-        };
-        if sign_in.created.elapsed() < CONNECT_LIFETIME
-            && matches!(sign_in.decision, Decision::Pending)
-        {
-            return ConnectPoll::Pending;
-        }
-        let sign_in = connects.remove(device_code).unwrap();
-        if sign_in.created.elapsed() >= CONNECT_LIFETIME {
-            return ConnectPoll::Gone;
-        }
-        match sign_in.decision {
-            Decision::Approved(session) => ConnectPoll::Session(session),
-            _ => ConnectPoll::Denied,
-        }
     }
 
     pub fn consume_state(

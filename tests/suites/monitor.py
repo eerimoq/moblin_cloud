@@ -6,7 +6,7 @@ LAYOUT = {"version": 1, "panes": [{"panel": "chat", "size": 40}, {"panel": "stat
 
 
 class MonitorLayout(TestCase):
-    """Keep the Monitor's layout for each user and page, which the web Monitor and mobtop share, starting a page the user has no layout for from their latest one."""
+    """Keep the Monitor's layout for each user and page, starting a page the user has no layout for from their latest one."""
 
     def run(self):
         streamer = self.sign_in("monitorstreamer")

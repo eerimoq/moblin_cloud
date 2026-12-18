@@ -385,7 +385,6 @@ async fn main() -> Result<()> {
         twitch_extension_client_id: cli.twitch_extension_client_id,
         started: crate::deliveries::now(),
         tests: Mutex::default(),
-        connect_tries: Mutex::default(),
         lookups: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),

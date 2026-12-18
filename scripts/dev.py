@@ -207,11 +207,6 @@ def run_fake_moblin(args: argparse.Namespace, _rest: list[str]):
     threading.Event().wait()
 
 
-def run_mobtop(_args: argparse.Namespace, rest: list[str]):
-    os.chdir(REPO_DIR / "mobtop")
-    os.execvp("cargo", ["cargo", "run", "-q", "--", "--backend-url", "http://localhost:5173/api", *rest])
-
-
 def main():
     parser = argparse.ArgumentParser(description="Runs Moblin Cloud locally against the fakes.")
     subparsers = parser.add_subparsers(required=True)
@@ -237,9 +232,6 @@ def main():
         "--device-id", default="FAKE-MOBLIN", help="The id the fake Moblin identifies itself with."
     )
     subparser.set_defaults(func=run_fake_moblin)
-
-    subparser = subparsers.add_parser("mobtop", help="mobtop. Unknown arguments go to it.")
-    subparser.set_defaults(func=run_mobtop, passes_rest=True)
 
     args, rest = parser.parse_known_args()
     if rest and not getattr(args, "passes_rest", False):

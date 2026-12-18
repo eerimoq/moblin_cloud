@@ -107,7 +107,7 @@ class PagesPublicRoutes(PagesTestCase):
 
 
 class PagesConfig(PagesTestCase):
-    """Tell the frontend and mobtop which sign in platforms and payment providers the backend is set up with."""
+    """Tell the frontend which sign in platforms and payment providers the backend is set up with."""
 
     def run(self):
         self.assert_equal(

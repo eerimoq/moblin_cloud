@@ -10,7 +10,7 @@ use log::{info, warn};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{AccountError, Platform};
-use crate::auth::{ConnectPoll, STATE_COOKIE, SignIn, StateError, Terminal};
+use crate::auth::{STATE_COOKIE, SignIn, StateError, Terminal};
 
 use super::*;
 
@@ -303,96 +303,6 @@ pub(super) async fn handle_session(
             "Signing in failed. Try again.".to_string(),
         ))?;
     Ok(Json(SessionResponse { session }))
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct ConnectResponse {
-    device_code: String,
-    user_code: String,
-    url: String,
-    interval: u64,
-    expires_in: u64,
-}
-
-pub(super) async fn handle_connect(
-    State(api): State<Arc<Api>>,
-) -> Result<Json<ConnectResponse>, (StatusCode, String)> {
-    let (device_code, user_code) = api.auth.start_connect().ok_or((
-        StatusCode::SERVICE_UNAVAILABLE,
-        "Signing in is busy. Try again in a minute.".to_string(),
-    ))?;
-    let url = format!("{}/connect/", api.auth.frontend_url);
-    Ok(Json(ConnectResponse {
-        device_code,
-        user_code: format!("{}-{}", &user_code[..4], &user_code[4..]),
-        url,
-        interval: 5,
-        expires_in: 600,
-    }))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct ConnectSessionRequest {
-    device_code: String,
-}
-
-pub(super) async fn handle_connect_session(
-    State(api): State<Arc<Api>>,
-    Json(request): Json<ConnectSessionRequest>,
-) -> Result<(StatusCode, Json<Value>), (StatusCode, String)> {
-    match api.auth.connect_session(&request.device_code) {
-        ConnectPoll::Pending => Ok(accepted()),
-        ConnectPoll::Session(session) => Ok((
-            StatusCode::OK,
-            Json(serde_json::json!({ "session": session })),
-        )),
-        ConnectPoll::Denied => Err((StatusCode::FORBIDDEN, "Signing in was denied.".to_string())),
-        ConnectPoll::Gone => Err((
-            StatusCode::GONE,
-            "The code expired. Start signing in again.".to_string(),
-        )),
-    }
-}
-
-#[derive(Deserialize)]
-pub(super) struct DecideConnectRequest {
-    code: String,
-    approve: bool,
-}
-
-pub(super) async fn handle_account_connect(
-    State(api): State<Arc<Api>>,
-    headers: HeaderMap,
-    Json(request): Json<DecideConnectRequest>,
-) -> Result<Json<Value>, (StatusCode, String)> {
-    let SignedIn { account, .. } = signed_in(&api, &headers)?;
-    let id = account.id.as_str();
-    if !within_limit(&api.connect_tries, id, 10) {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            "Too many tries. Try again in a minute.".to_string(),
-        ));
-    }
-    let session = request
-        .approve
-        .then(|| api.auth.session(id, account.sessions));
-    if !api.auth.decide_connect(&request.code, session) {
-        return Err((
-            StatusCode::NOT_FOUND,
-            "There is no such code. Check it, or start signing in again in mobtop.".to_string(),
-        ));
-    }
-    info!(
-        "{id} {} a sign in on another device",
-        if request.approve {
-            "approved"
-        } else {
-            "denied"
-        }
-    );
-    Ok(Json(serde_json::json!({})))
 }
 
 pub(super) enum ViewerSignInError {

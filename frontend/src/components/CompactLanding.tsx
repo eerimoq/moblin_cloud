@@ -7,7 +7,6 @@ import { SignInNotices } from "./PageParts";
 
 export default function CompactLanding(props: {
   failed: SignInFailure | null;
-  connecting: boolean;
   children: JSX.Element;
 }) {
   return (
@@ -27,7 +26,7 @@ export default function CompactLanding(props: {
           <p class="max-w-[520px] text-lg text-ink-2 sm:text-xl">
             {t("Sign in to manage your devices and streaming settings on this instance.")}
           </p>
-          <SignInNotices failed={props.failed} connecting={props.connecting} />
+          <SignInNotices failed={props.failed} />
           {props.children}
         </div>
         <div class="border-t border-line px-7 py-5 text-center text-base text-muted sm:px-12">

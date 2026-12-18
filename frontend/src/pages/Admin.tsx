@@ -1562,7 +1562,7 @@ function Loaded(props: {
           </div>
           <Part
             title="Sign in"
-            hint="Who may sign in to the dashboard and mobtop. Viewers signing in on a page are not affected."
+            hint="Who may sign in to the dashboard. Viewers signing in on a page are not affected."
           >
             <SignIn session={props.session} access={props.stats.signIn} onChange={props.onSignIn} />
           </Part>

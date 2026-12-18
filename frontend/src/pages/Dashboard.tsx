@@ -41,7 +41,6 @@ import {
   assistedChannelKey,
   accountPage,
   adminPage,
-  connectPage,
   monitorPage,
   ownPages,
   PagePicker,
@@ -77,7 +76,6 @@ import {
   type Assisting,
   checkPayPal,
   checkStripe,
-  connectPendingKey,
   connectPayPal,
   connectStripe,
   disconnectPayPal,
@@ -144,7 +142,6 @@ const DeviceView = lazy(() => import("./Device"));
 const Monitor = lazy(() => import("./Monitor"));
 const AdminView = lazy(() => import("./Admin"));
 const AccountView = lazy(() => import("./Account"));
-const ConnectView = lazy(() => import("./Connect"));
 const TravelsSettings = lazy(() => import("../components/TravelsSettings"));
 
 export const [fullWindow, setFullWindow] = createSignal(false);
@@ -156,9 +153,7 @@ const urlOf = (page: string, device: string) =>
       ? asset(pages.admin)
       : device === accountPage
         ? asset(pages.account)
-        : device === connectPage
-          ? asset(pages.connect)
-          : deviceUrl(page, device);
+        : deviceUrl(page, device);
 
 const accentNames: Record<string, string> = {
   green: t("Green"),
@@ -2584,22 +2579,14 @@ function rememberedChannel() {
   return stored && !stored.includes("/") ? `twitch/${stored}` : stored;
 }
 
-export function pendingConnect() {
-  try {
-    return sessionStorage.getItem(connectPendingKey) !== null;
-  } catch {
-    return false;
-  }
-}
-
 function readTarget(remembered: boolean): Target {
   const path = location.pathname.slice(import.meta.env.BASE_URL.length);
-  const own = path.match(/^(admin|account|connect)\/?$/);
-  if (own || (remembered && pendingConnect())) {
+  const own = path.match(/^(admin|account)\/?$/);
+  if (own) {
     return {
       channel: rememberedChannel(),
       page: null,
-      device: own?.[1] === "admin" ? adminPage : own?.[1] === "account" ? accountPage : connectPage,
+      device: own[1] === "admin" ? adminPage : accountPage,
     };
   }
   const monitor = path.match(/^monitor\/([^/]+)\/?$/);
@@ -2635,7 +2622,7 @@ function resolve(account: Account, target: Target) {
       ? account.admin
         ? adminPage
         : ""
-      : target.device === accountPage || target.device === connectPage
+      : target.device === accountPage
         ? target.device
         : target.page === page
           ? target.device
@@ -3237,8 +3224,7 @@ function SignedIn(props: {
           (location.pathname.startsWith(asset(pages.device)) ||
             location.pathname.startsWith(asset(pages.monitor)) ||
             location.pathname.startsWith(asset(pages.admin)) ||
-            location.pathname.startsWith(asset(pages.account)) ||
-            location.pathname.startsWith(asset(pages.connect))))
+            location.pathname.startsWith(asset(pages.account))))
       ) {
         history.replaceState(
           null,
@@ -3253,7 +3239,7 @@ function SignedIn(props: {
   addEventListener("popstate", onPopState);
   onCleanup(() => removeEventListener("popstate", onPopState));
 
-  const hashes = { dashboard: "", device: "", monitor: "", admin: "", account: "", connect: "" };
+  const hashes = { dashboard: "", device: "", monitor: "", admin: "", account: "" };
   const kindOf = (to: string) =>
     to === monitorPage
       ? "monitor"
@@ -3261,11 +3247,9 @@ function SignedIn(props: {
         ? "admin"
         : to === accountPage
           ? "account"
-          : to === connectPage
-            ? "connect"
-            : to
-              ? "device"
-              : ("dashboard" as const);
+          : to
+            ? "device"
+            : ("dashboard" as const);
   const show = (picked: Assisting | null, to: string) => {
     const id = picked?.id ?? props.account.settings.id;
     hashes[kindOf(device())] = location.hash;
@@ -3334,25 +3318,16 @@ function SignedIn(props: {
         <Show
           when={device() === adminPage}
           fallback={
-            <Show
-              when={device() === connectPage}
-              fallback={
-                <Loading>
-                  <AccountView
-                    session={props.session}
-                    account={known.get(props.account.settings.id) ?? props.account}
-                    linkResult={props.linkResult}
-                    onAccount={update}
-                    onSignOut={props.onSignOut}
-                    onSignOutEverywhere={props.onSignOutEverywhere}
-                  />
-                </Loading>
-              }
-            >
-              <Loading>
-                <ConnectView session={props.session} onSignOut={props.onSignOut} />
-              </Loading>
-            </Show>
+            <Loading>
+              <AccountView
+                session={props.session}
+                account={known.get(props.account.settings.id) ?? props.account}
+                linkResult={props.linkResult}
+                onAccount={update}
+                onSignOut={props.onSignOut}
+                onSignOutEverywhere={props.onSignOutEverywhere}
+              />
+            </Loading>
           }
         >
           <Loading>
@@ -3563,10 +3538,7 @@ export default function Dashboard() {
             />
           </CloudHeader>
           <main>
-            <Show
-              when={loading()}
-              fallback={<CloudLanding failed={signInFailed()} connecting={pendingConnect()} />}
-            >
+            <Show when={loading()} fallback={<CloudLanding failed={signInFailed()} />}>
               <Band>
                 <Spinner />
               </Band>

@@ -125,7 +125,7 @@ export function SaveButton(props: { saving: boolean; saved: boolean; disabled: b
   );
 }
 
-export function SignInNotices(props: { failed: SignInFailure | null; connecting: boolean }) {
+export function SignInNotices(props: { failed: SignInFailure | null }) {
   const [dismissed, setDismissed] = createSignal(false);
 
   return (
@@ -140,9 +140,6 @@ export function SignInNotices(props: { failed: SignInFailure | null; connecting:
               ? t("This account is banned from this Moblin Cloud.")
               : t("Signing in did not work. Try again.")}
         </Notice>
-      </Show>
-      <Show when={props.connecting}>
-        <Notice status>{t("Sign in to let mobtop use your account.")}</Notice>
       </Show>
     </>
   );

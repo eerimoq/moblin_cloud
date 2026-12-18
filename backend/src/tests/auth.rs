@@ -42,48 +42,6 @@ fn sessions_are_verified() {
 }
 
 #[test]
-fn connect_codes_are_decided_once_and_expire() {
-    let auth = new_auth("secret");
-    let (device_code, user_code) = auth.start_connect().unwrap();
-    assert_eq!(user_code.len(), 8);
-    assert!(
-        user_code
-            .bytes()
-            .all(|byte| b"BCDFGHJKLMNPQRSTVWXZ".contains(&byte))
-    );
-    assert_eq!(auth.connect_session(&device_code), ConnectPoll::Pending);
-    let typed = format!(" {}-{} ", user_code[..4].to_lowercase(), &user_code[4..]);
-    assert_eq!(user_code_of(&typed), user_code);
-    assert!(auth.decide_connect(&typed, Some("session".to_string())));
-    assert!(!auth.decide_connect(&user_code, None));
-    assert_eq!(
-        auth.connect_session(&device_code),
-        ConnectPoll::Session("session".to_string())
-    );
-    assert_eq!(auth.connect_session(&device_code), ConnectPoll::Gone);
-    assert!(!auth.decide_connect(&user_code, Some("session".to_string())));
-    let (device_code, user_code) = auth.start_connect().unwrap();
-    assert!(auth.decide_connect(&user_code, None));
-    assert_eq!(auth.connect_session(&device_code), ConnectPoll::Denied);
-    assert_eq!(auth.connect_session(&device_code), ConnectPoll::Gone);
-    assert!(!auth.decide_connect("BBBBBBBB", None));
-    assert_eq!(auth.connect_session("unknown"), ConnectPoll::Gone);
-    let (device_code, user_code) = auth.start_connect().unwrap();
-    auth.connects
-        .lock()
-        .unwrap()
-        .by_device
-        .get_mut(&device_code)
-        .unwrap()
-        .created = Instant::now() - CONNECT_LIFETIME * 2;
-    assert!(!auth.decide_connect(&user_code, Some("session".to_string())));
-    assert_eq!(auth.connect_session(&device_code), ConnectPoll::Gone);
-    let codes: std::collections::HashSet<_> =
-        (0..100).map(|_| auth.start_connect().unwrap().1).collect();
-    assert_eq!(codes.len(), 100);
-}
-
-#[test]
 fn terminal_codes_are_single_use_and_need_the_verifier() {
     let auth = new_auth("secret");
     let challenge = challenge_of("verifier");

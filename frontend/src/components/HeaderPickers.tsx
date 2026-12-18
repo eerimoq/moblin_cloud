@@ -15,9 +15,7 @@ export const adminPage = ":admin";
 
 export const accountPage = ":account";
 
-export const connectPage = ":connect";
-
-export const ownPages = [adminPage, accountPage, connectPage];
+export const ownPages = [adminPage, accountPage];
 
 export const rememberChannel = (key: string) => {
   try {
@@ -241,7 +239,7 @@ export function StreamerPicker(props: {
   );
 }
 
-function PageBadge(props: { icon: "grid" | "layout" | "chart" | "user" | "screen" }) {
+function PageBadge(props: { icon: "grid" | "layout" | "chart" | "user" }) {
   return (
     <span class="flex size-8 items-center justify-center rounded-full bg-ghost-hover text-ink">
       <Icon name={props.icon} class="size-5" />
@@ -281,19 +279,13 @@ export function PagePicker(props: {
             ? admin()
             : props.picked === accountPage
               ? { value: accountPage, label: t("Account"), badge: () => <PageBadge icon="user" /> }
-              : props.picked === connectPage
+              : props.picked
                 ? {
-                    value: connectPage,
-                    label: t("Connect mobtop"),
-                    badge: () => <PageBadge icon="screen" />,
+                    value: props.picked,
+                    label: "Moblin",
+                    badge: () => <DeviceBadge device={undefined} />,
                   }
-                : props.picked
-                  ? {
-                      value: props.picked,
-                      label: "Moblin",
-                      badge: () => <DeviceBadge device={undefined} />,
-                    }
-                  : dashboard()
+                : dashboard()
       }
       options={[
         dashboard(),

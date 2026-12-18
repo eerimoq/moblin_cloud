@@ -110,7 +110,6 @@ pub(crate) fn build_api(
         twitch_extension_client_id: None,
         started: 0,
         tests: Mutex::default(),
-        connect_tries: Mutex::default(),
         lookups: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),
