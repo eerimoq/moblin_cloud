@@ -299,11 +299,11 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                     </Show>
                   </div>
                   <h3 class="text-[15px] font-semibold text-muted">{t("Visited places")}</h3>
-                  <div class="-mx-5 sm:-mx-6">
+                  <div class="-mx-1">
                     <Show
                       when={tagged().length > 0}
                       fallback={
-                        <div class="flex flex-col items-start gap-3 px-5 sm:px-6">
+                        <div class="flex flex-col items-start gap-3 px-1">
                           <p class="text-ink-2">{t("No places have all these tags.")}</p>
                           <button
                             type="button"
