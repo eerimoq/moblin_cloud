@@ -506,6 +506,15 @@ export default function Travels() {
     </div>
   );
 
+  const showAll = () =>
+    action(
+      tagged().length === 1
+        ? t("Show the place")
+        : t("Show all {count} places", { count: tagged().length }),
+      "maximize",
+      () => controls?.fit(),
+    );
+
   const ownEmpty = () => (
     <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
       <Show
@@ -528,13 +537,7 @@ export default function Travels() {
         }
       >
         <p class="text-ink-2">{t("No places in this part of the map.")}</p>
-        {action(
-          tagged().length === 1
-            ? t("Show the place")
-            : t("Show all {count} places", { count: tagged().length }),
-          "maximize",
-          () => controls?.fit(),
-        )}
+        {showAll()}
       </Show>
     </div>
   );
@@ -759,6 +762,16 @@ export default function Travels() {
               </Show>
             </Match>
           </Switch>
+          <Show when={seen().length > 0 && seen().length < tagged().length}>
+            <div
+              class={[
+                "px-5 pb-5 sm:px-6",
+                { "-mt-8": shownListing() === "countries" || placesLayout() === "list" },
+              ]}
+            >
+              {showAll()}
+            </div>
+          </Show>
         </section>
       </Match>
     </Switch>
