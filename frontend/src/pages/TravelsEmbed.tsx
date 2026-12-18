@@ -1,7 +1,7 @@
 import { createMemo, createSignal, onSettled } from "solid-js";
 import { asset } from "../asset";
 import PlaceMap from "../components/PlaceMap";
-import type { Pin } from "../components/placePins";
+import type { Pin } from "../data/places";
 import { followLive, withLive } from "../components/liveStreams";
 import { sharedPlaces } from "../components/sharedPlaces";
 import { pages } from "../data/links";
@@ -23,12 +23,22 @@ export default function TravelsEmbed() {
     streams: [],
     streamers: {},
   });
-  const shared = sharedPlaces({ onDraw: ({ pins }) => setPins(pins), listed: false });
+  const [level, setLevel] = createSignal<number | null>(null);
+  const shared = sharedPlaces({
+    onDraw: (drawn) => {
+      setPins(drawn.pins);
+      setLevel(drawn.level);
+    },
+    listed: false,
+  });
   const verified = createMemo(() =>
     live().streams.filter((stream) => live().streamers[stream.page]?.verified),
   );
   const shown = createMemo(() =>
-    withLive(pins(), verified(), live().streamers, (stream) => inDays(stream, filters().days)),
+    withLive(pins(), verified(), live().streamers, {
+      level: level(),
+      grouped: (stream) => inDays(stream, filters().days),
+    }),
   );
 
   onSettled(() => {

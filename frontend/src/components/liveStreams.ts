@@ -1,6 +1,13 @@
-import { liveStreams, withoutApart, type LiveStream, type Streamers } from "../data/places";
+import {
+  liveStreams,
+  withLiveGroups,
+  withNearGroups,
+  withoutApart,
+  type LiveStream,
+  type Pin,
+  type Streamers,
+} from "../data/places";
 import { shownStreamer } from "../data/remoteControl";
-import type { Pin } from "./placePins";
 
 const every = 5 * 60 * 1000;
 
@@ -38,8 +45,13 @@ export function withLive(
   pins: Pin[],
   streams: LiveStream[],
   streamers: Streamers,
-  grouped: (stream: LiveStream) => boolean = () => true,
+  grouping: {
+    level: number | null;
+    opened?: string | null;
+    grouped?: (stream: LiveStream) => boolean;
+  } = { level: null },
 ): Pin[] {
+  const { level, opened = null, grouped = () => true } = grouping;
   const live = new Map(streams.map((stream) => [stream.place, stream]));
   const drawn = new Set(pins.map((pin) => pin.id));
   const apart = streams.filter(
@@ -49,7 +61,7 @@ export function withLive(
     const stream = live.get(pin.id);
     return stream ? { ...pin, picture: stream.thumbnail ?? pin.picture, live: true } : pin;
   });
-  return [
+  const shown = [
     ...marked,
     ...streams.flatMap((stream): Pin[] => {
       const owner = streamers[stream.page];
@@ -73,4 +85,7 @@ export function withLive(
         : [];
     }),
   ];
+  return level === null
+    ? shown
+    : withNearGroups(withLiveGroups(shown, level, opened), level, opened);
 }

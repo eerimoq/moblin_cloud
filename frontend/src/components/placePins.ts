@@ -1,29 +1,8 @@
 import L from "leaflet";
-import { countText } from "../data/places";
+import { countText, type Pin } from "../data/places";
 import { isColor } from "../data/remoteControl";
 import { t } from "../i18n";
 import { verifiedCheck, verifiedDisc } from "./VerifiedBadge";
-
-export type Pin = {
-  id: string;
-  latitude: number;
-  longitude: number;
-  name: string;
-  count?: number;
-  level?: number;
-  spot?: boolean;
-  marked?: boolean;
-  fixed?: boolean;
-  box?: [number, number, number, number];
-  picture?: string;
-  detail?: string;
-  avatar?: string;
-  owner?: string;
-  verified?: boolean;
-  accent?: string;
-  recent?: boolean;
-  live?: boolean;
-};
 
 const liveLabel = () => {
   const label = document.createElement("strong");
@@ -38,6 +17,15 @@ const liveIcon = () => {
   icon.innerHTML =
     '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 1.2 9 5l-6.5 3.8z" fill="white"/></svg>';
   return icon;
+};
+
+const restLine = (rest: number) => {
+  const line = document.createElement("span");
+  line.textContent =
+    rest === 1
+      ? t("1 more place nearby")
+      : t("{count} more places nearby", { count: countText(rest) });
+  return line;
 };
 
 const verifiedMark = () => {
@@ -186,6 +174,115 @@ const badgeIcon = (
   });
 };
 
+function zoomInto(
+  map: L.Map,
+  marker: L.Marker,
+  place: Pin,
+  onAim: (bounds: L.LatLngBounds, zoom: number) => void,
+) {
+  const worlds = marker.getLatLng().lng - place.longitude;
+  const box =
+    place.box &&
+    L.latLngBounds([place.box[0], place.box[1] + worlds], [place.box[2], place.box[3] + worlds]);
+  const zoom = Math.min(
+    map.getMaxZoom(),
+    Math.max(
+      map.getZoom() + 2,
+      box ? map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)) : 0,
+    ),
+  );
+  const centre = box?.getCenter() ?? marker.getLatLng();
+  const middle = map.project(centre, zoom);
+  const half = map.getSize().divideBy(2);
+  onAim(
+    L.latLngBounds(
+      map.unproject(middle.subtract(half), zoom),
+      map.unproject(middle.add(half), zoom),
+    ),
+    zoom,
+  );
+  map.flyTo(centre, zoom, {
+    duration: Math.min(1.5, (zoom - map.getZoom()) / 4),
+  });
+}
+
+const placePreview = (map: L.Map, marker: L.Marker, top: number, below: number, needed: number) => {
+  const preview = marker.getTooltip();
+  if (!preview) {
+    return;
+  }
+  const point = map.latLngToContainerPoint(marker.getLatLng());
+  const size = map.getSize();
+  const above = point.y - top >= needed || point.y - top > size.y - point.y;
+  preview.options.direction = above ? "top" : "bottom";
+  preview.options.offset = L.point(
+    Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
+    above ? 0 : below,
+  );
+};
+
+export function liveGroupMarker(
+  map: L.Map,
+  place: Pin,
+  onAim: (bounds: L.LatLngBounds, zoom: number) => void,
+) {
+  const members = place.members ?? [];
+  const count = place.count ?? members.length;
+  const size = count < 10 ? 32 : count < 100 ? 38 : 44;
+  const group = document.createElement("div");
+  const total = document.createElement("span");
+  total.textContent = countText(count);
+  const streams = document.createElement("strong");
+  streams.className = "place-live-count";
+  streams.innerHTML = liveIcon().innerHTML;
+  streams.append(String(members.length));
+  group.append(total, streams);
+  const marker = L.marker([place.latitude, place.longitude], {
+    icon: L.divIcon({
+      className: "place-cluster",
+      html: group,
+      iconSize: [size, size],
+      tooltipAnchor: [0, -size / 2],
+    }),
+    title: place.name,
+    alt: place.name,
+    zIndexOffset: 500,
+  });
+  marker.on("click", () => zoomInto(map, marker, place, onAim));
+  if (!matchMedia("(hover: hover)").matches) {
+    return marker;
+  }
+  const listed = members.length > 6 ? members.slice(0, 5) : members;
+  const lines = 1 + listed.length + (listed.length < members.length ? 1 : 0) + (place.rest ? 1 : 0);
+  marker.on("mouseover", () => placePreview(map, marker, size / 2, size, 16 + 26 * lines));
+  const content = () => {
+    const preview = document.createElement("div");
+    const now = document.createElement("span");
+    now.append(liveLabel(), t("{count} streaming now", { count: String(members.length) }));
+    preview.append(now);
+    for (const member of listed) {
+      const line = document.createElement("span");
+      line.textContent = member.detail ?? member.name;
+      line.prepend(faceOf(member.detail ?? member.name, member.avatar));
+      if (member.verified) {
+        line.append(verifiedMark());
+      }
+      preview.append(line);
+    }
+    if (listed.length < members.length) {
+      const more = document.createElement("span");
+      more.textContent = t("And {count} more", { count: String(members.length - listed.length) });
+      preview.append(more);
+    }
+    if (place.rest) {
+      preview.append(restLine(place.rest));
+    }
+    return preview;
+  };
+  marker.bindTooltip(content, { direction: "top", className: "place-preview", opacity: 1 });
+  return marker;
+}
+
 export function clusterMarker(
   map: L.Map,
   place: Pin,
@@ -197,32 +294,7 @@ export function clusterMarker(
     title: place.name,
     alt: place.name,
   });
-  cluster.on("click", () => {
-    const worlds = cluster.getLatLng().lng - place.longitude;
-    const box =
-      place.box &&
-      L.latLngBounds([place.box[0], place.box[1] + worlds], [place.box[2], place.box[3] + worlds]);
-    const zoom = Math.min(
-      map.getMaxZoom(),
-      Math.max(
-        map.getZoom() + 2,
-        box ? map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)) : 0,
-      ),
-    );
-    const centre = box?.getCenter() ?? cluster.getLatLng();
-    const middle = map.project(centre, zoom);
-    const half = map.getSize().divideBy(2);
-    onAim(
-      L.latLngBounds(
-        map.unproject(middle.subtract(half), zoom),
-        map.unproject(middle.add(half), zoom),
-      ),
-      zoom,
-    );
-    map.flyTo(centre, zoom, {
-      duration: Math.min(1.5, (zoom - map.getZoom()) / 4),
-    });
-  });
+  cluster.on("click", () => zoomInto(map, cluster, place, onAim));
   return cluster;
 }
 
@@ -261,20 +333,7 @@ export function placeMarker(
   }
   const pin = owner !== undefined ? badgeHeight(selected, spread) : pinHeight(selected, spot);
   let needed = place.picture ? 220 : 70;
-  const position = () => {
-    const preview = marker.getTooltip();
-    if (!preview) {
-      return;
-    }
-    const point = map.latLngToContainerPoint(marker.getLatLng());
-    const size = map.getSize();
-    const above = point.y - pin >= needed || point.y - pin > size.y - point.y;
-    preview.options.direction = above ? "top" : "bottom";
-    preview.options.offset = L.point(
-      Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
-      above ? 0 : pin,
-    );
-  };
+  const position = () => placePreview(map, marker, pin, pin, needed);
   let built: HTMLElement | undefined;
   const content = () => {
     if (built) {

@@ -21,6 +21,29 @@ export type PlaceLink = { url: string; description?: string; spot?: number };
 
 export type Spot = { latitude: number; longitude: number };
 
+export type Pin = {
+  id: string;
+  latitude: number;
+  longitude: number;
+  name: string;
+  count?: number;
+  level?: number;
+  spot?: boolean;
+  marked?: boolean;
+  fixed?: boolean;
+  box?: [number, number, number, number];
+  picture?: string;
+  detail?: string;
+  avatar?: string;
+  owner?: string;
+  verified?: boolean;
+  accent?: string;
+  recent?: boolean;
+  live?: boolean;
+  rest?: number;
+  members?: Pin[];
+};
+
 export type PlaceSpot = Spot & { name?: string; picture?: string };
 
 export const placeSpotsLimit = 10;
@@ -430,6 +453,183 @@ export const countText = (count: number) => (count < 100 ? String(count) : "100+
 export const groupName = (count: number) =>
   count === 1 ? t("1 place") : t("{count} places", { count: countText(count) });
 
+export function cellAt(spot: Spot, level: number) {
+  const size = 2 ** level;
+  const { x, y } = tileAt(
+    Math.max(-85.0511, Math.min(85.0511, spot.latitude)),
+    spot.longitude,
+    level,
+  );
+  const inside = (index: number) => Math.max(0, Math.min(size - 1, Math.floor(index)));
+  return `${inside(x)}/${inside(y)}`;
+}
+
+export function withNearGroups(pins: Pin[], level: number, opened: string | null): Pin[] {
+  if (level > 20) {
+    return pins;
+  }
+  type Heap = { pins: Pin[]; x: number; y: number; weight: number };
+  const point = (pin: Pin) =>
+    tileAt(Math.max(-85.0511, Math.min(85.0511, pin.latitude)), pin.longitude, level);
+  const heapOf = (pin: Pin): Heap => ({ pins: [pin], ...point(pin), weight: pin.count ?? 1 });
+  const near = (first: Heap, second: Heap) =>
+    Math.hypot(first.x - second.x, first.y - second.y) < 0.5;
+  const joined = (first: Heap, second: Heap): Heap => {
+    const weight = first.weight + second.weight;
+    return {
+      pins: [...first.pins, ...second.pins],
+      x: (first.x * first.weight + second.x * second.weight) / weight,
+      y: (first.y * first.weight + second.y * second.weight) / weight,
+      weight,
+    };
+  };
+  const loose = (pin: Pin) => !pin.spot && pin.id !== opened;
+  let heaps = pins.filter((pin) => pin.count !== undefined && loose(pin)).map(heapOf);
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let first = 0; first < heaps.length && !merged; first++) {
+      for (let second = first + 1; second < heaps.length && !merged; second++) {
+        if (near(heaps[first], heaps[second])) {
+          heaps = [
+            ...heaps.filter((_, index) => index !== first && index !== second),
+            joined(heaps[first], heaps[second]),
+          ];
+          merged = true;
+        }
+      }
+    }
+  }
+  for (const pin of pins) {
+    if (pin.count === undefined && loose(pin)) {
+      const single = heapOf(pin);
+      const index = heaps.findIndex((heap) => near(heap, single));
+      if (index >= 0) {
+        heaps[index] = joined(heaps[index], single);
+      }
+    }
+  }
+  const drawn = new Map<Pin, Pin | null>();
+  for (const heap of heaps) {
+    if (heap.pins.length < 2) {
+      continue;
+    }
+    const parts = [...heap.pins].sort((first, second) => (second.count ?? 1) - (first.count ?? 1));
+    const members = parts.flatMap(
+      (part): Pin[] => part.members ?? (part.live && part.count === undefined ? [part] : []),
+    );
+    const count = parts.reduce((sum, part) => sum + (part.count ?? 1), 0);
+    const corners = parts.flatMap((part): Spot[] =>
+      part.box
+        ? [
+            { latitude: part.box[0], longitude: part.box[1] },
+            { latitude: part.box[2], longitude: part.box[3] },
+          ]
+        : [part],
+    );
+    const mean = (part: "latitude" | "longitude") =>
+      parts.reduce((sum, member) => sum + member[part] * (member.count ?? 1), 0) / count;
+    const group: Pin = {
+      id: parts[0].id,
+      latitude: mean("latitude"),
+      longitude: mean("longitude"),
+      name:
+        members.length > 0
+          ? members.map((member) => member.detail ?? member.name).join(", ")
+          : groupName(count),
+      count,
+      level,
+      box: [
+        Math.min(...corners.map((corner) => corner.latitude)),
+        Math.min(...corners.map((corner) => corner.longitude)),
+        Math.max(...corners.map((corner) => corner.latitude)),
+        Math.max(...corners.map((corner) => corner.longitude)),
+      ],
+      ...(parts.some((part) => part.recent) && { recent: true }),
+      ...(members.length > 0 && { live: true, rest: count - members.length, members }),
+    };
+    for (const part of heap.pins) {
+      drawn.set(part, part === heap.pins[0] ? group : null);
+    }
+  }
+  return pins.flatMap((pin) => {
+    const shown = drawn.get(pin);
+    return shown === undefined ? [pin] : shown === null ? [] : [shown];
+  });
+}
+
+export function withLiveGroups(pins: Pin[], level: number, opened: string | null): Pin[] {
+  if (level > 20) {
+    return pins;
+  }
+  const cells = new Map<Pin, string>();
+  const live = new Map<string, Pin[]>();
+  for (const pin of pins) {
+    if (pin.live && pin.count === undefined && !pin.spot && pin.id !== opened) {
+      const cell = cellAt(pin, level);
+      cells.set(pin, cell);
+      live.set(cell, [...(live.get(cell) ?? []), pin]);
+    }
+  }
+  if (live.size === 0) {
+    return pins;
+  }
+  const others = new Map<string, Pin[]>();
+  for (const pin of pins) {
+    if (!cells.has(pin) && !pin.spot && !pin.live && pin.id !== opened) {
+      const cell = cellAt(pin, level);
+      if (live.has(cell)) {
+        cells.set(pin, cell);
+        others.set(cell, [...(others.get(cell) ?? []), pin]);
+      }
+    }
+  }
+  const drawn = new Set<string>();
+  return pins.flatMap((pin): Pin[] => {
+    const cell = cells.get(pin);
+    if (cell === undefined) {
+      return [pin];
+    }
+    if (drawn.has(cell)) {
+      return [];
+    }
+    drawn.add(cell);
+    const streams = live.get(cell) ?? [];
+    const rest = (others.get(cell) ?? []).reduce((sum, other) => sum + (other.count ?? 1), 0);
+    const corners = [...streams, ...(others.get(cell) ?? [])].flatMap((member): Spot[] =>
+      member.box
+        ? [
+            { latitude: member.box[0], longitude: member.box[1] },
+            { latitude: member.box[2], longitude: member.box[3] },
+          ]
+        : [member],
+    );
+    const box: [number, number, number, number] = [
+      Math.min(...corners.map((corner) => corner.latitude)),
+      Math.min(...corners.map((corner) => corner.longitude)),
+      Math.max(...corners.map((corner) => corner.latitude)),
+      Math.max(...corners.map((corner) => corner.longitude)),
+    ];
+    if (streams.length === 1 && rest === 0) {
+      return [streams[0]];
+    }
+    const mean = (part: "latitude" | "longitude") =>
+      streams.reduce((sum, stream) => sum + stream[part], 0) / streams.length;
+    return [
+      {
+        id: `live:${level}/${cell}`,
+        latitude: mean("latitude"),
+        longitude: mean("longitude"),
+        name: streams.map((stream) => stream.detail ?? stream.name).join(", "),
+        count: streams.length + rest,
+        box,
+        live: true,
+        rest,
+        members: streams,
+      },
+    ];
+  });
+}
+
 export function withoutApart<
   T extends {
     latitude: number;
@@ -443,23 +643,13 @@ export function withoutApart<
   if (apart.length === 0) {
     return pins;
   }
-  const cellOf = (spot: Spot, level: number) => {
-    const size = 2 ** level;
-    const { x, y } = tileAt(
-      Math.max(-85.0511, Math.min(85.0511, spot.latitude)),
-      spot.longitude,
-      level,
-    );
-    const inside = (index: number) => Math.max(0, Math.min(size - 1, Math.floor(index)));
-    return `${inside(x)}/${inside(y)}`;
-  };
   return pins.flatMap((pin): T[] => {
     const { count, level } = pin;
     if (count === undefined || level === undefined || count >= 100) {
       return [pin];
     }
-    const cell = cellOf(pin, level);
-    const inside = apart.filter((spot) => cellOf(spot, level) === cell);
+    const cell = cellAt(pin, level);
+    const inside = apart.filter((spot) => cellAt(spot, level) === cell);
     if (inside.length === 0) {
       return [pin];
     }

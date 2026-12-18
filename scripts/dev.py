@@ -1,5 +1,6 @@
 import argparse
 import contextlib
+import datetime
 import logging
 import os
 import signal
@@ -8,14 +9,19 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
+from urllib.parse import parse_qs
+from urllib.parse import urlsplit
 
 import requests
 from tests.utils import fake_moblin
 from tests.utils.fake_kick import FakeKick
 from tests.utils.fake_moblin import FakeMoblin
 from tests.utils.fake_twitch import FakeTwitch
+from tests.utils.frontend import Dashboard
+from tests.utils.frontend import Frontend
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 BACKEND_DIR = REPO_DIR / "backend"
@@ -91,16 +97,19 @@ def parse_platforms(platforms: str) -> list[str]:
     return [platform for platform in platforms.split(",") if platform]
 
 
-def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: list[str], args: list[str]):
-    sign_in = []
+def start_backend(
+    stack: contextlib.ExitStack, processes: Processes, platforms: list[str], args: list[str]
+) -> FakeTwitch | None:
+    fake_twitch = None
+    sign_in_urls = []
     if "twitch" in platforms:
         fake_twitch = stack.enter_context(FakeTwitch(8081))
         for login in ["admin", "premium"]:
             fake_twitch.go_live(login)
-        sign_in += ["--twitch-sign-in-url", "http://localhost:8081"]
+        sign_in_urls += ["--twitch-sign-in-url", "http://localhost:8081", "--live-interval", "10"]
     if "kick" in platforms:
         stack.enter_context(FakeKick(8082))
-        sign_in += ["--kick-sign-in-url", "http://localhost:8082"]
+        sign_in_urls += ["--kick-sign-in-url", "http://localhost:8082"]
     subprocess.run(["cargo", "build"], cwd=BACKEND_DIR, check=True)
     processes.start(
         [
@@ -110,7 +119,7 @@ def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: 
             "--",
             "--listen",
             "0.0.0.0:8080",
-            *sign_in,
+            *sign_in_urls,
             "--admins",
             "twitch:847161455,kick:33069881",
             "--backend-url",
@@ -122,6 +131,7 @@ def start_backend(stack: contextlib.ExitStack, processes: Processes, platforms: 
         BACKEND_DIR,
         {**os.environ, "DATABASE": DATABASE},
     )
+    return fake_twitch
 
 
 def start_frontend(processes: Processes, backend: str):
@@ -166,33 +176,104 @@ def wait_for_backend(processes: Processes):
         time.sleep(0.2)
 
 
-def sign_in_as_admin(platform: str):
-    session = requests.Session()
-    response = session.get(f"{BACKEND_URL}/auth/{platform}/login", allow_redirects=False, timeout=10)
-    response.raise_for_status()
-    response = requests.get(
-        response.headers["Location"], params={"login": "admin"}, allow_redirects=False, timeout=10
+@dataclass
+class Streamer:
+    login: str
+    viewers: int | None
+    places: list[tuple[str, float, float]]
+
+
+STREAMERS = [
+    Streamer("anna", 1200, [("Nordstaden", 57.7089, 11.9700)]),
+    Streamer("bjorn", 340, [("Centralstationen", 57.7090, 11.9733)]),
+    Streamer("cecilia", 85, [("Kungsportsplatsen", 57.7045, 11.9700)]),
+    Streamer("david", 12, [("Avenyn", 57.6990, 11.9790)]),
+    Streamer(
+        "ellen",
+        None,
+        [("Haga", 57.6990, 11.9555), ("Liseberg", 57.6953, 11.9920), ("Slottsskogen", 57.6845, 11.9420)],
+    ),
+    Streamer("frida", 640, [("Gamla stan", 59.3250, 18.0710)]),
+    Streamer(
+        "gustav",
+        None,
+        [("Södermalm", 59.3150, 18.0700), ("Djurgården", 59.3260, 18.1150), ("Vasastan", 59.3450, 18.0500)],
+    ),
+    Streamer("hanna", 220, [("Stortorget", 55.6050, 13.0038)]),
+    Streamer("isak", 95, [("Stortorget", 55.6050, 13.0038)]),
+    Streamer("jonas", 410, [("Karl Johans gate", 59.9139, 10.7522)]),
+]
+
+
+def sign_in(backend_url: str, login: str, platform: str = "twitch") -> Dashboard:
+    frontend = Frontend(backend_url)
+    callback_url, browser = frontend.start_sign_in(login, platform)
+    dashboard_url = frontend.finish_sign_in(
+        callback_url.replace("localhost:5173/api", "localhost:8080"), browser
     )
-    response.raise_for_status()
-    callback = response.headers["Location"].replace("localhost:5173/api", "localhost:8080")
-    session.get(callback, allow_redirects=False, timeout=10).raise_for_status()
+    session = parse_qs(urlsplit(dashboard_url).fragment).get("session", [None])[0]
+    if session is None:
+        raise Exception(f"Signing in as {login} ended at {dashboard_url}.")
+    return Dashboard(backend_url, session)
+
+
+def account_id_of(admin: Dashboard, login: str) -> str:
+    return next(
+        account["id"]
+        for account in admin.search_accounts(login)
+        if any(identity["login"] == login for identity in account["identities"])
+    )
+
+
+def add_streamer(backend_url: str, admin: Dashboard, fake_twitch: FakeTwitch, streamer: Streamer):
+    dashboard = sign_in(backend_url, streamer.login)
+    account_id = account_id_of(admin, streamer.login)
+    admin.set_premium(account_id, True)
+    admin.set_verified(account_id, True)
+    page_id = dashboard.page_id()
+    known = {place["name"]: place for place in dashboard.own_places(page_id)}
+    today = datetime.date.today()
+    for index, (name, latitude, longitude) in enumerate(streamer.places):
+        day = (today - datetime.timedelta(days=30 * index)).isoformat()
+        place = {"name": name, "latitude": latitude, "longitude": longitude, "date": day}
+        found = known.get(name)
+        if found is None:
+            dashboard.add_place(page_id, place)
+        elif found.get("date") != day:
+            dashboard.update_place(page_id, found["id"], place)
+    if streamer.viewers is not None:
+        fake_twitch.go_live(streamer.login, f"Walking around {streamer.places[0][0]}", streamer.viewers)
+
+
+def add_streamers(backend_url: str, fake_twitch: FakeTwitch):
+    admin = sign_in(backend_url, "admin")
+    for streamer in STREAMERS:
+        try:
+            add_streamer(backend_url, admin, fake_twitch, streamer)
+        except Exception as error:
+            logging.warning("Could not add the made-up streamer %s: %s", streamer.login, error)
 
 
 def run_all(args: argparse.Namespace, _rest: list[str]):
     platforms = parse_platforms(args.platforms)
     with Processes() as processes, contextlib.ExitStack() as stack:
-        start_backend(stack, processes, platforms, [])
+        fake_twitch = start_backend(stack, processes, platforms, [])
         wait_for_backend(processes)
         start_frontend(processes, "local")
         if platforms:
-            sign_in_as_admin(platforms[0])
+            sign_in(BACKEND_URL, "admin", platforms[0])
             stack.callback(start_fake_moblin(platforms[0]).stop)
+        if fake_twitch is not None:
+            add_streamers(BACKEND_URL, fake_twitch)
         processes.wait()
 
 
 def run_backend(args: argparse.Namespace, rest: list[str]):
     with Processes() as processes, contextlib.ExitStack() as stack:
-        start_backend(stack, processes, parse_platforms(args.platforms), rest)
+        fake_twitch = start_backend(stack, processes, parse_platforms(args.platforms), rest)
+        if fake_twitch is not None:
+            wait_for_backend(processes)
+            add_streamers(BACKEND_URL, fake_twitch)
         processes.wait()
 
 

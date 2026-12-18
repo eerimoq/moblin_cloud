@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import Modal from "./Modal";
 import { buttonClass, ghostButtonClass } from "./PageParts";
 import PlaceMap from "./PlaceMap";
-import type { Pin } from "./placePins";
+import type { Pin } from "../data/places";
 import { spotName, type Locating } from "./PlaceSpotsField";
 
 export default function PlaceSpotPicker(props: {

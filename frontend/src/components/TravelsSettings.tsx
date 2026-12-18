@@ -56,7 +56,7 @@ import PlaceSearch from "./PlaceSearch";
 import PlaceSpotPicker from "./PlaceSpotPicker";
 import PlaceSpotsField, { spotName, type Locating } from "./PlaceSpotsField";
 import PlaceTagsField from "./PlaceTagsField";
-import type { Pin } from "./placePins";
+import type { Pin } from "../data/places";
 
 const editedPin = "place";
 

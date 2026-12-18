@@ -7,7 +7,7 @@ import { ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceCard, { BackButton } from "../components/PlaceCard";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import { spotName } from "../components/PlaceSpotsField";
-import type { Pin } from "../components/placePins";
+import type { Pin } from "../data/places";
 import { followLive, withLive } from "../components/liveStreams";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
@@ -115,6 +115,7 @@ export default function Travels() {
   const [travelers, setTravelers] = createSignal<Traveler[]>([]);
   const [failed, setFailed] = createSignal(false);
   const [pins, setPins] = createSignal<Pin[]>([]);
+  const [level, setLevel] = createSignal<number | null>(null);
   const [bounds, setBounds] = createSignal<View | null>(null);
   const [zoomedOut, setZoomedOut] = createSignal(true);
   const [filters, setFilters] = createSignal<Filters>(filtersOf(), { equals: sameData });
@@ -138,10 +139,11 @@ export default function Travels() {
   const days = createMemo(() => daysOf(when(), day));
   const query = () => filterSearch(filters());
   const shared = sharedPlaces({
-    onDraw: ({ pins, tags, latest, travelers }) => {
+    onDraw: ({ pins, level, tags, latest, travelers }) => {
       setFailed(false);
       setUsed(tags.slice(0, shownTagsLimit));
       setPins(pins);
+      setLevel(level);
       setLatest(latest);
       setTravelers(travelers);
     },
@@ -309,7 +311,12 @@ export default function Travels() {
     );
   });
   const shown = createMemo((): Pin[] =>
-    withLive(pinned(), shownLive(), route() ? {} : liveStreamers()),
+    route()
+      ? withLive(pinned(), shownLive(), {})
+      : withLive(pinned(), shownLive(), liveStreamers(), {
+          level: level(),
+          opened: opened()?.id ?? null,
+        }),
   );
 
   const load = (page: string) => {

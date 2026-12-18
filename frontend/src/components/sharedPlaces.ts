@@ -10,6 +10,7 @@ import {
   tileSearch,
   tilesIn,
   travelersIn,
+  type Pin,
   type SharedPlace,
   type Streamers,
   type TagCount,
@@ -20,11 +21,11 @@ import {
   updatedLately,
 } from "../data/places";
 import { shownStreamer } from "../data/remoteControl";
-import type { Pin } from "./placePins";
 
 export function sharedPlaces(options: {
   onDraw: (shown: {
     pins: Pin[];
+    level: number;
     tags: string[];
     latest: SharedPlace[];
     travelers: Traveler[];
@@ -66,6 +67,7 @@ export function sharedPlaces(options: {
     drawnPins = pinsSearch;
     drawnList = listSearch;
     options.onDraw({
+      level: found[0].z + 3,
       tags: commonTags(found.flatMap((tile) => tile.tags)),
       latest: latestIn(view, shown.latest, filters.days, filters.updated),
       travelers: travelersIn(view, shown.travelers, filters.days, filters.updated),

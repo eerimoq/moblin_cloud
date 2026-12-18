@@ -53,6 +53,9 @@ import {
   pickedTags,
   pinTilts,
   withoutApart,
+  withLiveGroups,
+  withNearGroups,
+  type Pin,
   placesIn,
   cardPicture,
   spotPicture,
@@ -1306,5 +1309,129 @@ describe("withoutApart", () => {
     ];
     expect(withoutApart(pins, [{ latitude: -33.87, longitude: 151.21 }])).toEqual(pins);
     expect(withoutApart(pins.slice(1), [gothenburg])).toEqual(pins.slice(1));
+  });
+});
+
+describe("withLiveGroups", () => {
+  const live = (id: string, latitude: number, longitude: number): Pin => ({
+    id,
+    latitude,
+    longitude,
+    name: `Place ${id}`,
+    detail: `Streamer ${id}`,
+    live: true,
+  });
+  const gothenburg = live("a", 57.7, 11.97);
+  const harbour = live("b", 57.71, 11.95);
+  const sydney = live("c", -33.87, 151.21);
+  const group: Pin = {
+    id: "group",
+    name: "2 places",
+    latitude: 59.33,
+    longitude: 18.07,
+    count: 2,
+    level: 3,
+    box: [59.3, 18, 59.4, 18.1],
+  };
+
+  it("draws the live places of a cell as one group with the rest of the cell", () => {
+    const [joined, alone] = withLiveGroups([group, gothenburg, harbour, sydney], 3, null);
+    expect(joined).toMatchObject({
+      latitude: 57.705,
+      longitude: 11.96,
+      name: "Streamer a, Streamer b",
+      count: 4,
+      rest: 2,
+      live: true,
+      members: [gothenburg, harbour],
+      box: [57.7, 11.95, 59.4, 18.1],
+    });
+    expect(alone).toBe(sydney);
+  });
+
+  it("groups an only live place with the rest of its cell, and leaves it alone without", () => {
+    expect(withLiveGroups([group, gothenburg], 3, null)).toEqual([
+      {
+        id: "live:3/4/2",
+        latitude: 57.7,
+        longitude: 11.97,
+        name: "Streamer a",
+        count: 3,
+        box: [57.7, 11.97, 59.4, 18.1],
+        live: true,
+        rest: 2,
+        members: [gothenburg],
+      },
+    ]);
+    expect(withLiveGroups([gothenburg], 3, null)).toEqual([gothenburg]);
+  });
+
+  it("leaves the opened place, the places of other cells and the last zoom level alone", () => {
+    expect(withLiveGroups([group, gothenburg, harbour], 3, "a")).toMatchObject([
+      { count: 3, rest: 2, members: [harbour] },
+      gothenburg,
+    ]);
+    expect(withLiveGroups([gothenburg, sydney], 3, null)).toEqual([gothenburg, sydney]);
+    expect(withLiveGroups([group, gothenburg, harbour], 21, null)).toEqual([
+      group,
+      gothenburg,
+      harbour,
+    ]);
+  });
+});
+
+describe("withNearGroups", () => {
+  const group = (id: string, latitude: number, longitude: number, count: number): Pin => ({
+    id,
+    name: `${count} places`,
+    latitude,
+    longitude,
+    count,
+    level: 10,
+    box: [latitude - 0.25, longitude - 0.25, latitude + 0.25, longitude + 0.25],
+  });
+  const pin = (id: string, latitude: number, longitude: number, live?: boolean): Pin => ({
+    id,
+    name: `Place ${id}`,
+    detail: `Streamer ${id}`,
+    latitude,
+    longitude,
+    ...(live && { live }),
+  });
+
+  it("joins groups closer than half a cell and the pins near them", () => {
+    const [joined, far, alone] = withNearGroups(
+      [
+        group("a", 57.7, 11.97, 3),
+        group("b", 57.71, 11.98, 1),
+        pin("c", 57.705, 11.975, true),
+        group("d", 59.33, 18.07, 2),
+        pin("e", 57.7, 12.2),
+      ],
+      10,
+      null,
+    );
+    expect(joined).toMatchObject({
+      id: "a",
+      count: 5,
+      level: 10,
+      name: "Streamer c",
+      live: true,
+      rest: 4,
+      members: [{ id: "c" }],
+      box: [57.45, 11.72, 57.96, 12.23],
+    });
+    expect(joined.latitude).toBeCloseTo(57.703);
+    expect(far.id).toBe("d");
+    expect(alone.id).toBe("e");
+  });
+
+  it("leaves pins apart from groups, the opened place and the last zoom level alone", () => {
+    const pins = [pin("a", 57.7, 11.97), pin("b", 57.7001, 11.9701)];
+    expect(withNearGroups(pins, 10, null)).toEqual(pins);
+    const opened = [group("a", 57.7, 11.97, 3), pin("b", 57.7001, 11.9701)];
+    expect(withNearGroups(opened, 10, "b")).toEqual(opened);
+    const last = [group("a", 57.7, 11.97, 3), group("b", 57.7001, 11.9701, 2)];
+    expect(withNearGroups(last, 21, null)).toEqual(last);
   });
 });

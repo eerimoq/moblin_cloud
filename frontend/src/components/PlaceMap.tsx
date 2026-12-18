@@ -3,8 +3,8 @@ import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
 import { t } from "../i18n";
-import { pinTilts, type MapView, type Spot, type View } from "../data/places";
-import { clusterMarker, placeMarker, type Pin } from "./placePins";
+import { pinTilts, type MapView, type Pin, type Spot, type View } from "../data/places";
+import { clusterMarker, liveGroupMarker, placeMarker } from "./placePins";
 import { smoothZoom } from "./placeZoom";
 
 export type MapControls = {
@@ -120,10 +120,11 @@ export default function PlaceMap(props: {
         pins.removeLayer(known.marker);
       }
       let marker: L.Marker;
-      if (place.count !== undefined) {
-        marker = clusterMarker(map, place, place.count, (bounds, zoom) =>
-          props.onAim?.(seenIn(bounds), zoom),
-        );
+      const aim = (bounds: L.LatLngBounds, zoom: number) => props.onAim?.(seenIn(bounds), zoom);
+      if (place.members) {
+        marker = liveGroupMarker(map, place, aim);
+      } else if (place.count !== undefined) {
+        marker = clusterMarker(map, place, place.count, aim);
       } else {
         marker = placeMarker(map, place, picked, dragged, tilt, spread);
         marker.on("click", () => props.onSelect(place.id));
