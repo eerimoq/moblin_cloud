@@ -110,7 +110,6 @@ export function UrlPage(props: {
           autocapitalize="off"
           autocorrect="off"
           spellcheck="false"
-          autofocus
           onInput={(event) => {
             setValue(event.currentTarget.value.replaceAll("\n", ""));
             setChanged(true);

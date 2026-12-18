@@ -190,7 +190,6 @@ export function TextEditPage(props: {
             class={[rowClass, "bg-transparent outline-none placeholder:text-phone-border"]}
             value={value()}
             placeholder={props.placeholder}
-            autofocus
             readonly={readOnly()}
             onInput={(event) => setValue(event.currentTarget.value)}
             onBlur={submit}
@@ -206,7 +205,6 @@ export function TextEditPage(props: {
           class="min-h-[132px] w-full resize-none bg-transparent px-4 py-2 text-[17px] outline-none placeholder:text-phone-border"
           value={value()}
           placeholder={props.placeholder}
-          autofocus
           readonly={readOnly()}
           onInput={(event) => setValue(event.currentTarget.value)}
           onBlur={submit}
