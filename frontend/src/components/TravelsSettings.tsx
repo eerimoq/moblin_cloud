@@ -1127,7 +1127,7 @@ export default function TravelsSettings(props: {
       >
         <Show when={editing()}>
           {(current) => (
-            <div class="flex max-h-[calc(100dvh-2rem)] flex-col">
+            <div class="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-h-[calc(100dvh-2rem)]">
               <div class="flex items-center gap-3 border-b border-line py-3 pr-2 pl-4 sm:pr-3 sm:pl-6">
                 <h2 class="min-w-0 flex-1 truncate text-lg font-bold">
                   {current().saved?.name ?? t("New place")}
@@ -1311,7 +1311,7 @@ export default function TravelsSettings(props: {
                   </form>
                 </fieldset>
               </div>
-              <div class="flex flex-col gap-3 border-t border-line px-4 py-4 sm:px-6">
+              <div class="flex flex-col gap-3 border-t border-line px-4 py-3 sm:px-6 sm:py-4">
                 <Show when={!editedPublished()}>
                   <p class="text-sm text-muted max-sm:hidden">
                     {tRich(

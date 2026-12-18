@@ -23,7 +23,7 @@ export default function Modal(props: {
           props.ref(element);
         }}
         class={[
-          "m-auto w-[calc(100%-1rem)] overflow-x-hidden outline-none overscroll-contain rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60 sm:w-[calc(100%-2rem)]",
+          "m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] overflow-x-hidden outline-none overscroll-contain rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]",
           props.class ?? "max-w-md p-5 sm:p-8",
         ]}
         onClick={(event) => {
