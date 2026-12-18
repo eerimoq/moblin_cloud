@@ -138,7 +138,7 @@ export default function ShareButton(props: { text: string }) {
           </button>
           {service(
             "Discord",
-            "discord",
+            "discord-filled",
             "#5865f2",
             shareLinks.discord,
             () => void copy(),
