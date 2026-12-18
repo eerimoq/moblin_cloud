@@ -326,6 +326,7 @@
   "Cooldown": "冷卻時間",
   "Copied": "已複製",
   "Copied {variable} to clipboard": "已將 {variable} 複製到剪貼簿",
+  "Copies the link and opens Discord": "複製連結並開啟 Discord",
   "Copy": "複製",
   "Copy deep link": "複製深層連結",
   "Copy from ??? (requires login).": "從 ??? 複製（需要登入）。",

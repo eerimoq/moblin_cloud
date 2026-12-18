@@ -326,6 +326,7 @@
   "Cooldown": "Odotusaika",
   "Copied": "Kopioitu",
   "Copied {variable} to clipboard": "{variable} kopioitu leikepöydälle",
+  "Copies the link and opens Discord": "Kopioi linkin ja avaa Discordin",
   "Copy": "Kopioi",
   "Copy deep link": "Kopioi deep link",
   "Copy from ??? (requires login).": "Kopioi osoitteesta ??? (vaatii kirjautumisen).",

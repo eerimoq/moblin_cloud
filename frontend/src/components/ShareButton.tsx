@@ -68,14 +68,25 @@ export default function ShareButton(props: { text: string }) {
     }
   };
 
-  const service = (name: string, icon: IconName, color: string | undefined, href: string) => (
+  const service = (
+    name: string,
+    icon: IconName,
+    color: string | undefined,
+    href: string,
+    onClick?: () => void,
+    title?: string,
+  ) => (
     <a
       href={href}
+      title={title}
       target="_blank"
       rel="noopener noreferrer"
       role="menuitem"
       class={itemClass}
-      onClick={() => setOpen(false)}
+      onClick={() => {
+        setOpen(false);
+        onClick?.();
+      }}
     >
       <Icon
         name={icon}
@@ -125,6 +136,14 @@ export default function ShareButton(props: { text: string }) {
             <Icon name="link" class="size-5 shrink-0 text-ink-2" />
             {t("Copy link")}
           </button>
+          {service(
+            "Discord",
+            "discord",
+            "#5865f2",
+            shareLinks.discord,
+            () => void copy(),
+            t("Copies the link and opens Discord"),
+          )}
           {service("X", "x", undefined, shareLinks.x(link(), props.text))}
           {service("WhatsApp", "whatsapp", "#25d366", shareLinks.whatsapp(link(), props.text))}
         </div>

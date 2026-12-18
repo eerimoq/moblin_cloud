@@ -326,6 +326,7 @@
   "Cooldown": "쿨다운",
   "Copied": "복사됨",
   "Copied {variable} to clipboard": "{variable}을(를) 클립보드에 복사했어요",
+  "Copies the link and opens Discord": "링크를 복사하고 Discord를 엽니다",
   "Copy": "복사",
   "Copy deep link": "딥링크 복사",
   "Copy from ??? (requires login).": "???에서 복사하세요 (로그인 필요).",
