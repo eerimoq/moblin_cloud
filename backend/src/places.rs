@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use log::warn;
@@ -438,6 +438,27 @@ pub struct TagCount {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Country {
+    pub tag: String,
+    pub streamers: u32,
+    pub count: u32,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub more: bool,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    pub south: f64,
+    pub west: f64,
+    pub north: f64,
+    pub east: f64,
+}
+
+static COUNTRY_TAGS: LazyLock<String> = LazyLock::new(|| {
+    serde_json::to_string(&include_str!("countries.txt").lines().collect::<Vec<_>>()).unwrap()
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Traveler {
     pub page: String,
     pub count: u32,
@@ -461,16 +482,21 @@ struct Travelers {
 }
 
 impl Travelers {
-    fn add(&mut self, place: &Pin, more: bool) {
+    fn add(&mut self, place: &Pin, more: bool) -> bool {
         if !self.seen.insert(place.id.clone()) {
-            return;
+            return false;
         }
+        self.count(&place.page, place, more);
+        true
+    }
+
+    fn count(&mut self, key: &str, place: &Pin, more: bool) {
         let updated_at = place.updated_at.unwrap_or_default();
-        let Some(traveler) = self.pages.get_mut(&place.page) else {
+        let Some(traveler) = self.pages.get_mut(key) else {
             self.pages.insert(
-                place.page.clone(),
+                key.to_string(),
                 Traveler {
-                    page: place.page.clone(),
+                    page: key.to_string(),
                     count: 1,
                     more,
                     updated_at,
@@ -498,6 +524,12 @@ impl Travelers {
     }
 
     fn first(self, updated: bool) -> Vec<Traveler> {
+        let mut travelers = self.ordered(updated);
+        travelers.truncate(50);
+        travelers
+    }
+
+    fn ordered(self, updated: bool) -> Vec<Traveler> {
         let mut travelers: Vec<Traveler> = self.pages.into_values().collect();
         travelers.sort_by(|first, second| {
             let order = if updated {
@@ -509,7 +541,6 @@ impl Travelers {
             };
             order.then_with(|| first.page.cmp(&second.page))
         });
-        travelers.truncate(50);
         travelers
     }
 }
@@ -526,6 +557,7 @@ type Kept = HashMap<(u8, u32, u32, Vec<String>, Days, bool), (Instant, Arc<Tile>
 pub struct Latest {
     pub latest: Vec<Pin>,
     pub travelers: Vec<Traveler>,
+    pub countries: Vec<Country>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -881,8 +913,11 @@ impl Places {
             soonest: days.soonest_first(),
             ..Travelers::default()
         };
+        let mut counted = Vec::new();
         for (_, place) in &found {
-            travelers.add(place, found.len() == 1000);
+            if travelers.add(place, found.len() == 1000) {
+                counted.push((place.clone(), found.len() == 1000));
+            }
         }
         let (first, order) = order(days, updated);
         let mut tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
@@ -912,12 +947,59 @@ impl Places {
         drop(database);
         let latest = newest(found, days, updated);
         for place in &latest {
-            travelers.add(place, true);
+            if travelers.add(place, true) {
+                counted.push((place.clone(), true));
+            }
         }
         Latest {
             latest,
             travelers: travelers.first(updated),
+            countries: self.countries(&counted, days.soonest_first(), updated),
         }
+    }
+
+    fn countries(&self, counted: &[(Pin, bool)], soonest: bool, updated: bool) -> Vec<Country> {
+        let ids: Vec<&str> = counted.iter().map(|(place, _)| place.id.as_str()).collect();
+        let found: Vec<(String, String)> = query_all(
+            &self.database.read(),
+            "SELECT place, tag FROM place_tags
+             WHERE place IN (SELECT value FROM json_each(?1))
+                 AND +tag IN (SELECT value FROM json_each(?2))",
+            params![serde_json::to_string(&ids).unwrap(), *COUNTRY_TAGS],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read countries",
+        );
+        let mut tags: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (place, tag) in &found {
+            tags.entry(place).or_default().push(tag);
+        }
+        let mut countries = Travelers {
+            soonest,
+            ..Travelers::default()
+        };
+        let mut streamers: HashMap<&str, HashSet<&str>> = HashMap::new();
+        for (place, more) in counted {
+            for tag in tags.get(place.id.as_str()).into_iter().flatten() {
+                countries.count(tag, place, *more);
+                streamers.entry(tag).or_default().insert(&place.page);
+            }
+        }
+        countries
+            .ordered(updated)
+            .into_iter()
+            .map(|country| Country {
+                streamers: streamers[country.page.as_str()].len() as u32,
+                tag: country.page,
+                count: country.count,
+                more: country.more,
+                updated_at: country.updated_at,
+                date: country.date,
+                south: country.south,
+                west: country.west,
+                north: country.north,
+                east: country.east,
+            })
+            .collect()
     }
 
     pub fn forget_tiles(&self) {

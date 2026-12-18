@@ -20,6 +20,7 @@ import {
   updatedLately,
   updatedText,
   travelersIn,
+  countriesInView,
   pickedLive,
   pickedUpdated,
   pickedVerified,
@@ -416,6 +417,38 @@ describe("countryCode", () => {
 describe("countryFlag", () => {
   it("is the regional indicator letters of the code", () => {
     expect(countryFlag("SE")).toBe("\u{1F1F8}\u{1F1EA}");
+  });
+});
+
+describe("countriesInView", () => {
+  const country = (tag: string, latitude: number, extra: object = {}) => ({
+    tag,
+    streamers: 1,
+    count: 1,
+    updatedAt: 0,
+    south: latitude,
+    west: 10,
+    north: latitude,
+    east: 10,
+    ...extra,
+  });
+
+  it("keeps the countries in view with their code, in the list's order, and leaves out other tags", () => {
+    const countries = [
+      country("norway", 10, { date: "2024-01-01", updatedAt: 300 }),
+      country("sweden", 20, { date: "2025-01-01", updatedAt: 100, streamers: 2, more: true }),
+      country("food", 20, { date: "2026-01-01" }),
+      country("japan", 50, { date: "2026-01-01" }),
+    ];
+    const view = { south: 0, west: 0, north: 30, east: 30 };
+    expect(countriesInView(view, countries)).toEqual([
+      { ...countries[1], code: "SE" },
+      { ...countries[0], code: "NO" },
+    ]);
+    expect(countriesInView(view, countries, {}, true).map((found) => found.tag)).toEqual([
+      "norway",
+      "sweden",
+    ]);
   });
 });
 

@@ -1,13 +1,10 @@
 import { For } from "solid-js";
-import { countryFlag, updatedLately, type Country } from "../data/places";
+import { countryFlag, updatedLately } from "../data/places";
 import { language, t } from "../i18n";
-import { travelsDetail } from "./TravelsStreamers";
 
-export default function TravelsCountries(props: {
-  countries: Country[];
-  updated: boolean;
-  onPick: (tag: string) => void;
-}) {
+export default function TravelsCountries<
+  T extends { tag: string; code: string; updatedAt?: number },
+>(props: { countries: T[]; detail: (country: T) => string; onPick: (tag: string) => void }) {
   const names = () => new Intl.DisplayNames([language], { type: "region" });
 
   return (
@@ -33,9 +30,7 @@ export default function TravelsCountries(props: {
                 <span class="truncate text-[17px] font-semibold">
                   {names().of(country().code) ?? country().tag}
                 </span>
-                <span class="truncate text-[15px] text-muted">
-                  {travelsDetail(country(), props.updated)}
-                </span>
+                <span class="truncate text-[15px] text-muted">{props.detail(country())}</span>
               </span>
             </button>
           </li>

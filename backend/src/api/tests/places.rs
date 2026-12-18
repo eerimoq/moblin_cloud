@@ -760,7 +760,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
             "west": 18.07,
             "north": 59.33,
             "east": 18.07
-        }], "streamers": streamers})
+        }], "countries": [], "streamers": streamers})
     );
     let (_, tile) = get_json(&address, "/places/tiles/1/1/1").await;
     assert_eq!(tile["places"][0]["id"], sydney["id"]);

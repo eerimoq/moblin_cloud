@@ -13,7 +13,7 @@ import { followLive, withLive } from "../components/liveStreams";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
-import TravelsStreamers from "../components/TravelsStreamers";
+import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
 import LiveToggles from "../components/LiveToggles";
@@ -23,6 +23,7 @@ import { cloudName, pages } from "../data/links";
 import {
   byDays,
   countriesIn,
+  countryCode,
   dateText,
   daysOf,
   filterSearch,
@@ -56,6 +57,7 @@ import {
   withLoaded,
   withTag,
   type Filters,
+  type ListedCountry,
   type LiveLayer,
   type LiveStream,
   type MapView,
@@ -116,6 +118,7 @@ export default function Travels() {
   const [maps, setMaps] = createSignal<Record<string, StreamerMap | null>>({});
   const [latest, setLatest] = createSignal<SharedPlace[] | null>(null);
   const [travelers, setTravelers] = createSignal<Traveler[]>([]);
+  const [viewCountries, setViewCountries] = createSignal<ListedCountry[]>([]);
   const [failed, setFailed] = createSignal(false);
   const [pins, setPins] = createSignal<Pin[]>([]);
   const [level, setLevel] = createSignal<number | null>(null);
@@ -143,13 +146,14 @@ export default function Travels() {
   const days = createMemo(() => daysOf(when(), day));
   const query = () => filterSearch(filters());
   const shared = sharedPlaces({
-    onDraw: ({ pins, level, tags, latest, travelers }) => {
+    onDraw: ({ pins, level, tags, latest, travelers, countries }) => {
       setFailed(false);
       setUsed(tags.slice(0, shownTagsLimit));
       setPins(pins);
       setLevel(level);
       setLatest(latest);
       setTravelers(travelers);
+      setViewCountries(countries);
     },
     onWait: (part) => {
       if (part === "pins") {
@@ -157,6 +161,7 @@ export default function Travels() {
       } else {
         setLatest(null);
         setTravelers([]);
+        setViewCountries([]);
       }
     },
     onFail: () => setFailed(true),
@@ -306,7 +311,46 @@ export default function Travels() {
       : liveHidden()
         ? (sharedLatest()?.filter((place) => !isLive(place)) ?? null)
         : sharedLatest();
+  const liveCountries = createMemo(() => {
+    const known = new Map(viewCountries().map((country) => [country.tag, country]));
+    const listed = new Map<string, { country: ListedCountry; pages: Set<string> }>();
+    for (const stream of liveSeen()) {
+      for (const tag of stream.tags) {
+        const code = countryCode(tag);
+        const seen = listed.get(tag);
+        if (code === null || seen?.pages.has(stream.page)) {
+          continue;
+        }
+        if (seen) {
+          seen.pages.add(stream.page);
+          if (!known.has(tag)) {
+            seen.country.count += 1;
+            seen.country.streamers += 1;
+          }
+          continue;
+        }
+        listed.set(tag, {
+          pages: new Set([stream.page]),
+          country: known.get(tag) ?? {
+            tag,
+            code,
+            streamers: 1,
+            count: 1,
+            more: true,
+            updatedAt: 0,
+            date: stream.date,
+            south: stream.latitude,
+            west: stream.longitude,
+            north: stream.latitude,
+            east: stream.longitude,
+          },
+        });
+      }
+    }
+    return [...listed.values()].map(({ country }) => country);
+  });
   const shownTravelers = () => (liveOnly() ? liveTravelers() : travelers());
+  const shownCountries = () => (liveOnly() ? liveCountries() : viewCountries());
   const showable = createMemo(() => {
     const place = current();
     if (place) {
@@ -487,19 +531,18 @@ export default function Travels() {
         ? t("Planned places")
         : t("Places");
 
-  const shownListing = () => {
-    const other = route() ? "countries" : "streamers";
-    return listing() === other ? other : "places";
-  };
+  const shownListing = () =>
+    listing() === "countries" || (listing() === "streamers" && !route()) ? listing() : "places";
 
   const listSwitch = () => (
     <div class="min-w-0 flex-1">
       <IconSwitch
         options={[
           { kind: "places", name: placesTitle(), icon: "location" },
-          route()
-            ? { kind: "countries", name: t("Countries"), icon: "flag" }
-            : { kind: "streamers", name: t("Streamers"), icon: "users" },
+          ...(route()
+            ? []
+            : [{ kind: "streamers" as const, name: t("Streamers"), icon: "users" as const }]),
+          { kind: "countries", name: t("Countries"), icon: "flag" },
         ]}
         picked={shownListing()}
         titled
@@ -588,11 +631,19 @@ export default function Travels() {
 
   const sharedListed = () =>
     !liveNone() &&
-    (shownListing() === "places" ? (shownLatest()?.length ?? 0) > 0 : shownTravelers().length > 0);
+    (shownListing() === "places"
+      ? (shownLatest()?.length ?? 0) > 0
+      : shownListing() === "streamers"
+        ? shownTravelers().length > 0
+        : shownCountries().length > 0);
 
   const zoomOut = () =>
     action(
-      shownListing() === "streamers" ? t("Show all streamers") : t("Show all places"),
+      shownListing() === "streamers"
+        ? t("Show all streamers")
+        : shownListing() === "countries"
+          ? t("Show all countries")
+          : t("Show all places"),
       "globe",
       () => controls?.zoomOutFully(),
     );
@@ -623,6 +674,16 @@ export default function Travels() {
       </Show>
     </div>
   );
+
+  const countryDetail = (country: ListedCountry) => {
+    const count = `${country.streamers}${country.more ? "+" : ""}`;
+    return [
+      country.streamers === 1 && !country.more
+        ? t("1 streamer")
+        : t("{count} streamers", { count }),
+      travelsDetail(country, updated()),
+    ].join(" · ");
+  };
 
   const noneShown = () => (
     <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
@@ -888,7 +949,7 @@ export default function Travels() {
               >
                 <TravelsCountries
                   countries={countries()}
-                  updated={updated()}
+                  detail={(country) => travelsDetail(country, updated())}
                   onPick={pickCountry}
                 />
               </Show>
@@ -945,19 +1006,37 @@ export default function Travels() {
                   when={shownListing() === "places"}
                   fallback={
                     <Show
-                      when={shownTravelers().length > 0}
-                      fallback={sharedEmpty(
-                        liveOnly() ? t("No one is live here.") : t("No streamers here."),
-                      )}
+                      when={shownListing() === "countries"}
+                      fallback={
+                        <Show
+                          when={shownTravelers().length > 0}
+                          fallback={sharedEmpty(
+                            liveOnly() ? t("No one is live here.") : t("No streamers here."),
+                          )}
+                        >
+                          <TravelsStreamers
+                            travelers={shownTravelers()}
+                            streamers={streamers}
+                            updated={updated()}
+                            search={query()}
+                            live={liveHidden() ? new Set() : livePages()}
+                            onVisit={visit}
+                          />
+                        </Show>
+                      }
                     >
-                      <TravelsStreamers
-                        travelers={shownTravelers()}
-                        streamers={streamers}
-                        updated={updated()}
-                        search={query()}
-                        live={liveHidden() ? new Set() : livePages()}
-                        onVisit={visit}
-                      />
+                      <Show
+                        when={shownCountries().length > 0}
+                        fallback={sharedEmpty(
+                          liveOnly() ? t("No one is live here.") : t("No countries here."),
+                        )}
+                      >
+                        <TravelsCountries
+                          countries={shownCountries()}
+                          detail={countryDetail}
+                          onPick={pickCountry}
+                        />
+                      </Show>
                     </Show>
                   }
                 >

@@ -473,6 +473,51 @@ class PlacesTags(PlacesTestCase):
         self.assert_equal(self.read_tile(6, 64.18, -51.72)["tags"], [{"tag": "ice", "count": 1}])
 
 
+class PlacesCountries(PlacesTestCase):
+    """List the countries of the places in view with their places and streamers, following the tags and the days like the streamers."""
+
+    def run(self):
+        first = self.sign_in("mapcountries")
+        second = self.sign_in("mapcountriestoo")
+        nuuk = {"latitude": 64.18, "longitude": -51.72}
+        first.add_place(
+            first.page_id(), {**nuuk, "name": "Nuuk", "date": "2020-05-01", "tags": ["Greenland"]}
+        )
+        first.add_place(first.page_id(), {**nuuk, "name": "Undated", "tags": ["greenland", "ice"]})
+        first.add_place(first.page_id(), {**nuuk, "name": "Private", "tags": ["greenland"]}, publish=False)
+        second.add_place(
+            second.page_id(),
+            {
+                "latitude": 64.2,
+                "longitude": -51.7,
+                "name": "Nuussuaq",
+                "date": "2031-05-03",
+                "tags": ["greenland"],
+            },
+        )
+        second.add_place(
+            second.page_id(),
+            {"latitude": -8.52, "longitude": 179.2, "name": "Funafuti", "tags": ["tuvalu"]},
+        )
+
+        def counted(*tags: str, **days: str) -> list:
+            return [
+                [country["tag"], country["count"], country["streamers"]]
+                for country in self.read_latest(12, 64.18, -51.72, *tags, **days)["countries"]
+            ]
+
+        self.assert_equal(counted(), [["greenland", 3, 2]])
+        self.assert_equal(counted(to="2026-01-01"), [["greenland", 2, 1]])
+        self.assert_equal(counted(after="2026-01-01"), [["greenland", 1, 1]])
+        self.assert_equal(counted("ice"), [["greenland", 1, 1]])
+        self.assert_equal(counted("trains"), [])
+        self.assert_equal(
+            [country["tag"] for country in self.read_latest(1, -8.52, 179.2)["countries"]], ["tuvalu"]
+        )
+        first.delete_account()
+        second.delete_account()
+
+
 class PlacesStreamers(PlacesTestCase):
     """Find the streamers with a place by how their name, display name or login starts, and none without a place."""
 
@@ -720,6 +765,7 @@ def tests(context: Context):
         PlacesUpdated(context),
         PlacesDays(context),
         PlacesTags(context),
+        PlacesCountries(context),
         PlacesStreamers(context),
         PlacesClips(context),
         PlacesAutoClips(context),

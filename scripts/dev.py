@@ -106,7 +106,12 @@ def start_backend(
         fake_twitch = stack.enter_context(FakeTwitch(8081))
         for login in ["admin", "premium"]:
             fake_twitch.go_live(login)
-        sign_in_urls += ["--twitch-sign-in-url", "http://localhost:8081", "--live-interval", "10"]
+        for streamer in STREAMERS:
+            if streamer.viewers is not None:
+                fake_twitch.go_live(
+                    streamer.login, f"Walking around {streamer.places[0][0]}", streamer.viewers
+                )
+        sign_in_urls += ["--twitch-sign-in-url", "http://localhost:8081", "--live-interval", "2"]
     if "kick" in platforms:
         stack.enter_context(FakeKick(8082))
         sign_in_urls += ["--kick-sign-in-url", "http://localhost:8082"]
@@ -181,6 +186,7 @@ class Streamer:
     login: str
     viewers: int | None
     places: list[tuple[str, float, float]]
+    country: str = "sweden"
 
 
 STREAMERS = [
@@ -201,7 +207,7 @@ STREAMERS = [
     ),
     Streamer("hanna", 220, [("Stortorget", 55.6050, 13.0038)]),
     Streamer("isak", 95, [("Stortorget", 55.6050, 13.0038)]),
-    Streamer("jonas", 410, [("Karl Johans gate", 59.9139, 10.7522)]),
+    Streamer("jonas", 410, [("Karl Johans gate", 59.9139, 10.7522)], "norway"),
 ]
 
 
@@ -225,7 +231,7 @@ def account_id_of(admin: Dashboard, login: str) -> str:
     )
 
 
-def add_streamer(backend_url: str, admin: Dashboard, fake_twitch: FakeTwitch, streamer: Streamer):
+def add_streamer(backend_url: str, admin: Dashboard, streamer: Streamer):
     dashboard = sign_in(backend_url, streamer.login)
     account_id = account_id_of(admin, streamer.login)
     admin.set_premium(account_id, True)
@@ -235,22 +241,26 @@ def add_streamer(backend_url: str, admin: Dashboard, fake_twitch: FakeTwitch, st
     today = datetime.date.today()
     for index, (name, latitude, longitude) in enumerate(streamer.places):
         day = (today - datetime.timedelta(days=30 * index)).isoformat()
-        place = {"name": name, "latitude": latitude, "longitude": longitude, "date": day}
+        place = {
+            "name": name,
+            "latitude": latitude,
+            "longitude": longitude,
+            "date": day,
+            "tags": [streamer.country],
+        }
         found = known.get(name)
         if found is None:
             dashboard.add_place(page_id, place)
-        elif found.get("date") != day:
+        elif found.get("date") != day or found.get("tags") != place["tags"]:
             dashboard.update_place(page_id, found["id"], place)
-    if streamer.viewers is not None:
-        fake_twitch.go_live(streamer.login, f"Walking around {streamer.places[0][0]}", streamer.viewers)
 
 
-def add_streamers(backend_url: str, fake_twitch: FakeTwitch):
+def add_streamers(backend_url: str):
     admin = sign_in(backend_url, "admin")
     live = set()
     for streamer in STREAMERS:
         try:
-            add_streamer(backend_url, admin, fake_twitch, streamer)
+            add_streamer(backend_url, admin, streamer)
         except Exception as error:
             logging.warning("Could not add the made-up streamer %s: %s", streamer.login, error)
         else:
@@ -278,7 +288,7 @@ def run_all(args: argparse.Namespace, _rest: list[str]):
             sign_in(BACKEND_URL, "admin", platforms[0])
             stack.callback(start_fake_moblin(platforms[0]).stop)
         if fake_twitch is not None:
-            add_streamers(BACKEND_URL, fake_twitch)
+            add_streamers(BACKEND_URL)
         start_frontend(processes, "local")
         processes.wait()
 
@@ -288,7 +298,7 @@ def run_backend(args: argparse.Namespace, rest: list[str]):
         fake_twitch = start_backend(stack, processes, parse_platforms(args.platforms), rest)
         if fake_twitch is not None:
             wait_for_backend(processes)
-            add_streamers(BACKEND_URL, fake_twitch)
+            add_streamers(BACKEND_URL)
         processes.wait()
 
 

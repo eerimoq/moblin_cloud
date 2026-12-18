@@ -731,8 +731,7 @@ export const findStreamers = async (start: string) =>
     )
   ).streamers;
 
-export type Traveler = {
-  page: string;
+type Visits = {
   count: number;
   more?: boolean;
   updatedAt: number;
@@ -743,15 +742,24 @@ export type Traveler = {
   east: number;
 };
 
+export type Traveler = Visits & { page: string };
+
+export type SharedCountry = Visits & { tag: string; streamers: number };
+
+export type ListedCountry = SharedCountry & { code: string };
+
 export const placeTile = ({ z, x, y }: Tile, filters: TileFilters) =>
   call<{ places: TileEntry[]; tags?: TagCount[]; streamers?: Streamers }>(
     `/places/tiles/${z}/${x}/${y}${tileSearch(filters)}`,
   );
 
 export const placeLatest = (view: View, filters: TileFilters) =>
-  call<{ latest?: SharedPlace[]; travelers?: Traveler[]; streamers?: Streamers }>(
-    `/places/latest${latestSearch(view, filters)}`,
-  );
+  call<{
+    latest?: SharedPlace[];
+    travelers?: Traveler[];
+    countries?: SharedCountry[];
+    streamers?: Streamers;
+  }>(`/places/latest${latestSearch(view, filters)}`);
 
 export type LiveStream = {
   page: string;
@@ -829,7 +837,7 @@ export const withLoaded = <T>(
     return found === undefined ? [entry] : found ? [{ ...entry, ...fields(found) }] : [];
   });
 
-const boxIn = (view: View, box: Traveler) =>
+const boxIn = (view: View, box: Visits) =>
   box.south <= view.north &&
   box.north >= view.south &&
   (view.west <= view.east
@@ -898,6 +906,23 @@ export function travelersIn(
     days,
     updated,
   );
+}
+
+export function countriesInView(
+  view: View,
+  countries: SharedCountry[],
+  days: Days = {},
+  updated = false,
+): ListedCountry[] {
+  return summed(
+    countries.filter((country) => boxIn(view, country)),
+    (country) => country.tag,
+    days,
+    updated,
+  ).flatMap((country) => {
+    const code = countryCode(country.tag);
+    return code === null ? [] : [{ ...country, code }];
+  });
 }
 
 export function pinTilts(

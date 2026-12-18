@@ -1,5 +1,6 @@
 import {
   commonTags,
+  countriesInView,
   filtersSearch,
   groupBox,
   groupName,
@@ -10,7 +11,9 @@ import {
   tileSearch,
   tilesIn,
   travelersIn,
+  type ListedCountry,
   type Pin,
+  type SharedCountry,
   type SharedPlace,
   type Streamers,
   type TagCount,
@@ -29,6 +32,7 @@ export function sharedPlaces(options: {
     tags: string[];
     latest: SharedPlace[];
     travelers: Traveler[];
+    countries: ListedCountry[];
   }) => void;
   onWait?: (part: "pins" | "list") => void;
   onFail?: () => void;
@@ -38,7 +42,10 @@ export function sharedPlaces(options: {
     string,
     { key: string; z: number; places: TileEntry[]; tags: TagCount[] }
   >();
-  const lists = new Map<string, { latest: SharedPlace[]; travelers: Traveler[] }>();
+  const lists = new Map<
+    string,
+    { latest: SharedPlace[]; travelers: Traveler[]; countries: SharedCountry[] }
+  >();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
   const streamers: Streamers = {};
@@ -59,7 +66,7 @@ export function sharedPlaces(options: {
     }
     const { view, filters, keys, pinsSearch, list, listSearch } = wanted;
     const found = keys.flatMap((key) => tiles.get(key) ?? []);
-    const shown = list === null ? { latest: [], travelers: [] } : lists.get(list);
+    const shown = list === null ? { latest: [], travelers: [], countries: [] } : lists.get(list);
     if (found.length < keys.length || !shown) {
       return;
     }
@@ -71,6 +78,7 @@ export function sharedPlaces(options: {
       tags: commonTags(found.flatMap((tile) => tile.tags)),
       latest: latestIn(view, shown.latest, filters.days, filters.updated),
       travelers: travelersIn(view, shown.travelers, filters.days, filters.updated),
+      countries: countriesInView(view, shown.countries, filters.days, filters.updated),
       pins: found.flatMap(({ key, z, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {
@@ -155,7 +163,11 @@ export function sharedPlaces(options: {
         list,
         () => placeLatest(view, filters),
         (answer) =>
-          lists.set(list, { latest: answer.latest ?? [], travelers: answer.travelers ?? [] }),
+          lists.set(list, {
+            latest: answer.latest ?? [],
+            travelers: answer.travelers ?? [],
+            countries: answer.countries ?? [],
+          }),
       );
     }
     const pinsSearch = tileSearch(filters);

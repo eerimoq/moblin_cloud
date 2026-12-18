@@ -2168,3 +2168,94 @@ fn tile_view((z, x, y): (u8, u32, u32)) -> View {
     let longitude = |column: u32| f64::from(column) / size * 360.0 - 180.0;
     View::new(longitude(x), latitude(y + 1), longitude(x + 1), latitude(y)).unwrap()
 }
+
+#[test]
+fn a_views_countries_are_the_country_tags_of_the_places_its_travelers_count() {
+    let places = Places::unkept(Database::temporary());
+    let tagged_on = |name: &str, date: &str, tags: &[&str]| NewPlace {
+        date: Some(date.to_string()),
+        ..tagged(name, tags)
+    };
+    let stockholm = places
+        .shown(
+            "erik",
+            tagged_on("Stockholm", "2020-05-01", &["Sweden", "food"]),
+        )
+        .unwrap();
+    let solna = places
+        .shown(
+            "anna",
+            NewPlace {
+                latitude: 59.36,
+                longitude: 18.0,
+                ..tagged_on("Solna", "2024-01-01", &["sweden"])
+            },
+        )
+        .unwrap();
+    let oslo = places
+        .shown(
+            "anna",
+            NewPlace {
+                latitude: 59.91,
+                longitude: 10.75,
+                ..tagged_on("Oslo", "2022-01-01", &["norway"])
+            },
+        )
+        .unwrap();
+    places
+        .add("bo", tagged_on("Private", "2023-01-01", &["finland"]))
+        .unwrap();
+    places
+        .shown(
+            "bo",
+            NewPlace {
+                latitude: -33.87,
+                longitude: 151.21,
+                ..tagged_on("Sydney", "2023-01-01", &["australia"])
+            },
+        )
+        .unwrap();
+    set_updated(&places, &stockholm.id, 300);
+    set_updated(&places, &solna.id, 100);
+    set_updated(&places, &oslo.id, 500);
+    let countries = |tags: &[&str], days: &Days, updated: bool| -> Vec<Country> {
+        let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
+        places
+            .latest(tile_view((1, 1, 0)), &tags, days, false, updated)
+            .countries
+    };
+    let tags = |countries: &[Country]| -> Vec<String> {
+        countries
+            .iter()
+            .map(|country| country.tag.clone())
+            .collect()
+    };
+    let by_date = countries(&[], &Days::default(), false);
+    assert_eq!(
+        by_date[0],
+        Country {
+            tag: "sweden".to_string(),
+            streamers: 2,
+            count: 2,
+            more: false,
+            updated_at: 300,
+            date: Some("2024-01-01".to_string()),
+            south: 59.33,
+            west: 18.0,
+            north: 59.36,
+            east: 18.07,
+        }
+    );
+    assert_eq!(tags(&by_date), ["sweden", "norway"]);
+    assert_eq!(
+        tags(&countries(&[], &Days::default(), true)),
+        ["norway", "sweden"]
+    );
+    let food = countries(&["food"], &Days::default(), false);
+    assert_eq!(tags(&food), ["sweden"]);
+    assert_eq!((food[0].count, food[0].streamers), (1, 1));
+    assert_eq!(
+        tags(&countries(&[], &days(None, Some("2021-01-01")), false)),
+        ["sweden"]
+    );
+}
