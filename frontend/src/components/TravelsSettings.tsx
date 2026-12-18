@@ -664,6 +664,29 @@ export default function TravelsSettings(props: {
   let dialog: HTMLDialogElement | undefined;
   const [dialogOpen, setDialogOpen] = createSignal(false);
   const [tried, setTried] = createSignal(false);
+  const [headerHidden, setHeaderHidden] = createSignal(false);
+  let scrollMark = 0;
+
+  const scrolled = (area: HTMLElement) => {
+    const top = area.scrollTop;
+    if (!matchMedia("(max-width: 639.98px)").matches || top <= 0) {
+      scrollMark = top;
+      setHeaderHidden(false);
+      return;
+    }
+    if (top >= area.scrollHeight - area.clientHeight - 8) {
+      scrollMark = top;
+      return;
+    }
+    if (top - scrollMark > 24) {
+      setHeaderHidden(true);
+    } else if (scrollMark - top > 24) {
+      setHeaderHidden(false);
+    } else {
+      return;
+    }
+    scrollMark = top;
+  };
   let nameInput: HTMLInputElement | undefined;
   let mapArea: HTMLDivElement | undefined;
 
@@ -686,6 +709,8 @@ export default function TravelsSettings(props: {
         dialog?.close();
       } else if (dialog && !dialog.open) {
         setTried(false);
+        setHeaderHidden(false);
+        scrollMark = 0;
         dialog.showModal();
         setDialogOpen(true);
       }
@@ -1120,201 +1145,217 @@ export default function TravelsSettings(props: {
         <Show when={editing()}>
           {(current) => (
             <div class="flex max-h-[calc(100dvh-1rem)] flex-col sm:max-h-[calc(100dvh-2rem)]">
-              <div class="flex items-center gap-3 border-b border-line py-3 pr-2 pl-4 sm:pr-3 sm:pl-6">
-                <h2 class="min-w-0 flex-1 truncate text-lg font-bold">
-                  {current().saved?.name ?? t("New place")}
-                </h2>
-                <Show when={editedPlace()}>
-                  {(place) => (
-                    <span class={publishedChipClass(isPublished(place()))}>
-                      <PublishedChip published={isPublished(place())} />
-                    </span>
-                  )}
-                </Show>
-                <button
-                  type="button"
-                  aria-label={t("Close")}
-                  class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
-                  onClick={() => void dismiss()}
+              <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div
+                  inert={headerHidden()}
+                  class={[
+                    "absolute inset-x-0 top-0 z-10 flex h-16 items-center gap-3 border-b border-line bg-card pr-2 pl-4 transition-transform duration-200 sm:pr-3 sm:pl-6",
+                    headerHidden() && "-translate-y-full",
+                  ]}
                 >
-                  <Icon name="close" class="size-5" />
-                </button>
-              </div>
-              <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-                <fieldset
-                  disabled={props.readOnly}
-                  class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6"
-                >
-                  <Show when={current().id === null}>
-                    <PlaceSearch onPick={pickFound} />
-                  </Show>
-                  <div ref={(element) => (mapArea = element)} class="flex flex-col gap-2">
-                    <Show when={dialogOpen()}>
-                      <PlaceMap
-                        places={editorPins()}
-                        selected={editedPin}
-                        onSelect={() => {}}
-                        onPick={(latitude, longitude) => {
-                          if (current().id === null) {
-                            relocate(latitude, longitude);
-                          }
-                        }}
-                        onMove={(id, latitude, longitude) => {
-                          const spot = spotIndex(id);
-                          if (spot !== null) {
-                            put(spot, latitude, longitude);
-                          } else {
-                            relocate(latitude, longitude);
-                          }
-                        }}
-                        onControls={(given) => (editorControls = given)}
-                        view={current().view ?? undefined}
-                        follow={false}
-                        fitZoom={12}
-                        showable={editorShown()}
-                        movable={!props.readOnly}
-                        label={t("Map")}
-                        class={`h-64 shrink-0 overflow-hidden rounded-2xl border sm:h-80 ${
-                          tried() && !current().located ? "border-danger" : "border-line"
-                        }`}
-                      />
-                    </Show>
-                    <p
-                      class={[
-                        "flex items-start gap-2 text-[15px]",
-                        tried() && !current().located ? "font-semibold text-danger" : "text-muted",
-                      ]}
-                      aria-live="polite"
-                    >
-                      <Show when={tried() && !current().located}>
-                        <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
-                      </Show>
-                      {current().id !== null
-                        ? t("Drag the pin to move the place.")
-                        : current().located
-                          ? t("Click the map or drag the pin to move the place.")
-                          : t("Search for the place or click the map to put it there.")}
-                    </p>
-                  </div>
-                  <form
-                    id={formId}
-                    class="flex flex-col gap-5"
-                    onKeyDown={leaveOnEnter}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      trySave(current());
-                    }}
-                  >
-                    <label class="flex flex-col gap-2">
-                      <span class={labelClass}>{t("Name (required)")}</span>
-                      <input
-                        ref={(element) => (nameInput = element)}
-                        type="text"
-                        maxlength={100}
-                        value={current().form.name}
-                        aria-invalid={tried() && unnamed(current()) ? "true" : "false"}
-                        onInput={(event) => change({ name: event.currentTarget.value })}
-                        class={[inputClass, "aria-invalid:border-danger"]}
-                      />
-                      <Show when={tried() && unnamed(current())}>
-                        <span class="flex items-start gap-2 text-[15px] font-semibold text-danger">
-                          <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
-                          {t("The place needs a name.")}
-                        </span>
-                      </Show>
-                    </label>
-                    <div class="flex flex-col gap-5 sm:flex-row">
-                      <label class="flex flex-col gap-2">
-                        <span class={labelClass}>{t("Date")}</span>
-                        <input
-                          type="date"
-                          min="1900-01-01"
-                          max="9999-12-31"
-                          value={current().form.date ?? ""}
-                          onInput={(event) => change({ date: event.currentTarget.value })}
-                          class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
-                        />
-                      </label>
-                      <label class="flex flex-col gap-2">
-                        <span class={labelClass}>{t("End date")}</span>
-                        <input
-                          type="date"
-                          min={current().form.date || "1900-01-01"}
-                          max="9999-12-31"
-                          disabled={!current().form.date}
-                          value={current().form.endDate ?? ""}
-                          onInput={(event) => change({ endDate: event.currentTarget.value })}
-                          class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
-                        />
-                      </label>
-                    </div>
-                    <label class="flex flex-col gap-2">
-                      <span class={labelClass}>{t("Description")}</span>
-                      <textarea
-                        maxlength={1000}
-                        rows={4}
-                        value={current().form.text ?? ""}
-                        onInput={(event) => change({ text: event.currentTarget.value })}
-                        class={[inputClass, "h-auto resize-y py-3"]}
-                      />
-                      <span class="text-sm text-muted">
-                        {t(
-                          "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.",
-                        )}
+                  <h2 class="min-w-0 flex-1 truncate text-lg font-bold">
+                    {current().saved?.name ?? t("New place")}
+                  </h2>
+                  <Show when={editedPlace()}>
+                    {(place) => (
+                      <span class={publishedChipClass(isPublished(place()))}>
+                        <PublishedChip published={isPublished(place())} />
                       </span>
-                    </label>
-                    <PlaceMediaFields
-                      suggest={!props.readOnly}
-                      session={props.session}
-                      page={props.page}
-                      date={current().form.date}
-                      endDate={current().form.endDate}
-                      links={current().form.links}
-                      picture={current().form.picture ?? ""}
-                      spots={current().form.spots}
-                      onLinks={(links) => change({ links })}
-                      onPicture={(picture) => change({ picture })}
+                    )}
+                  </Show>
+                  <button
+                    type="button"
+                    aria-label={t("Close")}
+                    class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
+                    onClick={() => void dismiss()}
+                  >
+                    <Icon name="close" class="size-5" />
+                  </button>
+                </div>
+                <div
+                  class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pt-16"
+                  onScroll={(event) => scrolled(event.currentTarget)}
+                >
+                  <fieldset
+                    disabled={props.readOnly}
+                    class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6"
+                  >
+                    <Show when={current().id === null}>
+                      <PlaceSearch onPick={pickFound} />
+                    </Show>
+                    <div
+                      ref={(element) => (mapArea = element)}
+                      class="flex scroll-mt-20 flex-col gap-2"
                     >
-                      {(clips, picture) => (
-                        <>
-                          <PlaceSpotsField
-                            spots={current().form.spots}
-                            links={current().form.links}
-                            onLinks={(links) => change({ links })}
-                            clips={clips}
-                            picture={picture}
-                            onChange={(spots) => change({ spots })}
-                            onRemove={(index) => {
-                              locate(null);
-                              change(withoutSpot(current().form, index));
-                            }}
-                            onMove={(from, to) => change(movedSpot(current().form, from, to))}
-                            onLocate={locate}
+                      <Show when={dialogOpen()}>
+                        <PlaceMap
+                          places={editorPins()}
+                          selected={editedPin}
+                          onSelect={() => {}}
+                          onPick={(latitude, longitude) => {
+                            if (current().id === null) {
+                              relocate(latitude, longitude);
+                            }
+                          }}
+                          onMove={(id, latitude, longitude) => {
+                            const spot = spotIndex(id);
+                            if (spot !== null) {
+                              put(spot, latitude, longitude);
+                            } else {
+                              relocate(latitude, longitude);
+                            }
+                          }}
+                          onControls={(given) => (editorControls = given)}
+                          view={current().view ?? undefined}
+                          follow={false}
+                          fitZoom={12}
+                          showable={editorShown()}
+                          movable={!props.readOnly}
+                          label={t("Map")}
+                          class={`h-64 shrink-0 overflow-hidden rounded-2xl border sm:h-80 ${
+                            tried() && !current().located ? "border-danger" : "border-line"
+                          }`}
+                        />
+                      </Show>
+                      <p
+                        class={[
+                          "flex items-start gap-2 text-[15px]",
+                          tried() && !current().located
+                            ? "font-semibold text-danger"
+                            : "text-muted",
+                        ]}
+                        aria-live="polite"
+                      >
+                        <Show when={tried() && !current().located}>
+                          <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
+                        </Show>
+                        {current().id !== null
+                          ? t("Drag the pin to move the place.")
+                          : current().located
+                            ? t("Click the map or drag the pin to move the place.")
+                            : t("Search for the place or click the map to put it there.")}
+                      </p>
+                    </div>
+                    <form
+                      id={formId}
+                      class="flex flex-col gap-5"
+                      onKeyDown={leaveOnEnter}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        trySave(current());
+                      }}
+                    >
+                      <label class="flex flex-col gap-2">
+                        <span class={labelClass}>{t("Name (required)")}</span>
+                        <input
+                          ref={(element) => (nameInput = element)}
+                          type="text"
+                          maxlength={100}
+                          value={current().form.name}
+                          aria-invalid={tried() && unnamed(current()) ? "true" : "false"}
+                          onInput={(event) => change({ name: event.currentTarget.value })}
+                          class={[inputClass, "scroll-mt-20 aria-invalid:border-danger"]}
+                        />
+                        <Show when={tried() && unnamed(current())}>
+                          <span class="flex items-start gap-2 text-[15px] font-semibold text-danger">
+                            <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
+                            {t("The place needs a name.")}
+                          </span>
+                        </Show>
+                      </label>
+                      <div class="flex flex-col gap-5 sm:flex-row">
+                        <label class="flex flex-col gap-2">
+                          <span class={labelClass}>{t("Date")}</span>
+                          <input
+                            type="date"
+                            min="1900-01-01"
+                            max="9999-12-31"
+                            value={current().form.date ?? ""}
+                            onInput={(event) => change({ date: event.currentTarget.value })}
+                            class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
                           />
-                          <PlaceSpotPicker
-                            place={{
-                              latitude: current().form.latitude,
-                              longitude: current().form.longitude,
-                              name: current().form.name || t("New place"),
-                            }}
-                            spots={current().form.spots}
-                            locating={current().locating}
-                            onPut={put}
-                            onClose={() => locate(null)}
+                        </label>
+                        <label class="flex flex-col gap-2">
+                          <span class={labelClass}>{t("End date")}</span>
+                          <input
+                            type="date"
+                            min={current().form.date || "1900-01-01"}
+                            max="9999-12-31"
+                            disabled={!current().form.date}
+                            value={current().form.endDate ?? ""}
+                            onInput={(event) => change({ endDate: event.currentTarget.value })}
+                            class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
                           />
-                        </>
-                      )}
-                    </PlaceMediaFields>
-                    <PlaceTagsField
-                      tags={current().form.tags}
-                      typed={current().tag}
-                      suggested={suggested()}
-                      onChange={(tags, tag) =>
-                        setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
-                      }
-                    />
-                  </form>
-                </fieldset>
+                        </label>
+                      </div>
+                      <label class="flex flex-col gap-2">
+                        <span class={labelClass}>{t("Description")}</span>
+                        <textarea
+                          maxlength={1000}
+                          rows={4}
+                          value={current().form.text ?? ""}
+                          onInput={(event) => change({ text: event.currentTarget.value })}
+                          class={[inputClass, "h-auto resize-y py-3"]}
+                        />
+                        <span class="text-sm text-muted">
+                          {t(
+                            "Markdown works: **bold**, *italic*, # headings, - lists and [named](links). Web addresses become links.",
+                          )}
+                        </span>
+                      </label>
+                      <PlaceMediaFields
+                        suggest={!props.readOnly}
+                        session={props.session}
+                        page={props.page}
+                        date={current().form.date}
+                        endDate={current().form.endDate}
+                        links={current().form.links}
+                        picture={current().form.picture ?? ""}
+                        spots={current().form.spots}
+                        onLinks={(links) => change({ links })}
+                        onPicture={(picture) => change({ picture })}
+                      >
+                        {(clips, picture) => (
+                          <>
+                            <PlaceSpotsField
+                              spots={current().form.spots}
+                              links={current().form.links}
+                              onLinks={(links) => change({ links })}
+                              clips={clips}
+                              picture={picture}
+                              onChange={(spots) => change({ spots })}
+                              onRemove={(index) => {
+                                locate(null);
+                                change(withoutSpot(current().form, index));
+                              }}
+                              onMove={(from, to) => change(movedSpot(current().form, from, to))}
+                              onLocate={locate}
+                            />
+                            <PlaceSpotPicker
+                              place={{
+                                latitude: current().form.latitude,
+                                longitude: current().form.longitude,
+                                name: current().form.name || t("New place"),
+                              }}
+                              spots={current().form.spots}
+                              locating={current().locating}
+                              onPut={put}
+                              onClose={() => locate(null)}
+                            />
+                          </>
+                        )}
+                      </PlaceMediaFields>
+                      <PlaceTagsField
+                        tags={current().form.tags}
+                        typed={current().tag}
+                        suggested={suggested()}
+                        onChange={(tags, tag) =>
+                          setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
+                        }
+                      />
+                    </form>
+                  </fieldset>
+                </div>
               </div>
               <div class="flex flex-col gap-3 border-t border-line px-4 py-3 sm:px-6 sm:py-4">
                 <Show when={!editedPublished()}>
