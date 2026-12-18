@@ -1121,7 +1121,7 @@ export default function TravelsSettings(props: {
                   <Icon name="close" class="size-5" />
                 </button>
               </div>
-              <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+              <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
                 <fieldset
                   disabled={props.readOnly}
                   class="flex min-w-0 flex-col gap-5 px-4 py-5 sm:px-6"
