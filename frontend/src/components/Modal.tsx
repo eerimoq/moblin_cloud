@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { render } from "@solidjs/web";
+import { Portal, render } from "@solidjs/web";
 import { postRickRoll, readSession } from "../data/account";
 import { links } from "../data/links";
 import { t } from "../i18n";
@@ -15,35 +15,37 @@ export default function Modal(props: {
 }) {
   let dialog: HTMLDialogElement | undefined;
   return (
-    <dialog
-      ref={(element) => {
-        dialog = element;
-        props.ref(element);
-      }}
-      class={[
-        "m-auto w-[calc(100%-1rem)] overflow-x-hidden overscroll-contain rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60 sm:w-[calc(100%-2rem)]",
-        props.class ?? "max-w-md p-5 sm:p-8",
-      ]}
-      onClick={(event) => {
-        if (event.target !== dialog) {
-          return;
-        }
-        if (props.onCancel) {
-          props.onCancel();
-        } else {
-          dialog?.close();
-        }
-      }}
-      onCancel={(event) => {
-        if (props.onCancel) {
-          event.preventDefault();
-          props.onCancel();
-        }
-      }}
-      onClose={() => props.onClose?.()}
-    >
-      {props.children}
-    </dialog>
+    <Portal>
+      <dialog
+        ref={(element) => {
+          dialog = element;
+          props.ref(element);
+        }}
+        class={[
+          "m-auto w-[calc(100%-1rem)] overflow-x-hidden overscroll-contain rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60 sm:w-[calc(100%-2rem)]",
+          props.class ?? "max-w-md p-5 sm:p-8",
+        ]}
+        onClick={(event) => {
+          if (event.target !== dialog) {
+            return;
+          }
+          if (props.onCancel) {
+            props.onCancel();
+          } else {
+            dialog?.close();
+          }
+        }}
+        onCancel={(event) => {
+          if (props.onCancel) {
+            event.preventDefault();
+            props.onCancel();
+          }
+        }}
+        onClose={() => props.onClose?.()}
+      >
+        {props.children}
+      </dialog>
+    </Portal>
   );
 }
 
