@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::accounts::{Assistant, Identity, Platform};
-use crate::auto_clips::ChannelClip;
+use crate::auto_clips::{ChannelClip, ranked};
 use crate::clips::{self, Clip};
 use crate::pictures::{self, PlaceClip, Window};
 use crate::rate_limit::RateLimit;
@@ -684,15 +684,20 @@ impl Auth {
         };
         let dated = async {
             match channel {
-                Some((broadcaster, window)) => {
-                    self.twitch_clips(&[
-                        ("broadcaster_id", broadcaster),
-                        ("started_at", &window.start),
-                        ("ended_at", &window.end),
-                        ("first", "20"),
-                    ])
+                Some((broadcaster, window)) => self
+                    .twitch_channel_clips(broadcaster, window)
                     .await
-                }
+                    .map(|clips| {
+                        ranked(clips)
+                            .into_iter()
+                            .take(20)
+                            .map(|clip| PlaceClip {
+                                slug: clip.slug,
+                                title: clip.title,
+                                thumbnail: clip.thumbnail,
+                            })
+                            .collect()
+                    }),
                 None => Ok(Vec::new()),
             }
         };

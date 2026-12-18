@@ -37,6 +37,11 @@ fn linked() -> Value {
 fn dated() -> Value {
     json!([
         {
+            "slug": "Starred-5",
+            "title": "Starred",
+            "thumbnail": "https://static-cdn.jtvnw.net/starred.jpg"
+        },
+        {
             "slug": "Sunset-1",
             "title": "Sunset",
             "thumbnail": "https://static-cdn.jtvnw.net/sunset.jpg"
@@ -50,7 +55,7 @@ fn none() -> Value {
 }
 
 #[tokio::test]
-async fn the_linked_clips_and_the_dates_clips_are_found() {
+async fn the_linked_clips_and_the_dates_clips_featured_and_most_viewed_first_are_found() {
     let (address, api) = start_clips().await;
     let (session, _, page_id) = streamer(&api);
     assert_eq!(

@@ -508,7 +508,7 @@ class PlacesStreamers(PlacesTestCase):
 
 
 class PlacesClips(PlacesTestCase):
-    """Find the linked Twitch clips and the streamer's clips around a date or its days, to suggest them and their thumbnails for a place, for the streamer and the assistants who may edit the settings."""
+    """Find the linked Twitch clips and the streamer's clips around a date or its days, featured and then most viewed first, to suggest them and their thumbnails for a place, for the streamer and the assistants who may edit the settings."""
 
     def run(self):
         streamer = self.sign_in("mapclips")
@@ -524,6 +524,7 @@ class PlacesClips(PlacesTestCase):
             }
         ]
         dated = [
+            {"slug": "FeaturedClip", "title": "Featured clip", "thumbnail": f"{channel}/Featured.jpg"},
             {"slug": "FirstClip", "title": "First clip", "thumbnail": f"{channel}/First.jpg"},
             {"slug": "SecondClip", "title": "Second clip", "thumbnail": f"{channel}/Second.jpg"},
         ]
@@ -539,6 +540,7 @@ class PlacesClips(PlacesTestCase):
             {
                 "linked": [],
                 "dated": [
+                    {"slug": "FeaturedClip", "title": "Featured clip", "thumbnail": f"{stay}/Featured.jpg"},
                     {"slug": "FirstClip", "title": "First clip", "thumbnail": f"{stay}/First.jpg"},
                     {"slug": "SecondClip", "title": "Second clip", "thumbnail": f"{stay}/Second.jpg"},
                 ],
@@ -577,7 +579,7 @@ class PlacesClips(PlacesTestCase):
 
 
 class PlacesAutoClips(PlacesTestCase):
-    """Add a premium streamer's featured and then most viewed Twitch clips to their places around today once they turn it on, never adding again a clip they removed, and only for premium accounts."""
+    """Add a premium streamer's featured and then most viewed Twitch clips to their places around today once they turn it on, never adding again a clip they removed while still suggesting it, and only for premium accounts."""
 
     def links(self, streamer: Dashboard, page_id: str, place_id: str) -> tuple:
         place = next(place for place in streamer.own_places(page_id) if place["id"] == place_id)
@@ -627,6 +629,10 @@ class PlacesAutoClips(PlacesTestCase):
         )
         time.sleep(2.5)
         self.assert_equal(self.links(streamer, page_id, here["id"]), ([second], None))
+        self.assert_equal(
+            [clip["slug"] for clip in streamer.place_clips(page_id, today, [])["dated"]],
+            ["FeaturedClip", "FirstClip", "SecondClip"],
+        )
         self.assert_equal(self.links(streamer, page_id, old["id"]), ([], None))
         self.assert_equal(streamer.set_auto_clips(page_id, False), {"autoClips": False})
 

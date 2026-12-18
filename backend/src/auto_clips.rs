@@ -45,8 +45,13 @@ impl Target {
     }
 }
 
-pub fn share(places: &[Dated], mut clips: Vec<ChannelClip>) -> HashMap<String, Vec<ChannelClip>> {
+pub fn ranked(mut clips: Vec<ChannelClip>) -> Vec<ChannelClip> {
     clips.sort_by_key(|clip| std::cmp::Reverse((clip.featured, clip.views)));
+    clips
+}
+
+pub fn share(places: &[Dated], clips: Vec<ChannelClip>) -> HashMap<String, Vec<ChannelClip>> {
+    let clips = ranked(clips);
     let windows: Vec<(&Dated, Window)> = places
         .iter()
         .filter_map(|place| Some((place, Window::of(&place.date, Some(&place.end))?)))

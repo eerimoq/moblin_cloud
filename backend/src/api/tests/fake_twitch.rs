@@ -66,15 +66,35 @@ pub(crate) async fn start_twitch() -> String {
                     assert_eq!(headers["client-id"], "id");
                     assert_eq!(headers[AUTHORIZATION], "Bearer app");
                     if let Some(broadcaster) = query.get("broadcaster_id") {
-                        if query["first"] == "100" {
-                            assert_eq!(broadcaster, "1");
-                            let started = &query["started_at"];
-                            if query.get("is_featured").is_some_and(|featured| featured == "true") {
+                        assert_eq!(query["first"], "100");
+                        if broadcaster == "3" {
+                            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                        }
+                        assert_eq!(broadcaster, "1");
+                        let started = &query["started_at"];
+                        let featured =
+                            query.get("is_featured").is_some_and(|featured| featured == "true");
+                        if started == "2025-05-31T12:00:00Z" {
+                            if query["ended_at"] == "2025-06-04T12:00:00Z" {
+                                if featured {
+                                    return Json(json!({"data": []})).into_response();
+                                }
                                 return Json(json!({"data": [{
-                                    "id": "Starred-4",
+                                    "id": "Later-3",
+                                    "title": "Later",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/later.jpg",
+                                    "created_at": "2025-06-03T10:00:00Z",
+                                    "view_count": 3,
+                                }]}))
+                                .into_response();
+                            }
+                            assert_eq!(query["ended_at"], "2025-06-02T12:00:00Z");
+                            if featured {
+                                return Json(json!({"data": [{
+                                    "id": "Starred-5",
                                     "title": "Starred",
                                     "thumbnail_url": "https://static-cdn.jtvnw.net/starred.jpg",
-                                    "created_at": started,
+                                    "created_at": "2025-06-01T09:00:00Z",
                                     "view_count": 1,
                                     "is_featured": true,
                                 }]}))
@@ -82,57 +102,66 @@ pub(crate) async fn start_twitch() -> String {
                             }
                             return Json(json!({"data": [
                                 {
-                                    "id": "Quiet-1",
-                                    "title": "Quiet",
-                                    "thumbnail_url": "https://static-cdn.jtvnw.net/quiet.jpg",
-                                    "created_at": started,
-                                    "view_count": 5,
+                                    "id": "Harbour_2",
+                                    "title": "",
+                                    "thumbnail_url": "",
+                                    "created_at": "2025-06-01T11:00:00Z",
+                                    "view_count": 10,
                                 },
                                 {
-                                    "id": "Popular-2",
-                                    "title": "Popular",
-                                    "thumbnail_url": "https://static-cdn.jtvnw.net/popular.jpg",
-                                    "created_at": started,
-                                    "view_count": 50,
+                                    "id": "Sunset-1",
+                                    "title": "Sunset",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/sunset.jpg",
+                                    "created_at": "2025-06-01T10:00:00Z",
+                                    "view_count": 30,
                                 },
                                 {
-                                    "id": "Undated-3",
-                                    "title": "Undated",
-                                    "view_count": 500,
+                                    "id": "not a slug",
+                                    "title": "Skipped",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/clip.jpg",
+                                    "created_at": "2025-06-01T12:00:00Z",
+                                    "view_count": 100,
+                                },
+                                {
+                                    "id": "Starred-5",
+                                    "title": "Starred",
+                                    "thumbnail_url": "https://static-cdn.jtvnw.net/starred.jpg",
+                                    "created_at": "2025-06-01T09:00:00Z",
+                                    "view_count": 1,
                                 },
                             ]}))
                             .into_response();
                         }
-                        assert_eq!(query["first"], "20");
-                        if broadcaster == "3" {
-                            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-                        }
-                        assert_eq!(broadcaster, "1");
-                        assert_eq!(query["started_at"], "2025-05-31T12:00:00Z");
-                        if query["ended_at"] == "2025-06-04T12:00:00Z" {
+                        if featured {
                             return Json(json!({"data": [{
-                                "id": "Later-3",
-                                "title": "Later",
-                                "thumbnail_url": "https://static-cdn.jtvnw.net/later.jpg",
+                                "id": "Starred-4",
+                                "title": "Starred",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/starred.jpg",
+                                "created_at": started,
+                                "view_count": 1,
+                                "is_featured": true,
                             }]}))
                             .into_response();
                         }
-                        assert_eq!(query["ended_at"], "2025-06-02T12:00:00Z");
                         return Json(json!({"data": [
                             {
-                                "id": "Sunset-1",
-                                "title": "Sunset",
-                                "thumbnail_url": "https://static-cdn.jtvnw.net/sunset.jpg",
+                                "id": "Quiet-1",
+                                "title": "Quiet",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/quiet.jpg",
+                                "created_at": started,
+                                "view_count": 5,
                             },
                             {
-                                "id": "Harbour_2",
-                                "title": "",
-                                "thumbnail_url": "",
+                                "id": "Popular-2",
+                                "title": "Popular",
+                                "thumbnail_url": "https://static-cdn.jtvnw.net/popular.jpg",
+                                "created_at": started,
+                                "view_count": 50,
                             },
                             {
-                                "id": "not a slug",
-                                "title": "Skipped",
-                                "thumbnail_url": "https://static-cdn.jtvnw.net/clip.jpg",
+                                "id": "Undated-3",
+                                "title": "Undated",
+                                "view_count": 500,
                             },
                         ]}))
                         .into_response();
