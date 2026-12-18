@@ -1,4 +1,5 @@
 import { call, post } from "./backend";
+import { t } from "../i18n";
 import { links } from "./links";
 import type { Identity } from "./remoteControl";
 import { mediaLink, youTubeThumbnail } from "./youtube";
@@ -425,6 +426,67 @@ export type TileEntry =
     };
 
 export const countText = (count: number) => (count < 100 ? String(count) : "100+");
+
+export const groupName = (count: number) =>
+  count === 1 ? t("1 place") : t("{count} places", { count: countText(count) });
+
+export function withoutApart<
+  T extends {
+    latitude: number;
+    longitude: number;
+    name: string;
+    count?: number;
+    level?: number;
+    box?: [number, number, number, number];
+  },
+>(pins: T[], apart: Spot[]): T[] {
+  if (apart.length === 0) {
+    return pins;
+  }
+  const cellOf = (spot: Spot, level: number) => {
+    const size = 2 ** level;
+    const { x, y } = tileAt(
+      Math.max(-85.0511, Math.min(85.0511, spot.latitude)),
+      spot.longitude,
+      level,
+    );
+    const inside = (index: number) => Math.max(0, Math.min(size - 1, Math.floor(index)));
+    return `${inside(x)}/${inside(y)}`;
+  };
+  return pins.flatMap((pin): T[] => {
+    const { count, level } = pin;
+    if (count === undefined || level === undefined || count >= 100) {
+      return [pin];
+    }
+    const cell = cellOf(pin, level);
+    const inside = apart.filter((spot) => cellOf(spot, level) === cell);
+    if (inside.length === 0) {
+      return [pin];
+    }
+    const left = count - inside.length;
+    if (left <= 0) {
+      return [];
+    }
+    const [south, west, north, east] = pin.box ?? [-90, -180, 90, 180];
+    const centre = (sum: number, part: "latitude" | "longitude", low: number, high: number) =>
+      Math.max(
+        low,
+        Math.min(
+          high,
+          (sum * count - inside.reduce((total, spot) => total + spot[part], 0)) / left,
+        ),
+      );
+    return [
+      {
+        ...pin,
+        latitude: centre(pin.latitude, "latitude", south, north),
+        longitude: centre(pin.longitude, "longitude", west, east),
+        count: left,
+        name: groupName(left),
+      },
+    ];
+  });
+}
 
 export function groupBox(group: {
   south?: number;

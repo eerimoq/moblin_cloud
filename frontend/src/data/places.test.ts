@@ -52,6 +52,7 @@ import {
   groupBox,
   pickedTags,
   pinTilts,
+  withoutApart,
   placesIn,
   cardPicture,
   spotPicture,
@@ -66,6 +67,7 @@ import {
   twitchChannelEmbedUrl,
   liveFirst,
   youTubeEmbedUrl,
+  type Spot,
 } from "./places";
 
 describe("attachment", () => {
@@ -1267,5 +1269,42 @@ describe("latestSearch", () => {
     ).toBe(
       "?west=2.8125&south=50.2734375&east=7.03125&north=53.4375&tag=old%20town&to=2026-12-17&verified=true&sort=updated",
     );
+  });
+});
+
+describe("withoutApart", () => {
+  const gothenburg = { latitude: 57.7, longitude: 11.97 };
+  const harbour = { latitude: 57.71, longitude: 11.95 };
+  const stockholm = { latitude: 59.33, longitude: 18.07 };
+  const group = (places: Spot[], count = places.length) => ({
+    id: "group",
+    name: `${count} places`,
+    latitude: places.reduce((sum, place) => sum + place.latitude, 0) / places.length,
+    longitude: places.reduce((sum, place) => sum + place.longitude, 0) / places.length,
+    count,
+    level: 3,
+    box: [57.7, 11.95, 59.33, 18.07] as [number, number, number, number],
+  });
+
+  it("takes the places drawn on their own out of their group and centres it on the rest", () => {
+    const [left] = withoutApart([group([gothenburg, harbour, stockholm])], [stockholm]);
+    expect(left.count).toBe(2);
+    expect(left.name).toBe("2 places");
+    expect(left.latitude).toBeCloseTo(57.705);
+    expect(left.longitude).toBeCloseTo(11.96);
+  });
+
+  it("removes a group when all its places are drawn on their own", () => {
+    expect(withoutApart([group([gothenburg, stockholm])], [gothenburg, stockholm])).toEqual([]);
+  });
+
+  it("leaves groups in other cells, of 100 or more and without a level alone", () => {
+    const pins = [
+      group([gothenburg, stockholm]),
+      group([gothenburg, stockholm], 100),
+      { ...group([gothenburg, stockholm]), level: undefined },
+    ];
+    expect(withoutApart(pins, [{ latitude: -33.87, longitude: 151.21 }])).toEqual(pins);
+    expect(withoutApart(pins.slice(1), [gothenburg])).toEqual(pins.slice(1));
   });
 });

@@ -32,6 +32,7 @@ import {
   recentlyUpdated,
   pickedFilters,
   updatedLately,
+  withoutApart,
   pickedView,
   placeMark,
   viewSearch,
@@ -286,9 +287,17 @@ export default function Travels() {
     if (route()) {
       return [...ownPins(), ...spots];
     }
-    return place && !sharedPins().some((pin) => pin.id === place.id)
-      ? [...sharedPins(), { ...pinOf(place), ...face(), accent }, ...spots]
-      : [...sharedPins(), ...spots];
+    if (!place || sharedPins().some((pin) => pin.id === place.id)) {
+      return [...sharedPins(), ...spots];
+    }
+    const grouped =
+      (!verified() || streamer()?.verified === true) &&
+      loadedPlace(place.id, [place], picked(), days()) !== null;
+    return [
+      ...withoutApart(sharedPins(), grouped ? [place] : []),
+      { ...pinOf(place), ...face(), accent },
+      ...spots,
+    ];
   });
   const shownLive = createMemo(() => {
     const tags = picked().map(tagKey);

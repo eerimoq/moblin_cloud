@@ -1,8 +1,8 @@
 import {
   commonTags,
-  countText,
   filtersSearch,
   groupBox,
+  groupName,
   latestIn,
   latestSearch,
   placeLatest,
@@ -20,7 +20,6 @@ import {
   updatedLately,
 } from "../data/places";
 import { shownStreamer } from "../data/remoteControl";
-import { t } from "../i18n";
 import type { Pin } from "./placePins";
 
 export function sharedPlaces(options: {
@@ -34,7 +33,10 @@ export function sharedPlaces(options: {
   onFail?: () => void;
   listed: boolean;
 }) {
-  const tiles = new Map<string, { key: string; places: TileEntry[]; tags: TagCount[] }>();
+  const tiles = new Map<
+    string,
+    { key: string; z: number; places: TileEntry[]; tags: TagCount[] }
+  >();
   const lists = new Map<string, { latest: SharedPlace[]; travelers: Traveler[] }>();
   const asked = new Set<string>();
   const owners = new Map<string, string>();
@@ -67,15 +69,16 @@ export function sharedPlaces(options: {
       tags: commonTags(found.flatMap((tile) => tile.tags)),
       latest: latestIn(view, shown.latest, filters.days, filters.updated),
       travelers: travelersIn(view, shown.travelers, filters.days, filters.updated),
-      pins: found.flatMap(({ key, places }) =>
+      pins: found.flatMap(({ key, z, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {
             return {
               id: `${key}/${index}`,
               latitude: entry.latitude,
               longitude: entry.longitude,
-              name: t("{count} places", { count: countText(entry.count) }),
+              name: groupName(entry.count),
               count: entry.count,
+              level: z + 3,
               box: groupBox(entry),
               recent: updatedLately(entry.updatedAt),
             };
@@ -134,7 +137,8 @@ export function sharedPlaces(options: {
         fetched(
           key,
           () => placeTile(tile, filters),
-          (answer) => tiles.set(key, { key, places: answer.places, tags: answer.tags ?? [] }),
+          (answer) =>
+            tiles.set(key, { key, z: tile.z, places: answer.places, tags: answer.tags ?? [] }),
         );
       }
     }

@@ -10,6 +10,7 @@ export type Pin = {
   longitude: number;
   name: string;
   count?: number;
+  level?: number;
   spot?: boolean;
   marked?: boolean;
   fixed?: boolean;

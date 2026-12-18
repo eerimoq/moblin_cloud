@@ -1,4 +1,4 @@
-import { liveStreams, type LiveStream, type Streamers } from "../data/places";
+import { liveStreams, withoutApart, type LiveStream, type Streamers } from "../data/places";
 import { shownStreamer } from "../data/remoteControl";
 import type { Pin } from "./placePins";
 
@@ -34,13 +34,21 @@ export function followLive(
   };
 }
 
-export function withLive(pins: Pin[], streams: LiveStream[], streamers: Streamers): Pin[] {
+export function withLive(
+  pins: Pin[],
+  streams: LiveStream[],
+  streamers: Streamers,
+  grouped: (stream: LiveStream) => boolean = () => true,
+): Pin[] {
   const live = new Map(streams.map((stream) => [stream.place, stream]));
-  const marked = pins.map((pin) => {
+  const drawn = new Set(pins.map((pin) => pin.id));
+  const apart = streams.filter(
+    (stream) => !drawn.has(stream.place) && streamers[stream.page] && grouped(stream),
+  );
+  const marked = withoutApart(pins, apart).map((pin) => {
     const stream = live.get(pin.id);
     return stream ? { ...pin, picture: stream.thumbnail ?? pin.picture, live: true } : pin;
   });
-  const drawn = new Set(pins.map((pin) => pin.id));
   return [
     ...marked,
     ...streams.flatMap((stream): Pin[] => {

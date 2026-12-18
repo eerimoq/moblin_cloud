@@ -6,6 +6,7 @@ import { followLive, withLive } from "../components/liveStreams";
 import { sharedPlaces } from "../components/sharedPlaces";
 import { pages } from "../data/links";
 import {
+  inDays,
   placeMark,
   today,
   type LiveStream,
@@ -26,7 +27,9 @@ export default function TravelsEmbed() {
   const verified = createMemo(() =>
     live().streams.filter((stream) => live().streamers[stream.page]?.verified),
   );
-  const shown = createMemo(() => withLive(pins(), verified(), live().streamers));
+  const shown = createMemo(() =>
+    withLive(pins(), verified(), live().streamers, (stream) => inDays(stream, filters().days)),
+  );
 
   onSettled(() => {
     document.documentElement.style.scrollbarGutter = "auto";
