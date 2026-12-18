@@ -17,12 +17,13 @@ export default function Modal(props: {
   return (
     <Portal>
       <dialog
+        autofocus
         ref={(element) => {
           dialog = element;
           props.ref(element);
         }}
         class={[
-          "m-auto w-[calc(100%-1rem)] overflow-x-hidden overscroll-contain rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60 sm:w-[calc(100%-2rem)]",
+          "m-auto w-[calc(100%-1rem)] overflow-x-hidden outline-none overscroll-contain rounded-2xl border border-line bg-card text-ink backdrop:bg-black/60 sm:w-[calc(100%-2rem)]",
           props.class ?? "max-w-md p-5 sm:p-8",
         ]}
         onClick={(event) => {
