@@ -6,6 +6,7 @@ import MapSplit from "../components/MapSplit";
 import { ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceCard, { BackButton } from "../components/PlaceCard";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
+import ShareButton from "../components/ShareButton";
 import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../data/places";
 import { followLive, withLive } from "../components/liveStreams";
@@ -763,6 +764,12 @@ export default function Travels() {
     };
   });
 
+  const shareText = () => {
+    const travels = name() ? t("{name}'s travels", { name: name() }) : t("All streamers' travels");
+    const place = current();
+    return place ? `${place.name} – ${travels}` : travels;
+  };
+
   const links = () => (
     <Show when={shownMap()?.profile}>
       {(profile) => <ChannelLinks profile={profile()} platform={route()?.platform ?? null} />}
@@ -774,7 +781,7 @@ export default function Travels() {
       <Show
         when={shownMap()?.banner}
         fallback={
-          <div class="flex items-center gap-4">
+          <div class="flex items-center gap-4 pr-12">
             <Show when={streamer()}>
               {(found) => (
                 <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" href={overview()} />
@@ -911,7 +918,7 @@ export default function Travels() {
   const latestSide = () => (
     <>
       <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-4 pr-12">
           <a
             href={asset(pages.dashboard)}
             class="shrink-0 transition-opacity hover:opacity-80"
@@ -995,6 +1002,11 @@ export default function Travels() {
       font={route() ? own()?.profile?.font : undefined}
       covered={(route() ? current() : opened()) !== null}
       over={placeSide()}
+      corner={
+        <div class="absolute top-4 right-5 z-10 sm:right-6 lg:top-5">
+          <ShareButton text={shareText()} />
+        </div>
+      }
       map={
         <div class="relative size-full">
           <PlaceMap

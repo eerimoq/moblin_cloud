@@ -10,6 +10,7 @@ export default function MapSplit(props: {
   font?: string | null;
   covered?: boolean;
   over?: JSX.Element;
+  corner?: JSX.Element;
   children: JSX.Element;
 }) {
   return (
@@ -26,6 +27,7 @@ export default function MapSplit(props: {
         <Show when={props.covered}>
           <div class={`${paneClass} absolute inset-0 bg-page`}>{props.over}</div>
         </Show>
+        {props.corner}
       </aside>
     </div>
   );
