@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "点击地图或拖动图钉即可移动地点。",
   "Click the map or drag the pin to move the spot.": "点击地图或拖动图钉即可移动地点。",
   "Click the map to put the spot there. Drag its pin to adjust.": "点击地图即可将地点放在那里。拖动图钉可进行调整。",
+  "Click the map to zoom and move it": "点击地图即可缩放和移动",
   "Clip": "剪辑",
   "Clips play whole, if they are at most {length}.": "剪辑若不超过 {length},将完整播放。",
   "Clock": "计时器",

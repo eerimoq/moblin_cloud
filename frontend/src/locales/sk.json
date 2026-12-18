@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "Klikni na mapu alebo potiahni špendlík a presuň miesto.",
   "Click the map or drag the pin to move the spot.": "Miesto presunieš kliknutím na mapu alebo potiahnutím špendlíka.",
   "Click the map to put the spot there. Drag its pin to adjust.": "Kliknutím na mapu tam umiestniš miesto. Polohu doladíš potiahnutím špendlíka.",
+  "Click the map to zoom and move it": "Kliknutím na mapu ju môžeš približovať a posúvať",
   "Clip": "Klip",
   "Clips play whole, if they are at most {length}.": "Klipy sa prehrajú celé, ak majú najviac {length}.",
   "Clock": "Hodiny",

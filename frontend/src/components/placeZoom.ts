@@ -1,6 +1,7 @@
 import type L from "leaflet";
+import { t } from "../i18n";
 
-export function smoothZoom(created: L.Map, container: HTMLElement, keyed: boolean) {
+export function smoothZoom(created: L.Map, container: HTMLElement, keyed: () => boolean) {
   const internals = created as unknown as {
     _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
     _move: (center: L.LatLng, zoom: number, data: { pinch: boolean }) => void;
@@ -62,7 +63,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement, keyed: boolea
   let wheelAt: L.Point | undefined;
   let frame: number | undefined;
   const wheel = (event: WheelEvent) => {
-    if (keyed && !event.ctrlKey && !event.metaKey) {
+    if (keyed() && !event.ctrlKey && !event.metaKey) {
       return;
     }
     event.preventDefault();
@@ -87,5 +88,92 @@ export function smoothZoom(created: L.Map, container: HTMLElement, keyed: boolea
     if (frame !== undefined) {
       cancelAnimationFrame(frame);
     }
+  };
+}
+
+export function activeOnClick(
+  created: L.Map,
+  container: HTMLElement,
+  onChange: (active: boolean) => void,
+) {
+  let active = false;
+  const hint = document.createElement("div");
+  hint.className = "place-map-hint";
+  hint.textContent = t("Click the map to zoom and move it");
+  container.append(hint);
+  let hintEnd: ReturnType<typeof setTimeout> | undefined;
+  const toggle = (on: boolean) => {
+    if (on === active) {
+      return;
+    }
+    active = on;
+    onChange(on);
+    for (const handler of [created.dragging, created.touchZoom]) {
+      if (on) {
+        handler.enable();
+      } else {
+        handler.disable();
+      }
+    }
+    if (on) {
+      clearTimeout(hintEnd);
+      hint.classList.remove("shown");
+    }
+  };
+  const activate = () => toggle(true);
+  const press = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") {
+      toggle(true);
+    }
+  };
+  let away = false;
+  const leave = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") {
+      away = event.buttons !== 0;
+      if (!away) {
+        toggle(false);
+      }
+    }
+  };
+  const enter = () => (away = false);
+  const release = () => {
+    if (away) {
+      away = false;
+      toggle(false);
+    }
+  };
+  const pressElsewhere = (event: PointerEvent) => {
+    if (!container.contains(event.target as Node)) {
+      toggle(false);
+    }
+  };
+  const deactivate = () => toggle(false);
+  const wheel = (event: WheelEvent) => {
+    if (!active && !event.ctrlKey && !event.metaKey) {
+      hint.classList.add("shown");
+      clearTimeout(hintEnd);
+      hintEnd = setTimeout(() => hint.classList.remove("shown"), 1500);
+    }
+  };
+  container.addEventListener("pointerdown", press, true);
+  container.addEventListener("click", activate, true);
+  container.addEventListener("pointerleave", leave);
+  container.addEventListener("pointerenter", enter);
+  document.addEventListener("pointerup", release);
+  container.addEventListener("wheel", wheel, { passive: true });
+  document.addEventListener("pointerdown", pressElsewhere, true);
+  window.addEventListener("blur", deactivate);
+
+  return () => {
+    clearTimeout(hintEnd);
+    hint.remove();
+    container.removeEventListener("pointerdown", press, true);
+    container.removeEventListener("click", activate, true);
+    container.removeEventListener("pointerleave", leave);
+    container.removeEventListener("pointerenter", enter);
+    document.removeEventListener("pointerup", release);
+    container.removeEventListener("wheel", wheel);
+    document.removeEventListener("pointerdown", pressElsewhere, true);
+    window.removeEventListener("blur", deactivate);
   };
 }

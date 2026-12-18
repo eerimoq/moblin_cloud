@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "Siirrä paikkaa klikkaamalla karttaa tai vetämällä nastaa.",
   "Click the map or drag the pin to move the spot.": "Siirrä paikkaa klikkaamalla karttaa tai vetämällä nastaa.",
   "Click the map to put the spot there. Drag its pin to adjust.": "Aseta paikka klikkaamalla karttaa. Säädä vetämällä sen nastaa.",
+  "Click the map to zoom and move it": "Klikkaa karttaa zoomataksesi ja siirtääksesi sitä",
   "Clip": "Klippi",
   "Clips play whole, if they are at most {length}.": "Klipit toistetaan kokonaisina, jos ne ovat enintään {length} pitkiä.",
   "Clock": "Kello",

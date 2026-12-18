@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "지도를 클릭하거나 핀을 드래그해 장소를 옮기세요.",
   "Click the map or drag the pin to move the spot.": "지도를 클릭하거나 핀을 드래그해 스팟을 옮기세요.",
   "Click the map to put the spot there. Drag its pin to adjust.": "지도를 클릭해 그곳에 스팟을 놓으세요. 핀을 드래그해 조정할 수 있어요.",
+  "Click the map to zoom and move it": "지도를 클릭해 확대하고 이동해 보세요",
   "Clip": "클립",
   "Clips play whole, if they are at most {length}.": "클립은 최대 {length}까지면 전체가 재생돼요.",
   "Clock": "시계",

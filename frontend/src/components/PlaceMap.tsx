@@ -5,7 +5,7 @@ import { mapTiles } from "../data/links";
 import { t } from "../i18n";
 import { pinTilts, type MapView, type Pin, type Spot, type View } from "../data/places";
 import { clusterMarker, liveGroupMarker, placeMarker } from "./placePins";
-import { smoothZoom } from "./placeZoom";
+import { activeOnClick, smoothZoom } from "./placeZoom";
 
 export type MapControls = {
   zoomOutFully: () => void;
@@ -188,6 +188,8 @@ export default function PlaceMap(props: {
       zoom: start?.zoom ?? 2,
       maxZoom: 19,
       zoomSnap: 0,
+      dragging: !embedded,
+      touchZoom: !embedded,
       scrollWheelZoom: false,
       doubleClickZoom: false,
       maxBounds: [
@@ -244,7 +246,11 @@ export default function PlaceMap(props: {
     created.on("click", (event) => props.onPick?.(...at(event.latlng)));
     created.on("move", wrapPins);
 
-    const stopZoom = smoothZoom(created, container, embedded);
+    let active = !embedded;
+    const stopZoom = smoothZoom(created, container, () => !active);
+    const stopActive = embedded
+      ? activeOnClick(created, container, (on) => (active = on))
+      : () => {};
 
     let sized = false;
     const fit = () => {
@@ -300,6 +306,7 @@ export default function PlaceMap(props: {
 
     return () => {
       stopZoom();
+      stopActive();
       markers.clear();
       observer.disconnect();
       created.remove();

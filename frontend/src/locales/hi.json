@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "जगह बदलने के लिए मैप पर क्लिक करें या पिन को खींचें।",
   "Click the map or drag the pin to move the spot.": "स्पॉट को हटाकर कहीं और रखने के लिए मैप पर क्लिक करें या पिन खींचें।",
   "Click the map to put the spot there. Drag its pin to adjust.": "स्पॉट वहाँ रखने के लिए मैप पर क्लिक करें। एडजस्ट करने के लिए उसका पिन खींचें।",
+  "Click the map to zoom and move it": "ज़ूम करने और मैप को हिलाने के लिए उस पर क्लिक करें",
   "Clip": "क्लिप",
   "Clips play whole, if they are at most {length}.": "क्लिप पूरी चलती हैं, अगर वे अधिकतम {length} की हों।",
   "Clock": "घड़ी",

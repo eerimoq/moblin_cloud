@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "Клацни на карті або перетягни мітку, щоб перемістити місце.",
   "Click the map or drag the pin to move the spot.": "Клацни на карті або перетягни мітку, щоб перемістити точку.",
   "Click the map to put the spot there. Drag its pin to adjust.": "Клацни на карті, щоб поставити там точку. Перетягни мітку, щоб підправити.",
+  "Click the map to zoom and move it": "Натисни на карту, щоб наблизити та переміщати її",
   "Clip": "Кліп",
   "Clips play whole, if they are at most {length}.": "Кліпи відтворюються повністю, якщо вони не довші за {length}.",
   "Clock": "Годинник",

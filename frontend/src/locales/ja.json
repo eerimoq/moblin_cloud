@@ -285,6 +285,7 @@
   "Click the map or drag the pin to move the place.": "地図をクリックするかピンをドラッグして場所を移動します。",
   "Click the map or drag the pin to move the spot.": "地図をクリックするかピンをドラッグして、スポットを移動します。",
   "Click the map to put the spot there. Drag its pin to adjust.": "地図をクリックしてスポットを配置します。ピンをドラッグして調整できます。",
+  "Click the map to zoom and move it": "マップをクリックするとズームや移動ができます",
   "Clip": "クリップ",
   "Clips play whole, if they are at most {length}.": "クリップは、{length}以内であれば全体が再生されます。",
   "Clock": "時計",
