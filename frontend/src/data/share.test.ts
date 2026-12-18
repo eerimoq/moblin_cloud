@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sharedLink } from "./share";
+import { sharedLink, shareLinks } from "./share";
 
 describe("sharedLink", () => {
   it("moves the opened place into the query of the backend's share page", () => {
@@ -34,5 +34,15 @@ describe("sharedLink", () => {
     expect(
       sharedLink("https://cloud.moblin.app/travels/#%22%3E", "/", "https://cloud-api.moblin.app"),
     ).toBe("https://cloud-api.moblin.app/share/travels/");
+  });
+});
+
+describe("shareLinks", () => {
+  it("submits the link to Reddit with the text as the post's title", () => {
+    expect(
+      shareLinks.reddit("https://cloud-api.moblin.app/share/erik/travels", "Erik's travels & more"),
+    ).toBe(
+      "https://www.reddit.com/submit?url=https%3A%2F%2Fcloud-api.moblin.app%2Fshare%2Ferik%2Ftravels&title=Erik's%20travels%20%26%20more",
+    );
   });
 });

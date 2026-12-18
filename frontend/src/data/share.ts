@@ -3,6 +3,8 @@ const q = encodeURIComponent;
 export const shareLinks = {
   discord: "https://discord.com/app",
   x: (link: string, text: string) => `https://x.com/intent/post?text=${q(text)}&url=${q(link)}`,
+  reddit: (link: string, text: string) =>
+    `https://www.reddit.com/submit?url=${q(link)}&title=${q(text)}`,
   whatsapp: (link: string, text: string) => `https://wa.me/?text=${q(`${text} ${link}`)}`,
 };
 

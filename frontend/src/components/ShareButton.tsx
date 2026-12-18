@@ -145,6 +145,7 @@ export default function ShareButton(props: { text: string; link: () => string })
             t("Copies the link and opens Discord"),
           )}
           {service("X", "x", undefined, shareLinks.x(link(), props.text))}
+          {service("Reddit", "reddit", "#ff4500", shareLinks.reddit(link(), props.text))}
           {service("WhatsApp", "whatsapp", "#25d366", shareLinks.whatsapp(link(), props.text))}
         </div>
       </Show>
