@@ -134,12 +134,10 @@ export default function Travels() {
   const days = createMemo(() => daysOf(when(), day));
   const query = () => filterSearch(filters());
   const shared = sharedPlaces({
-    onDraw: ({ pins, tags }) => {
+    onDraw: ({ pins, tags, latest, travelers }) => {
       setFailed(false);
       setUsed(tags.slice(0, shownTagsLimit));
       setPins(pins);
-    },
-    onList: ({ latest, travelers }) => {
       setLatest(latest);
       setTravelers(travelers);
     },

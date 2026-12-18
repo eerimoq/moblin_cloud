@@ -24,8 +24,12 @@ import { t } from "../i18n";
 import type { Pin } from "./placePins";
 
 export function sharedPlaces(options: {
-  onDraw: (shown: { pins: Pin[]; tags: string[] }) => void;
-  onList?: (shown: { latest: SharedPlace[]; travelers: Traveler[] }) => void;
+  onDraw: (shown: {
+    pins: Pin[];
+    tags: string[];
+    latest: SharedPlace[];
+    travelers: Traveler[];
+  }) => void;
   onWait?: (part: "pins" | "list") => void;
   onFail?: () => void;
   listed: boolean;
@@ -46,19 +50,23 @@ export function sharedPlaces(options: {
   let drawnPins: string | null = null;
   let drawnList: string | null = null;
 
-  const drawPins = () => {
+  const draw = () => {
     if (!wanted) {
       return;
     }
-    const { keys, pinsSearch } = wanted;
+    const { view, filters, keys, pinsSearch, list, listSearch } = wanted;
     const found = keys.flatMap((key) => tiles.get(key) ?? []);
-    if (found.length < keys.length) {
+    const shown = list === null ? { latest: [], travelers: [] } : lists.get(list);
+    if (found.length < keys.length || !shown) {
       return;
     }
     owners.clear();
     drawnPins = pinsSearch;
+    drawnList = listSearch;
     options.onDraw({
       tags: commonTags(found.flatMap((tile) => tile.tags)),
+      latest: latestIn(view, shown.latest, filters.days, filters.updated),
+      travelers: travelersIn(view, shown.travelers, filters.days, filters.updated),
       pins: found.flatMap(({ key, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {
@@ -89,29 +97,12 @@ export function sharedPlaces(options: {
     });
   };
 
-  const drawList = () => {
-    if (!wanted || wanted.list === null) {
-      return;
-    }
-    const { view, filters, list, listSearch } = wanted;
-    const shown = lists.get(list);
-    if (!shown) {
-      return;
-    }
-    drawnList = listSearch;
-    options.onList?.({
-      latest: latestIn(view, shown.latest, filters.days, filters.updated),
-      travelers: travelersIn(view, shown.travelers, filters.days, filters.updated),
-    });
-  };
-
   const isWanted = (key: string) => wanted?.keys.includes(key) || wanted?.list === key;
 
   const fetched = <T>(
     key: string,
     request: () => Promise<T & { streamers?: Streamers }>,
     keep: (answer: T) => void,
-    draw: () => void,
   ) => {
     if (asked.has(key)) {
       return;
@@ -144,7 +135,6 @@ export function sharedPlaces(options: {
           key,
           () => placeTile(tile, filters),
           (answer) => tiles.set(key, { key, places: answer.places, tags: answer.tags ?? [] }),
-          drawPins,
         );
       }
     }
@@ -160,7 +150,6 @@ export function sharedPlaces(options: {
         () => placeLatest(view, filters),
         (answer) =>
           lists.set(list, { latest: answer.latest ?? [], travelers: answer.travelers ?? [] }),
-        drawList,
       );
     }
     const pinsSearch = tileSearch(filters);
@@ -174,8 +163,7 @@ export function sharedPlaces(options: {
       drawnList = null;
       options.onWait?.("list");
     }
-    drawPins();
-    drawList();
+    draw();
   };
 
   const prefetch = (view: View, zoom: number, filters: TileFilters) => {
