@@ -135,6 +135,16 @@ const formOf = (current: Editing) =>
 const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
 
+const missing = (current: Editing) => {
+  const named = current.form.name.trim() !== "";
+  if (!current.located) {
+    return named
+      ? t("The place needs a pin on the map.")
+      : t("The place needs a pin on the map and a name.");
+  }
+  return named ? null : t("The place needs a name.");
+};
+
 const entered = (current: Editing) => {
   if (current.saved !== null) {
     return changed(current);
@@ -661,6 +671,21 @@ export default function TravelsSettings(props: {
   const formId = createUniqueId();
   let dialog: HTMLDialogElement | undefined;
   const [dialogOpen, setDialogOpen] = createSignal(false);
+  const [tried, setTried] = createSignal(false);
+  let nameInput: HTMLInputElement | undefined;
+  let mapArea: HTMLDivElement | undefined;
+
+  const trySave = (current: Editing) => {
+    if (missing(current) === null) {
+      void save(current);
+      return;
+    }
+    setTried(true);
+    (current.located ? nameInput : mapArea)?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  };
 
   createEffect(
     () => editing() !== null,
@@ -668,6 +693,7 @@ export default function TravelsSettings(props: {
       if (!shown) {
         dialog?.close();
       } else if (dialog && !dialog.open) {
+        setTried(false);
         dialog.showModal();
         setDialogOpen(true);
       }
@@ -1130,7 +1156,7 @@ export default function TravelsSettings(props: {
                   <Show when={current().id === null}>
                     <PlaceSearch onPick={pickFound} />
                   </Show>
-                  <div class="flex flex-col gap-2">
+                  <div ref={(element) => (mapArea = element)} class="flex flex-col gap-2">
                     <Show when={dialogOpen()}>
                       <PlaceMap
                         places={editorPins()}
@@ -1156,7 +1182,9 @@ export default function TravelsSettings(props: {
                         showable={editorShown()}
                         movable={!props.readOnly}
                         label={t("Map")}
-                        class="h-64 shrink-0 overflow-hidden rounded-2xl border border-line sm:h-80"
+                        class={`h-64 shrink-0 overflow-hidden rounded-2xl border sm:h-80 ${
+                          tried() && !current().located ? "border-danger" : "border-line"
+                        }`}
                       />
                     </Show>
                     <p class="text-[15px] text-muted" aria-live="polite">
@@ -1173,20 +1201,21 @@ export default function TravelsSettings(props: {
                     onKeyDown={leaveOnEnter}
                     onSubmit={(event) => {
                       event.preventDefault();
-                      if (current().located) {
-                        void save(current());
-                      }
+                      trySave(current());
                     }}
                   >
                     <label class="flex flex-col gap-2">
                       <span class={labelClass}>{t("Name (required)")}</span>
                       <input
+                        ref={(element) => (nameInput = element)}
                         type="text"
-                        required
                         maxlength={100}
                         value={current().form.name}
+                        aria-invalid={
+                          tried() && current().form.name.trim() === "" ? "true" : "false"
+                        }
                         onInput={(event) => change({ name: event.currentTarget.value })}
-                        class={inputClass}
+                        class={[inputClass, "aria-invalid:border-danger"]}
                       />
                     </label>
                     <div class="flex flex-col gap-5 sm:flex-row">
@@ -1302,6 +1331,17 @@ export default function TravelsSettings(props: {
                     )}
                   </p>
                 </Show>
+                <Show when={tried() && missing(current())}>
+                  {(text) => (
+                    <p
+                      role="alert"
+                      class="flex items-start gap-2 text-[15px] font-semibold text-danger"
+                    >
+                      <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
+                      {text()}
+                    </p>
+                  )}
+                </Show>
                 <Show when={error()}>
                   {(text) => (
                     <Notice status onClose={() => setError(null)}>
@@ -1315,7 +1355,7 @@ export default function TravelsSettings(props: {
                       type="submit"
                       form={formId}
                       class={buttonClass}
-                      disabled={working() || !changed(current()) || !current().located}
+                      disabled={working() || !changed(current())}
                     >
                       {t("Save")}
                     </button>
