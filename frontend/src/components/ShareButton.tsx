@@ -68,11 +68,6 @@ export default function ShareButton(props: { text: string; link: () => string })
     }
   };
 
-  const shareSheet = () => {
-    close();
-    navigator.share({ text: props.text, url: link() }).catch(() => {});
-  };
-
   const service = (
     name: string,
     icon: IconName,
@@ -151,12 +146,6 @@ export default function ShareButton(props: { text: string; link: () => string })
           )}
           {service("X", "x", undefined, shareLinks.x(link(), props.text))}
           {service("WhatsApp", "whatsapp", "#25d366", shareLinks.whatsapp(link(), props.text))}
-          <Show when={"share" in navigator}>
-            <button type="button" role="menuitem" class={itemClass} onClick={shareSheet}>
-              <Icon name="more" class="size-5 shrink-0 text-ink-2" />
-              {t("More…")}
-            </button>
-          </Show>
         </div>
       </Show>
     </div>
