@@ -175,7 +175,7 @@ export default function PlaceMediaFields(props: {
               <li>
                 <button
                   type="button"
-                  class={[suggestionClass, "w-36 bg-ghost text-left"]}
+                  class={[suggestionClass, "w-36 border border-ghost-line bg-ghost text-left"]}
                   title={clip.title}
                   aria-label={t("Add the clip {title}", { title: clip.title })}
                   disabled={full()}
