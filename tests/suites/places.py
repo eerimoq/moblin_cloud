@@ -69,6 +69,31 @@ class PlacesTestCase(TestCase):
         tile: dict = response.json()
         return tile
 
+    def read_latest(self, zoom: int, latitude: float, longitude: float, *tags: str, **days: str) -> dict:
+        """Lists the latest places in a tile's bounds, like the shared map for a view that is that tile."""
+        size = 2**zoom
+        x = int((longitude + 180) / 360 * size)
+        y = int((1 - math.asinh(math.tan(math.radians(latitude))) / math.pi) / 2 * size)
+        north, south = (
+            math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * row / size)))) for row in [y, y + 1]
+        )
+        response = requests.get(
+            f"{self.backend.url}/places/latest",
+            params={
+                "west": x / size * 360 - 180,
+                "south": south,
+                "east": (x + 1) / size * 360 - 180,
+                "north": north,
+                "tag": tags,
+                **days,
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+        self.assert_equal(response.headers["cache-control"], "public, max-age=600")
+        latest: dict = response.json()
+        return latest
+
     def find_tags(self, prefix: str) -> list:
         response = requests.get(f"{self.backend.url}/places/tags", params={"prefix": prefix}, timeout=10)
         response.raise_for_status()
@@ -219,7 +244,7 @@ class PlacesAssistants(PlacesTestCase):
 
 
 class PlacesShared(PlacesTestCase):
-    """Show every streamer's places to anyone as tiles, clustered where they are close, and each tile's newest with their streamers."""
+    """Show every streamer's places to anyone as tiles, clustered where they are close, and the newest in view with their streamers."""
 
     def run(self):
         first = self.sign_in("mapshared")
@@ -278,7 +303,7 @@ class PlacesShared(PlacesTestCase):
         )
         response = requests.get(f"{self.backend.url}/places/tiles/19/0/0", timeout=10)
         self.assert_equal(response.status_code, 404)
-        latest = self.read_tile(4, 64.15, -21.94)
+        latest = self.read_latest(4, 64.15, -21.94)
         self.assert_equal(
             [
                 [place["name"], place["page"], place["date"], place.get("endDate")]
@@ -296,6 +321,42 @@ class PlacesShared(PlacesTestCase):
         )
 
 
+class PlacesLatestInView(PlacesTestCase):
+    """List the latest places of the view itself, not of the tiles around it, which may have newer places elsewhere."""
+
+    def run(self):
+        first = self.sign_in("maplatest")
+        second = self.sign_in("maplatesttoo")
+        kerguelen = first.add_place(
+            first.page_id(),
+            {"latitude": -49.35, "longitude": 70.2, "name": "Kerguelen", "date": "2020-01-01"},
+        )
+        newer = [
+            second.add_place(
+                second.page_id(),
+                {"latitude": -49.0, "longitude": 80.0, "name": f"Newer {index}", "date": "2030-01-01"},
+                publish=False,
+            )["id"]
+            for index in range(60)
+        ]
+        second.publish_places(second.page_id(), newer)
+        view = {"west": 68, "south": -50.5, "east": 72, "north": -48}
+        response = requests.get(f"{self.backend.url}/places/latest", params=view, timeout=10)
+        response.raise_for_status()
+        self.assert_equal(response.headers["cache-control"], "public, max-age=600")
+        latest = response.json()
+        self.assert_equal([place["id"] for place in latest["latest"]], [kerguelen["id"]])
+        self.assert_equal(
+            [[traveler["page"], traveler["count"]] for traveler in latest["travelers"]],
+            [[first.page_id(), 1]],
+        )
+        self.assert_equal(list(latest["streamers"]), [first.page_id()])
+        response = requests.get(
+            f"{self.backend.url}/places/latest", params={**view, "south": -47}, timeout=10
+        )
+        self.assert_equal(response.status_code, 404)
+
+
 class PlacesUpdated(PlacesTestCase):
     """Keep when each place was last saved, through restarts, and list a tile's places most recently updated first when asked."""
 
@@ -311,7 +372,7 @@ class PlacesUpdated(PlacesTestCase):
             return {place["name"]: place["updatedAt"] for place in self.listed(page_id)}
 
         def latest(**sort: str) -> list:
-            return [place["name"] for place in self.read_tile(12, 77.47, -69.23, **sort)["latest"]]
+            return [place["name"] for place in self.read_latest(12, 77.47, -69.23, **sort)["latest"]]
 
         before = updated()
         self.assert_true(before["Late"] <= before["Early"] <= before["Middle"])
@@ -347,7 +408,7 @@ class PlacesDays(PlacesTestCase):
         def found(*tags: str, **days: str) -> list:
             tile = self.read_tile(12, 64.18, -51.72, *tags, **days)
             return [
-                [place["name"] for place in tile["latest"]],
+                [place["name"] for place in self.read_latest(12, 64.18, -51.72, *tags, **days)["latest"]],
                 [entry.get("count", entry.get("name")) for entry in tile["places"]],
                 [tag["tag"] for tag in tile["tags"]],
             ]
@@ -392,7 +453,9 @@ class PlacesTags(PlacesTestCase):
         self.assert_equal(everything["tags"], [{"tag": "ice", "count": 2}, {"tag": "boats", "count": 1}])
         boats = self.read_tile(4, 64.18, -51.72, "Boats")
         self.assert_equal([place["name"] for place in boats["places"]], ["Nuuk"])
-        self.assert_equal([place["name"] for place in boats["latest"]], ["Nuuk"])
+        self.assert_equal(
+            [place["name"] for place in self.read_latest(4, 64.18, -51.72, "Boats")["latest"]], ["Nuuk"]
+        )
         self.assert_equal(list(boats["streamers"]), [first.page_id()])
         self.assert_equal(boats["tags"], everything["tags"])
         self.assert_equal(self.read_tile(4, 64.18, -51.72, "ice")["places"][0]["count"], 2)
@@ -643,6 +706,7 @@ def tests(context: Context):
         PlacesInvalid(context),
         PlacesAssistants(context),
         PlacesShared(context),
+        PlacesLatestInView(context),
         PlacesUpdated(context),
         PlacesDays(context),
         PlacesTags(context),

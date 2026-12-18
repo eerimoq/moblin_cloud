@@ -1,6 +1,6 @@
 use super::*;
 use crate::database;
-use crate::places::{Days, NewPlace, Places, TileEntry};
+use crate::places::{Days, NewPlace, Places, TileEntry, View};
 
 fn sign_in(
     accounts: &Accounts,
@@ -984,7 +984,7 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
         .unwrap();
     let found = |tags: &[&str], days: Days| {
         let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
-        let world = places.tile((0, 0, 0), &tags, &days, true, false).unwrap();
+        let world = places.tile((0, 0, 0), &tags, &days, true).unwrap();
         let count: u32 = world
             .places
             .iter()
@@ -993,7 +993,18 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
                 TileEntry::Cluster { count, .. } => *count,
             })
             .sum();
-        let latest: Vec<String> = world.latest.iter().map(|pin| pin.name.clone()).collect();
+        let latest: Vec<String> = places
+            .latest(
+                View::new(-180.0, -85.0, 180.0, 85.0).unwrap(),
+                &tags,
+                &days,
+                true,
+                false,
+            )
+            .latest
+            .iter()
+            .map(|pin| pin.name.clone())
+            .collect();
         (count, latest)
     };
     let all = Days::default;
@@ -1020,8 +1031,13 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
     assert_eq!(found(&[], after("2026-01-01")), (1, names(&["Soon"])));
     assert_eq!(
         places
-            .tile((0, 0, 0), &[], &all(), false, false)
-            .unwrap()
+            .latest(
+                View::new(-180.0, -85.0, 180.0, 85.0).unwrap(),
+                &[],
+                &all(),
+                false,
+                false
+            )
             .latest
             .len(),
         4

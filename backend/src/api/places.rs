@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::accounts::{Account, Platform};
 use crate::auto_clips::{Target, share};
-use crate::places::{Days, NewPlace, Place, PlaceError, Tile, TileEntry, is_date};
+use crate::places::{Days, Latest, NewPlace, Place, PlaceError, Tile, TileEntry, View, is_date};
 
 use super::*;
 
@@ -120,47 +120,107 @@ struct TileAnswer<'a> {
     streamers: HashMap<String, Value>,
 }
 
+struct TileFilters {
+    tags: Vec<String>,
+    days: Days,
+    verified: bool,
+    updated: bool,
+    view: HashMap<String, f64>,
+}
+
+fn tile_filters(filter: Vec<(String, String)>) -> Option<TileFilters> {
+    let mut filters = TileFilters {
+        tags: Vec::new(),
+        days: Days::default(),
+        verified: false,
+        updated: false,
+        view: HashMap::new(),
+    };
+    for (name, value) in filter {
+        match name.as_str() {
+            "tag" => filters.tags.push(value),
+            "from" | "to" | "after" if !is_date(&value) => return None,
+            "from" => filters.days.from = Some(value),
+            "to" => filters.days.to = Some(value),
+            "after" => filters.days.after = Some(value),
+            "verified" => filters.verified = value == "true",
+            "sort" => filters.updated = value == "updated",
+            "west" | "south" | "east" | "north" => {
+                filters.view.insert(name, value.parse().ok()?);
+            }
+            _ => {}
+        }
+    }
+    Some(filters)
+}
+
 pub(super) async fn handle_place_tile(
     State(api): State<Arc<Api>>,
     Path((z, x, y)): Path<(u8, u32, u32)>,
     Query(filter): Query<Vec<(String, String)>>,
 ) -> Result<Response, StatusCode> {
-    let mut tags = Vec::new();
-    let mut days = Days::default();
-    let mut verified = false;
-    let mut updated = false;
-    for (name, value) in filter {
-        match name.as_str() {
-            "tag" => tags.push(value),
-            "from" | "to" | "after" if !is_date(&value) => return Err(StatusCode::NOT_FOUND),
-            "from" => days.from = Some(value),
-            "to" => days.to = Some(value),
-            "after" => days.after = Some(value),
-            "verified" => verified = value == "true",
-            "sort" => updated = value == "updated",
-            _ => {}
-        }
-    }
+    let filters = tile_filters(filter).ok_or(StatusCode::NOT_FOUND)?;
     let tile = api
         .places
-        .tile((z, x, y), &tags, &days, verified, updated)
+        .tile((z, x, y), &filters.tags, &filters.days, filters.verified)
         .ok_or(StatusCode::NOT_FOUND)?;
     let pages = tile
         .places
         .iter()
         .filter_map(|entry| match entry {
-            TileEntry::Place(pin) => Some(pin),
+            TileEntry::Place(pin) => Some(pin.page.as_str()),
             TileEntry::Cluster { .. } => None,
         })
-        .chain(&tile.latest)
-        .map(|pin| pin.page.as_str())
-        .chain(tile.travelers.iter().map(|traveler| traveler.page.as_str()))
         .collect();
     let streamers = streamers(&api, pages);
     Ok((
         [(CACHE_CONTROL, "public, max-age=600")],
         Json(TileAnswer {
             tile: &tile,
+            streamers,
+        }),
+    )
+        .into_response())
+}
+
+#[derive(Serialize)]
+struct LatestAnswer<'a> {
+    #[serde(flatten)]
+    latest: &'a Latest,
+    streamers: HashMap<String, Value>,
+}
+
+pub(super) async fn handle_place_latest(
+    State(api): State<Arc<Api>>,
+    Query(filter): Query<Vec<(String, String)>>,
+) -> Result<Response, StatusCode> {
+    let filters = tile_filters(filter).ok_or(StatusCode::NOT_FOUND)?;
+    let side = |name: &str| filters.view.get(name).copied().ok_or(StatusCode::NOT_FOUND);
+    let view = View::new(side("west")?, side("south")?, side("east")?, side("north")?)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let latest = api.places.latest(
+        view,
+        &filters.tags,
+        &filters.days,
+        filters.verified,
+        filters.updated,
+    );
+    let pages = latest
+        .latest
+        .iter()
+        .map(|pin| pin.page.as_str())
+        .chain(
+            latest
+                .travelers
+                .iter()
+                .map(|traveler| traveler.page.as_str()),
+        )
+        .collect();
+    let streamers = streamers(&api, pages);
+    Ok((
+        [(CACHE_CONTROL, "public, max-age=600")],
+        Json(LatestAnswer {
+            latest: &latest,
             streamers,
         }),
     )

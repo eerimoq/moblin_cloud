@@ -517,12 +517,158 @@ impl Travelers {
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Tile {
     pub places: Vec<TileEntry>,
-    pub latest: Vec<Pin>,
     pub tags: Vec<TagCount>,
+}
+
+type Kept = HashMap<(u8, u32, u32, Vec<String>, Days, bool), (Instant, Arc<Tile>)>;
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Latest {
+    pub latest: Vec<Pin>,
     pub travelers: Vec<Traveler>,
 }
 
-type Kept = HashMap<(u8, u32, u32, Vec<String>, Days, bool, bool), (Instant, Arc<Tile>)>;
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct View {
+    west: f64,
+    south: f64,
+    east: f64,
+    north: f64,
+}
+
+impl View {
+    pub fn new(west: f64, south: f64, east: f64, north: f64) -> Option<Self> {
+        let longitude = -180.0..=180.0;
+        let latitude = -90.0..=90.0;
+        (longitude.contains(&west)
+            && longitude.contains(&east)
+            && latitude.contains(&south)
+            && latitude.contains(&north)
+            && south <= north)
+            .then_some(Self {
+                west,
+                south,
+                east,
+                north,
+            })
+    }
+
+    fn values(&self) -> impl Iterator<Item = Value> {
+        [self.south, self.north, self.west, self.east]
+            .into_iter()
+            .map(Value::from)
+    }
+
+    fn inside(&self, first: usize) -> String {
+        let (south, north, west, east) = (first, first + 1, first + 2, first + 3);
+        let longitude = if self.west <= self.east {
+            format!("longitude >= ?{west} AND longitude <= ?{east}")
+        } else {
+            format!("(longitude >= ?{west} OR longitude <= ?{east})")
+        };
+        format!(" AND latitude >= ?{south} AND latitude <= ?{north} AND {longitude}")
+    }
+
+    fn ranges(&self) -> Vec<[i64; 2]> {
+        let (left, top) = mercator(self.north, self.west);
+        let (right, bottom) = mercator(self.south, self.east);
+        let (spans, width) = if self.west <= self.east {
+            (vec![[left, right]], right - left)
+        } else {
+            (vec![[left, 1.0], [0.0, right]], 1.0 - left + right)
+        };
+        let size = width.max(bottom - top).max(1e-9);
+        let level = (1.0 / size).log2().floor().clamp(0.0, 18.0) as u8;
+        let count = 1u32 << level;
+        let index = |at: f64| ((at * f64::from(count)) as u32).min(count - 1);
+        let mut ranges = Vec::new();
+        for span in spans {
+            for x in index(span[0])..=index(span[1]) {
+                for y in index(top)..=index(bottom) {
+                    cover((level, x, y), level + 2, span, [top, bottom], &mut ranges);
+                }
+            }
+        }
+        ranges.sort_unstable();
+        let mut merged: Vec<[i64; 2]> = Vec::new();
+        for range in ranges {
+            match merged.last_mut() {
+                Some(last) if last[1] >= range[0] => last[1] = last[1].max(range[1]),
+                _ => merged.push(range),
+            }
+        }
+        merged
+    }
+}
+
+fn cover(
+    (level, x, y): (u8, u32, u32),
+    deepest: u8,
+    [left, right]: [f64; 2],
+    [top, bottom]: [f64; 2],
+    ranges: &mut Vec<[i64; 2]>,
+) {
+    let size = 1.0 / f64::from(1u32 << level);
+    let (west, north) = (f64::from(x) * size, f64::from(y) * size);
+    let (east, south) = (west + size, north + size);
+    if west > right || east < left || north > bottom || south < top {
+        return;
+    }
+    if (west >= left && east <= right && north >= top && south <= bottom)
+        || level >= deepest
+        || level == 20
+    {
+        ranges.push(cells(level, x, y));
+        return;
+    }
+    for (column, row) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        cover(
+            (level + 1, x * 2 + column, y * 2 + row),
+            deepest,
+            [left, right],
+            [top, bottom],
+            ranges,
+        );
+    }
+}
+
+fn tag_keys(tags: &[String]) -> Vec<String> {
+    let mut tags: Vec<String> = tags
+        .iter()
+        .map(|tag| tag_key(tag))
+        .filter(|tag| !tag.is_empty())
+        .collect();
+    tags.sort_unstable();
+    tags.dedup();
+    tags.truncate(5);
+    tags
+}
+
+fn newest(mut latest: Vec<(i64, Pin)>, days: &Days, updated: bool) -> Vec<Pin> {
+    latest.sort_by(|first, second| {
+        if updated {
+            return (second.1.updated_at, second.0).cmp(&(first.1.updated_at, first.0));
+        }
+        let newest = (&second.1.date, second.0).cmp(&(&first.1.date, first.0));
+        if days.soonest_first() {
+            newest.reverse()
+        } else {
+            newest
+        }
+    });
+    latest.dedup_by_key(|(position, _)| *position);
+    latest.into_iter().take(50).map(|(_, pin)| pin).collect()
+}
+
+fn order(days: &Days, updated: bool) -> (&'static str, &'static str) {
+    if updated {
+        ("updated_at", " DESC")
+    } else if days.soonest_first() {
+        ("date", "")
+    } else {
+        ("date", " DESC")
+    }
+}
 
 fn forget_clips(database: &Connection, id: &str) -> rusqlite::Result<()> {
     database.execute("DELETE FROM place_auto_clips WHERE place = ?1", [id])?;
@@ -561,20 +707,11 @@ impl Places {
         tags: &[String],
         days: &Days,
         verified: bool,
-        updated: bool,
     ) -> Option<Arc<Tile>> {
         if z > 18 || x >= 1 << z || y >= 1 << z {
             return None;
         }
-        let mut tags: Vec<String> = tags
-            .iter()
-            .map(|tag| tag_key(tag))
-            .filter(|tag| !tag.is_empty())
-            .collect();
-        tags.sort_unstable();
-        tags.dedup();
-        tags.truncate(5);
-        let key = (z, x, y, tags, days.clone(), verified, updated);
+        let key = (z, x, y, tag_keys(tags), days.clone(), verified);
         if days.kept()
             && let Some((at, tile)) = self.tiles.lock().unwrap().get(&key)
             && at.elapsed() < self.kept
@@ -595,7 +732,7 @@ impl Places {
             query_all(
                 database,
                 &format!(
-                    "SELECT id, page, latitude, longitude, name, picture, updated_at, date
+                    "SELECT id, page, latitude, longitude, name, picture, updated_at
                      FROM {source} LIMIT 100"
                 ),
                 within(range),
@@ -603,40 +740,23 @@ impl Places {
                     Ok(Pin {
                         picture: row.get(5)?,
                         updated_at: row.get(6)?,
-                        date: row.get(7)?,
                         ..pin(row)?
                     })
                 },
                 "read places",
             )
         };
-        let shown = |place: &Pin| {
-            TileEntry::Place(Pin {
-                date: None,
-                ..place.clone()
-            })
-        };
         let database = self.database.read();
-        let mut travelers = Travelers {
-            soonest: days.soonest_first(),
-            ..Travelers::default()
-        };
         let mut places = Vec::new();
         if z == 18 {
             let found = sample(&database, cells(18, x, y));
-            for place in &found {
-                travelers.add(place, found.len() == 100);
-            }
-            places = found.iter().map(shown).collect();
+            places = found.into_iter().map(TileEntry::Place).collect();
         } else {
             for (column, row) in (0..8).flat_map(|column| (0..8).map(move |row| (column, row))) {
                 let found = sample(&database, cells(z + 3, x * 8 + column, y * 8 + row));
-                for place in &found {
-                    travelers.add(place, found.len() == 100);
-                }
                 match found.as_slice() {
                     [] => {}
-                    [place] => places.push(shown(place)),
+                    [place] => places.push(TileEntry::Place(place.clone())),
                     found => {
                         let count = found.len() as f64;
                         let mut cluster = (0.0, 0.0, 90.0, 180.0, -90.0, -180.0, 0);
@@ -664,60 +784,6 @@ impl Places {
             }
         }
         let range = cells(z, x, y);
-        let (first, order) = if updated {
-            ("updated_at", " DESC")
-        } else if days.soonest_first() {
-            ("date", "")
-        } else {
-            ("date", " DESC")
-        };
-        let mut latest: Vec<(i64, Pin)> = query_all(
-            &database,
-            &format!(
-                "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
-                        updated_at FROM (
-                     SELECT places.rowid AS position, places.* FROM {source} LIMIT 1000
-                 ) ORDER BY {first}{order}, position{order} LIMIT 50"
-            ),
-            within(range),
-            dated,
-            "read places",
-        );
-        let mut tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
-        if verified {
-            tagged += " AND verified = 1";
-        }
-        let within_days = days.within(tags.len());
-        latest.extend(query_all::<_, Vec<_>>(
-            &database,
-            &format!(
-                "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
-                        updated_at FROM (
-                     SELECT rowid AS position, * FROM places WHERE true{within_days}
-                     ORDER BY {first}{order}, rowid{order} LIMIT 5000
-                 ) WHERE cell >= ?1 AND cell < ?2{tagged}
-                 ORDER BY {first}{order}, position{order} LIMIT 50"
-            ),
-            within(range),
-            dated,
-            "read places",
-        ));
-        latest.sort_by(|first, second| {
-            if updated {
-                return (second.1.updated_at, second.0).cmp(&(first.1.updated_at, first.0));
-            }
-            let newest = (&second.1.date, second.0).cmp(&(&first.1.date, first.0));
-            if days.soonest_first() {
-                newest.reverse()
-            } else {
-                newest
-            }
-        });
-        latest.dedup_by_key(|(position, _)| *position);
-        let latest: Vec<Pin> = latest.into_iter().take(50).map(|(_, pin)| pin).collect();
-        for place in &latest {
-            travelers.add(place, true);
-        }
         let counted = |row: &Row| {
             Ok(TagCount {
                 tag: row.get(0)?,
@@ -756,12 +822,7 @@ impl Places {
             )
         };
         drop(database);
-        let tile = Arc::new(Tile {
-            places,
-            latest,
-            tags,
-            travelers: travelers.first(updated),
-        });
+        let tile = Arc::new(Tile { places, tags });
         if !days.kept() || (!key.3.is_empty() || days.any() || verified) && tile.places.is_empty() {
             return Some(tile);
         }
@@ -771,6 +832,92 @@ impl Places {
         }
         tiles.insert(key, (Instant::now(), tile.clone()));
         Some(tile)
+    }
+
+    pub fn latest(
+        &self,
+        view: View,
+        tags: &[String],
+        days: &Days,
+        verified: bool,
+        updated: bool,
+    ) -> Latest {
+        let tags = &tag_keys(tags);
+        let inside = view.inside(3 + tags.len() + days.values().count());
+        let parameters = |[start, end]: [i64; 2], limit: Option<usize>| {
+            params_from_iter(
+                [Value::from(start), Value::from(end)]
+                    .into_iter()
+                    .chain(tags.iter().cloned().map(Value::from))
+                    .chain(days.values())
+                    .chain(view.values())
+                    .chain(limit.map(|limit| Value::from(limit as i64))),
+            )
+        };
+        let source = source(tags.len(), days, verified);
+        let limit = 7 + tags.len() + days.values().count();
+        let database = self.database.read();
+        let mut found: Vec<(i64, Pin)> = Vec::new();
+        for range in view.ranges() {
+            let left = 1000 - found.len();
+            if left == 0 {
+                break;
+            }
+            found.extend(query_all::<_, Vec<_>>(
+                &database,
+                &format!(
+                    "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
+                            updated_at FROM (
+                         SELECT places.rowid AS position, places.* FROM {source}{inside}
+                         LIMIT ?{limit}
+                     )"
+                ),
+                parameters(range, Some(left)),
+                dated,
+                "read places",
+            ));
+        }
+        let mut travelers = Travelers {
+            soonest: days.soonest_first(),
+            ..Travelers::default()
+        };
+        for (_, place) in &found {
+            travelers.add(place, found.len() == 1000);
+        }
+        let (first, order) = order(days, updated);
+        let mut tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
+        if verified {
+            tagged += " AND verified = 1";
+        }
+        let within_days = days.within(tags.len());
+        let complete = tags.is_empty() && found.len() < 1000;
+        found.extend(if complete {
+            Vec::new()
+        } else {
+            query_all::<_, Vec<_>>(
+                &database,
+                &format!(
+                    "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
+                        updated_at FROM (
+                     SELECT rowid AS position, * FROM places WHERE true{within_days}
+                     ORDER BY {first}{order}, rowid{order} LIMIT 5000
+                 ) WHERE cell >= ?1 AND cell < ?2{tagged}{inside}
+                 ORDER BY {first}{order}, position{order} LIMIT 50"
+                ),
+                parameters([0, 1 << 40], None),
+                dated,
+                "read places",
+            )
+        });
+        drop(database);
+        let latest = newest(found, days, updated);
+        for place in &latest {
+            travelers.add(place, true);
+        }
+        Latest {
+            latest,
+            travelers: travelers.first(updated),
+        }
     }
 
     pub fn forget_tiles(&self) {

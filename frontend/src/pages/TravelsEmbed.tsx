@@ -22,7 +22,7 @@ export default function TravelsEmbed() {
     streams: [],
     streamers: {},
   });
-  const shared = sharedPlaces({ onDraw: ({ pins }) => setPins(pins) });
+  const shared = sharedPlaces({ onDraw: ({ pins }) => setPins(pins), listed: false });
   const verified = createMemo(() =>
     live().streams.filter((stream) => live().streamers[stream.page]?.verified),
   );

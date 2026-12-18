@@ -501,7 +501,14 @@ class AccountVerified(AccountTestCase):
         streamer.remove_place(streamer.page_id(), place["id"])
 
     def verified_places(self) -> list:
-        response = requests.get(f"{self.backend.url}/places/tiles/0/0/0?verified=true", timeout=10)
+        view: dict[str, int | str] = {
+            "west": -180,
+            "south": -85,
+            "east": 180,
+            "north": 85,
+            "verified": "true",
+        }
+        response = requests.get(f"{self.backend.url}/places/latest", params=view, timeout=10)
         response.raise_for_status()
         return [place["id"] for place in response.json()["latest"]]
 

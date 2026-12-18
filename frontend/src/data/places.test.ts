@@ -60,6 +60,8 @@ import {
   tagsOf,
   tagsStarting,
   tilesIn,
+  latestSearch,
+  filtersSearch,
   twitchVideoEmbedUrl,
   twitchChannelEmbedUrl,
   liveFirst,
@@ -975,6 +977,9 @@ describe("the days filter", () => {
     );
     expect(
       tileSearch({ tags: ["food"], days: { to: "2026-12-10" }, verified: true, updated: true }),
+    ).toBe("?tag=food&to=2026-12-10&verified=true");
+    expect(
+      filtersSearch({ tags: ["food"], days: { to: "2026-12-10" }, verified: true, updated: true }),
     ).toBe("?tag=food&to=2026-12-10&verified=true&sort=updated");
   });
 
@@ -1249,5 +1254,18 @@ describe("the spots", () => {
         { latitude: 35.68, longitude: 139.76, name: "Tower" },
       ],
     });
+  });
+});
+
+describe("latestSearch", () => {
+  it("has the view and the filters", () => {
+    expect(
+      latestSearch(
+        { west: 2.8125, south: 50.2734375, east: 7.03125, north: 53.4375 },
+        { tags: ["old town"], days: { to: "2026-12-17" }, verified: true, updated: true },
+      ),
+    ).toBe(
+      "?west=2.8125&south=50.2734375&east=7.03125&north=53.4375&tag=old%20town&to=2026-12-17&verified=true&sort=updated",
+    );
   });
 });

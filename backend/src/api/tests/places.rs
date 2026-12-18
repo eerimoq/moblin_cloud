@@ -666,7 +666,7 @@ async fn places_are_deleted_with_the_account() {
 }
 
 #[tokio::test]
-async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
+async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     let other = create_account(&api, "2", "Anna", "anna");
@@ -703,7 +703,17 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()["cache-control"], "public, max-age=600");
     let body = response.json::<Value>().await.unwrap();
-    assert!(body["latest"][0]["updatedAt"].is_u64());
+    assert!(body["places"][0]["updatedAt"].is_u64());
+    let streamers = json!({
+        page_id.clone(): {
+            "twitch": {"login": "erik", "name": "Erik", "avatar": null},
+            "kick": null,
+            "name": "erik",
+            "handle": "erik",
+            "accent": null,
+            "verified": false
+        }
+    });
     assert_eq!(
         body,
         json!({"places": [{
@@ -713,8 +723,21 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "longitude": 18.07,
             "name": "Stockholm",
             "picture": "https://example.com/square.jpg",
-            "updatedAt": body["latest"][0]["updatedAt"]
-        }], "latest": [{
+            "updatedAt": body["places"][0]["updatedAt"]
+        }], "tags": [
+            {"tag": "midsummer", "count": 1},
+            {"tag": "old town", "count": 1}
+        ], "streamers": streamers})
+    );
+    let (status, body) = get_json(
+        &address,
+        "/places/latest?west=0&south=0&east=180&north=85.0511",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"latest": [{
             "id": stockholm["id"],
             "page": page_id,
             "latitude": 59.33,
@@ -724,10 +747,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "endDate": "2025-06-03",
             "picture": "https://example.com/square.jpg",
             "updatedAt": body["latest"][0]["updatedAt"]
-        }], "tags": [
-            {"tag": "midsummer", "count": 1},
-            {"tag": "old town", "count": 1}
-        ], "travelers": [{
+        }], "travelers": [{
             "page": page_id,
             "count": 1,
             "updatedAt": body["latest"][0]["updatedAt"],
@@ -736,16 +756,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "west": 18.07,
             "north": 59.33,
             "east": 18.07
-        }], "streamers": {
-            page_id.clone(): {
-                "twitch": {"login": "erik", "name": "Erik", "avatar": null},
-                "kick": null,
-                "name": "erik",
-                "handle": "erik",
-                "accent": null,
-                "verified": false
-            }
-        }})
+        }], "streamers": streamers})
     );
     let (_, tile) = get_json(&address, "/places/tiles/1/1/1").await;
     assert_eq!(tile["places"][0]["id"], sydney["id"]);
@@ -759,7 +770,9 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
     .await;
     api.places.show(&page_id);
     let (_, tile) = get_json(&address, "/places/tiles/3/4/2").await;
-    let updated = [0, 1].map(|index| tile["latest"][index]["updatedAt"].as_u64().unwrap());
+    let world = "/places/latest?west=-180&south=-85&east=180&north=85";
+    let (_, latest) = get_json(&address, world).await;
+    let updated = [0, 1].map(|index| latest["latest"][index]["updatedAt"].as_u64().unwrap());
     assert_eq!(
         tile["places"],
         json!([{
@@ -773,25 +786,13 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             "updatedAt": updated[0].max(updated[1])
         }])
     );
-    assert_eq!(tile["latest"][1]["name"], "Solna");
-    assert_eq!(
-        tile["streamers"],
-        json!({
-            page_id.clone(): {
-                "twitch": {"login": "erik", "name": "Erik", "avatar": null},
-                "kick": null,
-                "name": "erik",
-                "handle": "erik",
-                "accent": null,
-                "verified": false
-            }
-        })
-    );
+    assert_eq!(latest["latest"][1]["name"], "Solna");
+    assert_eq!(tile["streamers"], json!({}));
     for path in ["19/0/0", "1/2/0", "1/0/x", "1/0"] {
         let (status, _) = get_json(&address, &format!("/places/tiles/{path}")).await;
         assert!(status.is_client_error(), "{path}");
     }
-    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    let (_, world) = get_json(&address, world).await;
     let names: Vec<&str> = world["latest"]
         .as_array()
         .unwrap()
@@ -805,7 +806,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
     assert_eq!(
         world["streamers"],
         json!({
-            page_id: {
+            page_id.clone(): {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
                 "name": "erik",
@@ -813,7 +814,7 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
                 "accent": null,
                 "verified": false
             },
-            other.page_id: {
+            other.page_id.clone(): {
                 "twitch": {"login": "anna", "name": "Anna", "avatar": null},
                 "kick": null,
                 "name": "anna",
@@ -823,10 +824,43 @@ async fn every_streamers_places_are_in_the_tiles_with_each_tiles_latest() {
             }
         })
     );
+    let (status, sweden) = get_json(
+        &address,
+        "/places/latest?west=17&south=59&east=19&north=60&tag=old%20town",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let names: Vec<&str> = sweden["latest"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|place| place["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Stockholm"]);
+    assert_eq!(sweden["travelers"][0]["page"], page_id);
+    assert_eq!(sweden["travelers"][0]["count"], 1);
+    assert_eq!(sweden["streamers"][&page_id]["name"], "erik");
+    assert!(sweden["streamers"].get(&other.page_id).is_none());
+    let (_, wrapped) = get_json(
+        &address,
+        "/places/latest?west=150&south=-40&east=-170&north=-30",
+    )
+    .await;
+    assert_eq!(wrapped["latest"][0]["name"], "Sydney");
+    for search in [
+        "west=17&south=59&east=19",
+        "west=17&south=60&east=19&north=59",
+        "west=17&south=59&east=190&north=60",
+        "west=x&south=59&east=19&north=60",
+        "west=17&south=59&east=19&north=60&to=tomorrow",
+    ] {
+        let (status, _) = get_json(&address, &format!("/places/latest?{search}")).await;
+        assert!(status.is_client_error(), "{search}");
+    }
 }
 
 #[tokio::test]
-async fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
+async fn the_latest_places_in_view_can_be_the_most_recently_updated_first() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     let path = format!("{page_id}/places");
@@ -849,10 +883,30 @@ async fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
             .collect()
     };
     let (_, by_date) = get_json(&address, "/places/tiles/0/0/0").await;
-    assert_eq!(latest(&by_date), ["New", "Old"]);
+    assert_eq!(
+        latest(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85"
+            )
+            .await
+            .1
+        ),
+        ["New", "Old"]
+    );
     let (status, by_updated) = get_json(&address, "/places/tiles/0/0/0?sort=updated").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(latest(&by_updated), ["Old", "New"]);
+    assert_eq!(
+        latest(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&sort=updated"
+            )
+            .await
+            .1
+        ),
+        ["Old", "New"]
+    );
     assert_eq!(by_updated["places"], by_date["places"]);
 }
 
@@ -892,7 +946,12 @@ async fn tiles_are_filtered_by_tag() {
     let tile: Value = response.json().await.unwrap();
     assert_eq!(tile["places"][0]["id"], stockholm["id"]);
     assert_eq!(tile["places"].as_array().unwrap().len(), 1);
-    assert_eq!(tile["latest"].as_array().unwrap().len(), 1);
+    let (_, latest) = get_json(
+        &address,
+        "/places/latest?west=-180&south=-85&east=180&north=85&tag=Old%20Town",
+    )
+    .await;
+    assert_eq!(latest["latest"].as_array().unwrap().len(), 1);
     assert_eq!(tile["tags"], world["tags"]);
     assert_eq!(tile["streamers"].as_object().unwrap().len(), 1);
     let (_, tile) = get_json(&address, "/places/tiles/0/0/0?tag=midsummer").await;
@@ -974,37 +1033,93 @@ async fn tiles_are_filtered_by_days() {
             .map(|place| place["name"].as_str().unwrap().to_string())
             .collect()
     };
-    let (_, tile) = get_json(&address, "/places/tiles/0/0/0").await;
-    assert_eq!(names(&tile), ["Solna", "Stockholm", "Undated"]);
+    assert_eq!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85"
+            )
+            .await
+            .1
+        ),
+        ["Solna", "Stockholm", "Undated"]
+    );
     let (_, tile) = get_json(&address, "/places/tiles/0/0/0?to=2026-12-10").await;
-    assert_eq!(names(&tile), ["Stockholm", "Undated"]);
+    assert_eq!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&to=2026-12-10"
+            )
+            .await
+            .1
+        ),
+        ["Stockholm", "Undated"]
+    );
     assert_eq!(tile["places"][0]["count"], 2);
     assert_eq!(
         tile["tags"],
         json!([{"tag": "midsummer", "count": 1}, {"tag": "old town", "count": 1}])
     );
-    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?after=2025-06-01").await;
-    assert_eq!(names(&tile), ["Solna"]);
-    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?after=2025-05-31").await;
-    assert_eq!(names(&tile), ["Stockholm", "Solna"]);
-    let (_, tile) = get_json(&address, "/places/tiles/0/0/0?from=2025-06-03").await;
-    assert_eq!(names(&tile), ["Solna", "Stockholm"]);
+    assert_eq!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&after=2025-06-01"
+            )
+            .await
+            .1
+        ),
+        ["Solna"]
+    );
+    assert_eq!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&after=2025-05-31"
+            )
+            .await
+            .1
+        ),
+        ["Stockholm", "Solna"]
+    );
+    assert_eq!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&from=2025-06-03"
+            )
+            .await
+            .1
+        ),
+        ["Solna", "Stockholm"]
+    );
     let (_, tile) = get_json(&address, "/places/tiles/0/0/0?from=2026-12-11").await;
-    assert_eq!(names(&tile), ["Solna"]);
+    assert_eq!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&from=2026-12-11"
+            )
+            .await
+            .1
+        ),
+        ["Solna"]
+    );
     assert_eq!(tile["places"][0]["name"], "Solna");
     assert_eq!(tile["tags"], json!([{"tag": "planned", "count": 1}]));
-    let (_, tile) = get_json(
-        &address,
-        "/places/tiles/0/0/0?from=2025-06-03&to=2025-06-30&tag=midsummer",
-    )
-    .await;
-    assert_eq!(names(&tile), ["Stockholm"]);
-    let (_, tile) = get_json(
-        &address,
-        "/places/tiles/0/0/0?from=2025-06-04&to=2025-06-30",
-    )
-    .await;
-    assert!(names(&tile).is_empty());
+    assert_eq!(names(&get_json(&address, "/places/latest?west=-180&south=-85&east=180&north=85&from=2025-06-03&to=2025-06-30&tag=midsummer").await.1), ["Stockholm"]);
+    assert!(
+        names(
+            &get_json(
+                &address,
+                "/places/latest?west=-180&south=-85&east=180&north=85&from=2025-06-04&to=2025-06-30"
+            )
+            .await
+            .1
+        )
+        .is_empty()
+    );
     for days in [
         "to=tomorrow",
         "from=2025-02-30",

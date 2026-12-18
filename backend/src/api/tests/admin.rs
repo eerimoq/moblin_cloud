@@ -403,7 +403,12 @@ async fn admins_verify_accounts() {
     assert_eq!(world["streamers"][&page_id]["verified"], true);
     let (_, world) = get_json(&address, only_verified).await;
     assert_eq!(world["places"][0]["name"], "Sydney");
-    assert_eq!(world["latest"][0]["name"], "Sydney");
+    let (_, latest) = get_json(
+        &address,
+        "/places/latest?west=-180&south=-85&east=180&north=85&verified=true",
+    )
+    .await;
+    assert_eq!(latest["latest"][0]["name"], "Sydney");
     let (_, found) = get_json(&address, "/places/streamers?prefix=eri").await;
     assert_eq!(found["streamers"][0]["verified"], true);
     let stats_now = stats().await;

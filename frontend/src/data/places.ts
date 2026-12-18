@@ -351,14 +351,34 @@ export function markedPlace(own: boolean, mark: string): MarkedPlace | null {
 
 export type TileFilters = { tags: string[]; days: Days; verified?: boolean; updated?: boolean };
 
-export const tileSearch = ({ tags, days, verified = false, updated = false }: TileFilters) =>
+const tilePairs = ({
+  tags,
+  days,
+  verified = false,
+}: TileFilters): [string, string | undefined][] => [
+  ...tagPairs(tags),
+  ["from", days.from],
+  ["to", days.to],
+  ["after", days.after],
+  ...verifiedPairs(verified),
+];
+
+const filtersPairs = (filters: TileFilters): [string, string | undefined][] => [
+  ...tilePairs(filters),
+  ...updatedPairs(filters.updated ?? false),
+];
+
+export const tileSearch = (filters: TileFilters) => searchOf(tilePairs(filters));
+
+export const filtersSearch = (filters: TileFilters) => searchOf(filtersPairs(filters));
+
+export const latestSearch = (view: View, filters: TileFilters) =>
   searchOf([
-    ...tagPairs(tags),
-    ["from", days.from],
-    ["to", days.to],
-    ["after", days.after],
-    ...verifiedPairs(verified),
-    ...updatedPairs(updated),
+    ["west", String(view.west)],
+    ["south", String(view.south)],
+    ["east", String(view.east)],
+    ["north", String(view.north)],
+    ...filtersPairs(filters),
   ]);
 
 export const soonestFirst = (days: Days) => days.after !== undefined;
@@ -456,13 +476,14 @@ export type Traveler = {
 };
 
 export const placeTile = ({ z, x, y }: Tile, filters: TileFilters) =>
-  call<{
-    places: TileEntry[];
-    latest?: SharedPlace[];
-    tags?: TagCount[];
-    travelers?: Traveler[];
-    streamers?: Streamers;
-  }>(`/places/tiles/${z}/${x}/${y}${tileSearch(filters)}`);
+  call<{ places: TileEntry[]; tags?: TagCount[]; streamers?: Streamers }>(
+    `/places/tiles/${z}/${x}/${y}${tileSearch(filters)}`,
+  );
+
+export const placeLatest = (view: View, filters: TileFilters) =>
+  call<{ latest?: SharedPlace[]; travelers?: Traveler[]; streamers?: Streamers }>(
+    `/places/latest${latestSearch(view, filters)}`,
+  );
 
 export type LiveStream = {
   page: string;

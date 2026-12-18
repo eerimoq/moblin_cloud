@@ -134,19 +134,25 @@ export default function Travels() {
   const days = createMemo(() => daysOf(when(), day));
   const query = () => filterSearch(filters());
   const shared = sharedPlaces({
-    onDraw: ({ pins, latest, travelers, tags }) => {
+    onDraw: ({ pins, tags }) => {
       setFailed(false);
       setUsed(tags.slice(0, shownTagsLimit));
-      setLatest(latest);
-      setTravelers(travelers);
       setPins(pins);
     },
-    onWait: () => {
-      setLatest(null);
-      setTravelers([]);
-      setPins([]);
+    onList: ({ latest, travelers }) => {
+      setLatest(latest);
+      setTravelers(travelers);
+    },
+    onWait: (part) => {
+      if (part === "pins") {
+        setPins([]);
+      } else {
+        setLatest(null);
+        setTravelers([]);
+      }
     },
     onFail: () => setFailed(true),
+    listed: true,
   });
   const { owners, streamers } = shared;
   const resolved = new Set<string>();
