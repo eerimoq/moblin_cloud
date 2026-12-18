@@ -1437,8 +1437,6 @@
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Коли перевизначення ввімкнено, загальне енергоспоживання буде вищим, а якість картинки стріму гіршою, незалежно від того, чи йде запис.",
   "The page of {name}": "Сторінка {name}",
   "The place needs a name.": "Для місця потрібна назва.",
-  "The place needs a pin on the map and a name.": "Для місця потрібні мітка на мапі та назва.",
-  "The place needs a pin on the map.": "Для місця потрібна мітка на мапі.",
   "The places are unavailable right now. Try again later.": "Місця зараз недоступні. Спробуй пізніше.",
   "The replacement must be more than one word.": "Заміна має містити більше одного слова.",
   "The replacement must not be empty.": "Заміна не може бути порожньою.",

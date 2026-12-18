@@ -1437,8 +1437,6 @@
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Khi bật ghi đè, mức tiêu thụ năng lượng tổng thể sẽ cao hơn và chất lượng hình ảnh live stream sẽ kém hơn, dù bạn có ghi hình hay không.",
   "The page of {name}": "Trang của {name}",
   "The place needs a name.": "Địa điểm cần có tên.",
-  "The place needs a pin on the map and a name.": "Địa điểm cần có ghim trên bản đồ và tên.",
-  "The place needs a pin on the map.": "Địa điểm cần có ghim trên bản đồ.",
   "The places are unavailable right now. Try again later.": "Hiện không xem được các địa điểm. Hãy thử lại sau.",
   "The replacement must be more than one word.": "Nội dung thay thế phải có nhiều hơn một từ.",
   "The replacement must not be empty.": "Nội dung thay thế không được để trống.",

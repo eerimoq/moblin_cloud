@@ -1437,8 +1437,6 @@
   "The overall energy consumption will be higher and the live stream image quality will be worse when the override is enabled, regardless of if you are recording or not.": "Kokonaisenergiankulutus on suurempi ja livelähetyksen kuvanlaatu huonompi, kun ohitus on käytössä, nauhoitatpa tai et.",
   "The page of {name}": "Käyttäjän {name} sivu",
   "The place needs a name.": "Paikalle tarvitaan nimi.",
-  "The place needs a pin on the map and a name.": "Paikalle tarvitaan nasta kartalla ja nimi.",
-  "The place needs a pin on the map.": "Paikalle tarvitaan nasta kartalla.",
   "The places are unavailable right now. Try again later.": "Paikat eivät ole juuri nyt saatavilla. Yritä myöhemmin uudelleen.",
   "The replacement must be more than one word.": "Korvauksen täytyy olla useampi kuin yksi sana.",
   "The replacement must not be empty.": "Korvaus ei saa olla tyhjä.",

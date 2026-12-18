@@ -135,15 +135,7 @@ const formOf = (current: Editing) =>
 const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
 
-const missing = (current: Editing) => {
-  const named = current.form.name.trim() !== "";
-  if (!current.located) {
-    return named
-      ? t("The place needs a pin on the map.")
-      : t("The place needs a pin on the map and a name.");
-  }
-  return named ? null : t("The place needs a name.");
-};
+const unnamed = (current: Editing) => current.form.name.trim() === "";
 
 const entered = (current: Editing) => {
   if (current.saved !== null) {
@@ -676,7 +668,7 @@ export default function TravelsSettings(props: {
   let mapArea: HTMLDivElement | undefined;
 
   const trySave = (current: Editing) => {
-    if (missing(current) === null) {
+    if (current.located && !unnamed(current)) {
       void save(current);
       return;
     }
@@ -1187,7 +1179,16 @@ export default function TravelsSettings(props: {
                         }`}
                       />
                     </Show>
-                    <p class="text-[15px] text-muted" aria-live="polite">
+                    <p
+                      class={[
+                        "flex items-start gap-2 text-[15px]",
+                        tried() && !current().located ? "font-semibold text-danger" : "text-muted",
+                      ]}
+                      aria-live="polite"
+                    >
+                      <Show when={tried() && !current().located}>
+                        <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
+                      </Show>
                       {current().id !== null
                         ? t("Drag the pin to move the place.")
                         : current().located
@@ -1211,12 +1212,16 @@ export default function TravelsSettings(props: {
                         type="text"
                         maxlength={100}
                         value={current().form.name}
-                        aria-invalid={
-                          tried() && current().form.name.trim() === "" ? "true" : "false"
-                        }
+                        aria-invalid={tried() && unnamed(current()) ? "true" : "false"}
                         onInput={(event) => change({ name: event.currentTarget.value })}
                         class={[inputClass, "aria-invalid:border-danger"]}
                       />
+                      <Show when={tried() && unnamed(current())}>
+                        <span class="flex items-start gap-2 text-[15px] font-semibold text-danger">
+                          <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
+                          {t("The place needs a name.")}
+                        </span>
+                      </Show>
                     </label>
                     <div class="flex flex-col gap-5 sm:flex-row">
                       <label class="flex flex-col gap-2">
@@ -1330,17 +1335,6 @@ export default function TravelsSettings(props: {
                       },
                     )}
                   </p>
-                </Show>
-                <Show when={tried() && missing(current())}>
-                  {(text) => (
-                    <p
-                      role="alert"
-                      class="flex items-start gap-2 text-[15px] font-semibold text-danger"
-                    >
-                      <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
-                      {text()}
-                    </p>
-                  )}
                 </Show>
                 <Show when={error()}>
                   {(text) => (
