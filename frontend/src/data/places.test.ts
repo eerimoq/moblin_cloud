@@ -20,6 +20,7 @@ import {
   updatedLately,
   updatedText,
   travelersIn,
+  pickedLive,
   pickedUpdated,
   pickedVerified,
   pickedWhen,
@@ -885,6 +886,27 @@ describe("the days filter", () => {
     expect(pickedVerified("?tag=food&verified=true")).toBe(true);
     expect(pickedVerified("?verified=1")).toBe(false);
     expect(pickedVerified("")).toBe(false);
+  });
+
+  it("keeps the live places layer in the address", () => {
+    expect(
+      filterSearch({
+        tags: ["food"],
+        when: { kind: "all" },
+        verified: true,
+        live: "only",
+        updated: true,
+      }),
+    ).toBe("?tag=food&when=all&verified=true&live=only&sort=updated");
+    expect(filterSearch({ tags: [], when: { kind: "visited" }, live: "hidden" })).toBe(
+      "?live=hidden",
+    );
+    expect(filterSearch({ tags: [], when: { kind: "visited" }, live: "all" })).toBe("");
+    expect(pickedLive("?tag=food&live=only")).toBe("only");
+    expect(pickedLive("?live=hidden")).toBe("hidden");
+    expect(pickedLive("?live=none")).toBe("none");
+    expect(pickedLive("?live=true")).toBe("all");
+    expect(pickedLive("")).toBe("all");
   });
 
   it("keeps the recently updated order in the address", () => {

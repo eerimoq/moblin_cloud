@@ -210,6 +210,13 @@ export const pickedVerified = (search: string) =>
 const verifiedPairs = (verified: boolean): [string, string][] =>
   verified ? [["verified", "true"]] : [];
 
+export type LiveLayer = "all" | "only" | "hidden" | "none";
+
+export const pickedLive = (search: string): LiveLayer => {
+  const live = new URLSearchParams(search).get("live");
+  return live === "only" || live === "hidden" || live === "none" ? live : "all";
+};
+
 export const pickedUpdated = (search: string) =>
   new URLSearchParams(search).get("sort") === "updated";
 
@@ -284,12 +291,19 @@ const searchOf = (pairs: [string, string | undefined][]) => {
 
 const tagPairs = (tags: string[]) => tags.map((tag): [string, string] => ["tag", tag]);
 
-export type Filters = { tags: string[]; when: When; verified: boolean; updated: boolean };
+export type Filters = {
+  tags: string[];
+  when: When;
+  verified: boolean;
+  live: LiveLayer;
+  updated: boolean;
+};
 
 export const pickedFilters = (search: string): Filters => ({
   tags: pickedTags(search),
   when: pickedWhen(search),
   verified: pickedVerified(search),
+  live: pickedLive(search),
   updated: pickedUpdated(search),
 });
 
@@ -297,6 +311,7 @@ export const filterSearch = ({
   tags,
   when,
   verified = false,
+  live = "all",
   updated = false,
 }: Pick<Filters, "tags" | "when"> & Partial<Filters>) =>
   searchOf([
@@ -312,6 +327,7 @@ export const filterSearch = ({
         ? []
         : ([["when", when.kind]] satisfies [string, string][])),
     ...verifiedPairs(verified),
+    ...(live === "all" ? [] : ([["live", live]] satisfies [string, string][])),
     ...updatedPairs(updated),
   ]);
 

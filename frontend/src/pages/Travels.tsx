@@ -15,6 +15,7 @@ import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
+import LiveToggles from "../components/LiveToggles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { cloudName, pages } from "../data/links";
@@ -54,6 +55,7 @@ import {
   withLoaded,
   withTag,
   type Filters,
+  type LiveLayer,
   type LiveStream,
   type MapView,
   type Place,
@@ -126,6 +128,7 @@ export default function Travels() {
   const [used, setUsed] = createSignal<string[]>([]);
   const [live, setLive] = createSignal<LiveStream[]>([], { equals: sameData });
   const [liveStreamers, setLiveStreamers] = createSignal<Streamers>({}, { equals: sameData });
+  const [liveKnown, setLiveKnown] = createSignal(false);
   const livePlaces = createMemo(() => new Map(live().map((stream) => [stream.place, stream])));
   const livePages = createMemo(() => new Set(live().map((stream) => stream.page)));
   const isLive = (place: { id: string }) => livePlaces().has(place.id);
@@ -179,6 +182,10 @@ export default function Travels() {
       return { platform: platform as Platform, login };
     }
   });
+  const liveLayer = (): LiveLayer => (route() === null ? filters().live : "all");
+  const liveOnly = () => liveLayer() === "only";
+  const liveHidden = () => liveLayer() === "hidden";
+  const liveNone = () => liveLayer() === "none";
   const only = createMemo(() => {
     const at = where();
     return at === null ? undefined : ids()[at];
@@ -240,6 +247,65 @@ export default function Travels() {
       )
     );
   });
+  const shownLive = createMemo(() => {
+    const tags = picked().map(tagKey);
+    return live().filter(
+      (stream) =>
+        (!verified() || liveStreamers()[stream.page]?.verified) &&
+        hasTags(stream, tags) &&
+        inDays(stream, days()),
+    );
+  });
+  const liveSeen = createMemo(() => {
+    const view = bounds();
+    return (view ? placesIn(view, shownLive()) : [...shownLive()]).sort(
+      (first, second) => second.viewers - first.viewers,
+    );
+  });
+  const liveLatest = createMemo(() =>
+    liveSeen().map((stream): SharedPlace => ({
+      id: stream.place,
+      page: stream.page,
+      latitude: stream.latitude,
+      longitude: stream.longitude,
+      name: stream.name,
+      date: stream.date,
+      endDate: stream.endDate,
+      picture: stream.picture,
+    })),
+  );
+  const liveTravelers = createMemo(() => {
+    const known = new Map(travelers().map((traveler) => [traveler.page, traveler]));
+    const listed = new Map<string, Traveler>();
+    for (const stream of liveSeen()) {
+      if (!listed.has(stream.page) && liveStreamers()[stream.page]) {
+        listed.set(
+          stream.page,
+          known.get(stream.page) ?? {
+            page: stream.page,
+            count: 1,
+            more: true,
+            updatedAt: 0,
+            date: stream.date,
+            south: stream.latitude,
+            west: stream.longitude,
+            north: stream.latitude,
+            east: stream.longitude,
+          },
+        );
+      }
+    }
+    return [...listed.values()];
+  });
+  const shownLatest = () =>
+    liveOnly()
+      ? liveKnown()
+        ? liveLatest()
+        : null
+      : liveHidden()
+        ? (sharedLatest()?.filter((place) => !isLive(place)) ?? null)
+        : sharedLatest();
+  const shownTravelers = () => (liveOnly() ? liveTravelers() : travelers());
   const showable = createMemo(() => {
     const place = current();
     if (place) {
@@ -247,7 +313,7 @@ export default function Travels() {
     }
     return route()
       ? { places: tagged(), title: t("Show all places"), close: false }
-      : { places: sharedLatest() ?? [], title: t("Show the listed places"), close: false };
+      : { places: shownLatest() ?? [], title: t("Show the listed places"), close: false };
   });
   const seen = createMemo(() => {
     const places = sorted();
@@ -273,6 +339,16 @@ export default function Travels() {
     const worn = face();
     return tagged().map((place): Pin => ({ ...pinOf(place), ...worn }));
   });
+  const notLivePins = createMemo(() => {
+    const pins = sharedPins();
+    const drawn = new Set(pins.map((pin) => pin.id));
+    const hidden = shownLive().filter((stream) => stream.place !== opened()?.id);
+    const ids = new Set(hidden.map((stream) => stream.place));
+    return withoutApart(
+      pins.filter((pin) => !ids.has(pin.id)),
+      hidden.filter((stream) => !drawn.has(stream.place)),
+    );
+  });
   const pinned = createMemo((): Pin[] => {
     const place = current();
     const accent = route() ? undefined : (openedMap()?.profile?.accent ?? undefined);
@@ -289,31 +365,23 @@ export default function Travels() {
     if (route()) {
       return [...ownPins(), ...spots];
     }
-    if (!place || sharedPins().some((pin) => pin.id === place.id)) {
-      return [...sharedPins(), ...spots];
+    const others = liveOnly() || liveNone() ? [] : liveHidden() ? notLivePins() : sharedPins();
+    if (!place || others.some((pin) => pin.id === place.id)) {
+      return [...others, ...spots];
     }
     const grouped =
       (!verified() || streamer()?.verified === true) &&
       loadedPlace(place.id, [place], picked(), days()) !== null;
     return [
-      ...withoutApart(sharedPins(), grouped ? [place] : []),
+      ...withoutApart(others, grouped ? [place] : []),
       { ...pinOf(place), ...face(), accent },
       ...spots,
     ];
   });
-  const shownLive = createMemo(() => {
-    const tags = picked().map(tagKey);
-    return live().filter(
-      (stream) =>
-        (!verified() || liveStreamers()[stream.page]?.verified) &&
-        hasTags(stream, tags) &&
-        inDays(stream, days()),
-    );
-  });
   const shown = createMemo((): Pin[] =>
     route()
       ? withLive(pinned(), shownLive(), {})
-      : withLive(pinned(), shownLive(), liveStreamers(), {
+      : withLive(pinned(), liveHidden() || liveNone() ? [] : shownLive(), liveStreamers(), {
           level: level(),
           opened: opened()?.id ?? null,
         }),
@@ -506,7 +574,11 @@ export default function Travels() {
 
   const filtered = () => picked().length > 0 || when().kind !== "visited" || verified();
 
-  const action = (name: string, icon: "maximize" | "globe" | "close", onClick: () => void) => (
+  const action = (
+    name: string,
+    icon: "maximize" | "globe" | "close" | "location",
+    onClick: () => void,
+  ) => (
     <button type="button" class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]} onClick={onClick}>
       <Icon name={icon} class="size-4 text-leaf" />
       {name}
@@ -514,7 +586,8 @@ export default function Travels() {
   );
 
   const sharedListed = () =>
-    shownListing() === "places" ? (sharedLatest()?.length ?? 0) > 0 : travelers().length > 0;
+    !liveNone() &&
+    (shownListing() === "places" ? (shownLatest()?.length ?? 0) > 0 : shownTravelers().length > 0);
 
   const zoomOut = () =>
     action(
@@ -547,6 +620,13 @@ export default function Travels() {
           </Show>
         </div>
       </Show>
+    </div>
+  );
+
+  const noneShown = () => (
+    <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
+      <p class="text-ink-2">{t("Live places and other places are both turned off.")}</p>
+      {action(t("Turn both on"), "location", () => filter({ live: "all" }))}
     </div>
   );
 
@@ -673,6 +753,7 @@ export default function Travels() {
     const stopLive = followLive((answer) => {
       setLive(answer.streams);
       setLiveStreamers(answer.streamers);
+      setLiveKnown(true);
     });
     return () => {
       stopLive();
@@ -845,53 +926,62 @@ export default function Travels() {
         {search(true)}
       </header>
       <Show
-        when={sharedLatest() !== null || !failed()}
+        when={shownLatest() !== null || !failed()}
         fallback={note(t("The places are unavailable right now. Try again later."))}
       >
         <section class="flex flex-col gap-1">
           {listHead()}
-          <Show when={sharedLatest()} fallback={<Spinner />}>
-            {(found) => (
-              <Show
-                when={shownListing() === "places"}
-                fallback={
+          <Show when={!liveNone()} fallback={noneShown()}>
+            <Show when={shownLatest()} fallback={<Spinner />}>
+              {(found) => (
+                <Show
+                  when={shownListing() === "places"}
+                  fallback={
+                    <Show
+                      when={shownTravelers().length > 0}
+                      fallback={sharedEmpty(
+                        liveOnly() ? t("No one is live here.") : t("No streamers here."),
+                      )}
+                    >
+                      <TravelsStreamers
+                        travelers={shownTravelers()}
+                        streamers={streamers}
+                        updated={updated()}
+                        search={query()}
+                        live={liveHidden() ? new Set() : livePages()}
+                        onVisit={visit}
+                      />
+                    </Show>
+                  }
+                >
                   <Show
-                    when={travelers().length > 0}
-                    fallback={sharedEmpty(t("No streamers here."))}
+                    when={found().length > 0}
+                    fallback={sharedEmpty(
+                      liveOnly() ? t("No one is live here.") : t("No places here."),
+                    )}
                   >
-                    <TravelsStreamers
-                      travelers={travelers()}
-                      streamers={streamers}
-                      updated={updated()}
-                      search={query()}
-                      live={livePages()}
-                      onVisit={visit}
-                    />
+                    <div class={{ "pt-2": placesLayout() === "grid" }}>
+                      <PlaceList
+                        places={liveFirst(found(), isLive).map((place) => ({
+                          ...place,
+                          detail: place.date
+                            ? dateText(place.date, language, place.endDate)
+                            : undefined,
+                          streamer:
+                            (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
+                            undefined,
+                          picture: thumbnail(place) ?? place.picture ?? null,
+                          accent: streamers[place.page]?.accent,
+                          live: isLive(place),
+                        }))}
+                        layout={placesLayout()}
+                        onSelect={(place) => select({ page: place.page, id: place.id })}
+                      />
+                    </div>
                   </Show>
-                }
-              >
-                <Show when={found().length > 0} fallback={sharedEmpty(t("No places here."))}>
-                  <div class={{ "pt-2": placesLayout() === "grid" }}>
-                    <PlaceList
-                      places={liveFirst(found(), isLive).map((place) => ({
-                        ...place,
-                        detail: place.date
-                          ? dateText(place.date, language, place.endDate)
-                          : undefined,
-                        streamer:
-                          (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
-                          undefined,
-                        picture: thumbnail(place) ?? place.picture ?? null,
-                        accent: streamers[place.page]?.accent,
-                        live: isLive(place),
-                      }))}
-                      layout={placesLayout()}
-                      onSelect={(place) => select({ page: place.page, id: place.id })}
-                    />
-                  </div>
                 </Show>
-              </Show>
-            )}
+              )}
+            </Show>
           </Show>
           <Show when={!zoomedOut() && sharedListed()}>{below(zoomOut())}</Show>
         </section>
@@ -937,6 +1027,9 @@ export default function Travels() {
             label={t("Map")}
             class="size-full"
           />
+          <Show when={route() === null}>
+            <LiveToggles live={liveLayer()} onPick={(live) => filter({ live })} />
+          </Show>
           <Show
             when={route()}
             fallback={

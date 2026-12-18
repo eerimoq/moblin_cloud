@@ -247,11 +247,26 @@ def add_streamer(backend_url: str, admin: Dashboard, fake_twitch: FakeTwitch, st
 
 def add_streamers(backend_url: str, fake_twitch: FakeTwitch):
     admin = sign_in(backend_url, "admin")
+    live = set()
     for streamer in STREAMERS:
         try:
             add_streamer(backend_url, admin, fake_twitch, streamer)
         except Exception as error:
             logging.warning("Could not add the made-up streamer %s: %s", streamer.login, error)
+        else:
+            if streamer.viewers is not None:
+                live.add(streamer.login)
+    wait_for_live(backend_url, live)
+
+
+def wait_for_live(backend_url: str, logins: set[str]):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        streams = requests.get(f"{backend_url}/places/live", timeout=10).json().get("streams", [])
+        if logins <= {stream["login"] for stream in streams}:
+            return
+        time.sleep(0.5)
+    logging.warning("The made-up streamers are not all live yet.")
 
 
 def run_all(args: argparse.Namespace, _rest: list[str]):
@@ -259,12 +274,12 @@ def run_all(args: argparse.Namespace, _rest: list[str]):
     with Processes() as processes, contextlib.ExitStack() as stack:
         fake_twitch = start_backend(stack, processes, platforms, [])
         wait_for_backend(processes)
-        start_frontend(processes, "local")
         if platforms:
             sign_in(BACKEND_URL, "admin", platforms[0])
             stack.callback(start_fake_moblin(platforms[0]).stop)
         if fake_twitch is not None:
             add_streamers(BACKEND_URL, fake_twitch)
+        start_frontend(processes, "local")
         processes.wait()
 
 

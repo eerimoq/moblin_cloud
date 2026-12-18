@@ -23,7 +23,7 @@ export function travelsDetail(
       ? t("1 place")
       : t("{count} places", { count: `${entry.count}${entry.more ? "+" : ""}` });
   const when = updated
-    ? t("Updated {time}", { time: updatedText(entry.updatedAt, language) })
+    ? entry.updatedAt > 0 && t("Updated {time}", { time: updatedText(entry.updatedAt, language) })
     : entry.date && dateText(entry.date, language);
   return [count, when].filter(Boolean).join(" · ");
 }
