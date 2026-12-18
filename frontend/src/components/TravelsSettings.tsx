@@ -63,6 +63,7 @@ import {
   leaveOnEnter,
 } from "./PageParts";
 import PlaceMap, { type MapControls } from "./PlaceMap";
+import PlaceImportDialog, { type Importing } from "./PlaceImportDialog";
 import PlaceMediaFields from "./PlaceMediaFields";
 import PlaceSearch from "./PlaceSearch";
 import PlaceSpotPicker from "./PlaceSpotPicker";
@@ -71,14 +72,6 @@ import PlaceTagsField from "./PlaceTagsField";
 import type { Pin } from "../data/places";
 
 const editedPin = "place";
-
-type Importing = {
-  file: string;
-  places: PlaceDetails[];
-  duplicates: number;
-  shapes: number;
-  unnamed: number;
-};
 
 type Editing = {
   id: string | null;
@@ -623,9 +616,6 @@ export default function TravelsSettings(props: {
         shapes: found.shapes,
         unnamed: found.unnamed,
       });
-      if (fresh.places.length > 0) {
-        controls?.show(fresh.places);
-      }
     } catch {
       setError(t("This file is not a KML or KMZ file."));
     }
@@ -638,21 +628,20 @@ export default function TravelsSettings(props: {
       placesKml(t("Travels of {name}", { name: props.owner.name }), list),
     );
 
-  const fits = (current: Importing) =>
-    (places()?.length ?? 0) + current.places.length <= placesLimit(props.premium);
+  const fits = () =>
+    (places()?.length ?? 0) + (importing()?.places.length ?? 0) <= placesLimit(props.premium);
 
-  const add = (current: Importing) =>
-    run(async () => {
+  const add = () => {
+    const current = importing();
+    if (!current || working()) {
+      return;
+    }
+    void run(async () => {
       await importPlaces(props.session, props.page, current.places);
       setImporting(null);
+      controls?.show(current.places);
       return null;
     });
-
-  const shown = () => {
-    const imported = importing()?.places;
-    return imported?.length
-      ? { places: imported, title: t("Show the places to import") }
-      : { places: places() ?? [], title: t("Show all places") };
   };
 
   const ownerPin = (place: Spot & { id: string; name: string }): Pin => ({
@@ -666,17 +655,12 @@ export default function TravelsSettings(props: {
     accent: props.owner.accent ?? undefined,
   });
 
-  const pins = (): Pin[] => [
-    ...(places() ?? []).map(ownerPin),
-    ...(importing()?.places ?? []).map((place, index) => ({
-      id: `import:${index}`,
-      latitude: place.latitude,
-      longitude: place.longitude,
-      name: place.name,
-      spot: true,
-      fixed: true,
-    })),
-  ];
+  const pins = (): Pin[] => (places() ?? []).map(ownerPin);
+
+  const importPins = (): Pin[] =>
+    (importing()?.places ?? []).map((place, index) =>
+      ownerPin({ ...place, id: `import:${index}` }),
+    );
 
   const editorPins = (): Pin[] => {
     const current = editing();
@@ -908,280 +892,194 @@ export default function TravelsSettings(props: {
           onPick={pick}
           onView={(_, zoom, __, centre) => (mainView = { zoom, ...centre })}
           onControls={(given) => (controls = given)}
-          showable={shown()}
+          showable={{ places: places() ?? [], title: t("Show all places") }}
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border border-line"
         />
-        <Show when={error() !== null && editing() === null}>
+        <Show when={error() !== null && editing() === null && importing() === null}>
           <Notice status onClose={() => setError(null)}>
             {error()}
           </Notice>
         </Show>
-        <Show
-          when={importing()}
-          fallback={
-            <Show when={places()} fallback={<Spinner />}>
-              {(list) => (
-                <Show
-                  when={list().length > 0}
-                  fallback={<p class="text-muted">{t("No places yet.")}</p>}
+        <Show when={places()} fallback={<Spinner />}>
+          {(list) => (
+            <Show
+              when={list().length > 0}
+              fallback={<p class="text-muted">{t("No places yet.")}</p>}
+            >
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                <Show when={!full() && tight()}>
+                  <span class="rounded-full border border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
+                    {left() === 1
+                      ? t("1 more fits.")
+                      : t("{count} more fit.", { count: left() ?? 0 })}
+                  </span>
+                </Show>
+                {t("{count} of {limit} places.", {
+                  count: list().length,
+                  limit: placesLimit(props.premium),
+                })}
+                <Show when={unpublished() > 0}>
+                  <span class="text-muted">
+                    {t("{count} not published.", { count: unpublished() })}
+                  </span>
+                </Show>
+              </p>
+              <div class="flex flex-wrap items-center gap-3">
+                <input
+                  type="search"
+                  value={filter()}
+                  onInput={(event) => setFilter(event.currentTarget.value)}
+                  placeholder={t("Filter by name or tag")}
+                  aria-label={t("Filter places")}
+                  autocomplete="off"
+                  class={[inputClass, "w-auto! min-w-0 flex-1"]}
+                />
+                <button
+                  type="button"
+                  class={ghostButtonClass}
+                  onClick={() => setPicked((current) => (current ? null : new Set()))}
                 >
-                  <p class="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
-                    <Show when={!full() && tight()}>
-                      <span class="rounded-full border border-amber-line bg-amber-bg px-3 py-0.5 text-[15px] text-amber-ink">
-                        {left() === 1
-                          ? t("1 more fits.")
-                          : t("{count} more fit.", { count: left() ?? 0 })}
-                      </span>
-                    </Show>
-                    {t("{count} of {limit} places.", {
-                      count: list().length,
-                      limit: placesLimit(props.premium),
-                    })}
-                    <Show when={unpublished() > 0}>
-                      <span class="text-muted">
-                        {t("{count} not published.", { count: unpublished() })}
-                      </span>
-                    </Show>
-                  </p>
-                  <div class="flex flex-wrap items-center gap-3">
+                  {picked() ? t("Done") : t("Select")}
+                </button>
+              </div>
+              <Show when={picked()}>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <label class="flex items-center gap-3 px-2 text-ink-2">
                     <input
-                      type="search"
-                      value={filter()}
-                      onInput={(event) => setFilter(event.currentTarget.value)}
-                      placeholder={t("Filter by name or tag")}
-                      aria-label={t("Filter places")}
-                      autocomplete="off"
-                      class={[inputClass, "w-auto! min-w-0 flex-1"]}
+                      type="checkbox"
+                      checked={allPicked()}
+                      disabled={listed().length === 0}
+                      onChange={pickAll}
+                      class="size-5 accent-moss"
                     />
+                    {t("Select all")}
+                  </label>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      class={[ghostButtonClass, "max-sm:px-3.5"]}
+                      disabled={working() || pickedToPublish(true).length === 0}
+                      onClick={() => void publish(pickedToPublish(true), true, null)}
+                    >
+                      <Icon name="eye" class="size-5" />
+                      <span class="max-sm:sr-only">{t("Publish")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class={[ghostButtonClass, "max-sm:px-3.5"]}
+                      disabled={working() || pickedToPublish(false).length === 0}
+                      onClick={() => void publish(pickedToPublish(false), false, null)}
+                    >
+                      <Icon name="eye-off" class="size-5" />
+                      <span class="max-sm:sr-only">{t("Unpublish")}</span>
+                    </button>
                     <button
                       type="button"
                       class={ghostButtonClass}
-                      onClick={() => setPicked((current) => (current ? null : new Set()))}
+                      disabled={working() || pickedListed().length === 0}
+                      onClick={() => void removePicked()}
                     >
-                      {picked() ? t("Done") : t("Select")}
+                      <Icon name="trash" class="size-5" />
+                      {pickedListed().length === 0
+                        ? t("Remove")
+                        : pickedListed().length === 1
+                          ? t("Remove 1 place")
+                          : t("Remove {count} places", { count: pickedListed().length })}
                     </button>
                   </div>
-                  <Show when={picked()}>
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                      <label class="flex items-center gap-3 px-2 text-ink-2">
-                        <input
-                          type="checkbox"
-                          checked={allPicked()}
-                          disabled={listed().length === 0}
-                          onChange={pickAll}
-                          class="size-5 accent-moss"
-                        />
-                        {t("Select all")}
-                      </label>
-                      <div class="flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          class={[ghostButtonClass, "max-sm:px-3.5"]}
-                          disabled={working() || pickedToPublish(true).length === 0}
-                          onClick={() => void publish(pickedToPublish(true), true, null)}
-                        >
-                          <Icon name="eye" class="size-5" />
-                          <span class="max-sm:sr-only">{t("Publish")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          class={[ghostButtonClass, "max-sm:px-3.5"]}
-                          disabled={working() || pickedToPublish(false).length === 0}
-                          onClick={() => void publish(pickedToPublish(false), false, null)}
-                        >
-                          <Icon name="eye-off" class="size-5" />
-                          <span class="max-sm:sr-only">{t("Unpublish")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          class={ghostButtonClass}
-                          disabled={working() || pickedListed().length === 0}
-                          onClick={() => void removePicked()}
-                        >
-                          <Icon name="trash" class="size-5" />
-                          {pickedListed().length === 0
-                            ? t("Remove")
-                            : pickedListed().length === 1
-                              ? t("Remove 1 place")
-                              : t("Remove {count} places", { count: pickedListed().length })}
-                        </button>
-                      </div>
-                    </div>
-                  </Show>
-                  <Show
-                    when={listed().length > 0}
-                    fallback={<p class="text-muted">{t("No places match.")}</p>}
-                  >
-                    <ul class="flex flex-col divide-y divide-line">
-                      <For each={listed()} keyed={(place) => place.id}>
-                        {(place) => (
-                          <li class="flex items-center gap-2 py-2">
-                            <Show
-                              when={picked()}
-                              fallback={
-                                <>
-                                  <button
-                                    type="button"
-                                    class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
-                                    onClick={() => open(place().id)}
-                                  >
-                                    <Icon
-                                      name="location"
-                                      class={`mt-0.5 size-5 shrink-0 ${isPublished(place()) ? "text-leaf" : "text-muted"}`}
-                                    />
-                                    <PlaceLabel place={place()} />
-                                  </button>
-                                  <Show when={!isPublished(place())}>
-                                    <button
-                                      type="button"
-                                      class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] max-sm:px-2 font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
-                                      title={t("Publish {name}", { name: place().name })}
-                                      disabled={working()}
-                                      onClick={() => void publish([place().id], true, null)}
-                                    >
-                                      <Icon name="eye" class="size-4" />
-                                      <span class="max-sm:sr-only">{t("Publish")}</span>
-                                    </button>
-                                  </Show>
-                                  <button
-                                    type="button"
-                                    class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
-                                    aria-label={t("Remove {name}", { name: place().name })}
-                                    disabled={working()}
-                                    onClick={() => void remove(place().id, place().name)}
-                                  >
-                                    <Icon name="trash" class="size-5" />
-                                  </button>
-                                </>
-                              }
-                            >
-                              {(set) => (
-                                <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 hover:bg-ghost">
-                                  <input
-                                    type="checkbox"
-                                    checked={set().has(place().id)}
-                                    onChange={() => togglePicked(place().id)}
-                                    class="mt-0.5 size-5 shrink-0 accent-moss"
-                                  />
-                                  <PlaceLabel place={place()} />
-                                  <span
-                                    class={[
-                                      publishedChipClass(isPublished(place())),
-                                      "ml-auto max-sm:px-2",
-                                    ]}
-                                  >
-                                    <PublishedChip published={isPublished(place())} compact />
-                                  </span>
-                                </label>
-                              )}
-                            </Show>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </Show>
-                </Show>
-              )}
-            </Show>
-          }
-        >
-          {(current) => (
-            <div class="flex flex-col gap-4">
-              <p class="font-semibold">
-                {current().places.length === 0
-                  ? t("There are no new places in {file}.", { file: current().file })
-                  : current().places.length === 1
-                    ? t("1 place will be added from {file}.", { file: current().file })
-                    : t("{count} places will be added from {file}.", {
-                        count: current().places.length,
-                        file: current().file,
-                      })}
-              </p>
-              <Show when={current().duplicates > 0}>
-                <p class="text-[15px] text-muted">
-                  {current().duplicates === 1
-                    ? t("1 place already on the map is left out.")
-                    : t("{count} places already on the map are left out.", {
-                        count: current().duplicates,
-                      })}
-                </p>
+                </div>
               </Show>
-              <Show when={current().shapes > 0}>
-                <p class="text-[15px] text-muted">
-                  {current().shapes === 1
-                    ? t("1 line or shape is left out, since the map only has places.")
-                    : t("{count} lines and shapes are left out, since the map only has places.", {
-                        count: current().shapes,
-                      })}
-                </p>
-              </Show>
-              <Show when={current().unnamed > 0}>
-                <p class="text-[15px] text-muted">
-                  {current().unnamed === 1
-                    ? t("1 place without a name is left out.")
-                    : t("{count} places without a name are left out.", {
-                        count: current().unnamed,
-                      })}
-                </p>
-              </Show>
-              <Show when={!fits(current())}>
-                <Notice status>
-                  {t("A map holds at most {count} places, so these don't fit.", {
-                    count: placesLimit(props.premium),
-                  })}
-                </Notice>
-              </Show>
-              <Show when={current().places.length > 0}>
-                <ul class="flex max-h-80 flex-col divide-y divide-line overflow-y-auto">
-                  <For each={current().places}>
+              <Show
+                when={listed().length > 0}
+                fallback={<p class="text-muted">{t("No places match.")}</p>}
+              >
+                <ul class="flex flex-col divide-y divide-line">
+                  <For each={listed()} keyed={(place) => place.id}>
                     {(place) => (
-                      <li class="flex min-w-0 items-start gap-3 px-2 py-2">
-                        <Icon name="location" class="mt-0.5 size-5 shrink-0 text-muted" />
-                        <span class="flex min-w-0 flex-col">
-                          <span class="truncate font-semibold">{place.name}</span>
-                          <Show when={place.date || place.tags.length > 0}>
-                            <span class="truncate text-[15px] text-muted">
-                              {[
-                                place.date && dateText(place.date, language, place.endDate),
-                                ...place.tags,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
-                          </Show>
-                        </span>
+                      <li class="flex items-center gap-2 py-2">
+                        <Show
+                          when={picked()}
+                          fallback={
+                            <>
+                              <button
+                                type="button"
+                                class="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-ghost"
+                                onClick={() => open(place().id)}
+                              >
+                                <Icon
+                                  name="location"
+                                  class={`mt-0.5 size-5 shrink-0 ${isPublished(place()) ? "text-leaf" : "text-muted"}`}
+                                />
+                                <PlaceLabel place={place()} />
+                              </button>
+                              <Show when={!isPublished(place())}>
+                                <button
+                                  type="button"
+                                  class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] max-sm:px-2 font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
+                                  title={t("Publish {name}", { name: place().name })}
+                                  disabled={working()}
+                                  onClick={() => void publish([place().id], true, null)}
+                                >
+                                  <Icon name="eye" class="size-4" />
+                                  <span class="max-sm:sr-only">{t("Publish")}</span>
+                                </button>
+                              </Show>
+                              <button
+                                type="button"
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
+                                aria-label={t("Remove {name}", { name: place().name })}
+                                disabled={working()}
+                                onClick={() => void remove(place().id, place().name)}
+                              >
+                                <Icon name="trash" class="size-5" />
+                              </button>
+                            </>
+                          }
+                        >
+                          {(set) => (
+                            <label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl px-2 py-1.5 hover:bg-ghost">
+                              <input
+                                type="checkbox"
+                                checked={set().has(place().id)}
+                                onChange={() => togglePicked(place().id)}
+                                class="mt-0.5 size-5 shrink-0 accent-moss"
+                              />
+                              <PlaceLabel place={place()} />
+                              <span
+                                class={[
+                                  publishedChipClass(isPublished(place())),
+                                  "ml-auto max-sm:px-2",
+                                ]}
+                              >
+                                <PublishedChip published={isPublished(place())} compact />
+                              </span>
+                            </label>
+                          )}
+                        </Show>
                       </li>
                     )}
                   </For>
                 </ul>
               </Show>
-              <div class="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class={buttonClass}
-                  disabled={working() || current().places.length === 0 || !fits(current())}
-                  onClick={() => void add(current())}
-                >
-                  {t("Import")}
-                </button>
-                <button
-                  type="button"
-                  class={ghostButtonClass}
-                  onClick={() => {
-                    if (!working()) {
-                      setImporting(null);
-                      controls?.show(places() ?? []);
-                    }
-                  }}
-                >
-                  {t("Cancel")}
-                </button>
-              </div>
-            </div>
+            </Show>
           )}
         </Show>
       </fieldset>
+      <PlaceImportDialog
+        importing={importing()}
+        pins={importPins()}
+        limit={placesLimit(props.premium)}
+        fits={fits()}
+        working={working()}
+        error={error()}
+        onCloseError={() => setError(null)}
+        onImport={() => void add()}
+        onCancel={() => {
+          setError(null);
+          setImporting(null);
+        }}
+      />
       <Modal
         ref={(element) => (dialog = element)}
         class="max-w-3xl overflow-hidden p-0"
