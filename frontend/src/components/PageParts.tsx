@@ -20,6 +20,18 @@ export const buttonClass =
 export const ghostButtonClass =
   "inline-flex h-12 items-center justify-center gap-2.5 rounded-xl border border-ghost-line bg-ghost px-5 font-display text-base font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
 
+export function leaveOnEnter(event: KeyboardEvent) {
+  if (
+    event.key === "Enter" &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    event.target instanceof HTMLInputElement
+  ) {
+    event.preventDefault();
+    event.target.blur();
+  }
+}
+
 export const cardClass = "flex flex-col gap-5 rounded-2xl border border-line bg-card p-6 sm:p-8";
 
 export function CloseNotice(props: { onClose: () => void }) {

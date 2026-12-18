@@ -48,6 +48,7 @@ import {
   labelClass,
   Notice,
   Spinner,
+  leaveOnEnter,
 } from "./PageParts";
 import PlaceMap, { type MapControls } from "./PlaceMap";
 import PlaceMediaFields from "./PlaceMediaFields";
@@ -1169,6 +1170,7 @@ export default function TravelsSettings(props: {
                   <form
                     id={formId}
                     class="flex flex-col gap-5"
+                    onKeyDown={leaveOnEnter}
                     onSubmit={(event) => {
                       event.preventDefault();
                       if (current().located) {

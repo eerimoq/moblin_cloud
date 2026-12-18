@@ -61,6 +61,7 @@ import {
   Spinner,
   TermsLink,
   Value,
+  leaveOnEnter,
 } from "../components/PageParts";
 import {
   addAssistant,
@@ -385,7 +386,7 @@ function CurrencySettings(props: {
   );
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{t("Currency")}</h2>
       <p class="text-ink-2">{t("All tips are in this currency.")}</p>
       <Show when={props.locked}>
@@ -901,7 +902,7 @@ function YourTipPage(props: {
   );
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-xl font-bold">
           {props.assisting
@@ -963,7 +964,7 @@ function Appearance(props: {
   );
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{t("Appearance")}</h2>
       <p class="text-ink-2">
         {t("The banner, color and font of your page, your tip page and your travel page.")}
@@ -1113,7 +1114,7 @@ function SubscriberSettings(props: {
   const amounts = () => form().amounts;
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">
         {props.perk === "spin"
           ? props.twitch && !props.kick
@@ -1613,7 +1614,7 @@ function TipSettings(props: {
   const setAmounts = (amounts: string[]) => change({ amounts });
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{t("Message")}</h2>
       <p class="text-ink-2">
         {t(
@@ -1689,7 +1690,7 @@ function EffectSettings(props: {
   const enabled = () => form().enabled;
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{t("Effect")}</h2>
       <p class="text-ink-2">
         {t(
@@ -1750,7 +1751,7 @@ function MediaSettings(props: {
   const enabled = () => form().enabled;
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{t("Media share")}</h2>
       <p class="text-ink-2">
         {t(
@@ -1843,7 +1844,7 @@ function SpinSettings(props: {
     setOptions(options().map((old, at) => (at === index ? { ...old, ...changes } : old)));
 
   return (
-    <form class={cardClass} onSubmit={save.submit}>
+    <form class={cardClass} onSubmit={save.submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{t("Wheel of luck")}</h2>
       <p class="text-ink-2">
         {t(
@@ -1979,7 +1980,7 @@ function SendForm(props: {
   };
 
   return (
-    <form class={cardClass} onSubmit={submit}>
+    <form class={cardClass} onSubmit={submit} onKeyDown={leaveOnEnter}>
       <h2 class="text-xl font-bold">{props.title}</h2>
       <Show when={props.description}>
         <p class="text-ink-2">{props.description}</p>

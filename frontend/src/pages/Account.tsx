@@ -7,6 +7,7 @@ import {
   ghostButtonClass,
   inputClass,
   Notice,
+  leaveOnEnter,
 } from "../components/PageParts";
 import {
   deleteAccount,
@@ -171,6 +172,7 @@ function Names(props: {
   return (
     <form
       class={cardClass}
+      onKeyDown={leaveOnEnter}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
