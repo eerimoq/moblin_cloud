@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
@@ -488,14 +489,33 @@ export default function Travels() {
     </button>
   );
 
+  const sharedListed = () =>
+    shownListing() === "places" ? (sharedLatest()?.length ?? 0) > 0 : travelers().length > 0;
+
+  const zoomOut = () =>
+    action(
+      shownListing() === "streamers" ? t("Show all streamers") : t("Show all places"),
+      "globe",
+      () => controls?.zoomOutFully(),
+    );
+
+  const below = (button: JSX.Element) => (
+    <div
+      class={[
+        "px-5 pb-5 sm:px-6",
+        { "-mt-8": shownListing() !== "places" || placesLayout() === "list" },
+      ]}
+    >
+      {button}
+    </div>
+  );
+
   const sharedEmpty = (message: string) => (
     <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
       <p class="text-ink-2">{message}</p>
       <Show when={filtered() || !zoomedOut()}>
         <div class="flex flex-wrap gap-2">
-          <Show when={!zoomedOut()}>
-            {action(t("Zoom out"), "globe", () => controls?.zoomOutFully())}
-          </Show>
+          <Show when={!zoomedOut()}>{zoomOut()}</Show>
           <Show when={filtered()}>
             {action(t("Clear filters"), "close", () =>
               filter({ tags: [], when: { kind: "visited" }, verified: false }),
@@ -763,14 +783,7 @@ export default function Travels() {
             </Match>
           </Switch>
           <Show when={seen().length > 0 && seen().length < tagged().length}>
-            <div
-              class={[
-                "px-5 pb-5 sm:px-6",
-                { "-mt-8": shownListing() === "countries" || placesLayout() === "list" },
-              ]}
-            >
-              {showAll()}
-            </div>
+            {below(showAll())}
           </Show>
         </section>
       </Match>
@@ -856,6 +869,7 @@ export default function Travels() {
               </Show>
             )}
           </Show>
+          <Show when={!zoomedOut() && sharedListed()}>{below(zoomOut())}</Show>
         </section>
       </Show>
     </>
