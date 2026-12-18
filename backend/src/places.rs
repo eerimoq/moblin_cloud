@@ -1061,6 +1061,28 @@ impl Places {
         format!("{{\"places\":[{}]}}", places.join(","))
     }
 
+    pub fn public(&self, page: &str, id: &str) -> Option<NewPlace> {
+        self.database
+            .read()
+            .query_row(
+                "SELECT name, picture, spots FROM places WHERE id = ?1 AND page = ?2 AND public",
+                [id, page],
+                |row| {
+                    Ok(NewPlace {
+                        name: row.get(0)?,
+                        picture: row.get(1)?,
+                        spots: serde_json::from_str(row.get_ref(2)?.as_str()?).unwrap_or_default(),
+                        ..NewPlace::default()
+                    })
+                },
+            )
+            .optional()
+            .unwrap_or_else(|error| {
+                warn!("failed to read places: {error:#}");
+                None
+            })
+    }
+
     pub fn any(&self, page: &str) -> bool {
         self.database
             .read()

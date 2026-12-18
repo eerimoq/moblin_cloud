@@ -11,4 +11,8 @@ window.config = {
 };
 EOF
 
+if [ -n "${FRONTEND_URL:-}" ]; then
+  find /srv -name '*.html' -exec sed -i "s|property=\"og:image\" content=\"[^\"]*/logos/og-image.png\"|property=\"og:image\" content=\"${FRONTEND_URL%/}/logos/og-image.png\"|" {} +
+fi
+
 exec "$@"

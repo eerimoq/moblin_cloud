@@ -46,6 +46,12 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - `GET /account/pages/{id}/recent` without `kind` answers every kind in one request, which the dashboard and the Activity panel use on every `recent` event; `before` is only for paging one kind.
 - The body of `POST /account/pages/{id}/monitor` is stored as it is, so the backend does not follow the layout format.
 
+## Share
+
+- `/share/<frontend path>` is the link the maps share, since the static frontend can't give a place its own preview. It answers every crawler and visitor the same page: the preview tags and a script sending the visitor on to the frontend's address, with `?place=` as its `#`. Never a meta refresh nor an `og:url` to the frontend, which Facebook and others follow to the frontend's own tags, and never a redirect told by the user agent. It always answers 200, since a 404 gets no card, with the streamer's or Moblin's preview for what it does not find.
+- It only previews published places of accounts that are not banned, through the same lookups as the pages.
+- The address it sends to is always the frontend's URL followed by the path, so a shared link can't lead anywhere else.
+
 ## Admin
 
 `GET /admin/overview` is for the site operator, from `--admins` (a bare id is a Twitch one, and any other prefix is refused at start). Unfinished orders and pending deliveries are plain column counts, and no JSON is read.

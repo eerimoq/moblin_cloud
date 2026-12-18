@@ -8,7 +8,7 @@ import Icon, { type IconName } from "./Icon";
 const itemClass =
   "flex w-full items-center gap-3 px-4 py-2.5 text-left text-[17px] text-ink transition-colors outline-none hover:bg-ghost focus-visible:bg-ghost";
 
-export default function ShareButton(props: { text: string }) {
+export default function ShareButton(props: { text: string; link: () => string }) {
   const [open, setOpen] = createSignal(false);
   const [link, setLink] = createSignal("");
   const [copied, flashCopied] = createFlash(1500);
@@ -111,13 +111,13 @@ export default function ShareButton(props: { text: string }) {
           copied() ? "text-leaf" : "text-muted hover:text-ink aria-expanded:text-ink",
         ]}
         onClick={() => {
-          setLink(location.href);
+          setLink(props.link());
           setOpen(!open());
         }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && !open()) {
             event.preventDefault();
-            setLink(location.href);
+            setLink(props.link());
             setOpen(true);
           }
         }}

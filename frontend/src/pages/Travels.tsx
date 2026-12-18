@@ -19,7 +19,9 @@ import { IconSwitch, LayoutSwitch, PlaceList, placesLayout } from "../components
 import LiveToggles from "../components/LiveToggles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
+import { backendUrl } from "../data/backend";
 import { cloudName, pages } from "../data/links";
+import { sharedLink } from "../data/share";
 import {
   byDays,
   countriesIn,
@@ -1083,7 +1085,10 @@ export default function Travels() {
       over={placeSide()}
       corner={
         <div class="absolute top-4 right-5 z-10 sm:right-6 lg:top-5">
-          <ShareButton text={shareText()} />
+          <ShareButton
+            text={shareText()}
+            link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
+          />
         </div>
       }
       map={

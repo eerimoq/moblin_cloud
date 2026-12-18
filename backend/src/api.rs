@@ -51,6 +51,7 @@ mod providers;
 mod public;
 mod recent;
 mod settings;
+mod share;
 mod sign_in;
 mod spins;
 mod subscriber;
@@ -79,6 +80,7 @@ use providers::*;
 use public::*;
 use recent::*;
 use settings::*;
+use share::*;
 use sign_in::*;
 use spins::*;
 use subscriber::*;
@@ -348,6 +350,8 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/places/tags", get(handle_place_tags))
         .route("/places/streamers", get(handle_place_streamers))
         .route("/places/live", get(handle_live_places))
+        .route("/share", get(handle_share))
+        .route("/share/{*path}", get(handle_share))
         .route(
             "/pages/{id}/spin/subscriber",
             get(handle_subscriber_spin_allowance).post(handle_subscriber_spin),

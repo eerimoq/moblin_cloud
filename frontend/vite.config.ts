@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 
 // On a custom domain (public/CNAME present) the site lives at the root.
 // Until then GitHub Pages serves it from https://eerimoq.github.io/moblin_cloud/.
-const base = existsSync("public/CNAME") ? "/" : "/moblin_cloud/";
+const domain = existsSync("public/CNAME") ? readFileSync("public/CNAME", "utf8").trim() : null;
+const base = domain ? "/" : "/moblin_cloud/";
+const siteUrl = domain ? `https://${domain}/` : "https://eerimoq.github.io/moblin_cloud/";
 const {
   LANDING_PAGE: landingPage,
   INSTANCE_NAME: instanceName,
@@ -37,6 +39,13 @@ export default defineConfig({
   plugins: [
     solid(),
     tailwindcss(),
+    {
+      name: "site-url",
+      transformIndexHtml: {
+        order: "pre",
+        handler: (html) => html.replaceAll("%SITE_URL%", siteUrl),
+      },
+    },
     {
       name: "preload-fonts",
       transformIndexHtml: {
