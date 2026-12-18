@@ -189,7 +189,6 @@ export default function PlaceMap(props: {
       maxZoom: 19,
       zoomSnap: 0,
       dragging: !embedded,
-      touchZoom: !embedded,
       scrollWheelZoom: false,
       doubleClickZoom: false,
       maxBounds: [

@@ -108,21 +108,16 @@ export function activeOnClick(
     }
     active = on;
     onChange(on);
-    for (const handler of [created.dragging, created.touchZoom]) {
-      if (on) {
-        handler.enable();
-      } else {
-        handler.disable();
-      }
-    }
     if (on) {
+      created.dragging.enable();
       clearTimeout(hintEnd);
       hint.classList.remove("shown");
+    } else {
+      created.dragging.disable();
     }
   };
-  const activate = () => toggle(true);
   const press = (event: PointerEvent) => {
-    if (event.pointerType === "mouse") {
+    if (event.pointerType !== "touch") {
       toggle(true);
     }
   };
@@ -156,7 +151,6 @@ export function activeOnClick(
     }
   };
   container.addEventListener("pointerdown", press, true);
-  container.addEventListener("click", activate, true);
   container.addEventListener("pointerleave", leave);
   container.addEventListener("pointerenter", enter);
   document.addEventListener("pointerup", release);
@@ -168,7 +162,6 @@ export function activeOnClick(
     clearTimeout(hintEnd);
     hint.remove();
     container.removeEventListener("pointerdown", press, true);
-    container.removeEventListener("click", activate, true);
     container.removeEventListener("pointerleave", leave);
     container.removeEventListener("pointerenter", enter);
     document.removeEventListener("pointerup", release);
