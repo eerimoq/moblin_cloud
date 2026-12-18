@@ -8,6 +8,7 @@ import {
   commonTags,
   countriesIn,
   countryCode,
+  countryNamed,
   countryFlag,
   countryTag,
   countText,
@@ -374,6 +375,19 @@ describe("countText", () => {
   it("stops counting at a hundred", () => {
     expect(countText(99)).toBe("99");
     expect(countText(100)).toBe("100+");
+  });
+});
+
+describe("countryNamed", () => {
+  it("is the country's tag for its English name or its name in the language", () => {
+    expect(countryNamed("Sweden", "sv")).toBe("sweden");
+    expect(countryNamed(" sverige ", "sv")).toBe("sweden");
+    expect(countryNamed("#Norge", "sv")).toBe("norway");
+    expect(countryNamed("Deutschland", "de")).toBe("germany");
+  });
+
+  it.each(["", "Sverige", "Stockholm", "swe"])("is nothing for %j in English", (text) => {
+    expect(countryNamed(text, "en")).toBeNull();
   });
 });
 

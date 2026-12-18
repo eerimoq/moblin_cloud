@@ -1177,7 +1177,7 @@ export function countryTag(answer: unknown): string | null {
 
 let countryCodes: Map<string, string> | undefined;
 
-export function countryCode(tag: string): string | null {
+function knownCountries() {
   if (!countryCodes) {
     countryCodes = new Map();
     const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -1191,7 +1191,26 @@ export function countryCode(tag: string): string | null {
       }
     }
   }
-  return countryCodes.get(tag) ?? null;
+  return countryCodes;
+}
+
+export const countryCode = (tag: string) => knownCountries().get(tag) ?? null;
+
+export type NamedCountry = { tag: string; code: string; name: string };
+
+export function namedCountries(language: string): NamedCountry[] {
+  const names = new Intl.DisplayNames([language], { type: "region" });
+  return [...knownCountries()]
+    .map(([tag, code]) => ({ tag, code, name: names.of(code) ?? tag }))
+    .sort((first, second) => first.name.localeCompare(second.name, language));
+}
+
+export function countryNamed(text: string, language: string): string | null {
+  const key = tagKey(text);
+  if (countryCode(key) !== null) {
+    return key;
+  }
+  return namedCountries(language).find((country) => tagKey(country.name) === key)?.tag ?? null;
 }
 
 export const countryFlag = (code: string) =>

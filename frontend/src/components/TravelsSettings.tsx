@@ -1,14 +1,26 @@
-import { createEffect, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import { kmlPlaces, kmlText, newPlaces, placesKml } from "../data/kml";
 import {
   addPlace,
   cleanTags,
+  countryCode,
+  countryFlag,
+  countryNamed,
   dateText,
   importPlaces,
   isPublished,
   lastDay,
+  namedCountries,
   ownPlaces,
   placeCountry,
   placesLimit,
@@ -73,6 +85,7 @@ type Editing = {
   form: PlaceDetails;
   foundName: string;
   tag: string;
+  typedCountry: string;
   country: string | null;
   saved: PlaceDetails | null;
   locating: Locating;
@@ -98,6 +111,7 @@ const editingOf = (id: string | null, form: PlaceDetails, country: string | null
   form,
   foundName: form.name,
   tag: "",
+  typedCountry: "",
   country,
   saved: id === null ? null : form,
   locating: null,
@@ -129,8 +143,25 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
   tags: cleanTags(form.tags).slice(0, placeTagsLimit),
 });
 
+const isCountry = (tag: string) => countryCode(tag) !== null;
+
+const asCountry = (text: string) => countryNamed(text, language);
+
+const asTag = (text: string) => (asCountry(text) === null ? text : null);
+
+const withPart = (tags: string[], inPart: (tag: string) => boolean, part: string[]) => {
+  const kept = tags.filter((tag) => !inPart(tag) || part.includes(tag));
+  return cleanTags([...kept, ...part]).slice(0, placeTagsLimit);
+};
+
 const formOf = (current: Editing) =>
-  cleaned({ ...current.form, tags: [...current.form.tags, current.tag] });
+  cleaned({
+    ...current.form,
+    tags: [
+      ...current.form.tags,
+      ...[asCountry(current.typedCountry), asTag(current.tag)].filter((tag) => tag !== null),
+    ],
+  });
 
 const changed = (current: Editing) =>
   current.saved === null || !sameData(formOf(current), cleaned(current.saved));
@@ -299,9 +330,30 @@ export default function TravelsSettings(props: {
   const change = (changes: Partial<PlaceDetails>) =>
     setEditing((current) => current && { ...current, form: { ...current.form, ...changes } });
 
-  const suggested = () => {
-    const taken = editing()?.form.tags ?? [];
-    return tagsOf(places() ?? []).filter((tag) => !taken.includes(tag));
+  const taken = () => editing()?.form.tags ?? [];
+
+  const suggested = () =>
+    tagsOf(places() ?? []).filter((tag) => !isCountry(tag) && !taken().includes(tag));
+
+  const countries = createMemo(() => namedCountries(language));
+
+  const countryNames = createMemo(
+    () => new Map(countries().map((country) => [country.tag, country])),
+  );
+
+  const shownCountry = (tag: string) => {
+    const country = countryNames().get(tag);
+    return country ? `${countryFlag(country.code)} ${country.name}` : tag;
+  };
+
+  const suggestedCountries = () => {
+    const used = tagsOf(places() ?? []).filter(isCountry);
+    return [
+      ...used.flatMap((tag) => countryNames().get(tag) ?? []),
+      ...countries().filter((country) => !used.includes(country.tag)),
+    ]
+      .filter((country) => !taken().includes(country.tag))
+      .map((country) => country.name);
   };
 
   let countryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1346,11 +1398,54 @@ export default function TravelsSettings(props: {
                         )}
                       </PlaceMediaFields>
                       <PlaceTagsField
-                        tags={current().form.tags}
+                        label={t("Countries")}
+                        hint={t(
+                          "Viewers can filter places by country. Pick a country from the list and press Enter.",
+                        )}
+                        tags={current().form.tags.filter(isCountry)}
+                        typed={current().typedCountry}
+                        full={current().form.tags.length >= placeTagsLimit}
+                        suggested={suggestedCountries()}
+                        shown={shownCountry}
+                        tagOf={asCountry}
+                        refused={(name) => t("{name} is not a country.", { name })}
+                        onChange={(tags, typedCountry) =>
+                          setEditing(
+                            (now) =>
+                              now && {
+                                ...now,
+                                typedCountry,
+                                form: {
+                                  ...now.form,
+                                  tags: withPart(now.form.tags, isCountry, tags),
+                                },
+                              },
+                          )
+                        }
+                      />
+                      <PlaceTagsField
+                        label={t("Tags")}
+                        hint={t("Viewers can filter places by tag. Press Enter after each tag.")}
+                        tags={current().form.tags.filter((tag) => !isCountry(tag))}
                         typed={current().tag}
+                        full={current().form.tags.length >= placeTagsLimit}
                         suggested={suggested()}
+                        tagOf={asTag}
+                        refused={(name) =>
+                          t("{name} is a country. Add it under Countries.", { name })
+                        }
                         onChange={(tags, tag) =>
-                          setEditing((now) => now && { ...now, tag, form: { ...now.form, tags } })
+                          setEditing(
+                            (now) =>
+                              now && {
+                                ...now,
+                                tag,
+                                form: {
+                                  ...now.form,
+                                  tags: withPart(now.form.tags, (other) => !isCountry(other), tags),
+                                },
+                              },
+                          )
                         }
                       />
                     </form>
