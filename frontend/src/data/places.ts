@@ -497,11 +497,17 @@ export type LiveStream = {
   viewers: number;
   startedAt: string;
   thumbnail?: string;
+  tags: string[];
+  date?: string;
+  endDate?: string;
 };
 
 export const liveStreams = async () => {
   const answer = await call<{ streams?: LiveStream[]; streamers?: Streamers }>("/places/live");
-  return { streams: answer.streams ?? [], streamers: answer.streamers ?? {} };
+  return {
+    streams: (answer.streams ?? []).map((stream) => ({ ...stream, tags: stream.tags ?? [] })),
+    streamers: answer.streamers ?? {},
+  };
 };
 
 export const liveFirst = <T>(entries: T[], live: (entry: T) => boolean) => [

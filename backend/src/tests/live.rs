@@ -84,7 +84,13 @@ fn days_are_utc_dates() {
 fn only_premium_twitch_streamers_with_a_published_place_around_today_are_checked() {
     let setup = Setup::new();
     let premium = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
-    let today = setup.published(&premium, place("Today", Some("2026-12-17"), None));
+    let today = setup.published(
+        &premium,
+        NewPlace {
+            tags: vec!["Food".to_string(), "#Beach".to_string()],
+            ..place("Today", Some("2026-12-17"), Some("2026-12-18"))
+        },
+    );
     let plain = setup.streamer(&Identity::twitch("2", "Bob", "bob"), "2", false);
     setup.published(&plain, place("Today", Some("2026-12-17"), None));
     let kick = setup.streamer(&Identity::kick("3", "Kim", "kim"), "3", true);
@@ -108,6 +114,9 @@ fn only_premium_twitch_streamers_with_a_published_place_around_today_are_checked
             latitude: 59.33,
             longitude: 18.07,
             user_id: "1".to_string(),
+            tags: vec!["food".to_string(), "beach".to_string()],
+            date: "2026-12-17".to_string(),
+            end_date: Some("2026-12-18".to_string()),
         }]
     );
     setup.accounts.set_premium("1", false).unwrap();
@@ -192,6 +201,9 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
         latitude: 1.0,
         longitude: 2.0,
         user_id: user_id.to_string(),
+        tags: Vec::new(),
+        date: "2026-12-17".to_string(),
+        end_date: None,
     };
     let candidates = vec![
         candidate("a", "1"),
@@ -219,6 +231,9 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
             viewers: 50,
             started_at: "2026-12-17T12:00:00Z".to_string(),
             thumbnail: None,
+            tags: Vec::new(),
+            date: "2026-12-17".to_string(),
+            end_date: None,
         }
     );
     assert_eq!(
@@ -239,6 +254,9 @@ fn the_live_thumbnail_is_twitchs_preview_sized_for_the_map() {
         latitude: 1.0,
         longitude: 2.0,
         user_id: "1".to_string(),
+        tags: Vec::new(),
+        date: "2026-12-17".to_string(),
+        end_date: None,
     };
     let thumbnail = |url: &str| {
         let mut found = stream("1", 5);

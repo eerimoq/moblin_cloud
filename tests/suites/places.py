@@ -663,6 +663,7 @@ class PlacesLive(PlacesTestCase):
                 "name": "Stockholm",
                 "date": "2025-06-21",
                 "endDate": today,
+                "tags": ["Walking", "#Sweden"],
             },
         )
         streamer.add_place(
@@ -689,6 +690,9 @@ class PlacesLive(PlacesTestCase):
                 "title": "Walking in Stockholm",
                 "viewers": 120,
                 "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_maplive-440x248.jpg",
+                "tags": ["walking", "sweden"],
+                "date": "2025-06-21",
+                "endDate": today,
             },
         )
         streamer.publish_places(page_id, [here["id"]], False)

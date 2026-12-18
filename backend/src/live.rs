@@ -20,6 +20,9 @@ pub struct Candidate {
     pub latitude: f64,
     pub longitude: f64,
     pub user_id: String,
+    pub tags: Vec<String>,
+    pub date: String,
+    pub end_date: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -38,6 +41,10 @@ pub struct LiveStream {
     pub started_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
+    pub tags: Vec<String>,
+    pub date: String,
+    #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
 }
 
 pub fn day(seconds: u64) -> String {
@@ -82,6 +89,9 @@ pub fn streaming(
                         .replace("{width}", "440")
                         .replace("{height}", "248"),
                 ),
+                tags: candidate.tags.clone(),
+                date: candidate.date.clone(),
+                end_date: candidate.end_date.clone(),
             })
         })
         .collect();
@@ -117,7 +127,9 @@ impl Live {
         let rows: Vec<Candidate> = query_all(
             &self.database.read(),
             "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
-                 identities.user_id, places.picture
+                 identities.user_id, places.picture, places.date, places.end_date,
+                 (SELECT json_group_array(tag)
+                     FROM (SELECT tag FROM place_tags WHERE place = places.id ORDER BY position))
              FROM accounts
              CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
              CROSS JOIN places ON places.page = accounts.page_id
@@ -136,6 +148,9 @@ impl Live {
                     longitude: row.get(4)?,
                     user_id: row.get(5)?,
                     picture: row.get(6)?,
+                    date: row.get(7)?,
+                    end_date: row.get(8)?,
+                    tags: serde_json::from_str(&row.get::<_, String>(9)?).unwrap_or_default(),
                 })
             },
             "read the places to check for live streams",

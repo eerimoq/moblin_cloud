@@ -127,6 +127,8 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                 "title": "Chatting",
                 "viewers": 300,
                 "startedAt": "2026-12-17T09:00:00Z",
+                "tags": [],
+                "date": today,
             },
             {
                 "page": page_id,
@@ -140,6 +142,8 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                 "viewers": 120,
                 "startedAt": "2026-12-17T10:00:00Z",
                 "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_erik-440x248.jpg",
+                "tags": [],
+                "date": today,
             },
         ])
     );

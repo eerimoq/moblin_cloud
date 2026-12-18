@@ -25,6 +25,7 @@ import {
   daysOf,
   filterSearch,
   hasTags,
+  inDays,
   listedPlace,
   liveFirst,
   markedPlace,
@@ -45,6 +46,7 @@ import {
   spotIndex,
   sharedFields,
   shownOrder,
+  tagKey,
   tagsOf,
   today,
   toggledTag,
@@ -288,9 +290,15 @@ export default function Travels() {
       ? [...sharedPins(), { ...pinOf(place), ...face(), accent }, ...spots]
       : [...sharedPins(), ...spots];
   });
-  const shownLive = createMemo(() =>
-    verified() ? live().filter((stream) => liveStreamers()[stream.page]?.verified) : live(),
-  );
+  const shownLive = createMemo(() => {
+    const tags = picked().map(tagKey);
+    return live().filter(
+      (stream) =>
+        (!verified() || liveStreamers()[stream.page]?.verified) &&
+        hasTags(stream, tags) &&
+        inDays(stream, days()),
+    );
+  });
   const shown = createMemo((): Pin[] =>
     withLive(pinned(), shownLive(), route() ? {} : liveStreamers()),
   );
