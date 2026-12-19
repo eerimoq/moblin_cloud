@@ -162,6 +162,11 @@ export function activeOnClick(
       rest();
     }
   };
+  const touchMove = (event: TouchEvent) => {
+    if (active || event.touches.length > 1) {
+      event.preventDefault();
+    }
+  };
   const tap = () => {
     if (touched) {
       toggle(true);
@@ -194,6 +199,7 @@ export function activeOnClick(
   document.addEventListener("pointerdown", pressElsewhere, true);
   window.addEventListener("blur", deactivate);
   container.addEventListener("touchstart", touchStart, { passive: true });
+  container.addEventListener("touchmove", touchMove, { passive: false });
   container.addEventListener("touchend", touchEnd);
   container.addEventListener("touchcancel", touchEnd);
   container.addEventListener("click", tap, true);
@@ -210,6 +216,7 @@ export function activeOnClick(
     document.removeEventListener("pointerdown", pressElsewhere, true);
     window.removeEventListener("blur", deactivate);
     container.removeEventListener("touchstart", touchStart);
+    container.removeEventListener("touchmove", touchMove);
     container.removeEventListener("touchend", touchEnd);
     container.removeEventListener("touchcancel", touchEnd);
     container.removeEventListener("click", tap, true);
