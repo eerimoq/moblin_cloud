@@ -319,9 +319,9 @@ describe("liveFirst", () => {
 });
 
 describe("dateText", () => {
-  it("writes the date out whatever the time zone", () => {
-    expect(dateText("2025-01-01", "en")).toBe("January 1, 2025");
-    expect(dateText("2024-02-29", "sv")).toBe("29 februari 2024");
+  it("abbreviates the date whatever the time zone", () => {
+    expect(dateText("2025-01-01", "en")).toBe("Jan 1, 2025");
+    expect(dateText("2024-02-29", "sv")).toBe("29 feb. 2024");
   });
 
   it("writes a range out as one shorter text", () => {
@@ -333,9 +333,9 @@ describe("dateText", () => {
   });
 
   it("is only the first day when the last is not after it", () => {
-    expect(dateText("2025-06-01", "en", "2025-06-01")).toBe("June 1, 2025");
-    expect(dateText("2025-06-01", "en", "2025-05-31")).toBe("June 1, 2025");
-    expect(dateText("2025-06-01", "en", "later")).toBe("June 1, 2025");
+    expect(dateText("2025-06-01", "en", "2025-06-01")).toBe("Jun 1, 2025");
+    expect(dateText("2025-06-01", "en", "2025-05-31")).toBe("Jun 1, 2025");
+    expect(dateText("2025-06-01", "en", "later")).toBe("Jun 1, 2025");
   });
 
   it("keeps what is not a date", () => {

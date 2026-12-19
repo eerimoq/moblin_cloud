@@ -1135,11 +1135,11 @@ export const lastDay = (date: string | undefined, endDate: string | undefined) =
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-function dateFormat(language: string, dateStyle: "long" | "medium") {
-  const key = `${language} ${dateStyle}`;
+function dateFormat(language: string) {
   const format =
-    dateFormats.get(key) ?? new Intl.DateTimeFormat(language, { dateStyle, timeZone: "UTC" });
-  dateFormats.set(key, format);
+    dateFormats.get(language) ??
+    new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
+  dateFormats.set(language, format);
   return format;
 }
 
@@ -1150,8 +1150,8 @@ export function dateText(date: string, language: string, endDate?: string): stri
   }
   const end = Date.parse(`${lastDay(date, endDate)}T00:00:00Z`);
   return Number.isNaN(end)
-    ? dateFormat(language, "long").format(time)
-    : dateFormat(language, "medium").formatRange(time, end);
+    ? dateFormat(language).format(time)
+    : dateFormat(language).formatRange(time, end);
 }
 
 export type Found = {
