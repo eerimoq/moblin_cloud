@@ -174,6 +174,24 @@ const badgeIcon = (
   });
 };
 
+function steadyMarker(spot: L.LatLngExpression, options: L.MarkerOptions) {
+  const marker = L.marker(spot, options);
+  const internals = marker as unknown as {
+    _setPos: (pos: L.Point) => void;
+    _zIndex: number;
+    _resetZIndex: () => void;
+  };
+  const setPos = internals._setPos.bind(marker);
+  internals._setPos = (pos) => {
+    setPos(pos);
+    internals._zIndex =
+      Math.round(L.CRS.EPSG3857.latLngToPoint(marker.getLatLng(), 10).y) +
+      (marker.options.zIndexOffset ?? 0) * 1024;
+    internals._resetZIndex();
+  };
+  return marker;
+}
+
 function zoomInto(
   map: L.Map,
   marker: L.Marker,
@@ -237,7 +255,7 @@ export function liveGroupMarker(
   streams.innerHTML = liveIcon().innerHTML;
   streams.append(String(members.length));
   group.append(total, streams);
-  const marker = L.marker([place.latitude, place.longitude], {
+  const marker = steadyMarker([place.latitude, place.longitude], {
     icon: L.divIcon({
       className: "place-cluster",
       html: group,
@@ -289,7 +307,7 @@ export function clusterMarker(
   count: number,
   onAim: (bounds: L.LatLngBounds, zoom: number) => void,
 ) {
-  const cluster = L.marker([place.latitude, place.longitude], {
+  const cluster = steadyMarker([place.latitude, place.longitude], {
     icon: clusterIcon(count, place.recent === true),
     title: place.name,
     alt: place.name,
@@ -310,7 +328,7 @@ export function placeMarker(
   const owner = spot ? undefined : place.owner;
   const selected = spot ? place.marked === true : picked;
   const live = !spot && place.live === true;
-  const marker = L.marker([place.latitude, place.longitude], {
+  const marker = steadyMarker([place.latitude, place.longitude], {
     icon:
       owner !== undefined
         ? badgeIcon(selected, owner, place.avatar, tilt, spread, place.recent === true, live)
