@@ -118,6 +118,7 @@ export function activeOnClick(
   };
   const press = (event: PointerEvent) => {
     if (event.pointerType !== "touch") {
+      touched = false;
       toggle(true);
     }
   };
@@ -143,6 +144,41 @@ export function activeOnClick(
     }
   };
   const deactivate = () => toggle(false);
+  let touched = false;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const rest = () => {
+    clearTimeout(idle);
+    idle = setTimeout(deactivate, 5000);
+  };
+  const touchStart = (event: TouchEvent) => {
+    touched = true;
+    clearTimeout(idle);
+    if (event.touches.length > 1) {
+      toggle(true);
+    }
+  };
+  const touchEnd = (event: TouchEvent) => {
+    if (event.touches.length === 0 && active) {
+      rest();
+    }
+  };
+  const tap = () => {
+    if (touched) {
+      toggle(true);
+      rest();
+    }
+  };
+  const hide = () => {
+    if (document.hidden) {
+      deactivate();
+    }
+  };
+  const seen = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => !entry.isIntersecting)) {
+      deactivate();
+    }
+  });
+  seen.observe(container);
   const wheel = (event: WheelEvent) => {
     if (!active && !event.ctrlKey && !event.metaKey) {
       hint.classList.add("shown");
@@ -157,6 +193,11 @@ export function activeOnClick(
   container.addEventListener("wheel", wheel, { passive: true });
   document.addEventListener("pointerdown", pressElsewhere, true);
   window.addEventListener("blur", deactivate);
+  container.addEventListener("touchstart", touchStart, { passive: true });
+  container.addEventListener("touchend", touchEnd);
+  container.addEventListener("touchcancel", touchEnd);
+  container.addEventListener("click", tap, true);
+  document.addEventListener("visibilitychange", hide);
 
   return () => {
     clearTimeout(hintEnd);
@@ -168,5 +209,12 @@ export function activeOnClick(
     container.removeEventListener("wheel", wheel);
     document.removeEventListener("pointerdown", pressElsewhere, true);
     window.removeEventListener("blur", deactivate);
+    container.removeEventListener("touchstart", touchStart);
+    container.removeEventListener("touchend", touchEnd);
+    container.removeEventListener("touchcancel", touchEnd);
+    container.removeEventListener("click", tap, true);
+    document.removeEventListener("visibilitychange", hide);
+    seen.disconnect();
+    clearTimeout(idle);
   };
 }
