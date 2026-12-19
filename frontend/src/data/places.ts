@@ -1,3 +1,4 @@
+import { asset } from "../asset";
 import { call, post } from "./backend";
 import { t } from "../i18n";
 import { links } from "./links";
@@ -1232,6 +1233,25 @@ function knownCountries() {
 }
 
 export const countryCode = (tag: string) => knownCountries().get(tag) ?? null;
+
+export const pickedCountries = (tags: string[]) => [
+  ...new Set(tags.map(countryCode).filter((code) => code !== null)),
+];
+
+export type Outline = [number, number][][][];
+
+const outlines = new Map<string, Promise<Outline | null>>();
+
+export function countryOutline(code: string): Promise<Outline | null> {
+  let outline = outlines.get(code);
+  if (!outline) {
+    outline = fetch(asset(`countries/${code}.json`))
+      .then((response) => (response.ok ? (response.json() as Promise<Outline>) : null))
+      .catch(() => null);
+    outlines.set(code, outline);
+  }
+  return outline;
+}
 
 export type NamedCountry = { tag: string; code: string; name: string };
 

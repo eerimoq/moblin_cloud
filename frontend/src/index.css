@@ -342,6 +342,13 @@
   background: #e9e7df;
   font: inherit;
 }
+.place-map path.place-country {
+  stroke: var(--color-moss);
+  stroke-width: calc(2.5px / var(--place-country-scale, 1));
+  stroke-linejoin: round;
+  fill: var(--color-moss);
+  fill-opacity: 0.08;
+}
 .place-map .leaflet-bar {
   border: 1px solid var(--color-line);
 }

@@ -11,6 +11,7 @@ import {
   countryNamed,
   countryFlag,
   countryTag,
+  pickedCountries,
   countText,
   dateText,
   daysOf,
@@ -464,6 +465,14 @@ describe("countryTag", () => {
     { address: { country_code: "sweden" } },
   ])("is nothing for %j", (answer) => {
     expect(countryTag(answer)).toBeNull();
+  });
+});
+
+describe("pickedCountries", () => {
+  it("are the region codes of the countries among the tags", () => {
+    expect(pickedCountries(["sweden"])).toEqual(["SE"]);
+    expect(pickedCountries(["food", "sweden", "hiking", "norway"])).toEqual(["SE", "NO"]);
+    expect(pickedCountries(["food"])).toEqual([]);
   });
 });
 

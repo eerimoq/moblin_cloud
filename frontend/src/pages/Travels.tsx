@@ -35,6 +35,7 @@ import {
   byDays,
   countriesIn,
   countryCode,
+  pickedCountries,
   dateText,
   daysOf,
   filterSearch,
@@ -1292,6 +1293,7 @@ export default function Travels() {
             showable={showable()}
             fit={route() !== null || grouped()}
             follow={landing()}
+            countries={pickedCountries(picked())}
             label={t("Map")}
             class="size-full"
           />

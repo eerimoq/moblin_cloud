@@ -93,6 +93,11 @@ system-test-coverage *args:
 moblin-drift *args:
 	python3 scripts/moblin_drift.py {{args}}
 
+[group('maintenance')]
+[doc("Writes the countries' outlines the maps draw from Natural Earth's countries.")]
+country-outlines:
+	python3 scripts/country_outlines.py
+
 npm-latest-args := "python -c \"import json,sys; print(' '.join(f'{d}@latest' for d in json.load(open('package.json'))[sys.argv[1]]))\""
 
 [group('maintenance')]

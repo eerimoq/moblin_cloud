@@ -3,7 +3,15 @@ import "leaflet/dist/leaflet.css";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
 import { t } from "../i18n";
-import { pinTilts, type MapView, type Pin, type Spot, type View } from "../data/places";
+import {
+  countryOutline,
+  pinTilts,
+  type MapView,
+  type Outline,
+  type Pin,
+  type Spot,
+  type View,
+} from "../data/places";
 import { clusterMarker, liveGroupMarker, placeMarker } from "./placePins";
 import { activeOnClick, smoothZoom } from "./placeZoom";
 
@@ -33,12 +41,17 @@ export default function PlaceMap(props: {
   follow?: boolean;
   movable?: boolean;
   embedded?: boolean;
+  countries?: string[];
   label: string;
   class?: string;
 }) {
   let container!: HTMLDivElement;
   let map: L.Map | undefined;
   let pins: L.LayerGroup | undefined;
+  let border: L.LayerGroup | undefined;
+  let outline: Outline | null = null;
+  let outlineWorld: number | null = null;
+  const outlineRenderer = L.svg({ padding: 0.5 });
   let placed = false;
   let fitted = "";
   let showButton: HTMLAnchorElement | undefined;
@@ -96,6 +109,34 @@ export default function PlaceMap(props: {
       showButton.style.display = latest.showable?.places.length ? "" : "none";
       showButton.title = latest.showable?.title ?? "";
       showButton.ariaLabel = showButton.title;
+    }
+  };
+
+  const drawOutline = (again: boolean) => {
+    if (!map || !border) {
+      return;
+    }
+    const world = Math.round(map.getCenter().lng / 360);
+    if (!again && world === outlineWorld) {
+      return;
+    }
+    outlineWorld = world;
+    border.clearLayers();
+    if (!outline) {
+      return;
+    }
+    for (const copy of [world - 1, world, world + 1]) {
+      const shift = copy * 360;
+      border.addLayer(
+        L.polygon(
+          outline.map((polygon) =>
+            polygon.map((ring) =>
+              ring.map(([latitude, longitude]) => [latitude, longitude + shift]),
+            ),
+          ) as L.LatLngTuple[][][],
+          { className: "place-country", interactive: false, renderer: outlineRenderer },
+        ),
+      );
     }
   };
 
@@ -179,6 +220,21 @@ export default function PlaceMap(props: {
     draw();
   });
 
+  const countries = () => (props.countries ?? []).join(" ");
+
+  createEffect(countries, (shown) => {
+    outline = null;
+    drawOutline(true);
+    if (shown) {
+      void Promise.all(shown.split(" ").map(countryOutline)).then((found) => {
+        if (countries() === shown) {
+          outline = found.flatMap((polygons) => polygons ?? []);
+          drawOutline(true);
+        }
+      });
+    }
+  });
+
   onSettled(() => {
     const tiles = mapTiles();
     const start = latest.view;
@@ -241,9 +297,26 @@ export default function PlaceMap(props: {
         : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
     }).addTo(created);
     map = created;
+    border = L.layerGroup().addTo(created);
     pins = L.layerGroup().addTo(created);
     created.on("click", (event) => props.onPick?.(...at(event.latlng)));
-    created.on("move", wrapPins);
+    created.on("move", () => {
+      wrapPins();
+      drawOutline(false);
+    });
+    const drawnOutline = outlineRenderer as unknown as { _zoom?: number; _reset: () => void };
+    created.on("zoom", () => {
+      if (drawnOutline._zoom === undefined || !border?.getLayers().length) {
+        return;
+      }
+      let scale = created.getZoomScale(created.getZoom(), drawnOutline._zoom);
+      if (scale < 0.7) {
+        drawnOutline._reset();
+        scale = 1;
+      }
+      container.style.setProperty("--place-country-scale", String(scale));
+    });
+    created.on("moveend", () => container.style.removeProperty("--place-country-scale"));
 
     let active = !embedded;
     const stopZoom = smoothZoom(created, container, () => !active);
@@ -275,6 +348,7 @@ export default function PlaceMap(props: {
     observer.observe(container);
 
     draw();
+    drawOutline(true);
 
     const view = () => {
       const [latitude, longitude] = at(created.getCenter());
@@ -312,6 +386,7 @@ export default function PlaceMap(props: {
       map = undefined;
       showButton = undefined;
       pins = undefined;
+      border = undefined;
     };
   });
 
