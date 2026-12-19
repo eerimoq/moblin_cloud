@@ -15,7 +15,7 @@ import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
-import { IconSwitch, LayoutSwitch, PlaceList, placesLayout } from "../components/PlaceTiles";
+import { IconSwitch, PlaceList } from "../components/PlaceTiles";
 import LiveToggles from "../components/LiveToggles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
@@ -591,7 +591,6 @@ export default function Travels() {
               <option value="updated">{t("Recently updated")}</option>
             </select>
           </div>
-          <LayoutSwitch />
           <button
             type="button"
             title={showable().title}
@@ -651,14 +650,7 @@ export default function Travels() {
     );
 
   const below = (button: JSX.Element) => (
-    <div
-      class={[
-        "px-5 pb-5 sm:px-6",
-        { "-mt-8": shownListing() !== "places" || placesLayout() === "list" },
-      ]}
-    >
-      {button}
-    </div>
+    <div class={["px-5 pb-5 sm:px-6", { "-mt-8": shownListing() !== "places" }]}>{button}</div>
   );
 
   const sharedEmpty = (message: string) => (
@@ -934,10 +926,9 @@ export default function Travels() {
           {listHead()}
           <Switch
             fallback={
-              <div class={{ "pt-2": placesLayout() === "grid" }}>
+              <div class="pt-2">
                 <PlaceList
                   places={listed()}
-                  layout={placesLayout()}
                   onSelect={(place) => select({ page: only() ?? "", id: place.id })}
                 />
               </div>
@@ -1048,7 +1039,7 @@ export default function Travels() {
                       liveOnly() ? t("No one is live here.") : t("No places here."),
                     )}
                   >
-                    <div class={{ "pt-2": placesLayout() === "grid" }}>
+                    <div class="pt-2">
                       <PlaceList
                         places={liveFirst(found(), isLive).map((place) => ({
                           ...place,
@@ -1062,7 +1053,6 @@ export default function Travels() {
                           accent: streamers[place.page]?.accent,
                           live: isLive(place),
                         }))}
-                        layout={placesLayout()}
                         onSelect={(place) => select({ page: place.page, id: place.id })}
                       />
                     </div>

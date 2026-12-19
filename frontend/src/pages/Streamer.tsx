@@ -320,7 +320,6 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                         places={tagged()
                           .slice(0, 6)
                           .map((place) => listedPlace(place, language))}
-                        layout="grid"
                         onSelect={(place) => {
                           openPlace(place.id);
                         }}

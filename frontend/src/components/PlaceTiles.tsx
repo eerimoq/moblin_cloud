@@ -1,18 +1,10 @@
 import { createSignal, createStore, For, Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
-import { readStored, store } from "../storage";
 import { Avatar } from "./HeaderPickers";
 import Icon, { type IconName } from "./Icon";
-import { VerifiedBadge } from "./VerifiedBadge";
-
-export type PlacesLayout = "list" | "grid";
-
-const [chosen, setChosen] = createSignal(readStored("mapPlaces"));
 
 const [shapes, setShapes] = createStore<Record<string, number>>({});
-
-export const placesLayout = (): PlacesLayout => (chosen() === "list" ? "list" : "grid");
 
 export function IconSwitch<T extends string>(props: {
   options: { kind: T; name: string; icon: IconName }[];
@@ -40,22 +32,6 @@ export function IconSwitch<T extends string>(props: {
   );
 }
 
-export function LayoutSwitch() {
-  return (
-    <IconSwitch
-      options={[
-        { kind: "grid", name: t("Pictures"), icon: "grid" },
-        { kind: "list", name: t("List"), icon: "list" },
-      ]}
-      picked={placesLayout()}
-      onPick={(wanted) => {
-        setChosen(wanted);
-        store("mapPlaces", wanted);
-      }}
-    />
-  );
-}
-
 export type ListedPlace = {
   id: string;
   name: string;
@@ -76,83 +52,26 @@ export function LiveBadge() {
 
 type ListedStreamer = { name: string; avatar: string | null; verified?: boolean };
 
-function Details(props: { streamer?: ListedStreamer; detail?: string; live?: boolean }) {
-  return (
-    <>
-      <Show when={props.live}>
-        <span class="flex min-w-0 items-center gap-1.5 text-[15px] text-muted">
-          <LiveBadge />
-          <span class="truncate">{t("Streaming here now")}</span>
-        </span>
-      </Show>
-      <Show when={props.streamer}>
-        {(streamer) => (
-          <span class="flex min-w-0 items-center gap-1.5 text-[15px] text-muted">
-            <Avatar picked={streamer()} class="size-5 shrink-0 text-[11px]" />
-            <span class="truncate">{streamer().name}</span>
-            <Show when={streamer().verified}>
-              <VerifiedBadge class="size-4" />
-            </Show>
-          </span>
-        )}
-      </Show>
-      <Show when={props.detail}>
-        <span class="truncate text-[15px] text-muted">{props.detail}</span>
-      </Show>
-    </>
-  );
-}
-
 export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
-  layout: PlacesLayout;
   onSelect: (place: T) => void;
 }) {
   return (
-    <Show
-      when={props.layout === "list"}
-      fallback={
-        <ul class="grid grid-cols-2 gap-x-1 gap-y-2.5 px-1 pb-3">
-          <For each={props.places} keyed={(place) => place.id}>
-            {(place) => (
-              <PlaceTile
-                name={place().name}
-                detail={place().detail}
-                streamer={place().streamer}
-                picture={place().picture}
-                accent={place().accent}
-                live={place().live}
-                onSelect={() => props.onSelect(place())}
-              />
-            )}
-          </For>
-        </ul>
-      }
-    >
-      <ul class="flex flex-col px-2 pb-8 sm:px-3">
-        <For each={props.places} keyed={(place) => place.id}>
-          {(place) => (
-            <li {...accentAttributes(place().accent)}>
-              <button
-                type="button"
-                class="flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-ghost"
-                onClick={() => props.onSelect(place())}
-              >
-                <Icon name="location" class="mt-0.5 size-5 shrink-0 text-leaf" />
-                <span class="flex min-w-0 flex-col">
-                  <span class="truncate text-[17px] font-semibold">{place().name}</span>
-                  <Details
-                    streamer={place().streamer}
-                    detail={place().detail}
-                    live={place().live}
-                  />
-                </span>
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
-    </Show>
+    <ul class="grid grid-cols-2 gap-x-1 gap-y-2.5 px-1 pb-3">
+      <For each={props.places} keyed={(place) => place.id}>
+        {(place) => (
+          <PlaceTile
+            name={place().name}
+            detail={place().detail}
+            streamer={place().streamer}
+            picture={place().picture}
+            accent={place().accent}
+            live={place().live}
+            onSelect={() => props.onSelect(place())}
+          />
+        )}
+      </For>
+    </ul>
   );
 }
 

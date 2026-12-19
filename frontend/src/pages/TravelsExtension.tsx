@@ -136,11 +136,15 @@ export default function TravelsExtension() {
                     )}
                   </Show>
                 </div>
-                <PlaceList
-                  places={places().map((place) => listedPlace(place, language))}
-                  layout="list"
-                  onSelect={(place) => setSelected(place.id)}
-                />
+                <div class="pt-2">
+                  <PlaceList
+                    places={places().map((place) => ({
+                      ...listedPlace(place, language),
+                      picture: null,
+                    }))}
+                    onSelect={(place) => setSelected(place.id)}
+                  />
+                </div>
               </>
             }
           >
