@@ -149,7 +149,12 @@ export default function PlaceMap(props: {
             ],
             ...copies.flatMap((copy) => shifted(fog ?? [], copy).flat()),
           ],
-          { className: "place-fog", interactive: false, renderer: outlineRenderer },
+          {
+            className: "place-fog",
+            interactive: false,
+            renderer: outlineRenderer,
+            smoothFactor: 0,
+          },
         ),
       );
     }
@@ -160,6 +165,7 @@ export default function PlaceMap(props: {
             className: "place-country",
             interactive: false,
             renderer: outlineRenderer,
+            smoothFactor: 0,
           }),
         );
       }
