@@ -40,6 +40,7 @@ import {
   withTag,
   listedPlace,
   foundPlaces,
+  hasTags,
   latestIn,
   loadedPlace,
   linkedClips,
@@ -716,6 +717,23 @@ describe("toggledTag", () => {
 
   it("drops the first picked tag over the limit", () => {
     expect(toggledTag(["a", "b", "c", "d", "e"], "f")).toEqual(["b", "c", "d", "e", "f"]);
+  });
+});
+
+describe("hasTags", () => {
+  const place = { tags: ["sweden", "food", "boats"] };
+
+  it("needs every tag that is not a country", () => {
+    expect(hasTags(place, [])).toBe(true);
+    expect(hasTags(place, ["food", "boats"])).toBe(true);
+    expect(hasTags(place, ["food", "trains"])).toBe(false);
+  });
+
+  it("needs one of the countries", () => {
+    expect(hasTags(place, ["sweden", "norway"])).toBe(true);
+    expect(hasTags(place, ["norway", "finland"])).toBe(false);
+    expect(hasTags(place, ["food", "norway", "sweden"])).toBe(true);
+    expect(hasTags(place, ["trains", "sweden"])).toBe(false);
   });
 });
 

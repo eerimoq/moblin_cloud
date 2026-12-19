@@ -216,8 +216,13 @@ export const withTag = (tags: string[], tag: string) =>
 export const toggledTag = (tags: string[], tag: string) =>
   tags.includes(tag) ? tags.filter((other) => other !== tag) : withTag(tags, tag);
 
-export const hasTags = (place: { tags: string[] }, tags: string[]) =>
-  tags.every((tag) => place.tags.includes(tag));
+export function hasTags(place: { tags: string[] }, tags: string[]) {
+  const countries = tags.filter((tag) => countryCode(tag) !== null);
+  return (
+    tags.every((tag) => countries.includes(tag) || place.tags.includes(tag)) &&
+    (countries.length === 0 || countries.some((tag) => place.tags.includes(tag)))
+  );
+}
 
 export const pickedVerified = (search: string) =>
   new URLSearchParams(search).get("verified") === "true";

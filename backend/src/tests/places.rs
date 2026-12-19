@@ -1332,6 +1332,110 @@ fn a_tile_only_has_the_places_with_the_tag_asked_for() {
 }
 
 #[test]
+fn a_place_needs_every_tag_asked_for_but_only_one_of_the_countries() {
+    let places = Places::unkept(Database::temporary());
+    places
+        .shown("erik", tagged("Stockholm", &["sweden", "food"]))
+        .unwrap();
+    places
+        .shown(
+            "anna",
+            NewPlace {
+                tags: vec!["norway".to_string(), "food".to_string()],
+                ..at("Oslo", 59.91, 10.75)
+            },
+        )
+        .unwrap();
+    places
+        .shown(
+            "anna",
+            NewPlace {
+                tags: vec!["finland".to_string()],
+                ..at("Helsinki", 60.17, 24.94)
+            },
+        )
+        .unwrap();
+    let named = |picked: &[&str]| -> (Vec<String>, Vec<String>) {
+        let tags: Vec<String> = picked.iter().map(|tag| tag.to_string()).collect();
+        let mut tiled = Vec::new();
+        for (latitude, longitude) in [(59.33, 18.07), (59.91, 10.75), (60.17, 24.94)] {
+            let (x, y) = tile_of(latitude, longitude, 18);
+            for entry in &places
+                .tile((18, x, y), &tags, &Days::default(), false)
+                .unwrap()
+                .places
+            {
+                if let TileEntry::Place(pin) = entry {
+                    tiled.push(pin.name.clone());
+                }
+            }
+        }
+        tiled.sort();
+        let mut latest = latest_in(
+            &places,
+            view(-180.0, -85.0, 180.0, 85.0),
+            picked,
+            &Days::default(),
+        );
+        latest.sort();
+        (tiled, latest)
+    };
+    for (tags, expected) in [
+        (vec!["sweden", "norway"], vec!["Oslo", "Stockholm"]),
+        (vec!["food", "sweden", "norway"], vec!["Oslo", "Stockholm"]),
+        (vec!["finland", "food"], vec![]),
+        (vec!["finland", "norway"], vec!["Helsinki", "Oslo"]),
+        (vec!["food", "boats", "sweden"], vec![]),
+    ] {
+        let (tiled, latest) = named(&tags);
+        assert_eq!(tiled, expected, "{tags:?}");
+        assert_eq!(latest, expected, "{tags:?}");
+    }
+}
+
+#[test]
+fn a_tile_takes_the_places_of_all_its_countries_in_the_order_of_their_cells() {
+    let places = Places::unkept(Database::temporary());
+    let (norway, sweden) = ((59.3300, 18.0710), (59.3302, 18.0703));
+    assert_eq!(
+        tile_of(norway.0, norway.1, 18),
+        tile_of(sweden.0, sweden.1, 18)
+    );
+    assert!(cell(sweden.0, sweden.1) < cell(norway.0, norway.1));
+    places
+        .shown_all(
+            "anna",
+            (0..100)
+                .map(|index| NewPlace {
+                    tags: vec!["norway".to_string()],
+                    ..at(&format!("Oslo {index}"), norway.0, norway.1)
+                })
+                .collect(),
+        )
+        .unwrap();
+    places
+        .shown(
+            "erik",
+            NewPlace {
+                tags: vec!["sweden".to_string()],
+                ..at("Stockholm", sweden.0, sweden.1)
+            },
+        )
+        .unwrap();
+    let (x, y) = tile_of(norway.0, norway.1, 18);
+    let tags = ["norway".to_string(), "sweden".to_string()];
+    let tile = places
+        .tile((18, x, y), &tags, &Days::default(), false)
+        .unwrap();
+    assert_eq!(tile.places.len(), 100);
+    assert!(
+        tile.places
+            .iter()
+            .any(|entry| matches!(entry, TileEntry::Place(pin) if pin.name == "Stockholm"))
+    );
+}
+
+#[test]
 fn a_tile_names_its_20_most_used_tags() {
     let places = Places::unkept(Database::temporary());
     for index in 0..25 {

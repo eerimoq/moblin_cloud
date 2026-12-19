@@ -202,23 +202,63 @@ impl Days {
     }
 }
 
-fn source(tags: usize, days: &Days, verified: bool) -> String {
-    let within = days.within(tags) + if verified { " AND verified = 1" } else { "" };
-    if tags == 0 {
+fn source(tags: &[String], days: &Days, verified: bool) -> String {
+    let within = days.within(tags.len()) + if verified { " AND verified = 1" } else { "" };
+    if tags.is_empty() {
         return format!(
             "{} WHERE cell >= ?1 AND cell < ?2{within}",
             days.places(verified)
         );
     }
-    let others: String = (1..tags).map(|index| has_tag(index + 3)).collect();
+    if others(tags) == 0 {
+        let countries = (0..tags.len())
+            .map(|index| {
+                format!(
+                    "SELECT place, cell FROM place_tags
+                     WHERE tag = ?{} AND cell >= ?1 AND cell < ?2",
+                    index + 3
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" UNION ");
+        return format!(
+            "(SELECT place FROM ({countries} ORDER BY cell LIMIT 1000))
+             JOIN places ON id = place WHERE true{within}"
+        );
+    }
+    let others = tag_filter(tags, 1);
     format!(
         "(SELECT place FROM place_tags WHERE tag = ?3 AND cell >= ?1 AND cell < ?2 LIMIT 1000)
          JOIN places ON id = place WHERE true{others}{within}"
     )
 }
 
-fn has_tag(parameter: usize) -> String {
-    format!(" AND EXISTS (SELECT 1 FROM place_tags WHERE place = id AND tag = ?{parameter})")
+fn others(tags: &[String]) -> usize {
+    tags.iter()
+        .filter(|tag| !COUNTRIES.contains(tag.as_str()))
+        .count()
+}
+
+fn tag_filter(tags: &[String], skipped: usize) -> String {
+    let others = others(tags);
+    let mut filter: String = (skipped..others)
+        .map(|index| {
+            format!(
+                " AND EXISTS (SELECT 1 FROM place_tags WHERE place = id AND tag = ?{})",
+                index + 3
+            )
+        })
+        .collect();
+    if others < tags.len() {
+        let countries = (others..tags.len())
+            .map(|index| format!("?{}", index + 3))
+            .collect::<Vec<_>>()
+            .join(", ");
+        filter += &format!(
+            " AND EXISTS (SELECT 1 FROM place_tags WHERE place = id AND tag IN ({countries}))"
+        );
+    }
+    filter
 }
 
 fn dated(row: &Row) -> rusqlite::Result<(i64, Pin)> {
@@ -454,6 +494,9 @@ pub struct Country {
     pub east: f64,
 }
 
+static COUNTRIES: LazyLock<HashSet<&str>> =
+    LazyLock::new(|| include_str!("countries.txt").lines().collect());
+
 static COUNTRY_TAGS: LazyLock<String> = LazyLock::new(|| {
     serde_json::to_string(&include_str!("countries.txt").lines().collect::<Vec<_>>()).unwrap()
 });
@@ -673,6 +716,7 @@ fn tag_keys(tags: &[String]) -> Vec<String> {
     tags.sort_unstable();
     tags.dedup();
     tags.truncate(5);
+    tags.sort_by_key(|tag| COUNTRIES.contains(tag.as_str()));
     tags
 }
 
@@ -759,7 +803,7 @@ impl Places {
                     .chain(days.values()),
             )
         };
-        let source = source(tags.len(), days, verified);
+        let source = source(tags, days, verified);
         let sample = |database: &Connection, range: [i64; 2]| -> Vec<Pin> {
             query_all(
                 database,
@@ -886,7 +930,7 @@ impl Places {
                     .chain(limit.map(|limit| Value::from(limit as i64))),
             )
         };
-        let source = source(tags.len(), days, verified);
+        let source = source(tags, days, verified);
         let limit = 7 + tags.len() + days.values().count();
         let database = self.database.read();
         let mut found: Vec<(i64, Pin)> = Vec::new();
@@ -920,7 +964,7 @@ impl Places {
             }
         }
         let (first, order) = order(days, updated);
-        let mut tagged: String = (0..tags.len()).map(|index| has_tag(index + 3)).collect();
+        let mut tagged = tag_filter(tags, 0);
         if verified {
             tagged += " AND verified = 1";
         }
