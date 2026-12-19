@@ -6,7 +6,9 @@ use axum::response::Response;
 use log::info;
 
 use super::*;
-use crate::remote_control::Socket;
+use crate::icons::Icon;
+use crate::places::{NewPlace, country_tag};
+use crate::remote_control::{Socket, StreamerRequest, StreamerResponse};
 
 pub(super) async fn handle_remote_control_streamer(
     State(api): State<Arc<Api>>,
@@ -40,13 +42,64 @@ pub(super) async fn handle_remote_control_streamer(
         api.accounts.seen_device(&page_id, &device);
         api.deliveries.notify();
         api.remote_control
-            .serve(connection, socket, |icon| {
-                api.pages.set_icon(&page_id, icon.id)
-            })
+            .serve(
+                connection,
+                socket,
+                |icon| handle_icon(&api, &page_id, icon),
+                |request| handle_request(&api, &page_id, request),
+            )
             .await;
         api.accounts.left_device(&page_id, &device);
         api.remote_control.changes.notify(&page_id, Change::Page);
     }))
+}
+
+fn handle_icon(api: &Api, page_id: &str, icon: &Icon) {
+    api.pages.set_icon(page_id, icon.id);
+}
+
+fn handle_request(
+    api: &Api,
+    page_id: &str,
+    request: StreamerRequest,
+) -> Result<Option<StreamerResponse>, String> {
+    let changed = match request {
+        StreamerRequest::GetPlaces { day, offset } => {
+            return api
+                .places
+                .feed(page_id, &day, offset)
+                .map(|feed| Some(StreamerResponse::GetPlaces(feed)))
+                .map_err(places::moblin_place_error);
+        }
+        StreamerRequest::SelectPlace { id, day } => api.places.select(page_id, &id, &day),
+        StreamerRequest::CreatePlace {
+            name,
+            latitude,
+            longitude,
+            day,
+            country_code,
+        } => api
+            .places
+            .add_public(
+                page_id,
+                NewPlace {
+                    latitude,
+                    longitude,
+                    name,
+                    date: Some(day),
+                    tags: country_code
+                        .as_deref()
+                        .and_then(country_tag)
+                        .into_iter()
+                        .collect(),
+                    ..NewPlace::default()
+                },
+            )
+            .map(|_| ()),
+    };
+    changed.map_err(places::moblin_place_error)?;
+    api.remote_control.changes.notify(page_id, Change::Page);
+    Ok(None)
 }
 
 #[cfg(test)]

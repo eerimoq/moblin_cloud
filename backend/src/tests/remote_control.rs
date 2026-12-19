@@ -1,4 +1,5 @@
 use super::*;
+use crate::places::Summary;
 
 fn encode(message: &MessageToStreamer) -> String {
     serde_json::to_string(message).unwrap()
@@ -436,6 +437,69 @@ fn messages_to_streamer_match_moblin() {
         .is_err()
     );
     assert!(serde_json::from_str::<Control>(r#"{"showTally":{"message":"LIVE"}}"#).is_err());
+    assert_eq!(
+        encode(&MessageToStreamer::Response {
+            id: 3,
+            result: Outcome::Ok {},
+            data: Some(StreamerResponse::GetPlaces(Feed {
+                places: vec![
+                    Summary {
+                        id: "a".to_string(),
+                        name: "Stockholm".to_string(),
+                        date: Some("2025-06-01".to_string()),
+                        end_date: Some("2025-06-03".to_string()),
+                        public: true,
+                    },
+                    Summary {
+                        id: "b".to_string(),
+                        name: "Someday".to_string(),
+                        date: None,
+                        end_date: None,
+                        public: false,
+                    },
+                ],
+                more: true,
+                current: None,
+            })),
+        }),
+        r#"{"response":{"id":3,"result":{"ok":{}},"data":{"getPlaces":{"places":[{"id":"a","name":"Stockholm","date":"2025-06-01","endDate":"2025-06-03","public":true},{"id":"b","name":"Someday","public":false}],"more":true}}}}"#
+    );
+    assert_eq!(
+        encode(&MessageToStreamer::Response {
+            id: 4,
+            result: Outcome::Ok {},
+            data: Some(StreamerResponse::GetPlaces(Feed {
+                places: Vec::new(),
+                more: false,
+                current: Some(Summary {
+                    id: "a".to_string(),
+                    name: "Stockholm".to_string(),
+                    date: Some("2025-06-01".to_string()),
+                    end_date: None,
+                    public: true,
+                }),
+            })),
+        }),
+        r#"{"response":{"id":4,"result":{"ok":{}},"data":{"getPlaces":{"places":[],"more":false,"current":{"id":"a","name":"Stockholm","date":"2025-06-01","public":true}}}}}"#
+    );
+    assert_eq!(
+        encode(&MessageToStreamer::Response {
+            id: 5,
+            result: Outcome::Ok {},
+            data: None,
+        }),
+        r#"{"response":{"id":5,"result":{"ok":{}}}}"#
+    );
+    assert_eq!(
+        encode(&MessageToStreamer::Response {
+            id: 6,
+            result: Outcome::Error {},
+            data: Some(StreamerResponse::Error {
+                message: "At most 500 places can be added.".to_string(),
+            }),
+        }),
+        r#"{"response":{"id":6,"result":{"error":{}},"data":{"error":{"message":"At most 500 places can be added."}}}}"#
+    );
 }
 
 #[test]
@@ -614,6 +678,13 @@ fn events_match_moblin() {
         serde_json::from_str::<MessageToAssistant>(r#"{"event":{"data":{"stats":{"data":{}}}}}"#)
             .is_err()
     );
+    assert_eq!(
+        decode(r#"{"request":{"id":7,"data":{"getPlaces":{"day":"2025-06-04","offset":25}}}}"#),
+        MessageToAssistant::Request {
+            id: 7,
+            data: serde_json::json!({"getPlaces": {"day": "2025-06-04", "offset": 25}}),
+        }
+    );
 }
 
 #[test]
@@ -777,19 +848,18 @@ async fn a_disconnect_forgets_the_status_and_state() {
     let old = streamers.connect("page", "device", Arc::default()).unwrap();
     let watch = streamers.watch(("page", "device"), "viewer");
     let on_icon = |_: &'static Icon| {};
+    let no_requests = |_: StreamerRequest| Ok(None);
     streamers.handle(
-        "page",
-        "device",
-        old.number,
+        ("page", "device", old.number),
         decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
         &on_icon,
+        &no_requests,
     );
     streamers.handle(
-        "page",
-        "device",
-        old.number,
+        ("page", "device", old.number),
         decode(r#"{"event":{"data":{"state":{"data":{"streaming":true}}}}}"#),
         &on_icon,
+        &no_requests,
     );
     let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
     assert_eq!(snapshot.status["general"]["batteryLevel"], 50);
@@ -832,18 +902,18 @@ async fn filter_changes_are_merged_into_the_state() {
     let session = streamers.connect("page", "device", Arc::default()).unwrap();
     let mut watch = streamers.watch(("page", "device"), "viewer");
     let on_icon = |_: &'static Icon| {};
+    let no_requests = |_: StreamerRequest| Ok(None);
     for filters in [
         r#"[{"movie":{}},true,{"sepia":{}},false]"#,
         r#"[{"sepia":{}},true,{"crt":{}},true]"#,
     ] {
         streamers.handle(
-            "page",
-            "device",
-            session.number,
+            ("page", "device", session.number),
             decode(&format!(
                 r#"{{"event":{{"data":{{"state":{{"data":{{"filters":{filters}}}}}}}}}}}"#
             )),
             &on_icon,
+            &no_requests,
         );
     }
     let merged = serde_json::json!([{"movie": {}}, true, {"sepia": {}}, true, {"crt": {}}, true]);
@@ -856,4 +926,93 @@ async fn filter_changes_are_merged_into_the_state() {
     );
     let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
     assert_eq!(snapshot.state["filters"], merged);
+}
+
+fn request(data: &str) -> StreamerRequest {
+    serde_json::from_str(data).unwrap()
+}
+
+#[test]
+fn moblins_requests_match_moblin() {
+    assert_eq!(
+        request(r#"{"getPlaces":{"day":"2025-06-04","offset":25}}"#),
+        StreamerRequest::GetPlaces {
+            day: "2025-06-04".to_string(),
+            offset: 25,
+        }
+    );
+    assert_eq!(
+        request(r#"{"selectPlace":{"id":"a","day":"2025-06-04"}}"#),
+        StreamerRequest::SelectPlace {
+            id: "a".to_string(),
+            day: "2025-06-04".to_string(),
+        }
+    );
+    assert_eq!(
+        request(
+            r#"{"createPlace":{"name":"Visby","latitude":57.64,"longitude":18.29,"day":"2025-06-04","countryCode":"SE"}}"#
+        ),
+        StreamerRequest::CreatePlace {
+            name: "Visby".to_string(),
+            latitude: 57.64,
+            longitude: 18.29,
+            day: "2025-06-04".to_string(),
+            country_code: Some("SE".to_string()),
+        }
+    );
+    assert_eq!(
+        request(r#"{"createPlace":{"name":"Sea","latitude":0,"longitude":0,"day":"2025-06-04"}}"#),
+        StreamerRequest::CreatePlace {
+            name: "Sea".to_string(),
+            latitude: 0.0,
+            longitude: 0.0,
+            day: "2025-06-04".to_string(),
+            country_code: None,
+        }
+    );
+}
+
+#[tokio::test]
+async fn moblins_requests_are_always_answered() {
+    let streamers = Streamers::new(Duration::ZERO);
+    let session = streamers.connect("page", "device", Arc::default()).unwrap();
+    let on_icon = |_: &'static Icon| {};
+    let on_request = |request: StreamerRequest| match request {
+        StreamerRequest::SelectPlace { .. } => Ok(None),
+        _ => Err("No.".to_string()),
+    };
+    let answer = |message: &str| {
+        streamers.handle(
+            ("page", "device", session.number),
+            decode(message),
+            &on_icon,
+            &on_request,
+        )
+    };
+    assert_eq!(
+        answer(r#"{"request":{"id":1,"data":{"selectPlace":{"id":"a","day":"2025-06-04"}}}}"#),
+        Some(MessageToStreamer::Response {
+            id: 1,
+            result: Outcome::Ok {},
+            data: None,
+        })
+    );
+    assert_eq!(
+        answer(r#"{"request":{"id":2,"data":{"getPlaces":{"day":"2025-06-04","offset":0}}}}"#),
+        Some(MessageToStreamer::Response {
+            id: 2,
+            result: Outcome::Error {},
+            data: Some(StreamerResponse::Error {
+                message: "No.".to_string(),
+            }),
+        })
+    );
+    assert_eq!(
+        answer(r#"{"request":{"id":3,"data":{"getWeather":{}}}}"#),
+        Some(MessageToStreamer::Response {
+            id: 3,
+            result: Outcome::UnknownRequest {},
+            data: None,
+        })
+    );
 }

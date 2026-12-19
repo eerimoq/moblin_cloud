@@ -436,6 +436,26 @@ class Moblin:
             if self._cloud is not connection:
                 raise MoblinError("Moblin reconnected when its wheel changed.")
 
+    def get_places(self, day: str, offset: int = 0) -> dict:
+        """Lists the places like the Live quick button, 25 at a time, on Moblin's day."""
+        assert self._fake is not None
+        return self._fake.request({"getPlaces": {"day": day, "offset": offset}})
+
+    def select_place(self, place_id: str, day: str) -> dict:
+        """Picks a place in the list as the current one, on Moblin's day."""
+        assert self._fake is not None
+        return self._fake.request({"selectPlace": {"id": place_id, "day": day}})
+
+    def create_place(
+        self, name: str, latitude: float, longitude: float, day: str, country_code: str | None = None
+    ) -> dict:
+        """Creates a place where Moblin is, on Moblin's day."""
+        assert self._fake is not None
+        place = {"name": name, "latitude": latitude, "longitude": longitude, "day": day}
+        if country_code is not None:
+            place["countryCode"] = country_code
+        return self._fake.request({"createPlace": place})
+
     def disconnect_from_backend(self):
         if self.connected_key() is None:
             return

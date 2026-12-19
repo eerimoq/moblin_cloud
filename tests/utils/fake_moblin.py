@@ -260,6 +260,8 @@ class FakeMoblin:
         self._preview_requested = threading.Event()
         self._preview_thread: threading.Thread | None = None
         self.handled_request_ids: set[str] = set()
+        self._own_requests: dict[int, tuple[threading.Event, list[dict]]] = {}
+        self._next_own_request_id = 0
         self.media_playing: dict | None = None
         self.media_last_ended: dict | None = None
         self.media_seconds: float | None = None
@@ -332,6 +334,13 @@ class FakeMoblin:
                     self.send(websocket, {"event": {"data": {"wheelOfLuck": {"wheel": self.wheel()}}}})
                     self.send(websocket, {"event": {"data": {"icon": {"id": self.icon}}}})
                     self.send(websocket, {"event": {"data": {"mediaShare": {"state": self.media()}}}})
+            elif "response" in message:
+                response = message["response"]
+                with self._lock:
+                    own = self._own_requests.pop(response["id"], None)
+                if own is not None:
+                    own[1].append(response)
+                    own[0].set()
             elif "request" in message:
                 request = message["request"]
                 result, data = self.handle(request["data"])
@@ -436,6 +445,19 @@ class FakeMoblin:
 
     def send_event(self, data: dict):
         self.send_cloud({"event": {"data": data}})
+
+    def request(self, data: dict, timeout: float = 10) -> dict:
+        """Asks the backend like Moblin does, and returns its response."""
+        answered = threading.Event()
+        responses: list[dict] = []
+        with self._lock:
+            self._next_own_request_id += 1
+            request_id = self._next_own_request_id
+            self._own_requests[request_id] = (answered, responses)
+        self.send_cloud({"request": {"id": request_id, "data": data}})
+        if not answered.wait(timeout):
+            raise TimeoutError(f"The backend did not answer {next(iter(data))} in {timeout} seconds.")
+        return responses[0]
 
     def change_state(self, **changes):
         changes = {key: value for key, value in changes.items() if self.state.get(key) != value}

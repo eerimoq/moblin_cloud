@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use crate::changes::{Change, Changes};
 use crate::icons::{self, Icon};
+use crate::places::Feed;
 use crate::traffic::{self, SocketTraffic, Totals, Traffic};
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +53,12 @@ enum MessageToStreamer {
         id: u64,
         data: Request,
     },
+    Response {
+        id: u64,
+        result: Outcome,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        data: Option<StreamerResponse>,
+    },
     Pong {},
 }
 
@@ -69,6 +76,10 @@ enum MessageToAssistant {
     },
     Event {
         data: Event,
+    },
+    Request {
+        id: u64,
+        data: Value,
     },
     Preview {
         preview: String,
@@ -97,6 +108,34 @@ enum Event {
     State {
         data: Value,
     },
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StreamerRequest {
+    GetPlaces {
+        day: String,
+        offset: usize,
+    },
+    SelectPlace {
+        id: String,
+        day: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    CreatePlace {
+        name: String,
+        latitude: f64,
+        longitude: f64,
+        day: String,
+        country_code: Option<String>,
+    },
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StreamerResponse {
+    GetPlaces(Feed),
+    Error { message: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -1391,6 +1430,7 @@ impl Streamers {
         connection: Connection,
         socket: Socket,
         on_icon: impl Fn(&'static Icon),
+        on_request: impl Fn(StreamerRequest) -> Result<Option<StreamerResponse>, String>,
     ) {
         let Connection {
             page_id,
@@ -1427,8 +1467,12 @@ impl Streamers {
                     match message {
                         Message::Text(text) => {
                             if let Some(message) = self.receive(text.as_str(), socket_traffic)
-                                && let Some(reply) =
-                                    self.handle(&page_id, &device, number, message, &on_icon)
+                                && let Some(reply) = self.handle(
+                                    (&page_id, &device, number),
+                                    message,
+                                    &on_icon,
+                                    &on_request,
+                                )
                                 && let Some(replies) = replies.upgrade()
                             {
                                 let _ = replies.send(reply);
@@ -1471,11 +1515,10 @@ impl Streamers {
 
     fn handle(
         &self,
-        page_id: &str,
-        device: &str,
-        number: u64,
+        (page_id, device, number): (&str, &str, u64),
         message: MessageToAssistant,
         on_icon: &impl Fn(&'static Icon),
+        on_request: &impl Fn(StreamerRequest) -> Result<Option<StreamerResponse>, String>,
     ) -> Option<MessageToStreamer> {
         match message {
             MessageToAssistant::Ping {} => return Some(MessageToStreamer::Pong {}),
@@ -1599,6 +1642,18 @@ impl Streamers {
                     on_icon(icon);
                     self.changes.notify(page_id, Change::Page);
                 }
+            }
+            MessageToAssistant::Request { id, data } => {
+                let (result, data) = match serde_json::from_value(data) {
+                    Ok(request) => match on_request(request) {
+                        Ok(data) => (Outcome::Ok {}, data),
+                        Err(message) => {
+                            (Outcome::Error {}, Some(StreamerResponse::Error { message }))
+                        }
+                    },
+                    Err(_) => (Outcome::UnknownRequest {}, None),
+                };
+                return Some(MessageToStreamer::Response { id, result, data });
             }
             MessageToAssistant::Identify { .. } => {}
         }

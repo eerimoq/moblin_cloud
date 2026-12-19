@@ -65,6 +65,25 @@ pub struct Link {
     pub spot: Option<usize>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Summary {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
+    pub public: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Feed {
+    pub places: Vec<Summary>,
+    pub more: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current: Option<Summary>,
+}
+
 #[derive(Serialize)]
 struct Listed {
     id: String,
@@ -496,6 +515,19 @@ pub struct Country {
 
 static COUNTRIES: LazyLock<HashSet<&str>> =
     LazyLock::new(|| include_str!("countries.txt").lines().collect());
+
+static COUNTRY_CODES: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    include_str!("country_codes.txt")
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .collect()
+});
+
+pub fn country_tag(code: &str) -> Option<String> {
+    COUNTRY_CODES
+        .get(code.to_ascii_uppercase().as_str())
+        .map(|tag| tag.to_string())
+}
 
 static COUNTRY_TAGS: LazyLock<String> = LazyLock::new(|| {
     serde_json::to_string(&include_str!("countries.txt").lines().collect::<Vec<_>>()).unwrap()
@@ -1181,9 +1213,117 @@ impl Places {
             })
     }
 
+    pub fn feed(&self, page: &str, day: &str, offset: usize) -> Result<Feed, PlaceError> {
+        if !is_date(day) {
+            return Err(PlaceError::Invalid);
+        }
+        let summary = |row: &Row| {
+            Ok(Summary {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                date: row.get(2)?,
+                end_date: row.get(3)?,
+                public: row.get(4)?,
+            })
+        };
+        let database = self.database.read();
+        let mut places: Vec<Summary> = query_all(
+            &database,
+            "SELECT id, name, date, end_date, public FROM places WHERE page = ?1
+             ORDER BY date IS NULL, date DESC, rowid DESC LIMIT 26 OFFSET ?2",
+            params![page, offset.min(2000)],
+            summary,
+            "read places",
+        );
+        let current: Vec<Summary> = query_all(
+            &database,
+            "SELECT id, name, date, end_date, public FROM places
+             WHERE page = ?1 AND date <= ?2 AND coalesce(end_date, date) >= ?2
+             ORDER BY date DESC, rowid DESC LIMIT 1",
+            [page, day],
+            summary,
+            "read places",
+        );
+        let more = places.len() > 25;
+        places.truncate(25);
+        Ok(Feed {
+            places,
+            more,
+            current: current.into_iter().next(),
+        })
+    }
+
     pub fn add(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
-        Ok(self.insert(page, vec![details])?.remove(0))
+        Ok(self.insert(page, vec![details], false)?.remove(0))
+    }
+
+    pub fn add_public(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
+        let details = place.normalize()?;
+        Ok(self.insert(page, vec![details], true)?.remove(0))
+    }
+
+    pub fn select(&self, page: &str, id: &str, day: &str) -> Result<(), PlaceError> {
+        if !is_date(day) {
+            return Err(PlaceError::Invalid);
+        }
+        let visit = {
+            let database = self.database.lock();
+            let (date, since, visit): (Option<String>, Option<f64>, NewPlace) = database
+                .query_row(
+                    "SELECT date, julianday(?3) - julianday(coalesce(end_date, date)),
+                     latitude, longitude, name, (
+                         SELECT json_group_array(tag) FROM (
+                             SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
+                         )
+                     ) FROM places WHERE page = ?1 AND id = ?2",
+                    [page, id, day],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            NewPlace {
+                                latitude: row.get(2)?,
+                                longitude: row.get(3)?,
+                                name: row.get(4)?,
+                                date: Some(day.to_string()),
+                                tags: serde_json::from_str(row.get_ref(5)?.as_str()?)
+                                    .unwrap_or_default(),
+                                ..NewPlace::default()
+                            },
+                        ))
+                    },
+                )
+                .optional()
+                .map_err(not_saved)?
+                .ok_or(PlaceError::Unknown)?;
+            let days = match (date.as_deref(), since) {
+                (None, _) => Some("date = ?3, end_date = NULL,"),
+                (Some(date), _) if day < date => Some("date = ?3,"),
+                (_, Some(since)) if since > 7.5 => None,
+                (_, Some(since)) if since > 0.5 => Some("end_date = ?3,"),
+                _ => Some(""),
+            };
+            match days {
+                Some(days) => {
+                    database
+                        .execute(
+                            &format!(
+                                "UPDATE places SET {days} updated_at = ?4
+                                 WHERE page = ?1 AND id = ?2"
+                            ),
+                            params![page, id, day, now()],
+                        )
+                        .map_err(not_saved)?;
+                    None
+                }
+                None => Some(visit),
+            }
+        };
+        if let Some(visit) = visit {
+            self.insert(page, vec![visit], true)?;
+        }
+        Ok(())
     }
 
     pub fn add_all(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
@@ -1192,10 +1332,15 @@ impl Places {
             .enumerate()
             .map(|(index, place)| place.normalize().map_err(|_| PlaceError::InvalidAt(index)))
             .collect::<Result<Vec<NewPlace>, PlaceError>>()?;
-        self.insert(page, places)
+        self.insert(page, places, false)
     }
 
-    fn insert(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
+    fn insert(
+        &self,
+        page: &str,
+        places: Vec<NewPlace>,
+        public: bool,
+    ) -> Result<Vec<Place>, PlaceError> {
         let mut database = self.database.lock();
         let count: usize = database
             .query_row(
@@ -1204,11 +1349,12 @@ impl Places {
                 |row| row.get(0),
             )
             .map_err(not_saved)?;
-        let premium: bool = database
+        let (premium, banned): (bool, bool) = database
             .query_row(
-                "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0)",
+                "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0),
+                 coalesce((SELECT banned FROM accounts WHERE page_id = ?1), 0)",
                 [page],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .map_err(not_saved)?;
         let limit = if premium { 2000 } else { 500 };
@@ -1220,13 +1366,18 @@ impl Places {
         let mut added = Vec::new();
         for details in places {
             let id = Uuid::new_v4().to_string();
+            let cell = if public && !banned {
+                cell(details.latitude, details.longitude)
+            } else {
+                -1
+            };
             transaction
                 .execute(
                     "INSERT INTO places
                      (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
                       updated_at, verified, public)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, -1, ?9, ?10, ?11, ?12,
-                             coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), 0)",
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?13, ?9, ?10, ?11, ?12,
+                             coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), ?14)",
                     params![
                         id,
                         page,
@@ -1239,14 +1390,16 @@ impl Places {
                         details.picture,
                         details.end_date,
                         serde_json::to_string(&details.spots).unwrap(),
-                        updated_at
+                        updated_at,
+                        cell,
+                        public
                     ],
                 )
                 .map_err(not_saved)?;
-            set_tags(&transaction, &id, &details.tags, -1).map_err(not_saved)?;
+            set_tags(&transaction, &id, &details.tags, cell).map_err(not_saved)?;
             added.push(Place {
                 id,
-                public: false,
+                public,
                 details,
             });
         }

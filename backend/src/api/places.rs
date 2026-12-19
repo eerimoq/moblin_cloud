@@ -46,6 +46,17 @@ fn place_error(error: PlaceError) -> Failure {
     }
 }
 
+pub(super) fn moblin_place_error(error: PlaceError) -> String {
+    match error {
+        PlaceError::Invalid | PlaceError::InvalidAt(_) => {
+            "A place needs a name of at most 100 characters.".to_string()
+        }
+        PlaceError::Full(limit) => format!("At most {limit} places can be added."),
+        PlaceError::Unknown => "This place is no longer on the map.".to_string(),
+        PlaceError::NotSaved => "This is unavailable right now. Try again later.".to_string(),
+    }
+}
+
 pub(super) async fn handle_places(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,

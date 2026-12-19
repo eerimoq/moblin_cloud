@@ -8,7 +8,9 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use crate::api::test_utils::*;
+use crate::changes::Change;
 use crate::deliveries;
+use crate::places::{Days, NewPlace};
 
 async fn refused(address: &str, moblin_cloud_key: &str, identify: Value) {
     let (mut socket, _) = tokio_tungstenite::connect_async(format!(
@@ -473,4 +475,167 @@ async fn spins_go_to_the_first_device_with_a_wheel_and_tips_to_all() {
         .unwrap();
     assert_eq!(spin["wheel"], Value::Null);
     assert_eq!(spin["connected"], true);
+}
+
+async fn ask(socket: &mut Socket, id: u64, request: Value) -> Value {
+    socket
+        .send(Message::text(
+            json!({"request": {"id": id, "data": request}}).to_string(),
+        ))
+        .await
+        .unwrap();
+    let mut answer = receive(socket).await;
+    assert_eq!(answer["response"]["id"], id);
+    answer["response"].take()
+}
+
+#[tokio::test]
+async fn moblin_lists_creates_and_selects_places() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let someday = api
+        .places
+        .add(
+            &page_id,
+            NewPlace {
+                name: "Someday".to_string(),
+                ..NewPlace::default()
+            },
+        )
+        .unwrap()
+        .id;
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let places = json!({"getPlaces": {"day": "2025-06-05", "offset": 0}});
+    assert_eq!(
+        ask(&mut socket, 1, places.clone()).await,
+        json!({"id": 1, "result": {"ok": {}}, "data": {"getPlaces": {
+            "places": [{"id": someday, "name": "Someday", "public": false}],
+            "more": false,
+        }}})
+    );
+    let mut changes = api.remote_control.changes.subscribe(&page_id);
+    assert_eq!(
+        ask(
+            &mut socket,
+            2,
+            json!({"createPlace": {
+                "name": " Visby ",
+                "latitude": 57.64,
+                "longitude": 18.29,
+                "day": "2025-06-04",
+                "countryCode": "SE",
+            }}),
+        )
+        .await,
+        json!({"id": 2, "result": {"ok": {}}})
+    );
+    assert_eq!(changes.try_recv(), Ok(Change::Page));
+    let (_, public) = get_json(&address, &format!("/pages/{page_id}/places")).await;
+    assert_eq!(public["places"].as_array().unwrap().len(), 1);
+    let visby = public["places"][0]["id"].clone();
+    assert_eq!(public["places"][0]["name"], "Visby");
+    assert_eq!(public["places"][0]["latitude"], 57.64);
+    assert_eq!(public["places"][0]["longitude"], 18.29);
+    assert_eq!(public["places"][0]["tags"], json!(["sweden"]));
+    assert_eq!(
+        ask(
+            &mut socket,
+            3,
+            json!({"selectPlace": {"id": someday, "day": "2025-06-05"}}),
+        )
+        .await,
+        json!({"id": 3, "result": {"ok": {}}})
+    );
+    assert_eq!(changes.try_recv(), Ok(Change::Page));
+    let someday_listed =
+        json!({"id": someday, "name": "Someday", "date": "2025-06-05", "public": false});
+    assert_eq!(
+        ask(&mut socket, 4, places).await,
+        json!({"id": 4, "result": {"ok": {}}, "data": {"getPlaces": {
+            "places": [
+                someday_listed,
+                {"id": visby, "name": "Visby", "date": "2025-06-04", "public": true},
+            ],
+            "more": false,
+            "current": someday_listed,
+        }}})
+    );
+    assert_eq!(
+        ask(
+            &mut socket,
+            5,
+            json!({"createPlace": {
+                "name": " ",
+                "latitude": 57.64,
+                "longitude": 18.29,
+                "day": "2025-06-05",
+            }}),
+        )
+        .await,
+        json!({"id": 5, "result": {"error": {}}, "data": {"error": {
+            "message": "A place needs a name of at most 100 characters.",
+        }}})
+    );
+    assert_eq!(
+        ask(
+            &mut socket,
+            6,
+            json!({"selectPlace": {"id": "nothing", "day": "2025-06-05"}}),
+        )
+        .await,
+        json!({"id": 6, "result": {"error": {}}, "data": {"error": {
+            "message": "This place is no longer on the map.",
+        }}})
+    );
+    assert_eq!(
+        ask(&mut socket, 7, json!({"getWeather": {}})).await,
+        json!({"id": 7, "result": {"unknownRequest": {}}})
+    );
+    assert!(changes.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn a_place_created_in_moblin_without_a_known_country_has_no_tag() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    for (id, name, code) in [(1, "Sea", Value::Null), (2, "Nowhere", json!("QQ"))] {
+        let answer = ask(
+            &mut socket,
+            id,
+            json!({"createPlace": {
+                "name": name,
+                "latitude": 0,
+                "longitude": 0,
+                "day": "2025-06-04",
+                "countryCode": code,
+            }}),
+        )
+        .await;
+        assert_eq!(answer["result"], json!({"ok": {}}));
+    }
+    let (_, public) = get_json(&address, &format!("/pages/{page_id}/places")).await;
+    assert_eq!(public["places"][0]["tags"], json!([]));
+    assert_eq!(public["places"][1]["tags"], json!([]));
+}
+
+#[tokio::test]
+async fn a_banned_accounts_place_created_in_moblin_is_on_no_map() {
+    let (_, api) = start_api(None).await;
+    let (_, _, page_id) = streamer(&api);
+    api.accounts.set_banned("1", true).unwrap();
+    api.places
+        .add_public(
+            &page_id,
+            NewPlace {
+                name: "Visby".to_string(),
+                ..NewPlace::default()
+            },
+        )
+        .unwrap();
+    let tile = api
+        .places
+        .tile((0, 0, 0), &[], &Days::default(), false)
+        .unwrap();
+    assert!(tile.places.is_empty());
 }

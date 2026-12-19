@@ -755,6 +755,88 @@ class PlacesLive(PlacesTestCase):
         self.backend.fake_twitch.go_offline("maplive")
 
 
+class PlacesFromMoblin(PlacesTestCase):
+    """Answer Moblin's requests for the streamer's places, 25 at a time, and let it create a public place where it is and pick the current one."""
+
+    def run(self):
+        moblin = self.context.moblin
+        streamer = self.sign_in("mapmoblin")
+        page_id = streamer.page_id()
+        moblin.connect_to_backend(streamer.moblin_cloud_key())
+        someday = streamer.add_place(
+            page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Someday"}, publish=False
+        )
+        listed_someday = {"id": someday["id"], "name": "Someday", "public": False}
+        listed = moblin.get_places("2025-06-04")
+        self.assert_equal(
+            [listed["result"], listed["data"]],
+            [{"ok": {}}, {"getPlaces": {"places": [listed_someday], "more": False}}],
+        )
+        created = moblin.create_place("Visby", 57.64, 18.29, "2025-06-04", "SE")
+        self.assert_equal([created["result"], "data" in created], [{"ok": {}}, False])
+        places = self.places(page_id)
+        visby = {"id": places[0]["id"], "name": "Visby", "date": "2025-06-04", "public": True}
+        self.assert_equal(
+            places,
+            [
+                {
+                    "id": visby["id"],
+                    "latitude": 57.64,
+                    "longitude": 18.29,
+                    "name": "Visby",
+                    "date": "2025-06-04",
+                    "picture": None,
+                    "links": [],
+                    "spots": [],
+                    "tags": ["sweden"],
+                }
+            ],
+        )
+        self.assert_equal(
+            moblin.get_places("2025-06-04")["data"]["getPlaces"],
+            {"places": [visby, listed_someday], "more": False, "current": visby},
+        )
+        self.assert_equal(moblin.select_place(someday["id"], "2025-06-05")["result"], {"ok": {}})
+        self.assert_equal(moblin.select_place(visby["id"], "2025-06-06")["result"], {"ok": {}})
+        self.assert_equal(
+            moblin.get_places("2025-06-06")["data"]["getPlaces"],
+            {
+                "places": [{**listed_someday, "date": "2025-06-05"}, {**visby, "endDate": "2025-06-06"}],
+                "more": False,
+                "current": {**visby, "endDate": "2025-06-06"},
+            },
+        )
+        self.assert_equal(moblin.select_place(visby["id"], "2025-07-01")["result"], {"ok": {}})
+        feed = moblin.get_places("2025-07-01")["data"]["getPlaces"]
+        again = {"id": feed["places"][0]["id"], "name": "Visby", "date": "2025-07-01", "public": True}
+        self.assert_equal(
+            feed,
+            {
+                "places": [
+                    again,
+                    {**listed_someday, "date": "2025-06-05"},
+                    {**visby, "endDate": "2025-06-06"},
+                ],
+                "more": False,
+                "current": again,
+            },
+        )
+        self.assert_equal([place["tags"] for place in self.places(page_id)], [["sweden"], ["sweden"]])
+        for index in range(24):
+            streamer.add_place(
+                page_id, {"latitude": 59.33, "longitude": 18.07, "name": f"Later {index}"}, publish=False
+            )
+        feed = moblin.get_places("2025-07-01")["data"]["getPlaces"]
+        self.assert_equal([len(feed["places"]), feed["more"]], [25, True])
+        feed = moblin.get_places("2025-07-01", offset=25)["data"]["getPlaces"]
+        self.assert_equal([len(feed["places"]), feed["more"], feed["current"]], [2, False, again])
+        refused = moblin.create_place(" ", 57.64, 18.29, "2025-07-01")
+        self.assert_equal(
+            [refused["result"], refused["data"]],
+            [{"error": {}}, {"error": {"message": "A place needs a name of at most 100 characters."}}],
+        )
+
+
 def tests(context: Context):
     return [
         PlacesMap(context),
@@ -770,4 +852,5 @@ def tests(context: Context):
         PlacesClips(context),
         PlacesAutoClips(context),
         PlacesLive(context),
+        PlacesFromMoblin(context),
     ]
