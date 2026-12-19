@@ -280,7 +280,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       );
                       observer.observe(element);
                     }}
-                    class="relative h-[260px] overflow-hidden rounded-2xl border border-line"
+                    class="h-[260px] overflow-hidden rounded-2xl border border-line"
                   >
                     <Show when={mapNear()}>
                       <Loading>
@@ -302,8 +302,9 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                           visited={fogShown() ? visited() : []}
                           label={t("Map")}
                           class="size-full"
-                        />
-                        <MapToggles live={layer()} onPick={setLayer} />
+                        >
+                          <MapToggles live={layer()} onPick={setLayer} />
+                        </PlaceMap>
                       </Loading>
                     </Show>
                   </div>

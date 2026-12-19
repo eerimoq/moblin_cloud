@@ -86,30 +86,29 @@ export default function TravelsEmbed() {
   });
 
   return (
-    <div class="relative h-dvh w-full">
-      <PlaceMap
-        places={shown()}
-        selected={null}
-        onSelect={(id) => {
-          const page =
-            shared.owners.get(id) ?? verified().find((stream) => stream.place === id)?.page;
-          if (page) {
-            open(
-              `${asset(pages.travels)}${placeMark(false, { page, id, spot: null })}`,
-              "_blank",
-              "noopener",
-            );
-          }
-        }}
-        onView={(seen, zoom) => shared.ask(seen, zoom, filters())}
-        onAim={(seen, zoom) => shared.prefetch(seen, zoom, filters())}
-        fit={false}
-        embedded
-        visited={fogShown() ? visited() : []}
-        label={t("Map")}
-        class="size-full"
-      />
+    <PlaceMap
+      places={shown()}
+      selected={null}
+      onSelect={(id) => {
+        const page =
+          shared.owners.get(id) ?? verified().find((stream) => stream.place === id)?.page;
+        if (page) {
+          open(
+            `${asset(pages.travels)}${placeMark(false, { page, id, spot: null })}`,
+            "_blank",
+            "noopener",
+          );
+        }
+      }}
+      onView={(seen, zoom) => shared.ask(seen, zoom, filters())}
+      onAim={(seen, zoom) => shared.prefetch(seen, zoom, filters())}
+      fit={false}
+      embedded
+      visited={fogShown() ? visited() : []}
+      label={t("Map")}
+      class="h-dvh w-full"
+    >
       <MapToggles live={layer()} onPick={setLayer} />
-    </div>
+    </PlaceMap>
   );
 }

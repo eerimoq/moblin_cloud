@@ -1,5 +1,6 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import type { JSX } from "@solidjs/web";
 import { createEffect, onSettled } from "solid-js";
 import { mapTiles } from "../data/links";
 import { t } from "../i18n";
@@ -46,8 +47,10 @@ export default function PlaceMap(props: {
   visited?: string[];
   label: string;
   class?: string;
+  children?: JSX.Element;
 }) {
   let container!: HTMLDivElement;
+  let area!: HTMLDivElement;
   let map: L.Map | undefined;
   let pins: L.LayerGroup | undefined;
   let border: L.LayerGroup | undefined;
@@ -397,9 +400,9 @@ export default function PlaceMap(props: {
     });
 
     let active = !embedded;
-    const stopZoom = smoothZoom(created, container, () => !active);
+    const stopZoom = smoothZoom(created, area, () => !active);
     const stopActive = embedded
-      ? activeOnClick(created, container, (on) => (active = on))
+      ? activeOnClick(created, container, area, (on) => (active = on))
       : () => {};
 
     let sized = false;
@@ -469,11 +472,14 @@ export default function PlaceMap(props: {
   });
 
   return (
-    <div
-      ref={(element) => (container = element)}
-      role="application"
-      aria-label={props.label}
-      class={["place-map isolate", props.class]}
-    />
+    <div ref={(element) => (area = element)} class={["relative", props.class]}>
+      <div
+        ref={(element) => (container = element)}
+        role="application"
+        aria-label={props.label}
+        class="place-map isolate size-full"
+      />
+      {props.children}
+    </div>
   );
 }

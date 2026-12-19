@@ -1318,41 +1318,40 @@ export default function Travels() {
         </div>
       }
       map={
-        <div class="relative size-full">
-          <PlaceMap
-            places={shown()}
-            selected={current()?.id ?? null}
-            onSelect={(id) => {
-              const spot = spotIndex(id);
-              if (spot !== null) {
-                focus(spot, true);
-                return;
-              }
-              const page =
-                where() !== null
-                  ? only()
-                  : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
-              if (page) {
-                select({ page, id });
-              }
-            }}
-            onPick={() => select(null)}
-            onView={view}
-            onAim={(seen, zoom) => {
-              if (tiled()) {
-                shared.prefetch(seen, zoom, tileFilters());
-              }
-            }}
-            view={linked ?? undefined}
-            onControls={(given) => (controls = given)}
-            showable={showable()}
-            fit={route() !== null || grouped()}
-            follow={landing()}
-            countries={pickedCountries(picked())}
-            visited={fogShown() ? visited() : []}
-            label={t("Map")}
-            class="size-full"
-          />
+        <PlaceMap
+          places={shown()}
+          selected={current()?.id ?? null}
+          onSelect={(id) => {
+            const spot = spotIndex(id);
+            if (spot !== null) {
+              focus(spot, true);
+              return;
+            }
+            const page =
+              where() !== null
+                ? only()
+                : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
+            if (page) {
+              select({ page, id });
+            }
+          }}
+          onPick={() => select(null)}
+          onView={view}
+          onAim={(seen, zoom) => {
+            if (tiled()) {
+              shared.prefetch(seen, zoom, tileFilters());
+            }
+          }}
+          view={linked ?? undefined}
+          onControls={(given) => (controls = given)}
+          showable={showable()}
+          fit={route() !== null || grouped()}
+          follow={landing()}
+          countries={pickedCountries(picked())}
+          visited={fogShown() ? visited() : []}
+          label={t("Map")}
+          class="size-full"
+        >
           <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
           <Show
             when={route()}
@@ -1380,7 +1379,7 @@ export default function Travels() {
               {t("Show all streamers")}
             </a>
           </Show>
-        </div>
+        </PlaceMap>
       }
     >
       <Show when={route()} fallback={latestSide()}>

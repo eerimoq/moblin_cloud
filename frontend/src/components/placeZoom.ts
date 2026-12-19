@@ -1,7 +1,7 @@
 import type L from "leaflet";
 import { t } from "../i18n";
 
-export function smoothZoom(created: L.Map, container: HTMLElement, keyed: () => boolean) {
+export function smoothZoom(created: L.Map, area: HTMLElement, keyed: () => boolean) {
   const internals = created as unknown as {
     _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
     _move: (center: L.LatLng, zoom: number, data: { pinch: boolean }) => void;
@@ -79,10 +79,10 @@ export function smoothZoom(created: L.Map, container: HTMLElement, keyed: () => 
       wheeled = 0;
     });
   };
-  container.addEventListener("wheel", wheel, { passive: false });
+  area.addEventListener("wheel", wheel, { passive: false });
 
   return () => {
-    container.removeEventListener("wheel", wheel);
+    area.removeEventListener("wheel", wheel);
     stopGlide();
     clearTimeout(pinchEnd);
     if (frame !== undefined) {
@@ -94,6 +94,7 @@ export function smoothZoom(created: L.Map, container: HTMLElement, keyed: () => 
 export function activeOnClick(
   created: L.Map,
   container: HTMLElement,
+  area: HTMLElement,
   onChange: (active: boolean) => void,
 ) {
   let active = false;
@@ -139,7 +140,7 @@ export function activeOnClick(
     }
   };
   const pressElsewhere = (event: PointerEvent) => {
-    if (!container.contains(event.target as Node)) {
+    if (!area.contains(event.target as Node)) {
       toggle(false);
     }
   };
@@ -191,35 +192,35 @@ export function activeOnClick(
       hintEnd = setTimeout(() => hint.classList.remove("shown"), 1500);
     }
   };
-  container.addEventListener("pointerdown", press, true);
-  container.addEventListener("pointerleave", leave);
-  container.addEventListener("pointerenter", enter);
+  area.addEventListener("pointerdown", press, true);
+  area.addEventListener("pointerleave", leave);
+  area.addEventListener("pointerenter", enter);
   document.addEventListener("pointerup", release);
-  container.addEventListener("wheel", wheel, { passive: true });
+  area.addEventListener("wheel", wheel, { passive: true });
   document.addEventListener("pointerdown", pressElsewhere, true);
   window.addEventListener("blur", deactivate);
-  container.addEventListener("touchstart", touchStart, { passive: true });
-  container.addEventListener("touchmove", touchMove, { passive: false });
-  container.addEventListener("touchend", touchEnd);
-  container.addEventListener("touchcancel", touchEnd);
-  container.addEventListener("click", tap, true);
+  area.addEventListener("touchstart", touchStart, { passive: true });
+  area.addEventListener("touchmove", touchMove, { passive: false });
+  area.addEventListener("touchend", touchEnd);
+  area.addEventListener("touchcancel", touchEnd);
+  area.addEventListener("click", tap, true);
   document.addEventListener("visibilitychange", hide);
 
   return () => {
     clearTimeout(hintEnd);
     hint.remove();
-    container.removeEventListener("pointerdown", press, true);
-    container.removeEventListener("pointerleave", leave);
-    container.removeEventListener("pointerenter", enter);
+    area.removeEventListener("pointerdown", press, true);
+    area.removeEventListener("pointerleave", leave);
+    area.removeEventListener("pointerenter", enter);
     document.removeEventListener("pointerup", release);
-    container.removeEventListener("wheel", wheel);
+    area.removeEventListener("wheel", wheel);
     document.removeEventListener("pointerdown", pressElsewhere, true);
     window.removeEventListener("blur", deactivate);
-    container.removeEventListener("touchstart", touchStart);
-    container.removeEventListener("touchmove", touchMove);
-    container.removeEventListener("touchend", touchEnd);
-    container.removeEventListener("touchcancel", touchEnd);
-    container.removeEventListener("click", tap, true);
+    area.removeEventListener("touchstart", touchStart);
+    area.removeEventListener("touchmove", touchMove);
+    area.removeEventListener("touchend", touchEnd);
+    area.removeEventListener("touchcancel", touchEnd);
+    area.removeEventListener("click", tap, true);
     document.removeEventListener("visibilitychange", hide);
     seen.disconnect();
     clearTimeout(idle);

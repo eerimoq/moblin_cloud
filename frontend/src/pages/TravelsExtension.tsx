@@ -118,23 +118,22 @@ export default function TravelsExtension() {
           </Show>
         }
       >
-        <div class="relative h-[45%] w-full shrink-0">
-          <PlaceMap
-            places={mapped().map((place) => ({
-              ...place,
-              picture: undefined,
-              recent: updatedLately(place.updatedAt),
-              live: place.id === livePlace(),
-            }))}
-            selected={selected()}
-            onSelect={setSelected}
-            refit
-            visited={fogShown() ? visited() : []}
-            label={t("Map")}
-            class="size-full"
-          />
+        <PlaceMap
+          places={mapped().map((place) => ({
+            ...place,
+            picture: undefined,
+            recent: updatedLately(place.updatedAt),
+            live: place.id === livePlace(),
+          }))}
+          selected={selected()}
+          onSelect={setSelected}
+          refit
+          visited={fogShown() ? visited() : []}
+          label={t("Map")}
+          class="h-[45%] w-full shrink-0"
+        >
           <MapToggles live={layer()} onPick={setLayer} />
-        </div>
+        </PlaceMap>
         <div class="min-h-0 flex-1 overflow-y-auto">
           <Show
             when={opened()}
