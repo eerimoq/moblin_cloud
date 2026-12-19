@@ -1,6 +1,6 @@
 import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
 import Icon, { kindIcons, type IconName } from "../components/Icon";
-import { FogToggle, fogShown } from "../components/MapToggles";
+import MapToggles, { fogShown } from "../components/MapToggles";
 import { cardClass, ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceTags from "../components/PlaceTags";
 import { LiveBadge, PlaceList } from "../components/PlaceTiles";
@@ -24,6 +24,8 @@ import {
   today,
   updatedLately,
   visitedCountries,
+  layerShows,
+  type LiveLayer,
   type LiveStream,
   type Place,
 } from "../data/places";
@@ -120,7 +122,9 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const [live, setLive] = createSignal<LiveStream | null>(null);
   const livePlace = () => places().find((place) => place.id === live()?.place);
   const tagged = () => places().filter((place) => hasTags(place, picked()));
-  const visited = () => visitedCountries(tagged());
+  const [layer, setLayer] = createSignal<LiveLayer>("all");
+  const mapped = () => tagged().filter((place) => layerShows(layer(), place.id === live()?.place));
+  const visited = () => visitedCountries(mapped());
   const platform = () => props.platform ?? null;
   const openPlace = (place: string) => {
     location.href = `${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "visited" } })}#${encodeURIComponent(place)}`;
@@ -281,7 +285,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                     <Show when={mapNear()}>
                       <Loading>
                         <PlaceMap
-                          places={tagged().map((place) => ({
+                          places={mapped().map((place) => ({
                             ...place,
                             picture: undefined,
                             recent: updatedLately(place.updatedAt),
@@ -299,9 +303,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                           label={t("Map")}
                           class="size-full"
                         />
-                        <Show when={visited().length > 0}>
-                          <FogToggle />
-                        </Show>
+                        <MapToggles live={layer()} onPick={setLayer} />
                       </Loading>
                     </Show>
                   </div>

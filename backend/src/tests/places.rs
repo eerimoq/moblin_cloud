@@ -1190,6 +1190,13 @@ fn tagged(name: &str, tags: &[&str]) -> NewPlace {
     }
 }
 
+fn tagged_on(name: &str, date: &str, tags: &[&str]) -> NewPlace {
+    NewPlace {
+        date: Some(date.to_string()),
+        ..tagged(name, tags)
+    }
+}
+
 #[test]
 fn tags_are_lowercased_and_only_kept_once() {
     let normalized = tagged(
@@ -2276,10 +2283,6 @@ fn tile_view((z, x, y): (u8, u32, u32)) -> View {
 #[test]
 fn a_views_countries_are_the_country_tags_of_the_places_its_travelers_count() {
     let places = Places::unkept(Database::temporary());
-    let tagged_on = |name: &str, date: &str, tags: &[&str]| NewPlace {
-        date: Some(date.to_string()),
-        ..tagged(name, tags)
-    };
     let stockholm = places
         .shown(
             "erik",
@@ -2361,5 +2364,67 @@ fn a_views_countries_are_the_country_tags_of_the_places_its_travelers_count() {
     assert_eq!(
         tags(&countries(&[], &days(None, Some("2021-01-01")), false)),
         ["sweden"]
+    );
+}
+
+#[test]
+fn the_visited_countries_are_those_of_every_published_place_matching_the_filters() {
+    let places = Places::unkept(Database::temporary());
+    places
+        .shown(
+            "erik",
+            tagged_on("Stockholm", "2020-01-01", &["sweden", "food"]),
+        )
+        .unwrap();
+    places
+        .shown(
+            "anna",
+            NewPlace {
+                latitude: 59.91,
+                longitude: 10.75,
+                ..tagged_on("Oslo", "2024-01-01", &["norway"])
+            },
+        )
+        .unwrap();
+    places
+        .shown(
+            "anna",
+            NewPlace {
+                latitude: -33.87,
+                longitude: 151.21,
+                ..tagged_on("Sydney", "2022-01-01", &["australia", "food"])
+            },
+        )
+        .unwrap();
+    places
+        .add("bo", tagged_on("Private", "2023-01-01", &["finland"]))
+        .unwrap();
+    let visited = |tags: &[&str], days: &Days| -> Vec<String> {
+        let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
+        let mut found = places.visited(&tags, days, false);
+        found.sort();
+        found
+    };
+    assert_eq!(
+        visited(&[], &Days::default()),
+        ["australia", "norway", "sweden"]
+    );
+    assert_eq!(
+        visited(&["food"], &Days::default()),
+        ["australia", "sweden"]
+    );
+    assert_eq!(
+        visited(&["norway", "sweden"], &Days::default()),
+        ["norway", "sweden"]
+    );
+    assert_eq!(
+        visited(&[], &days(None, Some("2022-06-01"))),
+        ["australia", "sweden"]
+    );
+    assert_eq!(visited(&[], &after("2023-01-01")), ["norway"]);
+    assert_eq!(visited(&["boats"], &Days::default()), Vec::<String>::new());
+    assert_eq!(
+        places.visited(&[], &Days::default(), true),
+        Vec::<String>::new()
     );
 }

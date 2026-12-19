@@ -237,6 +237,9 @@ export const pickedLive = (search: string): LiveLayer => {
   return live === "only" || live === "hidden" || live === "none" ? live : "all";
 };
 
+export const layerShows = (layer: LiveLayer, live: boolean) =>
+  layer === "all" || layer === (live ? "only" : "hidden");
+
 export const pickedUpdated = (search: string) =>
   new URLSearchParams(search).get("sort") === "updated";
 
@@ -784,6 +787,8 @@ export const placeLatest = (view: View, filters: TileFilters) =>
     countries?: SharedCountry[];
     streamers?: Streamers;
   }>(`/places/latest${latestSearch(view, filters)}`);
+
+export const placeCountries = (search: string) => call<string[]>(`/places/countries${search}`);
 
 export type LiveStream = {
   page: string;

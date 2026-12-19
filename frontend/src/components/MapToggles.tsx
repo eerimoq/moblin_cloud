@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
 import type { LiveLayer } from "../data/places";
 import { t } from "../i18n";
@@ -8,17 +7,6 @@ import Icon, { type IconName } from "./Icon";
 const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
 
 export { fogShown };
-
-function MapToggles(props: { children: JSX.Element }) {
-  return (
-    <div
-      role="group"
-      class="absolute bottom-[25.4px] left-2.5 flex flex-col divide-y divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card"
-    >
-      {props.children}
-    </div>
-  );
-}
 
 function MapToggle(props: {
   name: string;
@@ -44,14 +32,17 @@ function MapToggle(props: {
   );
 }
 
-export function LiveToggles(props: { live: LiveLayer; onPick: (live: LiveLayer) => void }) {
+export default function MapToggles(props: { live: LiveLayer; onPick: (live: LiveLayer) => void }) {
   const live = () => props.live === "all" || props.live === "only";
   const others = () => props.live === "all" || props.live === "hidden";
   const pick = (live: boolean, others: boolean) =>
     props.onPick(live ? (others ? "all" : "only") : others ? "hidden" : "none");
 
   return (
-    <MapToggles>
+    <div
+      role="group"
+      class="absolute bottom-[25.4px] left-2.5 flex flex-col divide-y divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card"
+    >
       <MapToggle
         name={t("Live places")}
         icon="play"
@@ -65,13 +56,6 @@ export function LiveToggles(props: { live: LiveLayer; onPick: (live: LiveLayer) 
         on={others()}
         onFlip={() => pick(live(), !others())}
       />
-    </MapToggles>
-  );
-}
-
-export function FogToggle() {
-  return (
-    <MapToggles>
       <MapToggle
         name={t("Fog of war")}
         icon="cloud"
@@ -82,6 +66,6 @@ export function FogToggle() {
           store("placeFog", shown ? "1" : null);
         }}
       />
-    </MapToggles>
+    </div>
   );
 }

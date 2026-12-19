@@ -1009,6 +1009,43 @@ async fn tiles_are_filtered_by_tag() {
 }
 
 #[tokio::test]
+async fn the_countries_with_places_matching_the_filters_are_listed() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places");
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "tags": ["Sweden", "food"]}),
+    )
+    .await;
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.91, "longitude": 10.75, "name": "Oslo", "tags": ["Norway"], "date": "2099-01-01"}),
+    )
+    .await;
+    api.places.show(&page_id);
+    let response = reqwest::get(format!("http://{address}/places/countries"))
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["cache-control"], "public, max-age=600");
+    let mut countries: Vec<String> = response.json().await.unwrap();
+    countries.sort();
+    assert_eq!(countries, ["norway", "sweden"]);
+    let (_, food) = get_json(&address, "/places/countries?tag=food").await;
+    assert_eq!(food, json!(["sweden"]));
+    let (_, visited) = get_json(&address, "/places/countries?to=2026-12-19").await;
+    assert_eq!(visited, json!(["sweden"]));
+    let (_, verified) = get_json(&address, "/places/countries?verified=true").await;
+    assert_eq!(verified, json!([]));
+    let (status, _) = get_json(&address, "/places/countries?to=tomorrow").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn tiles_are_filtered_by_days() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

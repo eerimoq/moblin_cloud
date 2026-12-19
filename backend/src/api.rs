@@ -347,6 +347,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/pages/{id}/places", get(handle_places))
         .route("/places/tiles/{z}/{x}/{y}", get(handle_place_tile))
         .route("/places/latest", get(handle_place_latest))
+        .route("/places/countries", get(handle_place_countries))
         .route("/places/tags", get(handle_place_tags))
         .route("/places/streamers", get(handle_place_streamers))
         .route("/places/live", get(handle_live_places))

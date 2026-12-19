@@ -1002,6 +1002,32 @@ impl Places {
         }
     }
 
+    pub fn visited(&self, tags: &[String], days: &Days, verified: bool) -> Vec<String> {
+        let tags = &tag_keys(tags);
+        let within = days.within(tags.len()) + if verified { " AND verified = 1" } else { "" };
+        let filter = tag_filter(tags, 0);
+        let countries = 3 + tags.len() + days.values().count();
+        query_all(
+            &self.database.read(),
+            &format!(
+                "SELECT value FROM json_each(?{countries}) WHERE EXISTS (
+                     SELECT 1 FROM place_tags JOIN places ON id = place
+                     WHERE tag = value AND place_tags.cell >= ?1 AND place_tags.cell < ?2
+                         {filter}{within}
+                 )"
+            ),
+            params_from_iter(
+                [Value::from(0), Value::from(1i64 << 40)]
+                    .into_iter()
+                    .chain(tags.iter().cloned().map(Value::from))
+                    .chain(days.values())
+                    .chain([Value::from(COUNTRY_TAGS.clone())]),
+            ),
+            |row| row.get(0),
+            "read visited countries",
+        )
+    }
+
     fn countries(&self, counted: &[(Pin, bool)], soonest: bool, updated: bool) -> Vec<Country> {
         let ids: Vec<&str> = counted.iter().map(|(place, _)| place.id.as_str()).collect();
         let found: Vec<(String, String)> = query_all(

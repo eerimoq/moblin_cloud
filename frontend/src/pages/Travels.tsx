@@ -25,7 +25,7 @@ import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, PlaceList } from "../components/PlaceTiles";
-import { FogToggle, fogShown, LiveToggles } from "../components/MapToggles";
+import MapToggles, { fogShown } from "../components/MapToggles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { backendUrl } from "../data/backend";
@@ -37,6 +37,9 @@ import {
   countryCode,
   pickedCountries,
   visitedCountries,
+  layerShows,
+  placeCountries,
+  tileSearch,
   dateText,
   daysOf,
   filterSearch,
@@ -209,7 +212,7 @@ export default function Travels() {
       return { platform: platform as Platform, login };
     }
   });
-  const liveLayer = (): LiveLayer => (route() === null && !grouped() ? filters().live : "all");
+  const liveLayer = (): LiveLayer => filters().live;
   const liveOnly = () => liveLayer() === "only";
   const liveHidden = () => liveLayer() === "hidden";
   const liveNone = () => liveLayer() === "none";
@@ -281,7 +284,9 @@ export default function Travels() {
     };
   };
   const dated = createMemo(() => byDays(localPlaces(), days()));
-  const tagged = createMemo(() => dated().filter((place) => hasTags(place, picked())));
+  const tagged = createMemo(() =>
+    dated().filter((place) => hasTags(place, picked()) && layerShows(liveLayer(), isLive(place))),
+  );
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
   const plans = createMemo(() => localPlaces().some((place) => planned(place, day)));
@@ -453,7 +458,15 @@ export default function Travels() {
       .sort(shownOrder(days(), updated()));
   });
   const countries = createMemo(() => countriesIn(seen(), days(), updated()));
-  const visited = createMemo(() => (route() || grouped() ? visitedCountries(tagged()) : []));
+  const [sharedVisited, setSharedVisited] = createSignal<string[]>([]);
+  const visited = createMemo(() =>
+    route() || grouped()
+      ? visitedCountries(tagged())
+      : pickedCountries([
+          ...(layerShows(liveLayer(), false) ? sharedVisited() : []),
+          ...(layerShows(liveLayer(), true) ? shownLive().flatMap((stream) => stream.tags) : []),
+        ]),
+  );
   const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
   const ownPins = createMemo(() => {
     if (grouped()) {
@@ -777,6 +790,18 @@ export default function Travels() {
     );
 
   const ownEmpty = () => (
+    <Switch fallback={placesEmpty()}>
+      <Match when={liveNone()}>{noneShown()}</Match>
+      <Match when={liveOnly() && tagged().length === 0}>
+        <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
+          <p class="text-ink-2">{t("No one is live here.")}</p>
+          {action(t("Turn both on"), "location", () => filter({ live: "all" }))}
+        </div>
+      </Match>
+    </Switch>
+  );
+
+  const placesEmpty = () => (
     <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
       <Show
         when={tagged().length > 0}
@@ -830,6 +855,34 @@ export default function Travels() {
     const { when, ...others } = filtersOf();
     return { ...others, days: daysOf(when, day) };
   };
+
+  let visitedAsked = "";
+  createEffect(
+    () => {
+      if (!fogShown() || route() !== null || grouped()) {
+        return null;
+      }
+      const { when, ...others } = filters();
+      return tileSearch({ ...others, days: daysOf(when, day) });
+    },
+    (search) => {
+      if (search === null || search === visitedAsked) {
+        return;
+      }
+      visitedAsked = search;
+      placeCountries(search)
+        .then((found) => {
+          if (visitedAsked === search) {
+            setSharedVisited(found);
+          }
+        })
+        .catch(() => {
+          if (visitedAsked === search) {
+            visitedAsked = "";
+          }
+        });
+    },
+  );
 
   const tiled = () => whereOf() === null && pickedStreamers(location.search).length === 0;
 
@@ -1300,12 +1353,7 @@ export default function Travels() {
             label={t("Map")}
             class="size-full"
           />
-          <Show when={route() === null && !grouped()}>
-            <LiveToggles live={liveLayer()} onPick={(live) => filter({ live })} />
-          </Show>
-          <Show when={visited().length > 0}>
-            <FogToggle />
-          </Show>
+          <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
           <Show
             when={route()}
             fallback={

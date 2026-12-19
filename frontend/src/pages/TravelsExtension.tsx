@@ -1,6 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import Icon from "../components/Icon";
-import { FogToggle, fogShown } from "../components/MapToggles";
+import { followLive } from "../components/liveStreams";
+import MapToggles, { fogShown } from "../components/MapToggles";
 import Markdown from "../components/Markdown";
 import PlaceMap from "../components/PlaceMap";
 import { PlaceList } from "../components/PlaceTiles";
@@ -13,6 +14,9 @@ import {
   today,
   updatedLately,
   visitedCountries,
+  layerShows,
+  type LiveLayer,
+  type LiveStream,
   type Place,
 } from "../data/places";
 import {
@@ -32,7 +36,12 @@ const linkClass =
 export default function TravelsExtension() {
   const [profile, setProfile] = createSignal<Profile | null>(null);
   const [places, setPlaces] = createSignal<Place[]>([]);
-  const visited = () => visitedCountries(places());
+  const [page, setPage] = createSignal<string | null>(null);
+  const [streams, setStreams] = createSignal<LiveStream[]>([]);
+  const [layer, setLayer] = createSignal<LiveLayer>("all");
+  const livePlace = () => streams().find((stream) => stream.page === page())?.place;
+  const mapped = () => places().filter((place) => layerShows(layer(), place.id === livePlace()));
+  const visited = () => visitedCountries(mapped());
   const [loaded, setLoaded] = createSignal(false);
   const [selected, setSelected] = createSignal<string | null>(null);
   const opened = () => places().find((place) => place.id === selected()) ?? null;
@@ -64,6 +73,7 @@ export default function TravelsExtension() {
     if (channel !== wanted) {
       return;
     }
+    setPage(page);
     const refresh = async () => {
       try {
         const [current, every] = await Promise.all([streamerProfile(page), streamerPlaces(page)]);
@@ -89,7 +99,11 @@ export default function TravelsExtension() {
     } else {
       window.Twitch?.ext.onAuthorized(({ channelId }) => void show(channelId));
     }
-    return () => stop?.();
+    const stopLive = followLive((answer) => setStreams(answer.streams));
+    return () => {
+      stop?.();
+      stopLive();
+    };
   });
 
   return (
@@ -106,10 +120,11 @@ export default function TravelsExtension() {
       >
         <div class="relative h-[45%] w-full shrink-0">
           <PlaceMap
-            places={places().map((place) => ({
+            places={mapped().map((place) => ({
               ...place,
               picture: undefined,
               recent: updatedLately(place.updatedAt),
+              live: place.id === livePlace(),
             }))}
             selected={selected()}
             onSelect={setSelected}
@@ -118,9 +133,7 @@ export default function TravelsExtension() {
             label={t("Map")}
             class="size-full"
           />
-          <Show when={visited().length > 0}>
-            <FogToggle />
-          </Show>
+          <MapToggles live={layer()} onPick={setLayer} />
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
           <Show

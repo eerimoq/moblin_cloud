@@ -12,6 +12,7 @@ import {
   countryFlag,
   countryTag,
   pickedCountries,
+  layerShows,
   outlineIn,
   visitedCountries,
   countText,
@@ -476,6 +477,15 @@ describe("pickedCountries", () => {
     expect(pickedCountries(["sweden"])).toEqual(["SE"]);
     expect(pickedCountries(["food", "sweden", "hiking", "norway"])).toEqual(["SE", "NO"]);
     expect(pickedCountries(["food"])).toEqual([]);
+  });
+});
+
+describe("layerShows", () => {
+  it("shows the live places with the live layer and the others with the other places", () => {
+    expect([true, false].map((live) => layerShows("all", live))).toEqual([true, true]);
+    expect([true, false].map((live) => layerShows("only", live))).toEqual([true, false]);
+    expect([true, false].map((live) => layerShows("hidden", live))).toEqual([false, true]);
+    expect([true, false].map((live) => layerShows("none", live))).toEqual([false, false]);
   });
 });
 
