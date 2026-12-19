@@ -57,7 +57,7 @@ export default function TravelsSearch(props: {
     }
     return row().tags;
   });
-  const searchable = () => query() !== "" || props.shared || props.known.length > shownTagsLimit;
+  const searchable = () => query() !== "" || props.shared || props.known.length > 0;
   const found = createMemo(() => {
     const start = typed();
     if (start === "" || !props.shared) {
