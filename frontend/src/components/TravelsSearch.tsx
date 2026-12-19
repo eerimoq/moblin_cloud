@@ -3,6 +3,7 @@ import { streamerPaths } from "../data/links";
 import {
   findStreamers,
   findTags,
+  pickedStreamersLimit,
   shownTagsLimit,
   tagKey,
   tagLength,
@@ -21,6 +22,8 @@ export default function TravelsSearch(props: {
   known: string[];
   picked: string[];
   search: string;
+  streamers: string[];
+  onPick: (page: string) => void;
   onTag: (tag: string) => void;
   onVisit: (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => boolean;
 }) {
@@ -73,11 +76,26 @@ export default function TravelsSearch(props: {
         person.kick?.login,
       ].some((name) => name?.startsWith(start));
       return streamer && paths && starts
-        ? [{ page: person.page, streamer, path: paths.travels, accent: person.accent }]
+        ? [
+            {
+              page: person.page,
+              streamer,
+              path: paths.travels,
+              accent: person.accent,
+              picked: props.streamers.includes(person.page),
+            },
+          ]
         : [];
     });
   });
 
+  const full = () => props.streamers.length >= pickedStreamersLimit;
+  const pickTitle = (person: { picked: boolean; streamer: { name: string } }) =>
+    person.picked
+      ? t("Remove {name}", { name: person.streamer.name })
+      : full()
+        ? t("At most {count} streamers can be picked", { count: pickedStreamersLimit })
+        : t("Show {name} with the picked streamers", { name: person.streamer.name });
   const results = createMemo(() =>
     typed() === ""
       ? []
@@ -181,10 +199,10 @@ export default function TravelsSearch(props: {
         <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
           <For each={found()} keyed={(person) => person.page}>
             {(person) => (
-              <li {...accentAttributes(person().accent)}>
+              <li {...accentAttributes(person().accent)} class="flex items-center gap-1">
                 <a
                   href={`${person().path}${props.search}`}
-                  class="flex items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost data-active:bg-ghost"
+                  class="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost data-active:bg-ghost"
                   data-active={active() === `streamer:${person().page}` ? "" : undefined}
                   onClick={(event) => {
                     if (props.onVisit(event, person().page)) {
@@ -201,6 +219,20 @@ export default function TravelsSearch(props: {
                     <VerifiedBadge class="-ml-1.5 size-[18px]" />
                   </Show>
                 </a>
+                <button
+                  type="button"
+                  title={pickTitle(person())}
+                  aria-label={pickTitle(person())}
+                  aria-pressed={person().picked ? "true" : "false"}
+                  disabled={!person().picked && full()}
+                  class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 aria-pressed:border-leaf aria-pressed:bg-ghost aria-pressed:text-ink"
+                  onClick={() => {
+                    setQuery("");
+                    props.onPick(person().page);
+                  }}
+                >
+                  <Icon name={person().picked ? "check" : "plus"} class="size-4" />
+                </button>
               </li>
             )}
           </For>

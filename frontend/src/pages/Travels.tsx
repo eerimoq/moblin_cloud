@@ -1,4 +1,13 @@
-import { createEffect, createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
 import Icon from "../components/Icon";
@@ -45,7 +54,10 @@ import {
   loadedPlace,
   placePicture,
   placesIn,
+  pickedStreamers,
   streamerPlaces,
+  toggledStreamer,
+  travelerOf,
   shownTagsLimit,
   spotId,
   spotPicture,
@@ -129,7 +141,11 @@ export default function Travels() {
   const [filters, setFilters] = createSignal<Filters>(filtersOf(), { equals: sameData });
   const picked = createMemo(() => filters().tags, { equals: sameData });
   const when = createMemo(() => filters().when, { equals: sameData });
-  const verified = createMemo(() => filters().verified);
+  const group = createMemo(() => (where() === null ? filters().streamers : []), {
+    equals: sameData,
+  });
+  const grouped = () => group().length > 0;
+  const verified = createMemo(() => filters().verified && !grouped());
   const updated = createMemo(() => filters().updated);
   const [used, setUsed] = createSignal<string[]>([]);
   const [live, setLive] = createSignal<LiveStream[]>([], { equals: sameData });
@@ -146,7 +162,7 @@ export default function Travels() {
   );
   const day = today();
   const days = createMemo(() => daysOf(when(), day));
-  const query = () => filterSearch(filters());
+  const query = () => filterSearch({ ...filters(), streamers: [] });
   const shared = sharedPlaces({
     onDraw: ({ pins, level, tags, latest, travelers, countries }) => {
       setFailed(false);
@@ -174,6 +190,7 @@ export default function Travels() {
   const loaded = new Set<string>();
   let rest: { view: View; at: MapView } | null = null;
   let controls: MapControls | undefined;
+  let fitting = false;
 
   const route = createMemo(() => {
     const at = where();
@@ -190,7 +207,7 @@ export default function Travels() {
       return { platform: platform as Platform, login };
     }
   });
-  const liveLayer = (): LiveLayer => (route() === null ? filters().live : "all");
+  const liveLayer = (): LiveLayer => (route() === null && !grouped() ? filters().live : "all");
   const liveOnly = () => liveLayer() === "only";
   const liveHidden = () => liveLayer() === "hidden";
   const liveNone = () => liveLayer() === "none";
@@ -232,11 +249,40 @@ export default function Travels() {
     const known = paths();
     return found && known && { name: found.name, path: known.travels };
   };
-  const dated = createMemo(() => byDays(own()?.places ?? [], days()));
+  const groupMaps = createMemo(() => group().map((page) => ({ page, map: maps()[page] })));
+  const groupLoaded = () => groupMaps().every(({ map }) => map !== undefined);
+  const localMaps = () => (route() ? [own()] : groupMaps().map(({ map }) => map));
+  const localPlaces = createMemo((): Place[] =>
+    route()
+      ? (own()?.places ?? [])
+      : groupLoaded()
+        ? groupMaps().flatMap(({ map }) => map?.places ?? [])
+        : [],
+  );
+  const pageOf = createMemo(
+    () =>
+      new Map(
+        groupMaps().flatMap(({ page, map }) =>
+          (map?.places ?? []).map((place): [string, string] => [place.id, page]),
+        ),
+      ),
+  );
+  const profileOf = (page: string | undefined) =>
+    page === undefined ? null : (maps()[page]?.profile ?? null);
+  const faceOf = (page: string | undefined) => {
+    const profile = profileOf(page);
+    const found = profile && shownStreamer(profile, null);
+    return {
+      owner: found?.name,
+      avatar: found?.avatar ?? undefined,
+      accent: profile?.accent ?? undefined,
+    };
+  };
+  const dated = createMemo(() => byDays(localPlaces(), days()));
   const tagged = createMemo(() => dated().filter((place) => hasTags(place, picked())));
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
-  const plans = createMemo(() => (own()?.places ?? []).some((place) => planned(place, day)));
+  const plans = createMemo(() => localPlaces().some((place) => planned(place, day)));
   const loadedIn = (id: string, page: string | undefined) =>
     page === undefined ? undefined : loadedPlace(id, maps()[page]?.places, picked(), days());
   const sharedPins = createMemo(() =>
@@ -358,7 +404,7 @@ export default function Travels() {
     if (place) {
       return { places: [place, ...place.spots], title: t("Show the place"), close: true };
     }
-    return route()
+    return route() || grouped()
       ? { places: tagged(), title: t("Show all places"), close: false }
       : { places: shownLatest() ?? [], title: t("Show the listed places"), close: false };
   });
@@ -368,21 +414,49 @@ export default function Travels() {
     return view ? placesIn(view, places) : places;
   });
   const rows = createMemo(
-    () => new Map((own()?.places ?? []).map((place) => [place, listedPlace(place, language)])),
+    () => new Map(localPlaces().map((place) => [place, listedPlace(place, language)])),
   );
-  const listed = createMemo(() =>
-    liveFirst(
+  const listed = createMemo(() => {
+    const owners = pageOf();
+    return liveFirst(
       seen().flatMap((place) => rows().get(place) ?? []),
       isLive,
-    ).map((place) => ({
-      ...place,
-      picture: thumbnail(place) ?? place.picture,
-      live: isLive(place),
-    })),
+    ).map((place) => {
+      const profile = profileOf(owners.get(place.id));
+      return {
+        ...place,
+        streamer: (profile && shownStreamer(profile, null)) ?? undefined,
+        accent: profile?.accent ?? undefined,
+        picture: thumbnail(place) ?? place.picture,
+        live: isLive(place),
+      };
+    });
+  });
+  const groupStreamers = createMemo((): Streamers =>
+    Object.fromEntries(
+      groupMaps().flatMap(({ page, map }) => (map?.profile ? [[page, map.profile]] : [])),
+    ),
   );
+  const groupTravelers = createMemo(() => {
+    const owners = pageOf();
+    return group()
+      .flatMap((page) => {
+        const traveler = travelerOf(
+          page,
+          seen().filter((place) => owners.get(place.id) === page),
+          days(),
+        );
+        return traveler ? [traveler] : [];
+      })
+      .sort(shownOrder(days(), updated()));
+  });
   const countries = createMemo(() => countriesIn(seen(), days(), updated()));
   const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
   const ownPins = createMemo(() => {
+    if (grouped()) {
+      const owners = pageOf();
+      return tagged().map((place): Pin => ({ ...pinOf(place), ...faceOf(owners.get(place.id)) }));
+    }
     const worn = face();
     return tagged().map((place): Pin => ({ ...pinOf(place), ...worn }));
   });
@@ -409,24 +483,24 @@ export default function Travels() {
       marked: focused()?.spot === index,
       accent,
     }));
-    if (route()) {
+    if (route() || grouped()) {
       return [...ownPins(), ...spots];
     }
     const others = liveOnly() || liveNone() ? [] : liveHidden() ? notLivePins() : sharedPins();
     if (!place || others.some((pin) => pin.id === place.id)) {
       return [...others, ...spots];
     }
-    const grouped =
+    const clustered =
       (!verified() || streamer()?.verified === true) &&
       loadedPlace(place.id, [place], picked(), days()) !== null;
     return [
-      ...withoutApart(others, grouped ? [place] : []),
+      ...withoutApart(others, clustered ? [place] : []),
       { ...pinOf(place), ...face(), accent },
       ...spots,
     ];
   });
   const shown = createMemo((): Pin[] =>
-    route()
+    route() || grouped()
       ? withLive(pinned(), shownLive(), {})
       : withLive(pinned(), liveHidden() || liveNone() ? [] : shownLive(), liveStreamers(), {
           level: level(),
@@ -518,9 +592,11 @@ export default function Travels() {
   const search = (shared: boolean) => (
     <TravelsSearch
       shared={shared}
-      known={shared ? used() : every()}
+      known={shared && !grouped() ? used() : every()}
       picked={picked()}
       search={query()}
+      streamers={group()}
+      onPick={pick}
       onTag={toggle}
       onVisit={visit}
     />
@@ -557,7 +633,7 @@ export default function Travels() {
     <div class="@container flex flex-col gap-2 px-5 sm:px-6">
       <div class="flex items-center gap-1.5 @min-[25rem]:gap-2">
         {listSwitch()}
-        <Show when={route() === null}>
+        <Show when={route() === null && !grouped()}>
           <button
             type="button"
             aria-pressed={verified() ? "true" : "false"}
@@ -571,7 +647,7 @@ export default function Travels() {
         </Show>
         <PlaceDaysPicker
           when={when()}
-          planned={route() === null || plans()}
+          planned={(route() === null && !grouped()) || plans()}
           onPick={(when) => filter({ when })}
         />
         <Show when={shownListing() === "places"}>
@@ -606,7 +682,9 @@ export default function Travels() {
           type="button"
           title={t("Zoom out fully")}
           aria-label={t("Zoom out fully")}
-          disabled={zoomedOut() || (route() !== null && seen().length >= tagged().length)}
+          disabled={
+            zoomedOut() || ((route() !== null || grouped()) && seen().length >= tagged().length)
+          }
           class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
           onClick={() => controls?.zoomOutFully()}
         >
@@ -707,7 +785,7 @@ export default function Travels() {
                 tags: [],
                 when: {
                   kind:
-                    byDays(own()?.places ?? [], daysOf({ kind: "visited" }, day)).length > 0
+                    byDays(localPlaces(), daysOf({ kind: "visited" }, day)).length > 0
                       ? "visited"
                       : "all",
                 },
@@ -750,8 +828,17 @@ export default function Travels() {
     return { ...others, days: daysOf(when, day) };
   };
 
+  const tiled = () => whereOf() === null && pickedStreamers(location.search).length === 0;
+
+  const pick = (page: string) => {
+    const before = filtersOf().streamers;
+    const streamers = toggledStreamer(before, page);
+    fitting = streamers.length > before.length;
+    filter({ streamers });
+  };
+
   const ask = () => {
-    if (rest && whereOf() === null) {
+    if (rest && tiled()) {
       shared.ask(rest.view, rest.at.zoom, tileFilters());
     }
   };
@@ -780,7 +867,7 @@ export default function Travels() {
   );
 
   createEffect(
-    () => [only(), opened()?.page],
+    () => [only(), opened()?.page, ...group()],
     (wanted) => {
       for (const page of wanted) {
         if (page) {
@@ -791,9 +878,21 @@ export default function Travels() {
   );
 
   createEffect(
+    (): Place[] => (groupLoaded() ? tagged() : []),
+    (places) => {
+      if (fitting && places.length > 0) {
+        fitting = false;
+        controls?.show(places);
+      }
+    },
+  );
+
+  createEffect(
     () =>
       !route()
-        ? t("All streamers' travels – Moblin")
+        ? grouped()
+          ? t("Picked streamers' travels – Moblin")
+          : t("All streamers' travels – Moblin")
         : own()?.profile
           ? `${t("{name}'s travels", { name: name() })} – Moblin`
           : "Moblin",
@@ -820,7 +919,11 @@ export default function Travels() {
   });
 
   const shareText = () => {
-    const travels = name() ? t("{name}'s travels", { name: name() }) : t("All streamers' travels");
+    const travels = name()
+      ? t("{name}'s travels", { name: name() })
+      : grouped()
+        ? t("Picked streamers' travels")
+        : t("All streamers' travels");
     const place = current();
     return place ? `${place.name} – ${travels}` : travels;
   };
@@ -915,13 +1018,8 @@ export default function Travels() {
   );
 
   const places = () => (
-    <Switch fallback={<Spinner />}>
-      <Match when={unknown()}>{note(t("There is no page with this name."))}</Match>
-      <Match when={own() === null}>
-        {note(t("The places are unavailable right now. Try again later."))}
-      </Match>
-      <Match when={own()?.places.length === 0}>{note(t("No places yet."))}</Match>
-      <Match when={own()}>
+    <Switch
+      fallback={
         <section class="flex flex-col gap-1">
           {listHead()}
           <Switch
@@ -929,7 +1027,12 @@ export default function Travels() {
               <div class="pt-2">
                 <PlaceList
                   places={listed()}
-                  onSelect={(place) => select({ page: only() ?? "", id: place.id })}
+                  onSelect={(place) =>
+                    select({
+                      page: (route() ? only() : pageOf().get(place.id)) ?? "",
+                      id: place.id,
+                    })
+                  }
                 />
               </div>
             }
@@ -947,12 +1050,31 @@ export default function Travels() {
                 />
               </Show>
             </Match>
+            <Match when={shownListing() === "streamers"}>
+              <TravelsStreamers
+                travelers={groupTravelers()}
+                streamers={groupStreamers()}
+                updated={updated()}
+                search={query()}
+                live={livePages()}
+                onVisit={visit}
+              />
+            </Match>
           </Switch>
           <Show when={seen().length > 0 && seen().length < tagged().length}>
             {below(showAll())}
           </Show>
         </section>
+      }
+    >
+      <Match when={unknown()}>{note(t("There is no page with this name."))}</Match>
+      <Match when={localMaps().every((map) => map === null)}>
+        {note(t("The places are unavailable right now. Try again later."))}
       </Match>
+      <Match when={localMaps().some((map) => map === undefined)}>
+        <Spinner />
+      </Match>
+      <Match when={localPlaces().length === 0}>{note(t("No places yet."))}</Match>
     </Switch>
   );
 
@@ -981,90 +1103,148 @@ export default function Travels() {
             <img src={asset("logos/logo-cloud.png")} alt="" class="h-14 w-auto" />
           </a>
           <h1 class="min-w-0 font-title text-[28px] leading-tight font-bold text-balance">
-            {t("All streamers' travels")}
+            {grouped() ? t("Picked streamers' travels") : t("All streamers' travels")}
           </h1>
         </div>
+        <Show when={grouped()}>{chips()}</Show>
         {search(true)}
       </header>
-      <Show
-        when={shownLatest() !== null || !failed()}
-        fallback={note(t("The places are unavailable right now. Try again later."))}
-      >
-        <section class="flex flex-col gap-1">
-          {listHead()}
-          <Show when={!liveNone()} fallback={noneShown()}>
-            <Show when={shownLatest()} fallback={<Spinner />}>
-              {(found) => (
-                <Show
-                  when={shownListing() === "places"}
-                  fallback={
-                    <Show
-                      when={shownListing() === "countries"}
-                      fallback={
+      <Show when={!grouped()} fallback={places()}>
+        <Show
+          when={shownLatest() !== null || !failed()}
+          fallback={note(t("The places are unavailable right now. Try again later."))}
+        >
+          <section class="flex flex-col gap-1">
+            {listHead()}
+            <Show when={!liveNone()} fallback={noneShown()}>
+              <Show when={shownLatest()} fallback={<Spinner />}>
+                {(found) => (
+                  <Show
+                    when={shownListing() === "places"}
+                    fallback={
+                      <Show
+                        when={shownListing() === "countries"}
+                        fallback={
+                          <Show
+                            when={shownTravelers().length > 0}
+                            fallback={sharedEmpty(
+                              liveOnly() ? t("No one is live here.") : t("No streamers here."),
+                            )}
+                          >
+                            <TravelsStreamers
+                              travelers={shownTravelers()}
+                              streamers={streamers}
+                              updated={updated()}
+                              search={query()}
+                              live={liveHidden() ? new Set() : livePages()}
+                              onVisit={visit}
+                            />
+                          </Show>
+                        }
+                      >
                         <Show
-                          when={shownTravelers().length > 0}
+                          when={shownCountries().length > 0}
                           fallback={sharedEmpty(
-                            liveOnly() ? t("No one is live here.") : t("No streamers here."),
+                            liveOnly() ? t("No one is live here.") : t("No countries here."),
                           )}
                         >
-                          <TravelsStreamers
-                            travelers={shownTravelers()}
-                            streamers={streamers}
-                            updated={updated()}
-                            search={query()}
-                            live={liveHidden() ? new Set() : livePages()}
-                            onVisit={visit}
+                          <TravelsCountries
+                            countries={shownCountries()}
+                            detail={countryDetail}
+                            onPick={pickCountry}
                           />
                         </Show>
-                      }
-                    >
-                      <Show
-                        when={shownCountries().length > 0}
-                        fallback={sharedEmpty(
-                          liveOnly() ? t("No one is live here.") : t("No countries here."),
-                        )}
-                      >
-                        <TravelsCountries
-                          countries={shownCountries()}
-                          detail={countryDetail}
-                          onPick={pickCountry}
-                        />
                       </Show>
-                    </Show>
-                  }
-                >
-                  <Show
-                    when={found().length > 0}
-                    fallback={sharedEmpty(
-                      liveOnly() ? t("No one is live here.") : t("No places here."),
-                    )}
+                    }
                   >
-                    <div class="pt-2">
-                      <PlaceList
-                        places={liveFirst(found(), isLive).map((place) => ({
-                          ...place,
-                          detail: place.date
-                            ? dateText(place.date, language, place.endDate)
-                            : undefined,
-                          streamer:
-                            (streamers[place.page] && shownStreamer(streamers[place.page], null)) ??
-                            undefined,
-                          picture: thumbnail(place) ?? place.picture ?? null,
-                          accent: streamers[place.page]?.accent,
-                          live: isLive(place),
-                        }))}
-                        onSelect={(place) => select({ page: place.page, id: place.id })}
-                      />
-                    </div>
+                    <Show
+                      when={found().length > 0}
+                      fallback={sharedEmpty(
+                        liveOnly() ? t("No one is live here.") : t("No places here."),
+                      )}
+                    >
+                      <div class="pt-2">
+                        <PlaceList
+                          places={liveFirst(found(), isLive).map((place) => ({
+                            ...place,
+                            detail: place.date
+                              ? dateText(place.date, language, place.endDate)
+                              : undefined,
+                            streamer:
+                              (streamers[place.page] &&
+                                shownStreamer(streamers[place.page], null)) ??
+                              undefined,
+                            picture: thumbnail(place) ?? place.picture ?? null,
+                            accent: streamers[place.page]?.accent,
+                            live: isLive(place),
+                          }))}
+                          onSelect={(place) => select({ page: place.page, id: place.id })}
+                        />
+                      </div>
+                    </Show>
                   </Show>
-                </Show>
-              )}
+                )}
+              </Show>
             </Show>
-          </Show>
-          <Show when={!zoomedOut() && sharedListed()}>{below(zoomOut())}</Show>
-        </section>
+            <Show when={!zoomedOut() && sharedListed()}>{below(zoomOut())}</Show>
+          </section>
+        </Show>
       </Show>
     </>
+  );
+
+  const chips = () => (
+    <div class="flex flex-wrap items-center gap-2">
+      <For each={groupMaps()} keyed={({ page }) => page}>
+        {(entry) => {
+          const streamer = () => {
+            const profile = entry().map?.profile;
+            return profile ? shownStreamer(profile, null) : null;
+          };
+          const path = () => pathsOf(entry().map?.profile ?? null, null)?.travels;
+          const name = () =>
+            streamer()?.name ?? (entry().map === null ? t("Unknown streamer") : "…");
+          return (
+            <span
+              {...accentAttributes(entry().map?.profile?.accent)}
+              class="flex h-10 max-w-full items-center gap-1 rounded-full border border-line bg-card px-1"
+            >
+              <Show
+                when={streamer()}
+                fallback={<span class="truncate px-2 text-[15px] text-muted">{name()}</span>}
+              >
+                {(found) => (
+                  <a
+                    href={`${path() ?? ""}${query()}`}
+                    class="flex min-w-0 items-center gap-1.5 rounded-full pr-1 transition-colors hover:bg-ghost-hover"
+                    onClick={(event) => void visit(event, entry().page)}
+                  >
+                    <Avatar streamer={{ ...found(), verified: false }} class="m-1 size-6 text-xs" />
+                    <span class="truncate text-[15px] font-semibold">{found().name}</span>
+                  </a>
+                )}
+              </Show>
+              <button
+                type="button"
+                title={t("Remove {name}", { name: name() })}
+                aria-label={t("Remove {name}", { name: name() })}
+                class="flex size-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ghost-hover hover:text-ink"
+                onClick={() => pick(entry().page)}
+              >
+                <Icon name="close" class="size-4" />
+              </button>
+            </span>
+          );
+        }}
+      </For>
+      <button
+        type="button"
+        class="h-10 rounded-full px-3 text-[15px] font-semibold text-leaf transition-colors hover:bg-ghost-hover"
+        onClick={() => filter({ streamers: [] })}
+      >
+        {t("Show all streamers")}
+      </button>
+    </div>
   );
 
   return (
@@ -1093,7 +1273,9 @@ export default function Travels() {
                 return;
               }
               const page =
-                where() !== null ? only() : (owners.get(id) ?? livePlaces().get(id)?.page);
+                where() !== null
+                  ? only()
+                  : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
               if (page) {
                 select({ page, id });
               }
@@ -1101,19 +1283,19 @@ export default function Travels() {
             onPick={() => select(null)}
             onView={view}
             onAim={(seen, zoom) => {
-              if (whereOf() === null) {
+              if (tiled()) {
                 shared.prefetch(seen, zoom, tileFilters());
               }
             }}
             view={linked ?? undefined}
             onControls={(given) => (controls = given)}
             showable={showable()}
-            fit={route() !== null}
+            fit={route() !== null || grouped()}
             follow={landing()}
             label={t("Map")}
             class="size-full"
           />
-          <Show when={route() === null}>
+          <Show when={route() === null && !grouped()}>
             <LiveToggles live={liveLayer()} onPick={(live) => filter({ live })} />
           </Show>
           <Show

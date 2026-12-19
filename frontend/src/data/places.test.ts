@@ -23,6 +23,7 @@ import {
   travelersIn,
   countriesInView,
   pickedLive,
+  pickedStreamers,
   pickedUpdated,
   pickedVerified,
   pickedWhen,
@@ -31,7 +32,9 @@ import {
   soonestFirst,
   tileSearch,
   sharedFields,
+  toggledStreamer,
   toggledTag,
+  travelerOf,
   withLoaded,
   withTag,
   listedPlace,
@@ -75,6 +78,61 @@ import {
   youTubeEmbedUrl,
   type Spot,
 } from "./places";
+
+describe("travelerOf", () => {
+  const place = (
+    id: string,
+    latitude: number,
+    longitude: number,
+    date?: string,
+    updatedAt?: number,
+  ) => ({
+    id,
+    name: id,
+    latitude,
+    longitude,
+    date,
+    links: [],
+    spots: [],
+    tags: [],
+    updatedAt,
+  });
+
+  it("sums a streamer's places", () => {
+    expect(
+      travelerOf(
+        "page",
+        [
+          place("a", 10, 20, "2025-01-01", 5),
+          place("b", -5, 30, "2025-03-01", 9),
+          place("c", 0, 0),
+        ],
+        {},
+      ),
+    ).toEqual({
+      page: "page",
+      count: 3,
+      updatedAt: 9,
+      date: "2025-03-01",
+      south: -5,
+      west: 0,
+      north: 10,
+      east: 30,
+    });
+  });
+
+  it("takes the soonest planned day", () => {
+    expect(
+      travelerOf("page", [place("a", 0, 0, "2030-05-01"), place("b", 0, 0, "2030-02-01")], {
+        after: "2026-01-01",
+      })?.date,
+    ).toBe("2030-02-01");
+  });
+
+  it("is nothing without places", () => {
+    expect(travelerOf("page", [], {})).toBeNull();
+  });
+});
 
 describe("attachment", () => {
   it.each([
@@ -967,6 +1025,31 @@ describe("the days filter", () => {
     expect(pickedUpdated("?tag=food&sort=updated")).toBe(true);
     expect(pickedUpdated("?sort=date")).toBe(false);
     expect(pickedUpdated("")).toBe(false);
+  });
+
+  it("keeps the picked streamers in the address", () => {
+    expect(
+      filterSearch({ streamers: ["page 1", "page2"], tags: ["food"], when: { kind: "all" } }),
+    ).toBe("?streamer=page%201&streamer=page2&tag=food&when=all");
+    expect(filterSearch({ streamers: [], tags: [], when: { kind: "visited" } })).toBe("");
+    expect(pickedStreamers("?streamer=page%201&tag=food&streamer=page2&streamer=")).toEqual([
+      "page 1",
+      "page2",
+    ]);
+    expect(pickedStreamers("?streamer=a&streamer=a")).toEqual(["a"]);
+    expect(pickedStreamers("")).toEqual([]);
+  });
+
+  it("picks at most 10 streamers", () => {
+    const pages = Array.from({ length: 12 }, (_, index) => `page${index}`);
+    expect(pickedStreamers(`?${pages.map((page) => `streamer=${page}`).join("&")}`)).toEqual(
+      pages.slice(0, 10),
+    );
+    expect(toggledStreamer(pages.slice(0, 9), "new")).toEqual([...pages.slice(0, 9), "new"]);
+    expect(toggledStreamer(pages.slice(0, 10), "new")).toEqual(pages.slice(0, 10));
+    expect(toggledStreamer(pages.slice(0, 10), "page3")).toEqual(
+      pages.slice(0, 10).filter((page) => page !== "page3"),
+    );
   });
 
   it.each([

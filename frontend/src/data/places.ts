@@ -195,6 +195,20 @@ export const findTags = async (start: string) =>
 export const pickedTags = (search: string) =>
   cleanTags(new URLSearchParams(search).getAll("tag")).slice(0, pickedTagsLimit);
 
+export const pickedStreamersLimit = 10;
+
+export const pickedStreamers = (search: string) =>
+  [...new Set(new URLSearchParams(search).getAll("streamer"))]
+    .filter((page) => page !== "")
+    .slice(0, pickedStreamersLimit);
+
+export const toggledStreamer = (pages: string[], page: string) =>
+  pages.includes(page)
+    ? pages.filter((other) => other !== page)
+    : pages.length < pickedStreamersLimit
+      ? [...pages, page]
+      : pages;
+
 export const withTag = (tags: string[], tag: string) =>
   [...tags.filter((other) => other !== tag), tag].slice(-pickedTagsLimit);
 
@@ -292,6 +306,7 @@ const searchOf = (pairs: [string, string | undefined][]) => {
 const tagPairs = (tags: string[]) => tags.map((tag): [string, string] => ["tag", tag]);
 
 export type Filters = {
+  streamers: string[];
   tags: string[];
   when: When;
   verified: boolean;
@@ -300,6 +315,7 @@ export type Filters = {
 };
 
 export const pickedFilters = (search: string): Filters => ({
+  streamers: pickedStreamers(search),
   tags: pickedTags(search),
   when: pickedWhen(search),
   verified: pickedVerified(search),
@@ -308,6 +324,7 @@ export const pickedFilters = (search: string): Filters => ({
 });
 
 export const filterSearch = ({
+  streamers = [],
   tags,
   when,
   verified = false,
@@ -315,6 +332,7 @@ export const filterSearch = ({
   updated = false,
 }: Pick<Filters, "tags" | "when"> & Partial<Filters>) =>
   searchOf([
+    ...streamers.map((page): [string, string] => ["streamer", page]),
     ...tagPairs(tags),
     ...(when.kind === "dates"
       ? when.from || when.to
@@ -892,6 +910,25 @@ function summed<T extends Summed>(
   return [...merged.values()].sort(
     (first, second) => order(first, second) || keyOf(first).localeCompare(keyOf(second)),
   );
+}
+
+export function travelerOf(page: string, places: Place[], days: Days): Traveler | null {
+  const [first] = [...places].sort(shownOrder(days, false));
+  if (!first) {
+    return null;
+  }
+  const latitudes = places.map((place) => place.latitude);
+  const longitudes = places.map((place) => place.longitude);
+  return {
+    page,
+    count: places.length,
+    updatedAt: Math.max(...places.map((place) => place.updatedAt ?? 0)),
+    date: first.date,
+    south: Math.min(...latitudes),
+    west: Math.min(...longitudes),
+    north: Math.max(...latitudes),
+    east: Math.max(...longitudes),
+  };
 }
 
 export function travelersIn(
