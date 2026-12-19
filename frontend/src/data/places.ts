@@ -861,7 +861,7 @@ export const withLoaded = <T>(
     return found === undefined ? [entry] : found ? [{ ...entry, ...fields(found) }] : [];
   });
 
-const boxIn = (view: View, box: Visits) =>
+const boxIn = (view: View, box: View) =>
   box.south <= view.north &&
   box.north >= view.south &&
   (view.west <= view.east
@@ -1243,20 +1243,36 @@ export const pickedCountries = (tags: string[]) => [
   ...new Set(tags.map(countryCode).filter((code) => code !== null)),
 ];
 
+export const visitedCountries = (places: { tags: string[] }[]) =>
+  pickedCountries(places.flatMap((place) => place.tags));
+
 export type Outline = [number, number][][][];
 
 const outlines = new Map<string, Promise<Outline | null>>();
 
-export function countryOutline(code: string): Promise<Outline | null> {
-  let outline = outlines.get(code);
+export function countryOutline(code: string, coarse = false): Promise<Outline | null> {
+  const path = coarse ? `countries/coarse/${code}.json` : `countries/${code}.json`;
+  let outline = outlines.get(path);
   if (!outline) {
-    outline = fetch(asset(`countries/${code}.json`))
+    outline = fetch(asset(path))
       .then((response) => (response.ok ? (response.json() as Promise<Outline>) : null))
       .catch(() => null);
-    outlines.set(code, outline);
+    outlines.set(path, outline);
   }
   return outline;
 }
+
+export const outlineIn = (view: View, outline: Outline) =>
+  outline.some(([ring]) => {
+    const latitudes = ring.map(([latitude]) => latitude);
+    const longitudes = ring.map(([, longitude]) => longitude);
+    return boxIn(view, {
+      south: Math.min(...latitudes),
+      west: Math.min(...longitudes),
+      north: Math.max(...latitudes),
+      east: Math.max(...longitudes),
+    });
+  });
 
 export type NamedCountry = { tag: string; code: string; name: string };
 

@@ -1,5 +1,6 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import Icon from "../components/Icon";
+import { FogToggle, fogShown } from "../components/MapToggles";
 import Markdown from "../components/Markdown";
 import PlaceMap from "../components/PlaceMap";
 import { PlaceList } from "../components/PlaceTiles";
@@ -11,6 +12,7 @@ import {
   streamerPlaces,
   today,
   updatedLately,
+  visitedCountries,
   type Place,
 } from "../data/places";
 import {
@@ -30,6 +32,7 @@ const linkClass =
 export default function TravelsExtension() {
   const [profile, setProfile] = createSignal<Profile | null>(null);
   const [places, setPlaces] = createSignal<Place[]>([]);
+  const visited = () => visitedCountries(places());
   const [loaded, setLoaded] = createSignal(false);
   const [selected, setSelected] = createSignal<string | null>(null);
   const opened = () => places().find((place) => place.id === selected()) ?? null;
@@ -101,18 +104,24 @@ export default function TravelsExtension() {
           </Show>
         }
       >
-        <PlaceMap
-          places={places().map((place) => ({
-            ...place,
-            picture: undefined,
-            recent: updatedLately(place.updatedAt),
-          }))}
-          selected={selected()}
-          onSelect={setSelected}
-          refit
-          label={t("Map")}
-          class="h-[45%] w-full shrink-0"
-        />
+        <div class="relative h-[45%] w-full shrink-0">
+          <PlaceMap
+            places={places().map((place) => ({
+              ...place,
+              picture: undefined,
+              recent: updatedLately(place.updatedAt),
+            }))}
+            selected={selected()}
+            onSelect={setSelected}
+            refit
+            visited={fogShown() ? visited() : []}
+            label={t("Map")}
+            class="size-full"
+          />
+          <Show when={visited().length > 0}>
+            <FogToggle />
+          </Show>
+        </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
           <Show
             when={opened()}

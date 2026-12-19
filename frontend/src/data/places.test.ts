@@ -12,6 +12,8 @@ import {
   countryFlag,
   countryTag,
   pickedCountries,
+  outlineIn,
+  visitedCountries,
   countText,
   dateText,
   daysOf,
@@ -474,6 +476,52 @@ describe("pickedCountries", () => {
     expect(pickedCountries(["sweden"])).toEqual(["SE"]);
     expect(pickedCountries(["food", "sweden", "hiking", "norway"])).toEqual(["SE", "NO"]);
     expect(pickedCountries(["food"])).toEqual([]);
+  });
+});
+
+describe("visitedCountries", () => {
+  it("are the region codes of the countries among the places' tags, each once", () => {
+    expect(
+      visitedCountries([
+        { tags: ["sweden", "food"] },
+        { tags: ["norway"] },
+        { tags: ["sweden"] },
+        { tags: [] },
+      ]),
+    ).toEqual(["SE", "NO"]);
+    expect(visitedCountries([{ tags: ["food"] }])).toEqual([]);
+  });
+});
+
+describe("outlineIn", () => {
+  const islands: [number, number][][][] = [
+    [
+      [
+        [10, 10],
+        [10, 12],
+        [12, 12],
+        [10, 10],
+      ],
+    ],
+    [
+      [
+        [-20, 178],
+        [-20, 180],
+        [-18, 180],
+        [-20, 178],
+      ],
+    ],
+  ];
+
+  it("is whether any polygon's box is in the view", () => {
+    expect(outlineIn({ south: 11, west: 11, north: 15, east: 15 }, islands)).toBe(true);
+    expect(outlineIn({ south: 13, west: 13, north: 15, east: 15 }, islands)).toBe(false);
+    expect(outlineIn({ south: 0, west: 20, north: 30, east: 170 }, islands)).toBe(false);
+  });
+
+  it("finds a polygon in a view across the date line", () => {
+    expect(outlineIn({ south: -25, west: 179, north: -15, east: -170 }, islands)).toBe(true);
+    expect(outlineIn({ south: 0, west: 175, north: 5, east: -175 }, islands)).toBe(false);
   });
 });
 

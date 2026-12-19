@@ -1,0 +1,87 @@
+import type { JSX } from "@solidjs/web";
+import { createSignal } from "solid-js";
+import type { LiveLayer } from "../data/places";
+import { t } from "../i18n";
+import { readStored, store } from "../storage";
+import Icon, { type IconName } from "./Icon";
+
+const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
+
+export { fogShown };
+
+function MapToggles(props: { children: JSX.Element }) {
+  return (
+    <div
+      role="group"
+      class="absolute bottom-[25.4px] left-2.5 flex flex-col divide-y divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card"
+    >
+      {props.children}
+    </div>
+  );
+}
+
+function MapToggle(props: {
+  name: string;
+  icon: IconName;
+  on: boolean;
+  onFlip: () => void;
+  red?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={props.name}
+      aria-label={props.name}
+      aria-pressed={props.on ? "true" : "false"}
+      class={[
+        "flex size-[30px] items-center justify-center text-muted transition-colors hover:bg-ghost-hover aria-pressed:bg-ghost-hover aria-pressed:text-ink",
+        { "aria-pressed:text-live!": props.red === true },
+      ]}
+      onClick={() => props.onFlip()}
+    >
+      <Icon name={props.icon} class="size-4" />
+    </button>
+  );
+}
+
+export function LiveToggles(props: { live: LiveLayer; onPick: (live: LiveLayer) => void }) {
+  const live = () => props.live === "all" || props.live === "only";
+  const others = () => props.live === "all" || props.live === "hidden";
+  const pick = (live: boolean, others: boolean) =>
+    props.onPick(live ? (others ? "all" : "only") : others ? "hidden" : "none");
+
+  return (
+    <MapToggles>
+      <MapToggle
+        name={t("Live places")}
+        icon="play"
+        on={live()}
+        onFlip={() => pick(!live(), others())}
+        red
+      />
+      <MapToggle
+        name={t("Other places")}
+        icon="location"
+        on={others()}
+        onFlip={() => pick(live(), !others())}
+      />
+    </MapToggles>
+  );
+}
+
+export function FogToggle() {
+  return (
+    <MapToggles>
+      <MapToggle
+        name={t("Fog of war")}
+        icon="cloud"
+        on={fogShown()}
+        onFlip={() => {
+          const shown = !fogShown();
+          setFogShown(shown);
+          store("placeFog", shown ? "1" : null);
+        }}
+      />
+    </MapToggles>
+  );
+}

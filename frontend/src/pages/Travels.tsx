@@ -25,7 +25,7 @@ import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, PlaceList } from "../components/PlaceTiles";
-import LiveToggles from "../components/LiveToggles";
+import { FogToggle, fogShown, LiveToggles } from "../components/MapToggles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { backendUrl } from "../data/backend";
@@ -36,6 +36,7 @@ import {
   countriesIn,
   countryCode,
   pickedCountries,
+  visitedCountries,
   dateText,
   daysOf,
   filterSearch,
@@ -452,6 +453,7 @@ export default function Travels() {
       .sort(shownOrder(days(), updated()));
   });
   const countries = createMemo(() => countriesIn(seen(), days(), updated()));
+  const visited = createMemo(() => (route() || grouped() ? visitedCountries(tagged()) : []));
   const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
   const ownPins = createMemo(() => {
     if (grouped()) {
@@ -1294,11 +1296,15 @@ export default function Travels() {
             fit={route() !== null || grouped()}
             follow={landing()}
             countries={pickedCountries(picked())}
+            visited={fogShown() ? visited() : []}
             label={t("Map")}
             class="size-full"
           />
           <Show when={route() === null && !grouped()}>
             <LiveToggles live={liveLayer()} onPick={(live) => filter({ live })} />
+          </Show>
+          <Show when={visited().length > 0}>
+            <FogToggle />
           </Show>
           <Show
             when={route()}

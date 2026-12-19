@@ -5,6 +5,7 @@ import { mapTiles } from "../data/links";
 import { t } from "../i18n";
 import {
   countryOutline,
+  outlineIn,
   pinTilts,
   type MapView,
   type Outline,
@@ -42,6 +43,7 @@ export default function PlaceMap(props: {
   movable?: boolean;
   embedded?: boolean;
   countries?: string[];
+  visited?: string[];
   label: string;
   class?: string;
 }) {
@@ -50,6 +52,10 @@ export default function PlaceMap(props: {
   let pins: L.LayerGroup | undefined;
   let border: L.LayerGroup | undefined;
   let outline: Outline | null = null;
+  let visited: string[] = [];
+  let fog: Outline | null = null;
+  let fogDrawn = "";
+  let fogAsked = 0;
   let outlineWorld: number | null = null;
   const outlineRenderer = L.svg({ padding: 0.5 });
   let placed = false;
@@ -122,22 +128,77 @@ export default function PlaceMap(props: {
     }
     outlineWorld = world;
     border.clearLayers();
-    if (!outline) {
-      return;
-    }
-    for (const copy of [world - 1, world, world + 1]) {
-      const shift = copy * 360;
+    const copies = [world - 1, world, world + 1];
+    const shifted = (polygons: Outline, copy: number) =>
+      polygons.map((polygon) =>
+        polygon.map((ring) =>
+          ring.map(([latitude, longitude]): L.LatLngTuple => [latitude, longitude + copy * 360]),
+        ),
+      );
+    if (fog) {
+      const west = world * 360 - 540;
+      const east = world * 360 + 540;
       border.addLayer(
         L.polygon(
-          outline.map((polygon) =>
-            polygon.map((ring) =>
-              ring.map(([latitude, longitude]) => [latitude, longitude + shift]),
-            ),
-          ) as L.LatLngTuple[][][],
-          { className: "place-country", interactive: false, renderer: outlineRenderer },
+          [
+            [
+              [-90, west],
+              [90, west],
+              [90, east],
+              [-90, east],
+            ],
+            ...copies.flatMap((copy) => shifted(fog ?? [], copy).flat()),
+          ],
+          { className: "place-fog", interactive: false, renderer: outlineRenderer },
         ),
       );
     }
+    if (outline) {
+      for (const copy of copies) {
+        border.addLayer(
+          L.polygon(shifted(outline, copy), {
+            className: "place-country",
+            interactive: false,
+            renderer: outlineRenderer,
+          }),
+        );
+      }
+    }
+  };
+
+  const refog = () => {
+    const codes = visited;
+    const asked = ++fogAsked;
+    if (codes.length === 0) {
+      fog = null;
+      fogDrawn = "";
+      drawOutline(true);
+      return;
+    }
+    void Promise.all(codes.map((code) => countryOutline(code, true))).then((coarse) => {
+      if (asked !== fogAsked) {
+        return;
+      }
+      const view = map && map.getZoom() >= 5 ? seenIn(map.getBounds().pad(0.5)) : null;
+      const detailed = coarse.map(
+        (found) => view !== null && found !== null && outlineIn(view, found),
+      );
+      const drawn = codes.map((code, index) => (detailed[index] ? `${code}+` : code)).join(" ");
+      if (drawn === fogDrawn) {
+        return;
+      }
+      void Promise.all(
+        codes.map((code, index) =>
+          detailed[index] ? countryOutline(code) : Promise.resolve(coarse[index]),
+        ),
+      ).then((found) => {
+        if (asked === fogAsked) {
+          fog = found.flatMap((polygons) => polygons ?? []);
+          fogDrawn = drawn;
+          drawOutline(true);
+        }
+      });
+    });
   };
 
   const draw = () => {
@@ -226,7 +287,7 @@ export default function PlaceMap(props: {
     outline = null;
     drawOutline(true);
     if (shown) {
-      void Promise.all(shown.split(" ").map(countryOutline)).then((found) => {
+      void Promise.all(shown.split(" ").map((code) => countryOutline(code))).then((found) => {
         if (countries() === shown) {
           outline = found.flatMap((polygons) => polygons ?? []);
           drawOutline(true);
@@ -234,6 +295,14 @@ export default function PlaceMap(props: {
       });
     }
   });
+
+  createEffect(
+    () => (props.visited ?? []).join(" "),
+    (shown) => {
+      visited = shown ? shown.split(" ") : [];
+      refog();
+    },
+  );
 
   onSettled(() => {
     const tiles = mapTiles();
@@ -316,7 +385,10 @@ export default function PlaceMap(props: {
       }
       container.style.setProperty("--place-country-scale", String(scale));
     });
-    created.on("moveend", () => container.style.removeProperty("--place-country-scale"));
+    created.on("moveend", () => {
+      container.style.removeProperty("--place-country-scale");
+      refog();
+    });
 
     let active = !embedded;
     const stopZoom = smoothZoom(created, container, () => !active);
