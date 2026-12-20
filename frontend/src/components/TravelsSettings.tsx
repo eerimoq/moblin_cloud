@@ -176,7 +176,7 @@ const entered = (current: Editing) => {
   );
 };
 
-function PlaceLabel(props: { place: Place }) {
+function PlaceLabel(props: { place: Place; current: boolean }) {
   const notes = () => {
     const place = props.place;
     return [
@@ -186,7 +186,17 @@ function PlaceLabel(props: { place: Place }) {
   };
   return (
     <span class="flex min-w-0 flex-col">
-      <span class="truncate font-semibold">{props.place.name}</span>
+      <span class="flex min-w-0 items-center gap-2">
+        <span class="truncate font-semibold">{props.place.name}</span>
+        <Show when={props.current}>
+          <span
+            class="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[11px] leading-none font-bold tracking-[0.06em] text-leaf uppercase"
+            title={t("Your live stream shows at this place.")}
+          >
+            {t("Current")}
+          </span>
+        </Show>
+      </span>
       <Show when={notes().length > 0}>
         <span class="text-[15px] text-muted">{notes().join(" · ")}</span>
       </Show>
@@ -223,6 +233,7 @@ export default function TravelsSettings(props: {
   onSignOut: () => void;
 }) {
   const [places, setPlaces] = createSignal<Place[] | null>(null, { equals: sameData });
+  const [current, setCurrent] = createSignal<string | null>(null);
   const [editing, setEditing] = createSignal<Editing | null>(null);
   const [importing, setImporting] = createSignal<Importing | null>(null);
   const [working, setWorking] = createSignal(false);
@@ -310,8 +321,9 @@ export default function TravelsSettings(props: {
   const refresh = () =>
     ownPlaces(props.session, props.page)
       .then((found) => {
-        setPlaces(found);
-        return found;
+        setPlaces(found.places);
+        setCurrent(found.current);
+        return found.places;
       })
       .catch(() => null);
 
@@ -1011,7 +1023,7 @@ export default function TravelsSettings(props: {
                                   name="location"
                                   class={`mt-0.5 size-5 shrink-0 ${isPublished(place()) ? "text-leaf" : "text-muted"}`}
                                 />
-                                <PlaceLabel place={place()} />
+                                <PlaceLabel place={place()} current={place().id === current()} />
                               </button>
                               <Show when={!isPublished(place())}>
                                 <button
@@ -1045,7 +1057,7 @@ export default function TravelsSettings(props: {
                                 onChange={() => togglePicked(place().id)}
                                 class="mt-0.5 size-5 shrink-0 accent-moss"
                               />
-                              <PlaceLabel place={place()} />
+                              <PlaceLabel place={place()} current={place().id === current()} />
                               <span
                                 class={[
                                   publishedChipClass(isPublished(place())),

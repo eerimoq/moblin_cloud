@@ -174,6 +174,35 @@ fn the_place_with_the_latest_date_is_the_live_one() {
 }
 
 #[test]
+fn a_page_has_the_place_its_live_stream_shows_at() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
+    assert_eq!(setup.live.place(&page, TODAY), None);
+    setup.published(&page, place("Old", Some("2026-12-15"), None));
+    setup.published(&page, place("Planned", Some("2026-12-19"), None));
+    assert_eq!(setup.live.place(&page, TODAY), None);
+    let stay = setup.published(&page, place("Stay", Some("2026-12-10"), Some("2026-12-16")));
+    let tomorrow = setup.published(&page, place("Tomorrow", Some("2026-12-18"), None));
+    setup
+        .places
+        .add(&page, place("Private", Some("2026-12-18"), None))
+        .unwrap();
+    let other = setup.streamer(&Identity::twitch("2", "Bob", "bob"), "2", true);
+    setup.published(&other, place("Other", Some("2026-12-18"), None));
+    assert_eq!(setup.live.place(&page, TODAY), Some(tomorrow.clone()));
+    setup
+        .places
+        .publish(&page, std::slice::from_ref(&tomorrow), false)
+        .unwrap();
+    assert_eq!(setup.live.place(&page, TODAY), Some(stay));
+    setup.accounts.set_premium("1", false).unwrap();
+    assert_eq!(setup.live.place(&page, TODAY), None);
+    let kick = setup.streamer(&Identity::kick("3", "Kim", "kim"), "3", true);
+    setup.published(&kick, place("Today", Some("2026-12-17"), None));
+    assert_eq!(setup.live.place(&kick, TODAY), None);
+}
+
+#[test]
 fn at_most_500_streamers_are_checked_those_with_the_latest_places_first() {
     let setup = Setup::new();
     for index in 0..501 {

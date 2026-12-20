@@ -146,8 +146,13 @@ const listedPlaces = (listed: ListedPlaces): Place[] =>
 export const streamerPlaces = async (id: string): Promise<Place[]> =>
   listedPlaces(await call<ListedPlaces>(`/pages/${encodeURIComponent(id)}/places`));
 
-export const ownPlaces = async (session: string, page: string): Promise<Place[]> =>
-  listedPlaces(await call<ListedPlaces>(placesPath(page), session));
+export const ownPlaces = async (
+  session: string,
+  page: string,
+): Promise<{ places: Place[]; current: string | null }> => {
+  const listed = await call<ListedPlaces & { current?: string }>(placesPath(page), session);
+  return { places: listedPlaces(listed), current: listed.current ?? null };
+};
 
 export const isPublished = (place: { public?: boolean }) => place.public !== false;
 

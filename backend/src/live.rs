@@ -11,6 +11,14 @@ use crate::pictures;
 
 const DAY: u64 = 24 * 60 * 60;
 
+const SHOWN: &str = "FROM accounts
+    CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
+    CROSS JOIN places ON places.page = accounts.page_id
+    WHERE accounts.premium AND NOT accounts.banned
+        AND identities.platform = 'twitch'
+        AND places.public AND places.date <= ?1
+        AND coalesce(places.end_date, places.date) >= ?2";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Candidate {
     pub page: String,
@@ -126,18 +134,13 @@ impl Live {
     pub fn candidates(&self, now: u64) -> Vec<Candidate> {
         let rows: Vec<Candidate> = query_all(
             &self.database.read(),
-            "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
+            &format!(
+                "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
                  identities.user_id, places.picture, places.date, places.end_date,
                  (SELECT json_group_array(tag)
                      FROM (SELECT tag FROM place_tags WHERE place = places.id ORDER BY position))
-             FROM accounts
-             CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
-             CROSS JOIN places ON places.page = accounts.page_id
-             WHERE accounts.premium AND NOT accounts.banned
-                 AND identities.platform = 'twitch'
-                 AND places.public AND places.date <= ?1
-                 AND coalesce(places.end_date, places.date) >= ?2
-             ORDER BY places.date DESC, places.rowid DESC",
+             {SHOWN} ORDER BY places.date DESC, places.rowid DESC"
+            ),
             params![day(now + DAY), day(now.saturating_sub(DAY))],
             |row| {
                 Ok(Candidate {
@@ -160,6 +163,20 @@ impl Live {
             .filter(|candidate| seen.insert(candidate.page.clone()))
             .take(500)
             .collect()
+    }
+
+    pub fn place(&self, page: &str, now: u64) -> Option<String> {
+        let places: Vec<String> = query_all(
+            &self.database.read(),
+            &format!(
+                "SELECT places.id {SHOWN} AND accounts.page_id = ?3
+                 ORDER BY places.date DESC, places.rowid DESC LIMIT 1"
+            ),
+            params![day(now + DAY), day(now.saturating_sub(DAY)), page],
+            |row| row.get(0),
+            "read the place a live stream shows at",
+        );
+        places.into_iter().next()
     }
 
     pub async fn check(&self, auth: &Auth, now: u64) {
