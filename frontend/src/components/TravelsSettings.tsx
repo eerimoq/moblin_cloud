@@ -562,10 +562,10 @@ export default function TravelsSettings(props: {
   const save = (current: Editing) => {
     const form = formOf(current);
     return run(async () => {
-      const place = await (current.id === null
+      await (current.id === null
         ? addPlace(props.session, props.page, form)
         : updatePlace(props.session, props.page, current.id, form));
-      return place.id;
+      return null;
     });
   };
 
