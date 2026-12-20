@@ -15,11 +15,12 @@ fn place(name: &str, date: Option<&str>, end_date: Option<&str>) -> NewPlace {
     }
 }
 
-fn dated(place: &str, date: &str, end: &str) -> Dated {
-    Dated {
+fn stay(place: &str, start: &str, end: &str, current: bool) -> Stay {
+    Stay {
         place: place.to_string(),
-        date: date.to_string(),
+        start: start.to_string(),
         end: end.to_string(),
+        current,
     }
 }
 
@@ -66,6 +67,19 @@ impl Setup {
         page
     }
 
+    fn stayed(&self, page: &str, name: &str, from: u64, until: Option<u64>) -> String {
+        let id = self.places.add(page, place(name, None, None)).unwrap().id;
+        self.auto_clips
+            .database
+            .lock()
+            .execute(
+                "UPDATE places SET selected = ?2, selected_at = ?3, unselected_at = ?4 WHERE id = ?1",
+                params![id, until.is_none(), from, until],
+            )
+            .unwrap();
+        id
+    }
+
     fn links(&self, page: &str) -> Vec<(Vec<String>, Option<String>)> {
         let listed: serde_json::Value =
             serde_json::from_str(&self.places.list_json(page, true)).unwrap();
@@ -104,11 +118,7 @@ fn link(slug: &str) -> String {
 fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
     let setup = Setup::new();
     let on = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
-    let today = setup
-        .places
-        .add(&on, place("Today", Some("2026-12-17"), None))
-        .unwrap()
-        .id;
+    let today = setup.stayed(&on, "Today", TODAY - 3600, None);
     let off = setup.streamer(&Identity::twitch("2", "Bob", "bob"), "2");
     setup.accounts.set_auto_clips("2", false).unwrap();
     let kick = setup.streamer(&Identity::kick("3", "Kim", "kim"), "3");
@@ -117,17 +127,19 @@ fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
     let plain = setup.streamer(&Identity::twitch("5", "Pia", "pia"), "5");
     setup.accounts.set_premium("5", false).unwrap();
     for page in [&off, &kick, &banned, &plain] {
-        setup
-            .places
-            .add(page, place("Today", Some("2026-12-17"), None))
-            .unwrap();
+        setup.stayed(page, "Today", TODAY - 3600, None);
     }
     assert_eq!(
         setup.auto_clips.targets(TODAY),
         vec![Target {
             page: on,
             user_id: "1".to_string(),
-            places: vec![dated(&today, "2026-12-17", "2026-12-17")],
+            places: vec![stay(
+                &today,
+                "2026-12-17T14:00:00Z",
+                "2026-12-18T15:00:00Z",
+                true
+            )],
         }]
     );
     setup.accounts.set_premium("1", false).unwrap();
@@ -135,57 +147,46 @@ fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
 }
 
 #[test]
-fn a_place_gets_clips_from_the_day_before_it_starts_to_a_week_after_it_ends() {
+fn a_place_gets_clips_while_it_is_current_and_for_a_week_after_and_never_by_its_days() {
     let setup = Setup::new();
+    let week = 7 * 24 * 60 * 60;
     let pages: Vec<String> = [
-        (Some("2026-12-18"), None),
-        (Some("2026-12-19"), None),
-        (Some("2026-12-09"), None),
-        (Some("2026-12-08"), None),
-        (Some("2026-12-01"), Some("2026-12-09")),
-        (Some("2026-12-01"), Some("2026-12-08")),
-        (None, None),
+        Some((TODAY - 3 * week, None)),
+        Some((TODAY - 3 * week, Some(TODAY - week))),
+        Some((TODAY - 3 * week, Some(TODAY - week - 1))),
+        None,
     ]
     .into_iter()
     .enumerate()
-    .map(|(index, (date, end_date))| {
+    .map(|(index, times)| {
         let id = (index + 1).to_string();
         let page = setup.streamer(&Identity::twitch(&id, &id, &id), &id);
-        setup
-            .places
-            .add(&page, place("Place", date, end_date))
-            .unwrap();
+        match times {
+            Some((from, until)) => {
+                setup.stayed(&page, "Place", from, until);
+            }
+            None => {
+                setup
+                    .places
+                    .add(&page, place("Place", Some("2026-12-17"), None))
+                    .unwrap();
+            }
+        }
         page
     })
     .collect();
     let mut found = setup.pages();
     found.sort();
-    assert_eq!(
-        found,
-        vec![pages[0].clone(), pages[2].clone(), pages[4].clone()]
-    );
+    assert_eq!(found, vec![pages[0].clone(), pages[1].clone()]);
 }
 
 #[test]
-fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_day() {
+fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_moment() {
     let setup = Setup::new();
+    let day = 24 * 60 * 60;
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
-    let first = setup
-        .places
-        .add(
-            &page,
-            place("First", Some("2026-12-10"), Some("2026-12-12")),
-        )
-        .unwrap()
-        .id;
-    let second = setup
-        .places
-        .add(
-            &page,
-            place("Second", Some("2026-12-16"), Some("2026-12-20")),
-        )
-        .unwrap()
-        .id;
+    let first = setup.stayed(&page, "First", TODAY - 5 * day, Some(TODAY - 3 * day));
+    let second = setup.stayed(&page, "Second", TODAY - 3 * day, None);
     let targets = setup.auto_clips.targets(TODAY);
     assert_eq!(
         targets,
@@ -193,35 +194,42 @@ fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_day() {
             page,
             user_id: "1".to_string(),
             places: vec![
-                dated(&second, "2026-12-16", "2026-12-20"),
-                dated(&first, "2026-12-10", "2026-12-12"),
+                stay(
+                    &second,
+                    "2026-12-14T15:00:00Z",
+                    "2026-12-18T15:00:00Z",
+                    true
+                ),
+                stay(
+                    &first,
+                    "2026-12-12T15:00:00Z",
+                    "2026-12-14T15:00:00Z",
+                    false
+                ),
             ],
         }]
     );
     assert_eq!(
         targets[0].window(),
         Some(Window {
-            start: "2026-12-09T12:00:00Z".to_string(),
-            end: "2026-12-21T12:00:00Z".to_string(),
+            start: "2026-12-12T15:00:00Z".to_string(),
+            end: "2026-12-18T15:00:00Z".to_string(),
         })
     );
 }
 
 #[test]
-fn at_most_500_accounts_are_asked_for_with_the_latest_places_first() {
+fn at_most_500_accounts_are_asked_for_with_the_latest_current_places_first() {
     let setup = Setup::new();
     for index in 0..501 {
         let id = index.to_string();
         let page = setup.streamer(&Identity::twitch(&id, &id, &id), &id);
-        let date = if index == 0 {
-            "2026-12-09"
+        let from = if index == 0 {
+            TODAY - 7200
         } else {
-            "2026-12-17"
+            TODAY - 3600
         };
-        setup
-            .places
-            .add(&page, place("Place", Some(date), None))
-            .unwrap();
+        setup.stayed(&page, "Place", from, None);
     }
     let pages = setup.pages();
     assert_eq!(pages.len(), 500);
@@ -229,21 +237,29 @@ fn at_most_500_accounts_are_asked_for_with_the_latest_places_first() {
 }
 
 #[test]
-fn a_clip_goes_to_the_place_of_its_day_or_else_the_latest_place_around_it() {
+fn a_clip_goes_to_the_place_that_was_current_when_it_was_made_and_else_to_none() {
     let places = vec![
-        dated("later", "2026-12-16", "2026-12-17"),
-        dated("earlier", "2026-12-12", "2026-12-15"),
-        dated("same", "2026-12-12", "2026-12-14"),
+        stay(
+            "second",
+            "2026-12-17T14:00:00Z",
+            "2026-12-18T15:00:00Z",
+            true,
+        ),
+        stay(
+            "first",
+            "2026-12-17T09:00:00Z",
+            "2026-12-17T12:00:00Z",
+            false,
+        ),
     ];
     let shared = share(
         &places,
         vec![
-            clip("Morning", "2026-12-15T23:00:00Z", 1),
-            clip("Night", "2026-12-16T03:00:00Z", 5),
-            clip("Early", "2026-12-12T08:00:00Z", 3),
-            clip("Before", "2026-12-11T13:00:00Z", 2),
-            clip("Long", "2026-12-11T11:59:59Z", 2),
-            clip("After", "2026-12-18T11:00:00Z", 9),
+            clip("Before", "2026-12-17T08:59:59Z", 9),
+            clip("Early", "2026-12-17T09:00:00Z", 8),
+            clip("Late", "2026-12-17T11:59:59Z", 7),
+            clip("Between", "2026-12-17T12:00:00Z", 6),
+            clip("Moved", "2026-12-17T14:00:00Z", 5),
             clip("Bad", "", 9),
         ],
     );
@@ -253,8 +269,8 @@ fn a_clip_goes_to_the_place_of_its_day_or_else_the_latest_place_around_it() {
             .map(|clip| clip.slug.as_str())
             .collect()
     };
-    assert_eq!(slugs("later"), vec!["After", "Night"]);
-    assert_eq!(slugs("earlier"), vec!["Early", "Before", "Morning"]);
+    assert_eq!(slugs("first"), vec!["Early", "Late"]);
+    assert_eq!(slugs("second"), vec!["Moved"]);
     assert_eq!(shared.len(), 2);
 }
 
@@ -354,25 +370,11 @@ fn no_clips_are_added_once_it_is_turned_off_and_a_removed_place_forgets_its_clip
 }
 
 #[test]
-fn an_ended_place_is_asked_for_again_only_after_12_hours() {
+fn a_place_that_is_no_longer_current_is_asked_for_again_only_after_12_hours() {
     let setup = Setup::new();
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
-    let ongoing = setup
-        .places
-        .add(
-            &page,
-            place("Ongoing", Some("2026-12-17"), Some("2026-12-18")),
-        )
-        .unwrap()
-        .id;
-    let ended = setup
-        .places
-        .add(
-            &page,
-            place("Ended", Some("2026-12-10"), Some("2026-12-12")),
-        )
-        .unwrap()
-        .id;
+    let ended = setup.stayed(&page, "Ended", TODAY - 3 * 86400, Some(TODAY - 86400));
+    let ongoing = setup.stayed(&page, "Ongoing", TODAY - 86400, None);
     let places = |now: u64| -> Vec<String> {
         setup
             .auto_clips
@@ -562,7 +564,12 @@ fn featured_clips_come_before_more_viewed_ones() {
         ..clip(slug, "2026-12-17T10:00:00Z", views)
     };
     let shared = share(
-        &[dated("today", "2026-12-17", "2026-12-17")],
+        &[stay(
+            "today",
+            "2026-12-17T00:00:00Z",
+            "2026-12-18T00:00:00Z",
+            true,
+        )],
         vec![
             clip("Viewed", "2026-12-17T10:00:00Z", 900),
             featured("Starred", 3),

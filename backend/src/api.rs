@@ -288,6 +288,10 @@ pub fn router(api: Arc<Api>) -> Router {
             post(handle_place_update).layer(DefaultBodyLimit::max(16 * 1024)),
         )
         .route(
+            "/account/pages/{id}/places/{place}/current",
+            post(handle_place_current),
+        )
+        .route(
             "/account/pages/{id}/places/{place}/remove",
             post(handle_place_remove),
         )

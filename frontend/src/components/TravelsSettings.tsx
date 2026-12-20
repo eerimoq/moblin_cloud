@@ -19,13 +19,14 @@ import {
   dateText,
   importPlaces,
   isPublished,
-  lastDay,
   namedCountries,
   ownPlaces,
   placeCountry,
   placesLimit,
   placeTagsLimit,
   publishPlaces,
+  makePlaceCurrent,
+  localDay,
   removePlace,
   removePlaces,
   setAutoClips,
@@ -117,7 +118,7 @@ const cleaned = (form: PlaceDetails): PlaceDetails => ({
   longitude: form.longitude,
   name: form.name,
   date: form.date || undefined,
-  endDate: lastDay(form.date, form.endDate),
+  endDate: form.date && form.endDate && form.endDate >= form.date ? form.endDate : undefined,
   text: form.text?.trim() || undefined,
   picture: form.picture?.trim() || null,
   links: form.links
@@ -168,7 +169,8 @@ const entered = (current: Editing) => {
   const form = formOf(current);
   return (
     form.name !== "" ||
-    form.date !== undefined ||
+    form.date !== localDay(new Date()) ||
+    form.endDate !== undefined ||
     form.text !== undefined ||
     form.picture !== null ||
     form.links.length > 0 ||
@@ -198,6 +200,40 @@ const publishedChipClass = (published: boolean) => [
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[15px] font-semibold whitespace-nowrap",
   published ? "border-line text-leaf" : "border-amber-line bg-amber-bg text-amber-ink",
 ];
+
+const rowButtonClass =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover";
+
+const leaveText = (place: Place) => t("Make {name} not current", { name: place.name });
+
+function CurrentChip(props: {
+  place: Place;
+  disabled: boolean;
+  dimmed?: boolean;
+  onLeave: () => void;
+}) {
+  return (
+    <span class="inline-flex h-8 shrink-0 items-center rounded-lg border border-line text-[15px] font-semibold whitespace-nowrap text-ink">
+      <span class="inline-flex items-center gap-1.5 px-3">
+        <Icon name="flag" class="size-4" />
+        {t("Current")}
+      </span>
+      <button
+        type="button"
+        class={[
+          "inline-flex h-full items-center rounded-r-lg border-l border-line bg-ghost px-2 text-ink transition-colors hover:bg-ghost-hover",
+          props.dimmed && "disabled:opacity-60",
+        ]}
+        title={leaveText(props.place)}
+        aria-label={leaveText(props.place)}
+        disabled={props.disabled}
+        onClick={() => props.onLeave()}
+      >
+        <Icon name="close" class="size-4" />
+      </button>
+    </span>
+  );
+}
 
 function PublishedChip(props: { published: boolean; compact?: boolean }) {
   return (
@@ -298,8 +334,8 @@ export default function TravelsSettings(props: {
     if (
       await ask(
         enabled
-          ? t("Add Twitch clips to places automatically?")
-          : t("Stop adding Twitch clips to places automatically?"),
+          ? t("Add Twitch clips to the current place automatically?")
+          : t("Stop adding Twitch clips to the current place automatically?"),
         enabled ? t("Turn on") : t("Turn off"),
       )
     ) {
@@ -405,6 +441,7 @@ export default function TravelsSettings(props: {
           latitude: at?.latitude ?? 0,
           longitude: at?.longitude ?? 0,
           name: "",
+          date: localDay(new Date()),
           links: [],
           spots: [],
           tags: [],
@@ -550,10 +587,10 @@ export default function TravelsSettings(props: {
   const save = (current: Editing) => {
     const form = formOf(current);
     return run(async () => {
-      const place = await (current.id === null
+      await (current.id === null
         ? addPlace(props.session, props.page, form)
         : updatePlace(props.session, props.page, current.id, form));
-      return place.id;
+      return null;
     });
   };
 
@@ -571,6 +608,24 @@ export default function TravelsSettings(props: {
       await publishPlaces(props.session, props.page, ids, published);
       return opened;
     });
+
+  const setCurrent = async (place: Place, current: boolean, opened: string | null) => {
+    if (working()) {
+      return;
+    }
+    await run(async () => {
+      await makePlaceCurrent(props.session, props.page, place.id, current);
+      return opened;
+    });
+  };
+
+  const canBeCurrent = (place: Place) =>
+    !place.current && !((place.endDate ?? place.date ?? "9") < localDay(new Date()));
+
+  const currentable = () => {
+    const place = editedPlace();
+    return place && canBeCurrent(place) ? place : undefined;
+  };
 
   const pickedToPublish = (published: boolean) =>
     pickedListed()
@@ -788,7 +843,9 @@ export default function TravelsSettings(props: {
                 }}
                 class="size-5 accent-moss"
               />
-              <span id={autoClipsLabel}>{t("Add Twitch clips to places automatically")}</span>
+              <span id={autoClipsLabel}>
+                {t("Add Twitch clips to the current place automatically")}
+              </span>
             </div>
             <span
               class="group relative flex"
@@ -810,7 +867,7 @@ export default function TravelsSettings(props: {
                 class="pointer-events-none absolute bottom-full left-0 z-10 mb-1 hidden w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-band px-3 py-2 text-[14px] text-ink-2 shadow-lg group-focus-within:block group-hover:block"
               >
                 {t(
-                  "Featured clips come first, then the most viewed, as long as a place has free links. A place gets clips from the day before it starts until a week after it ends, so older places are left as they are. A clip removed from a place is not added again.",
+                  "Only your current place gets clips: those made while it is current. Featured clips come first, then the most viewed, as long as the place has free links. A clip removed from a place is not added again.",
                 )}
               </span>
             </span>
@@ -997,7 +1054,7 @@ export default function TravelsSettings(props: {
                 <ul class="flex flex-col divide-y divide-line">
                   <For each={listed()} keyed={(place) => place.id}>
                     {(place) => (
-                      <li class="flex items-center gap-2 py-2">
+                      <li class="flex items-center gap-2 py-2 max-sm:flex-wrap">
                         <Show
                           when={picked()}
                           fallback={
@@ -1013,21 +1070,48 @@ export default function TravelsSettings(props: {
                                 />
                                 <PlaceLabel place={place()} />
                               </button>
-                              <Show when={!isPublished(place())}>
-                                <button
-                                  type="button"
-                                  class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-ghost-line bg-ghost px-3 text-[15px] max-sm:px-2 font-semibold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60"
-                                  title={t("Publish {name}", { name: place().name })}
-                                  disabled={working()}
-                                  onClick={() => void publish([place().id], true, null)}
-                                >
-                                  <Icon name="eye" class="size-4" />
-                                  <span class="max-sm:sr-only">{t("Publish")}</span>
-                                </button>
+                              <Show
+                                when={
+                                  place().current || canBeCurrent(place()) || !isPublished(place())
+                                }
+                              >
+                                <div class="flex shrink-0 flex-wrap items-center gap-2 max-sm:order-last max-sm:w-full max-sm:justify-end max-sm:pr-2 max-sm:pb-1">
+                                  <Show when={place().current}>
+                                    <CurrentChip
+                                      place={place()}
+                                      disabled={working()}
+                                      onLeave={() => void setCurrent(place(), false, null)}
+                                    />
+                                  </Show>
+                                  <Show when={canBeCurrent(place())}>
+                                    <button
+                                      type="button"
+                                      class={rowButtonClass}
+                                      title={t("Make {name} current", { name: place().name })}
+                                      disabled={working()}
+                                      onClick={() => void setCurrent(place(), true, null)}
+                                    >
+                                      <Icon name="flag" class="size-4" />
+                                      {t("Make current")}
+                                    </button>
+                                  </Show>
+                                  <Show when={!isPublished(place())}>
+                                    <button
+                                      type="button"
+                                      class={rowButtonClass}
+                                      title={t("Publish {name}", { name: place().name })}
+                                      disabled={working()}
+                                      onClick={() => void publish([place().id], true, null)}
+                                    >
+                                      <Icon name="eye" class="size-4" />
+                                      {t("Publish")}
+                                    </button>
+                                  </Show>
+                                </div>
                               </Show>
                               <button
                                 type="button"
-                                class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink disabled:opacity-60"
+                                class="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-ghost hover:text-ink"
                                 aria-label={t("Remove {name}", { name: place().name })}
                                 disabled={working()}
                                 onClick={() => void remove(place().id, place().name)}
@@ -1106,6 +1190,16 @@ export default function TravelsSettings(props: {
                   <h2 class="min-w-0 flex-1 truncate text-lg font-bold">
                     {current().saved?.name ?? t("New place")}
                   </h2>
+                  <Show when={editedPlace()?.current ? editedPlace() : undefined}>
+                    {(place) => (
+                      <CurrentChip
+                        place={place()}
+                        disabled={working() || changed(current())}
+                        dimmed
+                        onLeave={() => void setCurrent(place(), false, place().id)}
+                      />
+                    )}
+                  </Show>
                   <Show when={editedPlace()}>
                     {(place) => (
                       <span class={publishedChipClass(isPublished(place()))}>
@@ -1215,7 +1309,7 @@ export default function TravelsSettings(props: {
                       </label>
                       <div class="flex flex-col gap-5 sm:flex-row">
                         <label class="flex flex-col gap-2">
-                          <span class={labelClass}>{t("Date")}</span>
+                          <span class={labelClass}>{t("Start date")}</span>
                           <input
                             type="date"
                             min="1900-01-01"
@@ -1411,6 +1505,22 @@ export default function TravelsSettings(props: {
                           <span class="max-sm:sr-only">
                             {isPublished(place()) ? t("Unpublish") : t("Publish")}
                           </span>
+                        </button>
+                      )}
+                    </Show>
+                    <Show when={currentable()}>
+                      {(place) => (
+                        <button
+                          type="button"
+                          class={[ghostButtonClass, "max-sm:px-3.5"]}
+                          title={t(
+                            "Make current marks the place as where you are now, until you make another place current. No dates are changed.",
+                          )}
+                          disabled={working() || changed(current())}
+                          onClick={() => void setCurrent(place(), true, place().id)}
+                        >
+                          <Icon name="flag" class="size-5" />
+                          <span class="max-sm:sr-only">{t("Make current")}</span>
                         </button>
                       )}
                     </Show>

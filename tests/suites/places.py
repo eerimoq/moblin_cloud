@@ -149,7 +149,9 @@ class PlacesMap(PlacesTestCase):
         moved = streamer.update_place(
             page_id, older["id"], {**older, "date": "2026-01-01", "endDate": "2026-01-01", "text": "Again"}
         )
-        self.assert_equal([moved["id"], moved["text"], "endDate" in moved], [older["id"], "Again", False])
+        self.assert_equal(
+            [moved["id"], moved["text"], moved["endDate"]], [older["id"], "Again", "2026-01-01"]
+        )
         self.backend.restart()
         self.assert_equal([place["name"] for place in self.places(page_id)], ["Tokyo", "Stockholm", "Sydney"])
         streamer.remove_place(page_id, undated["id"])
@@ -624,7 +626,7 @@ class PlacesClips(PlacesTestCase):
 
 
 class PlacesAutoClips(PlacesTestCase):
-    """Add a premium streamer's featured and then most viewed Twitch clips to their places around today once they turn it on, never adding again a clip they removed while still suggesting it, and only for premium accounts."""
+    """Add a premium streamer's featured and then most viewed Twitch clips to their current place once they turn it on, and to no other place whatever its days, never adding again a clip they removed while still suggesting it, and only for premium accounts."""
 
     def links(self, streamer: Dashboard, page_id: str, place_id: str) -> tuple:
         place = next(place for place in streamer.own_places(page_id) if place["id"] == place_id)
@@ -635,14 +637,13 @@ class PlacesAutoClips(PlacesTestCase):
         page_id = streamer.page_id()
         now = datetime.now(timezone.utc)
         today = now.date().isoformat()
-        window = (
-            f"{(now - timedelta(days=1)).date().isoformat()}_{(now + timedelta(days=1)).date().isoformat()}"
-        )
+        window = f"{today}_{(now + timedelta(days=1)).date().isoformat()}"
         here = streamer.add_place(
             page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "date": today}
         )
+        streamer.make_place_current(page_id, here["id"])
         old = streamer.add_place(
-            page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
+            page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": today}
         )
         self.assert_backend_error(
             403,
@@ -714,6 +715,7 @@ class PlacesLive(PlacesTestCase):
         streamer.add_place(
             page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
         )
+        streamer.make_place_current(page_id, here["id"])
         twitch.go_live("maplive", "Walking in Stockholm", 120)
         time.sleep(2.5)
         self.assert_equal(self.live(page_id), [])
@@ -756,7 +758,7 @@ class PlacesLive(PlacesTestCase):
 
 
 class PlacesFromMoblin(PlacesTestCase):
-    """Answer Moblin's requests for the streamer's places, 25 at a time, and let it create a public place where it is and pick the current one."""
+    """Answer Moblin's requests for the streamer's places, 25 at a time, and let it create a public place where it is and make a place current or not, like the dashboard, which changes no dates and is refused for a place whose days have passed."""
 
     def run(self):
         moblin = self.context.moblin
@@ -767,7 +769,7 @@ class PlacesFromMoblin(PlacesTestCase):
             page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Someday"}, publish=False
         )
         listed_someday = {"id": someday["id"], "name": "Someday", "public": False}
-        listed = moblin.get_places("2025-06-04")
+        listed = moblin.get_places()
         self.assert_equal(
             [listed["result"], listed["data"]],
             [{"ok": {}}, {"getPlaces": {"places": [listed_someday], "more": False}}],
@@ -793,43 +795,42 @@ class PlacesFromMoblin(PlacesTestCase):
             ],
         )
         self.assert_equal(
-            moblin.get_places("2025-06-04")["data"]["getPlaces"],
+            moblin.get_places()["data"]["getPlaces"],
             {"places": [visby, listed_someday], "more": False, "current": visby},
         )
-        self.assert_equal(moblin.select_place(someday["id"], "2025-06-05")["result"], {"ok": {}})
-        self.assert_equal(moblin.select_place(visby["id"], "2025-06-06")["result"], {"ok": {}})
+        self.assert_equal(moblin.select_place(someday["id"])["result"], {"ok": {}})
         self.assert_equal(
-            moblin.get_places("2025-06-06")["data"]["getPlaces"],
-            {
-                "places": [{**listed_someday, "date": "2025-06-05"}, {**visby, "endDate": "2025-06-06"}],
-                "more": False,
-                "current": {**visby, "endDate": "2025-06-06"},
-            },
+            moblin.get_places()["data"]["getPlaces"],
+            {"places": [visby, listed_someday], "more": False, "current": listed_someday},
         )
-        self.assert_equal(moblin.select_place(visby["id"], "2025-07-01")["result"], {"ok": {}})
-        feed = moblin.get_places("2025-07-01")["data"]["getPlaces"]
-        again = {"id": feed["places"][0]["id"], "name": "Visby", "date": "2025-07-01", "public": True}
         self.assert_equal(
-            feed,
-            {
-                "places": [
-                    again,
-                    {**listed_someday, "date": "2025-06-05"},
-                    {**visby, "endDate": "2025-06-06"},
-                ],
-                "more": False,
-                "current": again,
-            },
+            [place["name"] for place in streamer.own_places(page_id) if place.get("current")], ["Someday"]
         )
-        self.assert_equal([place["tags"] for place in self.places(page_id)], [["sweden"], ["sweden"]])
+        passed = "A place whose days have passed can't be made current."
+        self.assert_backend_error(409, lambda: streamer.make_place_current(page_id, visby["id"]), passed)
+        refused = moblin.select_place(visby["id"])
+        self.assert_equal(
+            [refused["result"], refused["data"]], [{"error": {}}, {"error": {"message": passed}}]
+        )
+        self.assert_equal(moblin.get_places()["data"]["getPlaces"]["current"], listed_someday)
+        self.assert_equal(moblin.leave_place(someday["id"])["result"], {"ok": {}})
+        self.assert_equal(
+            moblin.get_places()["data"]["getPlaces"], {"places": [visby, listed_someday], "more": False}
+        )
+        streamer.make_place_current(page_id, someday["id"])
+        self.assert_equal(moblin.get_places()["data"]["getPlaces"]["current"], listed_someday)
+        streamer.make_place_current(page_id, someday["id"], False)
+        self.assert_equal(
+            [place["name"] for place in streamer.own_places(page_id) if place.get("current")], []
+        )
         for index in range(24):
             streamer.add_place(
                 page_id, {"latitude": 59.33, "longitude": 18.07, "name": f"Later {index}"}, publish=False
             )
-        feed = moblin.get_places("2025-07-01")["data"]["getPlaces"]
+        feed = moblin.get_places()["data"]["getPlaces"]
         self.assert_equal([len(feed["places"]), feed["more"]], [25, True])
-        feed = moblin.get_places("2025-07-01", offset=25)["data"]["getPlaces"]
-        self.assert_equal([len(feed["places"]), feed["more"], feed["current"]], [2, False, again])
+        feed = moblin.get_places(offset=25)["data"]["getPlaces"]
+        self.assert_equal([len(feed["places"]), feed["more"]], [1, False])
         refused = moblin.create_place(" ", 57.64, 18.29, "2025-07-01")
         self.assert_equal(
             [refused["result"], refused["data"]],

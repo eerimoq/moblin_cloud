@@ -64,20 +64,22 @@ fn handle_request(
     request: StreamerRequest,
 ) -> Result<Option<StreamerResponse>, String> {
     let changed = match request {
-        StreamerRequest::GetPlaces { day, offset } => {
+        StreamerRequest::GetPlaces { offset } => {
             return api
                 .places
-                .feed(page_id, &day, offset)
+                .feed(page_id, offset)
                 .map(|feed| Some(StreamerResponse::GetPlaces(feed)))
                 .map_err(places::moblin_place_error);
         }
-        StreamerRequest::SelectPlace { id, day } => api.places.select(page_id, &id, &day),
+        StreamerRequest::SelectPlace { id } => api.places.select(page_id, &id),
+        StreamerRequest::LeavePlace { id } => api.places.leave(page_id, &id),
         StreamerRequest::CreatePlace {
             name,
             latitude,
             longitude,
             day,
             country_code,
+            current,
         } => api
             .places
             .add_public(
@@ -86,7 +88,6 @@ fn handle_request(
                     latitude,
                     longitude,
                     name,
-                    date: Some(day),
                     tags: country_code
                         .as_deref()
                         .and_then(country_tag)
@@ -94,6 +95,8 @@ fn handle_request(
                         .collect(),
                     ..NewPlace::default()
                 },
+                &day,
+                current,
             )
             .map(|_| ()),
     };

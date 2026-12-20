@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use log::warn;
-use rusqlite::params;
 use serde::Serialize;
 
 use crate::auth::{Auth, TwitchStream};
@@ -21,7 +20,7 @@ pub struct Candidate {
     pub longitude: f64,
     pub user_id: String,
     pub tags: Vec<String>,
-    pub date: String,
+    pub date: Option<String>,
     pub end_date: Option<String>,
 }
 
@@ -42,9 +41,21 @@ pub struct LiveStream {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
     pub tags: Vec<String>,
-    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
     #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
     pub end_date: Option<String>,
+}
+
+pub fn instant(seconds: u64) -> String {
+    let of_day = seconds % DAY;
+    format!(
+        "{}T{:02}:{:02}:{:02}Z",
+        day(seconds),
+        of_day / 3600,
+        of_day % 3600 / 60,
+        of_day % 60
+    )
 }
 
 pub fn day(seconds: u64) -> String {
@@ -123,7 +134,7 @@ impl Live {
         self.streams.lock().unwrap().clone()
     }
 
-    pub fn candidates(&self, now: u64) -> Vec<Candidate> {
+    pub fn candidates(&self) -> Vec<Candidate> {
         let rows: Vec<Candidate> = query_all(
             &self.database.read(),
             "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
@@ -135,10 +146,9 @@ impl Live {
              CROSS JOIN places ON places.page = accounts.page_id
              WHERE accounts.premium AND NOT accounts.banned
                  AND identities.platform = 'twitch'
-                 AND places.public AND places.date <= ?1
-                 AND coalesce(places.end_date, places.date) >= ?2
+                 AND places.public AND places.selected
              ORDER BY places.date DESC, places.rowid DESC",
-            params![day(now + DAY), day(now.saturating_sub(DAY))],
+            [],
             |row| {
                 Ok(Candidate {
                     page: row.get(0)?,
@@ -162,8 +172,8 @@ impl Live {
             .collect()
     }
 
-    pub async fn check(&self, auth: &Auth, now: u64) {
-        let candidates = self.candidates(now);
+    pub async fn check(&self, auth: &Auth) {
+        let candidates = self.candidates();
         let ids: Vec<&str> = candidates
             .iter()
             .map(|candidate| candidate.user_id.as_str())

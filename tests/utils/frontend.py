@@ -244,6 +244,15 @@ class Dashboard(Client):
         if not response.ok:
             raise BackendError(response.status_code, response.text)
 
+    def make_place_current(self, page_id: str, place_id: str, current: bool = True):
+        response = self.request(
+            "POST",
+            f"/account/pages/{quote(page_id, safe='')}/places/{place_id}/current",
+            {"current": current},
+        )
+        if not response.ok:
+            raise BackendError(response.status_code, response.text)
+
     def update_place(self, page_id: str, place_id: str, place: dict) -> dict:
         return self.post(f"/account/pages/{quote(page_id, safe='')}/places/{place_id}", place)
 

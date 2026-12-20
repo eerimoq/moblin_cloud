@@ -505,7 +505,7 @@ async fn moblin_lists_creates_and_selects_places() {
         .unwrap()
         .id;
     let mut socket = connect(&address, &moblin_cloud_key).await;
-    let places = json!({"getPlaces": {"day": "2025-06-05", "offset": 0}});
+    let places = json!({"getPlaces": {"offset": 0}});
     assert_eq!(
         ask(&mut socket, 1, places.clone()).await,
         json!({"id": 1, "result": {"ok": {}}, "data": {"getPlaces": {
@@ -524,6 +524,7 @@ async fn moblin_lists_creates_and_selects_places() {
                 "longitude": 18.29,
                 "day": "2025-06-04",
                 "countryCode": "SE",
+                "current": true,
             }}),
         )
         .await,
@@ -538,26 +539,30 @@ async fn moblin_lists_creates_and_selects_places() {
     assert_eq!(public["places"][0]["longitude"], 18.29);
     assert_eq!(public["places"][0]["tags"], json!(["sweden"]));
     assert_eq!(
-        ask(
-            &mut socket,
-            3,
-            json!({"selectPlace": {"id": someday, "day": "2025-06-05"}}),
-        )
-        .await,
+        ask(&mut socket, 3, json!({"selectPlace": {"id": someday}}),).await,
         json!({"id": 3, "result": {"ok": {}}})
     );
     assert_eq!(changes.try_recv(), Ok(Change::Page));
-    let someday_listed =
-        json!({"id": someday, "name": "Someday", "date": "2025-06-05", "public": false});
+    let someday_listed = json!({"id": someday, "name": "Someday", "public": false});
+    let visby_listed = json!({"id": visby, "name": "Visby", "date": "2025-06-04", "public": true});
     assert_eq!(
-        ask(&mut socket, 4, places).await,
+        ask(&mut socket, 4, places.clone()).await,
         json!({"id": 4, "result": {"ok": {}}, "data": {"getPlaces": {
-            "places": [
-                someday_listed,
-                {"id": visby, "name": "Visby", "date": "2025-06-04", "public": true},
-            ],
+            "places": [visby_listed, someday_listed],
             "more": false,
             "current": someday_listed,
+        }}})
+    );
+    assert_eq!(
+        ask(&mut socket, 8, json!({"leavePlace": {"id": someday}})).await,
+        json!({"id": 8, "result": {"ok": {}}})
+    );
+    assert_eq!(changes.try_recv(), Ok(Change::Page));
+    assert_eq!(
+        ask(&mut socket, 9, places).await,
+        json!({"id": 9, "result": {"ok": {}}, "data": {"getPlaces": {
+            "places": [visby_listed, someday_listed],
+            "more": false,
         }}})
     );
     assert_eq!(
@@ -577,12 +582,7 @@ async fn moblin_lists_creates_and_selects_places() {
         }}})
     );
     assert_eq!(
-        ask(
-            &mut socket,
-            6,
-            json!({"selectPlace": {"id": "nothing", "day": "2025-06-05"}}),
-        )
-        .await,
+        ask(&mut socket, 6, json!({"selectPlace": {"id": "nothing"}}),).await,
         json!({"id": 6, "result": {"error": {}}, "data": {"error": {
             "message": "This place is no longer on the map.",
         }}})
@@ -625,12 +625,13 @@ async fn a_banned_accounts_place_created_in_moblin_is_on_no_map() {
     let (_, _, page_id) = streamer(&api);
     api.accounts.set_banned("1", true).unwrap();
     api.places
-        .add_public(
+        .add_selected(
             &page_id,
             NewPlace {
                 name: "Visby".to_string(),
                 ..NewPlace::default()
             },
+            "2025-06-04",
         )
         .unwrap();
     let tile = api

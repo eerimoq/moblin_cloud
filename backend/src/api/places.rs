@@ -16,6 +16,8 @@ use super::*;
 
 const PLACE_RULES: &str = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters.";
 
+const PASSED_PLACE: &str = "A place whose days have passed can't be made current.";
+
 fn place_error(error: PlaceError) -> Failure {
     match error {
         PlaceError::Invalid => failure(
@@ -38,6 +40,7 @@ fn place_error(error: PlaceError) -> Failure {
             StatusCode::NOT_FOUND,
             "This place is no longer on the map.",
         ),
+        PlaceError::Passed => failure("passed-place", StatusCode::CONFLICT, PASSED_PLACE),
         PlaceError::NotSaved => failure(
             "not-saved",
             StatusCode::SERVICE_UNAVAILABLE,
@@ -53,6 +56,7 @@ pub(super) fn moblin_place_error(error: PlaceError) -> String {
         }
         PlaceError::Full(limit) => format!("At most {limit} places can be added."),
         PlaceError::Unknown => "This place is no longer on the map.".to_string(),
+        PlaceError::Passed => PASSED_PLACE.to_string(),
         PlaceError::NotSaved => "This is unavailable right now. Try again later.".to_string(),
     }
 }
@@ -252,7 +256,7 @@ pub(super) async fn handle_place_countries(
 pub async fn watch_live(api: Arc<Api>) {
     loop {
         if api.auth.has(Platform::Twitch) {
-            api.live.check(&api.auth, crate::deliveries::now()).await;
+            api.live.check(&api.auth).await;
         }
         tokio::time::sleep(api.timing.live).await;
     }
@@ -441,6 +445,33 @@ pub(super) async fn handle_place_update(
         .map_err(place_error)?;
     api.remote_control.changes.notify(&page_id, Change::Page);
     Ok(Json(place))
+}
+
+#[derive(Deserialize)]
+pub(super) struct CurrentPlace {
+    #[serde(default = "yes")]
+    current: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+pub(super) async fn handle_place_current(
+    State(api): State<Arc<Api>>,
+    Path((page_id, place_id)): Path<(String, String)>,
+    headers: HeaderMap,
+    Json(request): Json<CurrentPlace>,
+) -> Result<StatusCode, Failure> {
+    editor(&api, &headers, &page_id)?;
+    if request.current {
+        api.places.select(&page_id, &place_id)
+    } else {
+        api.places.leave(&page_id, &place_id)
+    }
+    .map_err(place_error)?;
+    api.remote_control.changes.notify(&page_id, Change::Page);
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub(super) async fn handle_place_remove(

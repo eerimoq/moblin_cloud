@@ -12,6 +12,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, params};
 use crate::accounts::{free_handle, reserved_handle, valid_handle};
 use crate::auto_clips::adopt;
 use crate::deliveries::now;
+use crate::live::day;
 use crate::places::{cell, first_image};
 
 pub struct Database {
@@ -367,6 +368,44 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         connection
             .execute_batch("ALTER TABLE places ADD COLUMN public INTEGER NOT NULL DEFAULT 1;")?;
     }
+    let selected = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'selected'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if selected.is_none() {
+        connection
+            .execute_batch("ALTER TABLE places ADD COLUMN selected INTEGER NOT NULL DEFAULT 0;")?;
+        connection.execute(
+            "UPDATE places SET selected = 1 WHERE id IN (
+                 SELECT id FROM (
+                     SELECT id, row_number() OVER (
+                         PARTITION BY page ORDER BY date DESC, rowid DESC
+                     ) AS number FROM places WHERE date <= ?1 AND coalesce(end_date, date) >= ?2
+                 ) WHERE number = 1
+             )",
+            [
+                day(now() + 24 * 60 * 60),
+                day(now().saturating_sub(24 * 60 * 60)),
+            ],
+        )?;
+    }
+    let selected_at = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'selected_at'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if selected_at.is_none() {
+        connection.execute_batch(
+            "ALTER TABLE places ADD COLUMN selected_at INTEGER;
+             ALTER TABLE places ADD COLUMN unselected_at INTEGER;",
+        )?;
+        connection.execute("UPDATE places SET selected_at = ?1 WHERE selected", [now()])?;
+    }
     let unplaced: Vec<(String, f64, f64)> = connection
         .prepare("SELECT id, latitude, longitude FROM places WHERE cell IS NULL")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
@@ -386,6 +425,7 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          CREATE INDEX IF NOT EXISTS places_verified_cell
              ON places (cell, latitude, longitude, date, end_date) WHERE verified = 1;
          CREATE INDEX IF NOT EXISTS places_date ON places (date);
+         CREATE UNIQUE INDEX IF NOT EXISTS places_selected ON places (page) WHERE selected;
          CREATE INDEX IF NOT EXISTS places_updated ON places (updated_at);
          CREATE INDEX IF NOT EXISTS places_date_cell ON places (date, cell);
          CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
@@ -545,7 +585,10 @@ impl Database {
                      verified INTEGER NOT NULL DEFAULT 0,
                      spots TEXT NOT NULL DEFAULT '[]',
                      updated_at INTEGER NOT NULL DEFAULT 0,
-                     public INTEGER NOT NULL DEFAULT 1
+                     public INTEGER NOT NULL DEFAULT 1,
+                     selected INTEGER NOT NULL DEFAULT 0,
+                     selected_at INTEGER,
+                     unselected_at INTEGER
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS place_tags (

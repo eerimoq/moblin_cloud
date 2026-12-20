@@ -102,12 +102,13 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
         api.places
             .publish(page, std::slice::from_ref(&place.id), true)
             .unwrap();
+        api.places.select(page, &place.id).unwrap();
         place_ids.push(place.id);
     }
     let (status, body) = get_json(&address, "/places/live").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"streams": [], "streamers": {}}));
-    api.live.check(&api.auth, now).await;
+    api.live.check(&api.auth).await;
     let response = reqwest::get(format!("http://{address}/places/live"))
         .await
         .unwrap();
@@ -150,18 +151,17 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
     assert_eq!(body["streamers"][&page_id]["handle"], "erik");
     assert_eq!(body["streamers"].as_object().unwrap().len(), 2);
     api.accounts.set_premium("1", false).unwrap();
-    api.live.check(&api.auth, now).await;
+    api.live.check(&api.auth).await;
     let (_, body) = get_json(&address, "/places/live").await;
     assert_eq!(body["streams"][0]["login"], "bob");
     assert_eq!(body["streams"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]
-async fn premium_streamers_who_turn_it_on_get_their_clips_on_their_places_around_today() {
+async fn premium_streamers_who_turn_it_on_get_their_clips_on_their_current_place() {
     let (address, api) = start_clips().await;
     let (session, _, page_id) = streamer(&api);
     let path = format!("{page_id}/places/auto-clips");
-    let today = crate::live::day(crate::deliveries::now());
     let place = api
         .places
         .add(
@@ -170,11 +170,11 @@ async fn premium_streamers_who_turn_it_on_get_their_clips_on_their_places_around
                 "latitude": 59.33,
                 "longitude": 18.07,
                 "name": "Stockholm",
-                "date": today,
             }))
             .unwrap(),
         )
         .unwrap();
+    api.places.select(&page_id, &place.id).unwrap();
     assert_eq!(
         post(&address, Some(&session), &path, &json!({"enabled": true})).await,
         (
@@ -1257,4 +1257,89 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     )
     .await;
     assert_eq!(found("er").await, json!({"streamers": []}));
+}
+
+#[tokio::test]
+async fn a_place_is_made_current_on_the_dashboard_like_in_moblin() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let mut ids = Vec::new();
+    for name in ["First", "Second"] {
+        let (_, added) = post(
+            &address,
+            Some(&session),
+            &format!("{page_id}/places"),
+            &json!({"latitude": 59.33, "longitude": 18.07, "name": name}),
+        )
+        .await;
+        ids.push(added["id"].as_str().unwrap().to_string());
+    }
+    let days = async || {
+        let (_, own) = own(&address, Some(&session), &page_id).await;
+        own.as_array()
+            .unwrap()
+            .iter()
+            .map(|place| {
+                json!([
+                    place["name"],
+                    place["date"],
+                    place.get("endDate"),
+                    place.get("current")
+                ])
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut events = Events::open(
+        &reqwest::Client::new(),
+        &format!("http://{address}/pages/{page_id}/events"),
+        &session,
+    )
+    .await;
+    let current = |index: usize| format!("{page_id}/places/{}/current", ids[index]);
+    let (status, _) = post(&address, Some(&session), &current(0), &json!({})).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(events.next().await.0, "page");
+    assert_eq!(
+        days().await,
+        [
+            json!(["Second", null, null, null]),
+            json!(["First", null, null, true]),
+        ]
+    );
+    let (status, _) = post(&address, Some(&session), &current(1), &json!({})).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        days().await,
+        [
+            json!(["Second", null, null, true]),
+            json!(["First", null, null, null]),
+        ]
+    );
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/gone/current"),
+        &json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(text, "This place is no longer on the map.");
+    let (status, _) = post(
+        &address,
+        Some(&session),
+        &current(1),
+        &json!({"current": false}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        days().await,
+        [
+            json!(["Second", null, null, null]),
+            json!(["First", null, null, null]),
+        ]
+    );
+    let (status, _) = post(&address, None, &current(0), &json!({})).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(days().await.len(), 2);
 }

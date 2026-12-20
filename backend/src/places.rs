@@ -14,6 +14,7 @@ use crate::auto_clips::hand_over;
 use crate::clips::is_https;
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
+use crate::live::day;
 
 pub const LINK_DESCRIPTION: usize = 100;
 
@@ -101,6 +102,8 @@ struct Listed {
     updated_at: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     public: Option<bool>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    current: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -299,6 +302,7 @@ pub enum PlaceError {
     InvalidAt(usize),
     Full(usize),
     Unknown,
+    Passed,
     NotSaved,
 }
 
@@ -403,7 +407,6 @@ impl NewPlace {
         {
             return Err(PlaceError::Invalid);
         }
-        let end_date = end_date.filter(|end| Some(end) != date.as_ref());
         let picture = image(self.picture)?;
         let spots = self
             .spots
@@ -778,6 +781,17 @@ fn order(days: &Days, updated: bool) -> (&'static str, &'static str) {
     }
 }
 
+fn current(database: &Connection, page: &str) -> Option<String> {
+    database
+        .query_row(
+            "SELECT id FROM places WHERE page = ?1 AND selected",
+            [page],
+            |row| row.get(0),
+        )
+        .optional()
+        .unwrap_or_default()
+}
+
 fn forget_clips(database: &Connection, id: &str) -> rusqlite::Result<()> {
     database.execute("DELETE FROM place_auto_clips WHERE place = ?1", [id])?;
     Ok(())
@@ -1127,8 +1141,10 @@ impl Places {
     }
 
     pub fn list_json(&self, page: &str, all: bool) -> String {
+        let database = self.database.read();
+        let current = if all { current(&database, page) } else { None };
         let places: Vec<String> = query_all(
-            &self.database.read(),
+            &database,
             "SELECT id, latitude, longitude, name, date, text, links, picture, (
                  SELECT json_group_array(tag) FROM (
                      SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
@@ -1137,8 +1153,10 @@ impl Places {
              WHERE page = ?1 AND (public OR ?2) ORDER BY date IS NULL, date DESC, rowid DESC",
             params![page, all],
             |row| {
+                let id: String = row.get(0)?;
                 let mut place = serde_json::to_string(&Listed {
-                    id: row.get(0)?,
+                    current: current.as_ref() == Some(&id),
+                    id,
                     latitude: row.get(1)?,
                     longitude: row.get(2)?,
                     name: row.get(3)?,
@@ -1213,10 +1231,7 @@ impl Places {
             })
     }
 
-    pub fn feed(&self, page: &str, day: &str, offset: usize) -> Result<Feed, PlaceError> {
-        if !is_date(day) {
-            return Err(PlaceError::Invalid);
-        }
+    pub fn feed(&self, page: &str, offset: usize) -> Result<Feed, PlaceError> {
         let summary = |row: &Row| {
             Ok(Summary {
                 id: row.get(0)?,
@@ -1235,15 +1250,16 @@ impl Places {
             summary,
             "read places",
         );
-        let current: Vec<Summary> = query_all(
-            &database,
-            "SELECT id, name, date, end_date, public FROM places
-             WHERE page = ?1 AND date <= ?2 AND coalesce(end_date, date) >= ?2
-             ORDER BY date DESC, rowid DESC LIMIT 1",
-            [page, day],
-            summary,
-            "read places",
-        );
+        let current: Vec<Summary> = match current(&database, page) {
+            Some(id) => query_all(
+                &database,
+                "SELECT id, name, date, end_date, public FROM places WHERE id = ?1",
+                [id],
+                summary,
+                "read places",
+            ),
+            None => Vec::new(),
+        };
         let more = places.len() > 25;
         places.truncate(25);
         Ok(Feed {
@@ -1258,70 +1274,84 @@ impl Places {
         Ok(self.insert(page, vec![details], false)?.remove(0))
     }
 
-    pub fn add_public(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
-        let details = place.normalize()?;
-        Ok(self.insert(page, vec![details], true)?.remove(0))
-    }
-
-    pub fn select(&self, page: &str, id: &str, day: &str) -> Result<(), PlaceError> {
+    pub fn add_public(
+        &self,
+        page: &str,
+        place: NewPlace,
+        day: &str,
+        current: bool,
+    ) -> Result<Place, PlaceError> {
         if !is_date(day) {
             return Err(PlaceError::Invalid);
         }
-        let visit = {
-            let database = self.database.lock();
-            let (date, since, visit): (Option<String>, Option<f64>, NewPlace) = database
-                .query_row(
-                    "SELECT date, julianday(?3) - julianday(coalesce(end_date, date)),
-                     latitude, longitude, name, (
-                         SELECT json_group_array(tag) FROM (
-                             SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
-                         )
-                     ) FROM places WHERE page = ?1 AND id = ?2",
-                    [page, id, day],
-                    |row| {
-                        Ok((
-                            row.get(0)?,
-                            row.get(1)?,
-                            NewPlace {
-                                latitude: row.get(2)?,
-                                longitude: row.get(3)?,
-                                name: row.get(4)?,
-                                date: Some(day.to_string()),
-                                tags: serde_json::from_str(row.get_ref(5)?.as_str()?)
-                                    .unwrap_or_default(),
-                                ..NewPlace::default()
-                            },
-                        ))
-                    },
-                )
-                .optional()
-                .map_err(not_saved)?
-                .ok_or(PlaceError::Unknown)?;
-            let days = match (date.as_deref(), since) {
-                (None, _) => Some("date = ?3, end_date = NULL,"),
-                (Some(date), _) if day < date => Some("date = ?3,"),
-                (_, Some(since)) if since > 7.5 => None,
-                (_, Some(since)) if since > 0.5 => Some("end_date = ?3,"),
-                _ => Some(""),
-            };
-            match days {
-                Some(days) => {
-                    database
-                        .execute(
-                            &format!(
-                                "UPDATE places SET {days} updated_at = ?4
-                                 WHERE page = ?1 AND id = ?2"
-                            ),
-                            params![page, id, day, now()],
-                        )
-                        .map_err(not_saved)?;
-                    None
-                }
-                None => Some(visit),
-            }
-        };
-        if let Some(visit) = visit {
-            self.insert(page, vec![visit], true)?;
+        let details = NewPlace {
+            date: Some(day.to_string()),
+            end_date: None,
+            ..place
+        }
+        .normalize()?;
+        let place = self.insert(page, vec![details], true)?.remove(0);
+        if current {
+            self.set_selected(page, &place.id)?;
+        }
+        Ok(place)
+    }
+
+    pub fn select(&self, page: &str, id: &str) -> Result<(), PlaceError> {
+        let passed: Option<bool> = self
+            .database
+            .read()
+            .query_row(
+                "SELECT NOT selected AND coalesce(end_date, date) < ?3 FROM places
+                 WHERE page = ?1 AND id = ?2",
+                params![page, id, day(now().saturating_sub(24 * 60 * 60))],
+                |row| Ok(row.get::<_, Option<bool>>(0)?.unwrap_or(false)),
+            )
+            .optional()
+            .map_err(not_saved)?;
+        if passed.ok_or(PlaceError::Unknown)? {
+            return Err(PlaceError::Passed);
+        }
+        self.set_selected(page, id)
+    }
+
+    fn set_selected(&self, page: &str, id: &str) -> Result<(), PlaceError> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        transaction
+            .execute(
+                "UPDATE places SET selected = 0, unselected_at = ?3
+                 WHERE page = ?1 AND selected AND id != ?2",
+                params![page, id, now()],
+            )
+            .map_err(not_saved)?;
+        let picked = transaction
+            .execute(
+                "UPDATE places SET selected_at = CASE WHEN selected THEN selected_at ELSE ?3 END,
+                     selected = 1, unselected_at = NULL
+                 WHERE page = ?1 AND id = ?2",
+                params![page, id, now()],
+            )
+            .map_err(not_saved)?;
+        if picked == 0 {
+            return Err(PlaceError::Unknown);
+        }
+        transaction.commit().map_err(not_saved)
+    }
+
+    pub fn leave(&self, page: &str, id: &str) -> Result<(), PlaceError> {
+        let left = self
+            .database
+            .lock()
+            .execute(
+                "UPDATE places SET unselected_at = CASE WHEN selected THEN ?3 ELSE unselected_at END,
+                     selected = 0
+                 WHERE page = ?1 AND id = ?2",
+                params![page, id, now()],
+            )
+            .map_err(not_saved)?;
+        if left == 0 {
+            return Err(PlaceError::Unknown);
         }
         Ok(())
     }

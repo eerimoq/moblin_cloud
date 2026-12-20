@@ -250,9 +250,11 @@ def add_streamer(backend_url: str, admin: Dashboard, streamer: Streamer):
         }
         found = known.get(name)
         if found is None:
-            dashboard.add_place(page_id, place)
+            found = dashboard.add_place(page_id, place)
         elif found.get("date") != day or found.get("tags") != place["tags"]:
             dashboard.update_place(page_id, found["id"], place)
+        if index == 0 and not found.get("current"):
+            dashboard.make_place_current(page_id, found["id"])
 
 
 def add_streamers(backend_url: str):

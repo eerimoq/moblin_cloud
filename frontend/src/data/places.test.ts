@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  localDay,
   attachment,
   byDays,
   cleanTags,
@@ -1670,5 +1671,12 @@ describe("withNearGroups", () => {
     expect(withNearGroups(opened, 10, "b")).toEqual(opened);
     const last = [group("a", 57.7, 11.97, 3), group("b", 57.7001, 11.9701, 2)];
     expect(withNearGroups(last, 21, null)).toEqual(last);
+  });
+});
+
+describe("localDay", () => {
+  it("is the day where the browser is", () => {
+    expect(localDay(new Date(2025, 5, 4, 23, 30))).toBe("2025-06-04");
+    expect(localDay(new Date(2025, 11, 31, 0, 0))).toBe("2025-12-31");
   });
 });

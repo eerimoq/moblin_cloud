@@ -48,9 +48,19 @@ impl Setup {
         id
     }
 
+    fn picked(&self, page: &str, place: NewPlace) -> String {
+        let id = self.published(page, place);
+        self.live
+            .database
+            .lock()
+            .execute("UPDATE places SET selected = 1 WHERE id = ?1", [&id])
+            .unwrap();
+        id
+    }
+
     fn names(&self) -> Vec<(String, String)> {
         self.live
-            .candidates(TODAY)
+            .candidates()
             .into_iter()
             .map(|candidate| (candidate.page, candidate.user_id))
             .collect()
@@ -81,10 +91,10 @@ fn days_are_utc_dates() {
 }
 
 #[test]
-fn only_premium_twitch_streamers_with_a_published_place_around_today_are_checked() {
+fn only_premium_twitch_streamers_with_a_published_picked_place_around_today_are_checked() {
     let setup = Setup::new();
     let premium = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
-    let today = setup.published(
+    let today = setup.picked(
         &premium,
         NewPlace {
             tags: vec!["Food".to_string(), "#Beach".to_string()],
@@ -92,18 +102,20 @@ fn only_premium_twitch_streamers_with_a_published_place_around_today_are_checked
         },
     );
     let plain = setup.streamer(&Identity::twitch("2", "Bob", "bob"), "2", false);
-    setup.published(&plain, place("Today", Some("2026-12-17"), None));
+    setup.picked(&plain, place("Today", Some("2026-12-17"), None));
     let kick = setup.streamer(&Identity::kick("3", "Kim", "kim"), "3", true);
-    setup.published(&kick, place("Today", Some("2026-12-17"), None));
+    setup.picked(&kick, place("Today", Some("2026-12-17"), None));
     let private = setup.streamer(&Identity::twitch("4", "Pia", "pia"), "4", true);
-    setup
+    let unpublished = setup
         .places
-        .add(&private, place("Today", Some("2026-12-17"), None))
-        .unwrap();
+        .add(&private, place("Today", None, None))
+        .unwrap()
+        .id;
+    setup.places.select(&private, &unpublished).unwrap();
     let banned = setup.streamer(&Identity::twitch("5", "Ben", "ben"), "5", true);
-    setup.published(&banned, place("Today", Some("2026-12-17"), None));
+    setup.picked(&banned, place("Today", Some("2026-12-17"), None));
     setup.accounts.set_banned("5", true).unwrap();
-    let candidates = setup.live.candidates(TODAY);
+    let candidates = setup.live.candidates();
     assert_eq!(
         candidates,
         vec![Candidate {
@@ -115,7 +127,7 @@ fn only_premium_twitch_streamers_with_a_published_place_around_today_are_checked
             longitude: 18.07,
             user_id: "1".to_string(),
             tags: vec!["food".to_string(), "beach".to_string()],
-            date: "2026-12-17".to_string(),
+            date: Some("2026-12-17".to_string()),
             end_date: Some("2026-12-18".to_string()),
         }]
     );
@@ -124,16 +136,12 @@ fn only_premium_twitch_streamers_with_a_published_place_around_today_are_checked
 }
 
 #[test]
-fn a_place_counts_from_the_day_before_it_starts_to_the_day_after_it_ends() {
+fn the_picked_place_is_live_whatever_its_days_are() {
     let setup = Setup::new();
     let pages: Vec<String> = [
-        (Some("2026-12-18"), None),
-        (Some("2026-12-19"), None),
-        (Some("2026-12-16"), None),
-        (Some("2026-12-15"), None),
-        (Some("2026-12-10"), Some("2026-12-16")),
-        (Some("2026-12-10"), Some("2026-12-15")),
-        (Some("2026-12-18"), Some("2026-12-30")),
+        (Some("2026-12-17"), None),
+        (Some("9000-01-01"), None),
+        (Some("2020-01-01"), Some("2020-01-02")),
         (None, None),
     ]
     .into_iter()
@@ -141,36 +149,46 @@ fn a_place_counts_from_the_day_before_it_starts_to_the_day_after_it_ends() {
     .map(|(index, (date, end_date))| {
         let id = (index + 1).to_string();
         let page = setup.streamer(&Identity::twitch(&id, &id, &id), &id, true);
-        setup.published(&page, place("Place", date, end_date));
+        setup.picked(&page, place("Place", date, end_date));
         page
     })
     .collect();
     let mut found: Vec<String> = setup.names().into_iter().map(|(page, _)| page).collect();
     found.sort();
-    assert_eq!(
-        found,
-        vec![
-            pages[0].clone(),
-            pages[2].clone(),
-            pages[4].clone(),
-            pages[6].clone()
-        ]
-    );
+    let mut expected = pages.clone();
+    expected.sort();
+    assert_eq!(found, expected);
 }
 
 #[test]
-fn the_place_with_the_latest_date_is_the_live_one() {
+fn a_place_that_was_not_picked_is_never_live() {
     let setup = Setup::new();
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
-    setup.published(
-        &page,
-        place("Earlier", Some("2026-12-10"), Some("2026-12-20")),
-    );
-    let latest = setup.published(&page, place("Latest", Some("2026-12-17"), None));
-    setup.published(&page, place("Older", Some("2026-12-16"), None));
-    let candidates = setup.live.candidates(TODAY);
-    assert_eq!(candidates.len(), 1);
-    assert_eq!(candidates[0].place, latest);
+    setup.published(&page, place("Stay", Some("2026-12-10"), Some("2026-12-20")));
+    setup.published(&page, place("Today", Some("2026-12-17"), None));
+    assert_eq!(setup.names(), vec![]);
+}
+
+#[test]
+fn the_picked_place_is_the_live_one_until_it_is_left_or_not_published() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
+    setup.published(&page, place("Latest", Some("2026-12-17"), None));
+    let stay = setup.published(&page, place("Stay", Some("2026-12-10"), Some("9000-01-01")));
+    setup.places.select(&page, &stay).unwrap();
+    assert_eq!(setup.live.candidates()[0].place, stay);
+    let other = setup.published(&page, place("Other", None, None));
+    setup.places.select(&page, &other).unwrap();
+    assert_eq!(setup.live.candidates()[0].place, other);
+    setup.places.leave(&page, &other).unwrap();
+    assert_eq!(setup.names(), vec![]);
+    let private = setup
+        .places
+        .add(&page, place("Private", None, None))
+        .unwrap()
+        .id;
+    setup.places.select(&page, &private).unwrap();
+    assert_eq!(setup.names(), vec![]);
 }
 
 #[test]
@@ -184,9 +202,9 @@ fn at_most_500_streamers_are_checked_those_with_the_latest_places_first() {
         } else {
             "2026-12-17"
         };
-        setup.published(&page, place("Place", Some(date), None));
+        setup.picked(&page, place("Place", Some(date), None));
     }
-    let candidates = setup.live.candidates(TODAY);
+    let candidates = setup.live.candidates();
     assert_eq!(candidates.len(), 500);
     assert!(candidates.iter().all(|candidate| candidate.user_id != "1"));
 }
@@ -202,7 +220,7 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
         longitude: 2.0,
         user_id: user_id.to_string(),
         tags: Vec::new(),
-        date: "2026-12-17".to_string(),
+        date: Some("2026-12-17".to_string()),
         end_date: None,
     };
     let candidates = vec![
@@ -232,7 +250,7 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
             started_at: "2026-12-17T12:00:00Z".to_string(),
             thumbnail: None,
             tags: Vec::new(),
-            date: "2026-12-17".to_string(),
+            date: Some("2026-12-17".to_string()),
             end_date: None,
         }
     );
@@ -255,7 +273,7 @@ fn the_live_thumbnail_is_twitchs_preview_sized_for_the_map() {
         longitude: 2.0,
         user_id: "1".to_string(),
         tags: Vec::new(),
-        date: "2026-12-17".to_string(),
+        date: Some("2026-12-17".to_string()),
         end_date: None,
     };
     let thumbnail = |url: &str| {

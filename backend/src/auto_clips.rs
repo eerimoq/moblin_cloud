@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::clips::twitch_slug;
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
-use crate::live::day;
+use crate::live::instant;
 use crate::pictures::Window;
 use crate::places::{LINK_DESCRIPTION, Link};
 
@@ -14,17 +14,18 @@ const DAY: u64 = 24 * 60 * 60;
 const ENDED_INTERVAL: u64 = 12 * 60 * 60;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Dated {
+pub struct Stay {
     pub place: String,
-    pub date: String,
+    pub start: String,
     pub end: String,
+    pub current: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
     pub page: String,
     pub user_id: String,
-    pub places: Vec<Dated>,
+    pub places: Vec<Stay>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,9 +40,10 @@ pub struct ChannelClip {
 
 impl Target {
     pub fn window(&self) -> Option<Window> {
-        let date = self.places.iter().map(|place| &place.date).min()?;
-        let end = self.places.iter().map(|place| &place.end).max()?;
-        Window::of(date, Some(end))
+        Some(Window {
+            start: self.places.iter().map(|place| &place.start).min()?.clone(),
+            end: self.places.iter().map(|place| &place.end).max()?.clone(),
+        })
     }
 }
 
@@ -50,30 +52,13 @@ pub fn ranked(mut clips: Vec<ChannelClip>) -> Vec<ChannelClip> {
     clips
 }
 
-pub fn share(places: &[Dated], clips: Vec<ChannelClip>) -> HashMap<String, Vec<ChannelClip>> {
-    let clips = ranked(clips);
-    let windows: Vec<(&Dated, Window)> = places
-        .iter()
-        .filter_map(|place| Some((place, Window::of(&place.date, Some(&place.end))?)))
-        .collect();
+pub fn share(places: &[Stay], clips: Vec<ChannelClip>) -> HashMap<String, Vec<ChannelClip>> {
     let mut shared: HashMap<String, Vec<ChannelClip>> = HashMap::new();
-    for clip in clips {
-        let Some(day) = clip.created_at.get(..10) else {
-            continue;
-        };
-        let mut chosen: Option<(bool, &Dated)> = None;
-        for (place, window) in &windows {
-            if clip.created_at < window.start || clip.created_at >= window.end {
-                continue;
-            }
-            let on_day = place.date.as_str() <= day && day <= place.end.as_str();
-            if chosen.is_none_or(|(chosen_on_day, chosen)| {
-                (on_day, &place.date) > (chosen_on_day, &chosen.date)
-            }) {
-                chosen = Some((on_day, place));
-            }
-        }
-        if let Some((_, place)) = chosen {
+    for clip in ranked(clips) {
+        if let Some(place) = places
+            .iter()
+            .find(|place| place.start <= clip.created_at && clip.created_at < place.end)
+        {
             shared.entry(place.place.clone()).or_default().push(clip);
         }
     }
@@ -101,39 +86,41 @@ impl AutoClips {
     }
 
     pub fn targets(&self, now: u64) -> Vec<Target> {
-        let rows: Vec<(String, String, Dated)> = query_all(
+        let rows: Vec<(String, String, Stay)> = query_all(
             &self.database.read(),
-            "SELECT accounts.page_id, identities.user_id, places.id, places.date,
-                 coalesce(places.end_date, places.date)
+            "SELECT accounts.page_id, identities.user_id, places.id, places.selected,
+                 places.selected_at, coalesce(places.unselected_at, places.selected_at)
              FROM accounts
              CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
              CROSS JOIN places ON places.page = accounts.page_id
              WHERE accounts.auto_clips AND accounts.premium AND NOT accounts.banned
                  AND identities.platform = 'twitch'
-                 AND places.date <= ?1
-                 AND coalesce(places.end_date, places.date) >= ?2
-             ORDER BY places.date DESC, places.rowid DESC",
-            params![day(now + DAY), day(now.saturating_sub(8 * DAY))],
+                 AND places.selected_at IS NOT NULL
+                 AND (places.selected OR places.unselected_at >= ?1)
+             ORDER BY places.selected_at DESC, places.rowid DESC",
+            [now.saturating_sub(7 * DAY)],
             |row| {
+                let current: bool = row.get(3)?;
+                let until: u64 = row.get(5)?;
                 Ok((
                     row.get(0)?,
                     row.get(1)?,
-                    Dated {
+                    Stay {
                         place: row.get(2)?,
-                        date: row.get(3)?,
-                        end: row.get(4)?,
+                        start: instant(row.get(4)?),
+                        end: instant(if current { now + DAY } else { until }),
+                        current,
                     },
                 ))
             },
             "read the places to add clips to",
         );
-        let ongoing = day(now.saturating_sub(DAY));
         let mut checked = self.checked.lock().unwrap();
         checked.retain(|_, at| now.saturating_sub(*at) < ENDED_INTERVAL);
         let mut targets: Vec<Target> = Vec::new();
         let mut indexes: HashMap<String, usize> = HashMap::new();
         for (page, user_id, place) in rows {
-            if place.end < ongoing && checked.contains_key(&place.place) {
+            if !place.current && checked.contains_key(&place.place) {
                 continue;
             }
             match indexes.get(&page) {

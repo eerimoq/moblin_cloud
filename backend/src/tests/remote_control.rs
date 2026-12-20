@@ -935,22 +935,24 @@ fn request(data: &str) -> StreamerRequest {
 #[test]
 fn moblins_requests_match_moblin() {
     assert_eq!(
-        request(r#"{"getPlaces":{"day":"2025-06-04","offset":25}}"#),
-        StreamerRequest::GetPlaces {
-            day: "2025-06-04".to_string(),
-            offset: 25,
+        request(r#"{"getPlaces":{"offset":25}}"#),
+        StreamerRequest::GetPlaces { offset: 25 }
+    );
+    assert_eq!(
+        request(r#"{"selectPlace":{"id":"a"}}"#),
+        StreamerRequest::SelectPlace {
+            id: "a".to_string(),
         }
     );
     assert_eq!(
-        request(r#"{"selectPlace":{"id":"a","day":"2025-06-04"}}"#),
-        StreamerRequest::SelectPlace {
+        request(r#"{"leavePlace":{"id":"a"}}"#),
+        StreamerRequest::LeavePlace {
             id: "a".to_string(),
-            day: "2025-06-04".to_string(),
         }
     );
     assert_eq!(
         request(
-            r#"{"createPlace":{"name":"Visby","latitude":57.64,"longitude":18.29,"day":"2025-06-04","countryCode":"SE"}}"#
+            r#"{"createPlace":{"name":"Visby","latitude":57.64,"longitude":18.29,"day":"2025-06-04","countryCode":"SE","current":true}}"#
         ),
         StreamerRequest::CreatePlace {
             name: "Visby".to_string(),
@@ -958,6 +960,7 @@ fn moblins_requests_match_moblin() {
             longitude: 18.29,
             day: "2025-06-04".to_string(),
             country_code: Some("SE".to_string()),
+            current: true,
         }
     );
     assert_eq!(
@@ -968,6 +971,7 @@ fn moblins_requests_match_moblin() {
             longitude: 0.0,
             day: "2025-06-04".to_string(),
             country_code: None,
+            current: false,
         }
     );
 }

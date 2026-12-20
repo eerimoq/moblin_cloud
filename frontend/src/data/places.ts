@@ -131,7 +131,12 @@ export function spotGroups(
   };
 }
 
-export type Place = PlaceDetails & { id: string; updatedAt?: number; public?: boolean };
+export type Place = PlaceDetails & {
+  id: string;
+  updatedAt?: number;
+  public?: boolean;
+  current?: boolean;
+};
 
 const placesPath = (page: string, rest = "") =>
   `/account/pages/${encodeURIComponent(page)}/places${rest}`;
@@ -1028,6 +1033,16 @@ export const updatePlace = (session: string, page: string, id: string, place: Pl
 
 export const removePlace = (session: string, page: string, id: string) =>
   call<void>(placesPath(page, `/${encodeURIComponent(id)}/remove`), session, post());
+
+export const localDay = (date: Date) =>
+  [
+    String(date.getFullYear()).padStart(4, "0"),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+
+export const makePlaceCurrent = (session: string, page: string, id: string, current: boolean) =>
+  call<void>(placesPath(page, `/${encodeURIComponent(id)}/current`), session, post({ current }));
 
 export const publishPlaces = (session: string, page: string, ids: string[], published: boolean) =>
   call<void>(placesPath(page, "/publish"), session, post({ places: ids, public: published }));

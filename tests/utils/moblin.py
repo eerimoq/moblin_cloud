@@ -436,22 +436,33 @@ class Moblin:
             if self._cloud is not connection:
                 raise MoblinError("Moblin reconnected when its wheel changed.")
 
-    def get_places(self, day: str, offset: int = 0) -> dict:
-        """Lists the places like the Live quick button, 25 at a time, on Moblin's day."""
+    def get_places(self, offset: int = 0) -> dict:
+        """Lists the places like the Live quick button, 25 at a time."""
         assert self._fake is not None
-        return self._fake.request({"getPlaces": {"day": day, "offset": offset}})
+        return self._fake.request({"getPlaces": {"offset": offset}})
 
-    def select_place(self, place_id: str, day: str) -> dict:
-        """Picks a place in the list as the current one, on Moblin's day."""
+    def select_place(self, place_id: str) -> dict:
+        """Makes a place in the list the current one."""
         assert self._fake is not None
-        return self._fake.request({"selectPlace": {"id": place_id, "day": day}})
+        return self._fake.request({"selectPlace": {"id": place_id}})
+
+    def leave_place(self, place_id: str) -> dict:
+        """Makes the current place not current, so no place is."""
+        assert self._fake is not None
+        return self._fake.request({"leavePlace": {"id": place_id}})
 
     def create_place(
-        self, name: str, latitude: float, longitude: float, day: str, country_code: str | None = None
+        self,
+        name: str,
+        latitude: float,
+        longitude: float,
+        day: str,
+        country_code: str | None = None,
+        current: bool = True,
     ) -> dict:
-        """Creates a place where Moblin is, on Moblin's day."""
+        """Creates a place where Moblin is, dated Moblin's day, and makes it the current one unless told not to."""
         assert self._fake is not None
-        place = {"name": name, "latitude": latitude, "longitude": longitude, "day": day}
+        place = {"name": name, "latitude": latitude, "longitude": longitude, "day": day, "current": current}
         if country_code is not None:
             place["countryCode"] = country_code
         return self._fake.request({"createPlace": place})

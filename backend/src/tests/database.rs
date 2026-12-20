@@ -544,6 +544,45 @@ fn places_and_their_tags_get_their_cells() {
 }
 
 #[test]
+fn the_place_of_the_day_of_each_page_is_picked_when_the_pick_is_added() {
+    let path = temporary_path("picked-places");
+    let today = crate::live::day(crate::deliveries::now());
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(&format!(
+            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, end_date TEXT);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Stay', '2020-01-01', NULL, '[]', 5, '9000-01-01');
+             INSERT INTO places VALUES ('2', 'p', 0, 0, 'Today', '{today}', NULL, '[]', 5, NULL);
+             INSERT INTO places VALUES ('3', 'p', 0, 0, 'Earlier', '2020-01-01', NULL, '[]', 5, NULL);
+             INSERT INTO places VALUES ('4', 'q', 0, 0, 'Other', '2020-01-01', NULL, '[]', 5, '9000-01-01');
+             INSERT INTO places VALUES ('5', 'r', 0, 0, 'Over', '2020-01-01', NULL, '[]', 5, '2020-01-02');
+             INSERT INTO places VALUES ('6', 'r', 0, 0, 'Someday', NULL, NULL, '[]', 5, NULL);"
+        ))
+        .unwrap();
+    for _ in 0..2 {
+        let database = Database::open(&path).unwrap();
+        let picked: Vec<String> = query_all(
+            &database.read(),
+            "SELECT name FROM places WHERE selected ORDER BY id",
+            [],
+            |row| row.get(0),
+            "read places",
+        );
+        assert_eq!(picked, ["Today", "Other"]);
+        let timed: Vec<String> = query_all(
+            &database.read(),
+            "SELECT name FROM places WHERE selected_at IS NOT NULL AND unselected_at IS NULL
+             ORDER BY id",
+            [],
+            |row| row.get(0),
+            "read places",
+        );
+        assert_eq!(timed, ["Today", "Other"]);
+    }
+    remove(&path);
+}
+
+#[test]
 fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
     let path = temporary_path("public-places");
     Connection::open(&path)
@@ -577,6 +616,14 @@ fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
             "read places",
         );
         assert_eq!(public, [true, true]);
+        let selected: Vec<bool> = query_all(
+            &database.read(),
+            "SELECT selected FROM places",
+            [],
+            |row| row.get(0),
+            "read places",
+        );
+        assert_eq!(selected, [false, false]);
         let counts = || -> Vec<(String, u32)> {
             query_all(
                 &database.lock(),

@@ -65,6 +65,15 @@ struct ListedPlaces {
 }
 
 impl Places {
+    pub(crate) fn add_selected(
+        &self,
+        page: &str,
+        place: NewPlace,
+        day: &str,
+    ) -> Result<Place, PlaceError> {
+        self.add_public(page, place, day, true)
+    }
+
     fn list(&self, page: &str) -> Vec<Place> {
         serde_json::from_str::<ListedPlaces>(&self.list_json(page, true))
             .unwrap()
@@ -151,8 +160,9 @@ fn places_are_trimmed_and_checked() {
         between("Stockholm", Some("2024-02-29"), "2024-02-29")
             .normalize()
             .unwrap()
-            .end_date,
-        None
+            .end_date
+            .as_deref(),
+        Some("2024-02-29")
     );
     assert_eq!(
         between("Stockholm", Some("2024-02-29"), "  ")
@@ -2431,7 +2441,7 @@ fn the_visited_countries_are_those_of_every_published_place_matching_the_filters
 
 fn summarized(places: &Places, page: &str) -> Vec<(String, Option<String>, Option<String>, bool)> {
     places
-        .feed(page, "2025-06-04", 0)
+        .feed(page, 0)
         .unwrap()
         .places
         .into_iter()
@@ -2454,152 +2464,10 @@ fn summary(
 }
 
 #[test]
-fn a_selected_place_without_a_date_is_today() {
-    let places = Places::new(Database::temporary());
-    let added = places.add("page", place("Someday", None)).unwrap();
-    places.select("page", &added.id, "2025-06-04").unwrap();
-    assert_eq!(
-        summarized(&places, "page"),
-        [summary("Someday", Some("2025-06-04"), None, false)]
-    );
-}
-
-#[test]
-fn a_selected_planned_place_starts_today() {
-    let places = Places::new(Database::temporary());
-    let trip = places
-        .add("page", between("Trip", Some("2025-06-10"), "2025-06-12"))
-        .unwrap();
-    let visit = places
-        .add("page", place("Visit", Some("2025-06-05")))
-        .unwrap();
-    places.select("page", &trip.id, "2025-06-04").unwrap();
-    places.select("page", &visit.id, "2025-06-04").unwrap();
-    assert_eq!(
-        summarized(&places, "page"),
-        [
-            summary("Visit", Some("2025-06-04"), None, false),
-            summary("Trip", Some("2025-06-04"), Some("2025-06-12"), false),
-        ]
-    );
-}
-
-#[test]
-fn a_selected_place_of_today_keeps_its_days() {
-    let places = Places::new(Database::temporary());
-    let stay = places
-        .add("page", between("Stay", Some("2025-06-01"), "2025-06-10"))
-        .unwrap();
-    let today = places
-        .add("page", place("Today", Some("2025-06-04")))
-        .unwrap();
-    set_updated(&places, &stay.id, 5);
-    places.select("page", &stay.id, "2025-06-04").unwrap();
-    places.select("page", &today.id, "2025-06-04").unwrap();
-    assert_eq!(
-        summarized(&places, "page"),
-        [
-            summary("Today", Some("2025-06-04"), None, false),
-            summary("Stay", Some("2025-06-01"), Some("2025-06-10"), false),
-        ]
-    );
-    assert!(updated_at(&places, &stay.id) > 5);
-}
-
-#[test]
-fn a_selected_place_of_the_last_week_lasts_until_today() {
-    let places = Places::new(Database::temporary());
-    let yesterday = places
-        .add("page", place("Yesterday", Some("2025-06-03")))
-        .unwrap();
-    let week = places
-        .add("page", between("Week", Some("2025-05-20"), "2025-05-28"))
-        .unwrap();
-    places.select("page", &yesterday.id, "2025-06-04").unwrap();
-    places.select("page", &week.id, "2025-06-04").unwrap();
-    assert_eq!(
-        summarized(&places, "page"),
-        [
-            summary("Yesterday", Some("2025-06-03"), Some("2025-06-04"), false),
-            summary("Week", Some("2025-05-20"), Some("2025-06-04"), false),
-        ]
-    );
-}
-
-#[test]
-fn a_selected_place_of_an_earlier_trip_is_visited_again() {
-    let places = Places::new(Database::temporary());
-    let earlier = places
-        .add(
-            "page",
-            NewPlace {
-                text: Some("Rainy".to_string()),
-                links: vec![link("https://example.com/a")],
-                tags: vec!["sweden".to_string(), "city".to_string()],
-                ..between("Visby", Some("2025-05-20"), "2025-05-27")
-            },
-        )
-        .unwrap();
-    places.select("page", &earlier.id, "2025-06-04").unwrap();
-    let listed = places.list("page");
-    assert_eq!(listed.len(), 2);
-    assert_eq!(listed[1], earlier);
-    assert_ne!(listed[0].id, earlier.id);
-    assert!(listed[0].public);
-    assert_eq!(
-        listed[0].details,
-        NewPlace {
-            tags: vec!["sweden".to_string(), "city".to_string()],
-            ..place("Visby", Some("2025-06-04"))
-        }
-    );
-}
-
-#[test]
-fn a_place_visited_again_counts_towards_the_500() {
-    let places = Places::new(Database::temporary());
-    let earlier = places
-        .add("page", place("Visby", Some("2024-06-04")))
-        .unwrap();
-    for index in 1..500 {
-        places
-            .add("page", place(&format!("Place {index}"), None))
-            .unwrap();
-    }
-    assert_eq!(
-        places.select("page", &earlier.id, "2025-06-04"),
-        Err(PlaceError::Full(500))
-    );
-    assert_eq!(places.list("page").len(), 500);
-}
-
-#[test]
-fn only_a_page_s_own_place_is_selected_and_only_for_a_day() {
-    let places = Places::new(Database::temporary());
-    let added = places.add("page", place("Someday", None)).unwrap();
-    assert_eq!(
-        places.select("other", &added.id, "2025-06-04"),
-        Err(PlaceError::Unknown)
-    );
-    assert_eq!(
-        places.select("page", "nothing", "2025-06-04"),
-        Err(PlaceError::Unknown)
-    );
-    assert_eq!(
-        places.select("page", &added.id, "2025-06-31"),
-        Err(PlaceError::Invalid)
-    );
-    assert_eq!(
-        summarized(&places, "page"),
-        [summary("Someday", None, None, false)]
-    );
-}
-
-#[test]
 fn a_public_place_is_on_the_map_at_once() {
     let places = Places::unkept(Database::temporary());
     let added = places
-        .add_public("page", place("Visby", Some("2025-06-04")))
+        .add_selected("page", place("Visby", None), "2025-06-04")
         .unwrap();
     assert!(added.public);
     assert_eq!(names(&places, 0, 0, 0), ["Visby"]);
@@ -2608,7 +2476,11 @@ fn a_public_place_is_on_the_map_at_once() {
         [summary("Visby", Some("2025-06-04"), None, true)]
     );
     assert_eq!(
-        places.add_public("page", place(" ", None)),
+        places.add_selected("page", place(" ", None), "2025-06-04"),
+        Err(PlaceError::Invalid)
+    );
+    assert_eq!(
+        places.add_selected("page", place("Visby", None), "2025-06-31"),
         Err(PlaceError::Invalid)
     );
 }
@@ -2628,8 +2500,8 @@ fn country_codes_are_country_tags() {
     assert_eq!(COUNTRY_CODES.len(), COUNTRIES.len());
 }
 
-fn fed(places: &Places, day: &str, offset: usize) -> (Vec<String>, bool, Option<String>) {
-    let feed = places.feed("page", day, offset).unwrap();
+fn fed(places: &Places, offset: usize) -> (Vec<String>, bool, Option<String>) {
+    let feed = places.feed("page", offset).unwrap();
     (
         feed.places.into_iter().map(|place| place.name).collect(),
         feed.more,
@@ -2652,37 +2524,31 @@ fn the_feed_has_25_places_at_a_time_newest_first() {
             .unwrap();
     }
     places.add("other", place("Elsewhere", None)).unwrap();
-    let (first, more, _) = fed(&places, "2025-06-04", 0);
+    let (first, more, _) = fed(&places, 0);
     assert_eq!(first.len(), 25);
     assert_eq!(first[0], "Place 27");
     assert_eq!(first[24], "Place 3");
     assert!(more);
     assert_eq!(
-        fed(&places, "2025-06-04", 25),
+        fed(&places, 25),
         (
             vec!["Place 2".to_string(), "Place 1".to_string()],
             false,
             None
         )
     );
-    assert_eq!(fed(&places, "2025-06-04", 27), (Vec::new(), false, None));
+    assert_eq!(fed(&places, 27), (Vec::new(), false, None));
     places.add("page", place("Place 0", None)).unwrap();
-    let (all, more, _) = fed(&places, "2025-06-04", 3);
+    let (all, more, _) = fed(&places, 3);
     assert_eq!(all.len(), 25);
     assert_eq!(all[24], "Place 0");
     assert!(!more);
 }
 
 #[test]
-fn the_feeds_current_place_is_the_latest_of_the_day_wherever_it_is_in_the_feed() {
+fn the_feeds_current_place_is_the_picked_one_wherever_it_is_in_the_feed() {
     let places = Places::new(Database::temporary());
-    places
-        .add("page", between("Stay", Some("2025-06-01"), "2025-06-10"))
-        .unwrap();
-    places
-        .add("page", place("Today", Some("2025-06-04")))
-        .unwrap();
-    places.add("page", place("Someday", None)).unwrap();
+    let stay = places.add("page", place("Stay", None)).unwrap();
     for index in 1..=26 {
         places
             .add(
@@ -2691,11 +2557,186 @@ fn the_feeds_current_place_is_the_latest_of_the_day_wherever_it_is_in_the_feed()
             )
             .unwrap();
     }
-    let (first, more, current) = fed(&places, "2025-06-04", 0);
+    assert_eq!(fed(&places, 0).2, None);
+    places.select("page", &stay.id).unwrap();
+    let (first, more, current) = fed(&places, 0);
     assert_eq!(first.len(), 25);
+    assert!(!first.contains(&"Stay".to_string()));
     assert!(more);
-    assert_eq!(current.as_deref(), Some("Today"));
-    assert_eq!(fed(&places, "2025-06-03", 0).2.as_deref(), Some("Stay"));
-    assert_eq!(fed(&places, "2025-06-11", 0).2, None);
-    assert_eq!(places.feed("page", "today", 0), Err(PlaceError::Invalid));
+    assert_eq!(current.as_deref(), Some("Stay"));
+}
+
+fn current(places: &Places) -> Option<String> {
+    fed(places, 0).2
+}
+
+#[test]
+fn making_a_place_current_changes_no_dates_and_it_stays_current_whatever_they_become() {
+    let places = Places::new(Database::temporary());
+    let planned = places
+        .add("page", place("Planned", Some("9000-01-01")))
+        .unwrap();
+    let undated = places.add("page", place("Undated", None)).unwrap();
+    assert_eq!(current(&places), None);
+    places.select("page", &planned.id).unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Planned"));
+    places.select("page", &undated.id).unwrap();
+    places.select("page", &undated.id).unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Undated"));
+    assert_eq!(
+        summarized(&places, "page"),
+        [
+            summary("Planned", Some("9000-01-01"), None, false),
+            summary("Undated", None, None, false),
+        ]
+    );
+    places
+        .update("page", &undated.id, place("Undated", Some("2020-01-01")))
+        .unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Undated"));
+    places.select("page", &undated.id).unwrap();
+}
+
+#[test]
+fn a_place_whose_days_have_passed_is_not_made_current() {
+    let places = Places::new(Database::temporary());
+    let today = day(now());
+    let yesterday = day(now() - 24 * 60 * 60);
+    let before = day(now() - 2 * 24 * 60 * 60);
+    let add = |date: &str, end_date: Option<&str>| {
+        let place = match end_date {
+            Some(end_date) => between("Place", Some(date), end_date),
+            None => place("Place", Some(date)),
+        };
+        places.add("page", place).unwrap().id
+    };
+    assert_eq!(
+        places.select("page", &add(&before, None)),
+        Err(PlaceError::Passed)
+    );
+    assert_eq!(
+        places.select("page", &add("2020-01-01", Some(&before))),
+        Err(PlaceError::Passed)
+    );
+    assert_eq!(current(&places), None);
+    places.select("page", &add(&yesterday, None)).unwrap();
+    places
+        .select("page", &add("2020-01-01", Some(&today)))
+        .unwrap();
+    places
+        .add_public("page", place("Created", None), "2020-01-01", true)
+        .unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Created"));
+}
+
+#[test]
+fn a_place_that_is_left_is_not_current_and_keeps_its_days() {
+    let places = Places::new(Database::temporary());
+    let visby = places
+        .add("page", place("Visby", Some("9000-01-01")))
+        .unwrap()
+        .id;
+    let times = || -> (Option<u64>, Option<u64>) {
+        places
+            .database
+            .read()
+            .query_row("SELECT selected_at, unselected_at FROM places", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap()
+    };
+    assert_eq!(times(), (None, None));
+    places.select("page", &visby).unwrap();
+    let (from, until) = times();
+    assert!(from.is_some());
+    assert_eq!(until, None);
+    places.select("page", &visby).unwrap();
+    assert_eq!(times(), (from, None));
+    places.leave("page", &visby).unwrap();
+    let (_, until) = times();
+    assert!(until >= from);
+    places.leave("page", &visby).unwrap();
+    assert_eq!(times(), (from, until));
+    assert_eq!(current(&places), None);
+    assert_eq!(
+        summarized(&places, "page"),
+        [summary("Visby", Some("9000-01-01"), None, false)]
+    );
+}
+
+#[test]
+fn only_a_page_s_own_place_is_made_current_or_left() {
+    let places = Places::new(Database::temporary());
+    let visby = places.add("page", place("Visby", None)).unwrap().id;
+    let other = places.add("other", place("Oslo", None)).unwrap().id;
+    places.select("page", &visby).unwrap();
+    assert_eq!(places.select("page", &other), Err(PlaceError::Unknown));
+    assert_eq!(places.select("page", "missing"), Err(PlaceError::Unknown));
+    assert_eq!(places.leave("other", &visby), Err(PlaceError::Unknown));
+    assert_eq!(current(&places).as_deref(), Some("Visby"));
+    assert_eq!(places.feed("other", 0).unwrap().current, None);
+}
+
+#[test]
+fn a_place_created_in_moblin_starts_that_day_and_is_current_only_when_asked() {
+    let places = Places::new(Database::temporary());
+    places
+        .add_public("page", place("Oslo", None), "2025-06-01", true)
+        .unwrap();
+    places
+        .add_public("page", place("Visby", None), "2025-06-04", false)
+        .unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Oslo"));
+    places
+        .add_public("page", place("Lund", None), "2025-06-05", true)
+        .unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Lund"));
+    assert_eq!(
+        summarized(&places, "page"),
+        [
+            summary("Lund", Some("2025-06-05"), None, true),
+            summary("Visby", Some("2025-06-04"), None, true),
+            summary("Oslo", Some("2025-06-01"), None, true),
+        ]
+    );
+}
+
+#[test]
+fn the_current_place_stays_current_when_saved_and_none_is_once_it_is_removed() {
+    let places = Places::new(Database::temporary());
+    let visby = places.add("page", place("Visby", None)).unwrap().id;
+    places.select("page", &visby).unwrap();
+    places
+        .update("page", &visby, place("Visby", Some("9000-01-01")))
+        .unwrap();
+    assert_eq!(current(&places).as_deref(), Some("Visby"));
+    places.remove("page", &visby).unwrap();
+    assert_eq!(current(&places), None);
+}
+
+fn listed_current(places: &Places, all: bool) -> Vec<String> {
+    let listed: serde_json::Value = serde_json::from_str(&places.list_json("page", all)).unwrap();
+    listed["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|place| place["current"] == true)
+        .map(|place| place["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn only_the_signed_in_list_says_which_place_is_current() {
+    let places = Places::new(Database::temporary());
+    places
+        .add("page", place("Day", Some("2025-06-04")))
+        .unwrap();
+    assert_eq!(listed_current(&places, true), Vec::<String>::new());
+    let picked = places.add("page", place("Picked", None)).unwrap();
+    places
+        .publish("page", std::slice::from_ref(&picked.id), true)
+        .unwrap();
+    places.select("page", &picked.id).unwrap();
+    assert_eq!(listed_current(&places, true), ["Picked"]);
+    assert_eq!(listed_current(&places, false), Vec::<String>::new());
 }
