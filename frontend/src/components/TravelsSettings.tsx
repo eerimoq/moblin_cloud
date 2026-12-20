@@ -404,7 +404,7 @@ export default function TravelsSettings(props: {
   let editorControls: MapControls | undefined;
   let mainView: MapView | undefined;
 
-  const start = (at: Spot | null) => {
+  const start = () => {
     if (full() || props.readOnly || working() || importing() || editing()) {
       return;
     }
@@ -414,8 +414,8 @@ export default function TravelsSettings(props: {
       ...editingOf(
         null,
         {
-          latitude: at?.latitude ?? 0,
-          longitude: at?.longitude ?? 0,
+          latitude: 0,
+          longitude: 0,
           name: "",
           links: [],
           spots: [],
@@ -423,12 +423,9 @@ export default function TravelsSettings(props: {
         },
         null,
       ),
-      located: at !== null,
-      view: mainView ? { ...mainView, ...at } : null,
+      located: false,
+      view: mainView ?? null,
     });
-    if (at) {
-      findCountry(at.latitude, at.longitude);
-    }
   };
 
   const edit = ({ id, ...form }: Place) => {
@@ -488,12 +485,6 @@ export default function TravelsSettings(props: {
           },
         },
     );
-
-  const pick = (latitude: number, longitude: number) => {
-    if (!picked()) {
-      start({ latitude, longitude });
-    }
-  };
 
   const relocate = (latitude: number, longitude: number) => {
     const current = editing();
@@ -850,7 +841,7 @@ export default function TravelsSettings(props: {
             type="button"
             class={buttonClass}
             disabled={full() || working() || places() === null || importing() !== null}
-            onClick={() => start(null)}
+            onClick={start}
           >
             <Icon name="plus" class="size-5" />
             {t("Add place")}
@@ -901,10 +892,10 @@ export default function TravelsSettings(props: {
               open(id);
             }
           }}
-          onPick={pick}
           onView={(_, zoom, __, centre) => (mainView = { zoom, ...centre })}
           onControls={(given) => (controls = given)}
           showable={{ places: places() ?? [], title: t("Show all places") }}
+          embedded
           label={t("Map")}
           class="h-[420px] overflow-hidden rounded-2xl border border-line"
         />
@@ -1173,6 +1164,7 @@ export default function TravelsSettings(props: {
                           fitZoom={12}
                           showable={editorShown()}
                           movable={!props.readOnly}
+                          embedded
                           label={t("Map")}
                           class={`h-64 shrink-0 overflow-hidden rounded-2xl border sm:h-80 ${
                             tried() && !current().located ? "border-danger" : "border-line"

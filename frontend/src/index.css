@@ -362,6 +362,10 @@
   width: 16px;
   height: 16px;
 }
+.place-map .leaflet-marker-draggable {
+  touch-action: none;
+}
+
 .place-map .place-map-hint {
   position: absolute;
   inset: 0;
