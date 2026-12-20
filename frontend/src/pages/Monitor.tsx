@@ -846,16 +846,16 @@ function EffectButton(props: { effect: string; onSend: (effect: string) => Promi
           setSending(false);
         }
       }}
-      class="flex w-32 flex-col items-center gap-1 rounded-2xl p-2 outline-none hover:bg-ghost focus-visible:bg-ghost disabled:opacity-70"
+      class="flex w-20 flex-col items-center gap-1 rounded-2xl p-2 outline-none hover:bg-ghost focus-visible:bg-ghost disabled:opacity-70"
     >
       <img
         src={effectImage(props.effect)}
         alt=""
-        class={["size-24 object-contain", { "cushion-squish": squished() }]}
+        class={["size-14 object-contain", { "cushion-squish": squished() }]}
       />
       <span
         aria-live="polite"
-        class="flex items-center gap-1 text-center font-display text-[15px] font-bold text-ink"
+        class="flex items-center gap-1 text-center font-display text-[12px] font-bold text-ink"
       >
         <Show when={sent()}>
           <Icon name="check" class="size-4 shrink-0 text-leaf" />
