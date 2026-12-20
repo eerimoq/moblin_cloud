@@ -188,6 +188,7 @@ const RESERVED_HANDLES: &[&str] = &[
     "pricing",
     "privacy",
     "profile",
+    "reactions",
     "reddit",
     "refund",
     "register",

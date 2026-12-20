@@ -54,6 +54,7 @@ export type IconName =
   | "mic"
   | "mic-off"
   | "music-mic"
+  | "speaker-bubble"
   | "search"
   | "hand-pinch"
   | "phone-connection"
@@ -484,6 +485,12 @@ const drawings: Record<IconName, () => JSX.Element> = {
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+    </>
+  ),
+  "speaker-bubble": () => (
+    <>
+      <path d="M4.5 4h15A2 2 0 0 1 21.5 6v9.5a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5h-2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+      <path d="M7 9.7h1.8l2.2-1.9v6l-2.2-1.9H7ZM13.7 9.3a2.3 2.3 0 0 1 0 3M15.7 7.8a4.6 4.6 0 0 1 0 6" />
     </>
   ),
   "music-mic": () => (

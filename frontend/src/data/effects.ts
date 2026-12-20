@@ -20,8 +20,6 @@ const effectNames: Record<string, string> = {
 
 export const effects = Object.keys(effectNames);
 
-export const isFart = (id: string) => id.includes("fart");
-
 const effectCredits: Record<string, { title: string; author: string; url: string }> = {
   fart: { title: "FART.aif", author: "Manicciola", url: "https://freesound.org/s/121783/" },
   "fart-2": {
@@ -74,6 +72,24 @@ export const effectCredit = (id: string): (typeof effectCredits)[string] | undef
   effectCredits[id];
 
 export const effectName = (id: string) => effectNames[id] ?? id;
+
+export const effectImage = (id: string) => asset(`effects/${id}.png`);
+
+export const soundBoardEffects = [
+  "notification-2",
+  "boing",
+  "cash-register",
+  "dingaling",
+  "level-up",
+  "notification",
+  "sfx-magic",
+  "whoosh",
+  "coin-dropping",
+  "fart",
+  "fart-2",
+  "bad-chili-fart",
+  "perfect-fart",
+];
 
 let playing: HTMLAudioElement | null = null;
 

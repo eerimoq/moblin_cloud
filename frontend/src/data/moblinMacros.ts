@@ -1,4 +1,5 @@
 import { idOf, mergedList, newUuid, sameId } from "./moblinSettings";
+import { asset } from "../asset";
 import { t } from "../i18n";
 
 export type MacroActionFunction =
@@ -180,22 +181,22 @@ export type MacroReaction =
   | "megaCook"
   | "swarmIt";
 
-export const macroReactions = (): { id: MacroReaction; name: string }[] => [
-  { id: "fireworks", name: t("Fireworks") },
-  { id: "balloons", name: t("Balloons") },
-  { id: "hearts", name: t("Hearts") },
-  { id: "confetti", name: t("Confetti") },
-  { id: "lasers", name: t("Lasers") },
-  { id: "rain", name: t("Rain") },
-  { id: "glasses", name: t("Glasses") },
-  { id: "sparkle", name: t("Sparkle") },
-  { id: "pope", name: t("Pope") },
-  { id: "pizzaChef", name: t("Pizza chef") },
-  { id: "clown", name: t("Clown") },
-  { id: "poop", name: t("Poop") },
-  { id: "dragon", name: t("Dragon") },
-  { id: "megaCook", name: t("Mega cook") },
-  { id: "swarmIt", name: t("Swarm it") },
+export const macroReactions = (): { id: MacroReaction; name: string; image: string }[] => [
+  { id: "fireworks", name: t("Fireworks"), image: "fireworks" },
+  { id: "balloons", name: t("Balloons"), image: "balloons" },
+  { id: "hearts", name: t("Hearts"), image: "hearts" },
+  { id: "confetti", name: t("Confetti"), image: "confetti" },
+  { id: "lasers", name: t("Lasers"), image: "lasers" },
+  { id: "rain", name: t("Rain"), image: "rain" },
+  { id: "glasses", name: t("Glasses"), image: "glasses" },
+  { id: "sparkle", name: t("Sparkle"), image: "sparkle" },
+  { id: "pope", name: t("Pope"), image: "pope" },
+  { id: "pizzaChef", name: t("Pizza chef"), image: "pizza-chef" },
+  { id: "clown", name: t("Clown"), image: "clown" },
+  { id: "poop", name: t("Poop"), image: "poop" },
+  { id: "dragon", name: t("Dragon"), image: "dragon" },
+  { id: "megaCook", name: t("Mega cook"), image: "mega-cook" },
+  { id: "swarmIt", name: t("Swarm it"), image: "swarm-it" },
 ];
 
 export const appleReactions: MacroReaction[] = [
@@ -206,6 +207,8 @@ export const appleReactions: MacroReaction[] = [
   "lasers",
   "rain",
 ];
+
+export const reactionImage = (image: string) => asset(`reactions/${image}.png`);
 
 export const reactionOf = (reaction: Partial<Record<MacroReaction, object>>) =>
   (Object.keys(reaction)[0] ?? "fireworks") as MacroReaction;

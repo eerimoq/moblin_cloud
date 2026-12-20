@@ -4,6 +4,7 @@ import {
   deviceEventsUrl,
   devicePreviewUrl,
   queryDevice,
+  sendTest,
   type Control,
   type DeviceSettings,
   type DeviceSnapshot,
@@ -29,6 +30,7 @@ export type DeviceFeed = {
   pending: Accessor<string[]>;
   control: (control: Control) => Promise<void>;
   request: <T>(control: Control) => Promise<T>;
+  effect: (effect: string) => Promise<void>;
 };
 
 const emptyStatus = (): DeviceStatus => ({ general: {}, topLeft: {}, topRight: {} });
@@ -183,6 +185,19 @@ function openDeviceFeed(
     }
   };
 
+  const effect = async (effect: string) => {
+    setPending((current) => [...current, "effect"]);
+    try {
+      await sendTest(session, "effect", { effect }, page);
+    } catch (error) {
+      if (isSignedOut(error)) {
+        onSignOut();
+      }
+    } finally {
+      setPending((current) => current.filter((pending) => pending !== "effect"));
+    }
+  };
+
   return {
     loaded,
     name,
@@ -196,6 +211,7 @@ function openDeviceFeed(
     pending,
     control,
     request,
+    effect,
   };
 }
 

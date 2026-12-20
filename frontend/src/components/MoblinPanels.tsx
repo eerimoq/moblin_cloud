@@ -30,7 +30,8 @@ import type { Control, MoblinReaction, Named } from "../data/account";
 import { allFeatureVideos, featureVideos } from "../data/featureVideos";
 import { links } from "../data/links";
 import { formatBits } from "../data/moblin";
-import { appleReactions, macroReactions } from "../data/moblinMacros";
+import { effectImage, effectName, soundBoardEffects } from "../data/effects";
+import { appleReactions, macroReactions, reactionImage } from "../data/moblinMacros";
 import { t } from "../i18n";
 
 export type Panel =
@@ -42,6 +43,7 @@ export type Panel =
   | "sceneWidgets"
   | "widgetControls"
   | "reactions"
+  | "soundBoard"
   | "settings";
 
 function Mics(props: { remote: Remote; footer?: string }) {
@@ -204,6 +206,25 @@ function Macros(props: { remote: Remote }) {
   );
 }
 
+function ImageButton(props: {
+  image: string;
+  name: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      class="flex min-w-0 flex-col items-center gap-1 rounded-[8px] bg-phone-row px-1.5 py-[7px] text-phone-tint disabled:opacity-50"
+      disabled={props.disabled}
+      onClick={() => props.onPress()}
+    >
+      <img src={props.image} alt="" class="h-[50px] object-contain" />
+      <span class="w-full truncate text-center text-[12px] leading-[16px]">{props.name}</span>
+    </button>
+  );
+}
+
 function ReactionsSection(props: {
   remote: Remote;
   apple: boolean;
@@ -220,24 +241,39 @@ function ReactionsSection(props: {
           )}
         >
           {(reaction) => (
-            <button
-              type="button"
-              class="grid min-h-[44px] place-items-center rounded-[8px] bg-phone-row px-3 py-[7px] text-center text-[15px] leading-[1.2] text-phone-tint"
+            <ImageButton
+              image={reactionImage(reaction.image)}
+              name={reaction.name}
               disabled={props.remote.disabled("triggerReaction")}
-              onClick={() =>
+              onPress={() =>
                 void props.remote.control({
                   triggerReaction: {
                     reaction: { [reaction.id]: {} } as Record<MoblinReaction, object>,
                   },
                 })
               }
-            >
-              <span class="line-clamp-2">{reaction.name}</span>
-            </button>
+            />
           )}
         </For>
       </div>
       <span class="px-4 pt-1.5 text-[13px] text-phone-border">{props.footer}</span>
+    </div>
+  );
+}
+
+function SoundBoard(props: { remote: Remote }) {
+  return (
+    <div class="grid grid-cols-3 gap-2">
+      <For each={soundBoardEffects}>
+        {(effect) => (
+          <ImageButton
+            image={effectImage(effect)}
+            name={effectName(effect)}
+            disabled={props.remote.disabled("effect")}
+            onPress={() => void props.remote.effect(effect)}
+          />
+        )}
+      </For>
     </div>
   );
 }
@@ -578,6 +614,11 @@ export default function Panels(props: PanelsProps) {
       <Match when={props.panel === "reactions"}>
         <PanelView title={t("Reactions")}>
           <Reactions remote={props.remote} />
+        </PanelView>
+      </Match>
+      <Match when={props.panel === "soundBoard"}>
+        <PanelView title={t("Sound board")}>
+          <SoundBoard remote={props.remote} />
         </PanelView>
       </Match>
       <Match when={props.panel === "settings"}>

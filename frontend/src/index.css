@@ -70,9 +70,6 @@
   --color-phone-brown: #ac8e68;
   --color-phone-indigo: #5e5ce6;
   --color-phone-teal: #40c8e0;
-  --color-cushion: #ec4d78;
-  --color-cushion-dark: #b3284f;
-  --color-cushion-shine: rgb(255 255 255 / 0.4);
 
   --font-brand: "Fredoka", "Arial Rounded MT Bold", "Nunito Sans", sans-serif;
   --font-display: "Nunito Sans", "Helvetica Neue", Arial, sans-serif;
@@ -296,28 +293,6 @@
   }
   65% {
     transform: scale(0.96, 1.05);
-  }
-}
-
-@utility cushion-puff {
-  animation: cushion-puff 0.7s ease-out both;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    opacity: 0;
-  }
-}
-
-@keyframes cushion-puff {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  30% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(8px);
   }
 }
 

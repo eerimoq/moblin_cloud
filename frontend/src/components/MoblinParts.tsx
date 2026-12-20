@@ -14,6 +14,7 @@ export type Remote = {
   disabled: (key: string) => boolean;
   control: (control: Control) => Promise<void>;
   request?: <T>(control: Control) => Promise<T>;
+  effect: (effect: string) => Promise<void>;
 };
 
 export const rowClass =

@@ -108,6 +108,7 @@ const quickButtons = (): QuickButton[] => [
   { type: "Macros", name: t("Macros"), page: 3 },
   { type: "Gimbal tracking", name: t("Gimbal tracking"), page: 3 },
   { type: "Preview stream", name: t("Preview stream"), page: 3 },
+  { type: "Sound board", name: t("Sound board"), page: 3 },
 ];
 
 const buttonIcons: Record<string, IconName> = {
@@ -144,6 +145,7 @@ const buttonIcons: Record<string, IconName> = {
   "Camera man": "video",
   "Moblin in mouth": "mouth",
   Reactions: "face-smiling",
+  "Sound board": "speaker-bubble",
 };
 
 const filters: Record<string, MoblinFilter> = {
@@ -174,6 +176,7 @@ const panels: Record<string, Panel> = {
   Widgets: "sceneWidgets",
   "Widget controls": "widgetControls",
   Reactions: "reactions",
+  "Sound board": "soundBoard",
 };
 
 function Chip(props: { icon: IconName; text?: string; ok?: boolean; before?: boolean }) {
@@ -404,6 +407,7 @@ export default function MoblinScreen(props: {
   window?: boolean;
   onControl: (control: Control) => Promise<void>;
   onRequest?: <T>(control: Control) => Promise<T>;
+  onEffect: (effect: string) => Promise<void>;
 }) {
   const [width, setWidth] = createSignal(screenWidth + 2 * bezel);
   const [sceneEditorOpen, setSceneEditorOpen] = createSignal(false);
@@ -500,6 +504,7 @@ export default function MoblinScreen(props: {
     get request() {
       return props.onRequest;
     },
+    effect: (effect: string) => props.onEffect(effect),
   };
 
   const filterOn = () => filtersOf(props.state.filters);

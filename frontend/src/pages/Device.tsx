@@ -157,6 +157,7 @@ export default function DeviceView(props: {
                     pending={feed().pending()}
                     onControl={(control) => feed().control(control)}
                     onRequest={feed().request}
+                    onEffect={(effect) => feed().effect(effect)}
                   />
                 </div>
                 <MomMessage
