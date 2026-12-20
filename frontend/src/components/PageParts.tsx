@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
-import { signInUrl, type SignInFailure } from "../data/account";
+import { keepSectionOverSignIn, signInUrl, type SignInFailure } from "../data/account";
 import { cloudName, instanceName, pages } from "../data/links";
 import { type Platform, platformNames } from "../data/remoteControl";
 import CopyButton from "./CopyButton";
@@ -100,6 +100,11 @@ export function PlatformSignIn(props: {
   return (
     <a
       href={props.href ?? signInUrl(props.platform)}
+      onClick={() => {
+        if (!props.href) {
+          keepSectionOverSignIn();
+        }
+      }}
       aria-label={t("Sign in with {platform}", { platform: platformNames[props.platform] })}
       class={[
         "inline-flex items-center justify-center rounded-xl font-display font-bold whitespace-nowrap transition-colors",

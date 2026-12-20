@@ -20,6 +20,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - The dashboard is at `/`. `dashboard/index.html` stays for the backend's sign in, PayPal and Stripe redirects and old links. An assisted streamer's dashboard stays under `/dashboard/<platform>/<login>`, since `/<platform>/<login>` is their tip page.
 - Dashboard, Monitor, Admin, Account, Connect and the devices are one page (`SignedIn` in `pages/Dashboard.tsx`) switched in place with `history.pushState`. Sentinels like `monitorPage` and `adminPage` are values no `streamerId` can be.
 - A link token is only posted with the session stored on that browser, so a link always lands on the account signed in there.
+- The backend sends a sign in back to the dashboard with only the session after the `#`, so the sign in buttons keep the section the address named in `sessionStorage` and it is put back when the session arrives. The Moblin website's Add me button links to `/#travels`, which this is for. A sign in that ends in another tab loses the section and shows the first one.
 
 ## Rules
 

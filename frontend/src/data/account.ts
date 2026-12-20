@@ -426,6 +426,24 @@ const saveSession = (session: string | null) => store(sessionKey, session || nul
 
 export type SignInFailure = "failed" | "refused" | "banned";
 
+const signInSectionKey = "signInSection";
+
+export function keepSectionOverSignIn() {
+  try {
+    sessionStorage.setItem(signInSectionKey, location.hash);
+  } catch {}
+}
+
+function takeSignInSection() {
+  try {
+    const section = sessionStorage.getItem(signInSectionKey) ?? "";
+    sessionStorage.removeItem(signInSectionKey);
+    return /^#[a-z]+$/.test(section) ? section : "";
+  } catch {
+    return "";
+  }
+}
+
 function takeSignInResult(): {
   session: string | null;
   failed: SignInFailure | null;
@@ -445,11 +463,12 @@ function takeSignInResult(): {
           ? "banned"
           : null;
   const linkFailed = hash === "linkFailed";
+  const section = takeSignInSection();
   if (session || failed || link || linkFailed) {
     history.replaceState(
       null,
       "",
-      `${location.pathname}${location.search}${link || linkFailed ? "#linked" : ""}`,
+      `${location.pathname}${location.search}${link || linkFailed ? "#linked" : session ? section : ""}`,
     );
   }
   return { session, failed, link, linkFailed };
