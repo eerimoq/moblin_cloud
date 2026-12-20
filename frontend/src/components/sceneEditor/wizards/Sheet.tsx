@@ -33,7 +33,7 @@ export function Sheet(props: { root: (stack: Stack) => Page; onClose: () => void
   );
 }
 
-export function NextRow(props: { disabled?: boolean; onClick: () => void }) {
+function WizardButtonRow(props: { label: string; disabled?: boolean; onClick: () => void }) {
   return (
     <div class="flex shrink-0 flex-col overflow-hidden rounded-[10px] bg-phone-row">
       <button
@@ -42,10 +42,18 @@ export function NextRow(props: { disabled?: boolean; onClick: () => void }) {
         disabled={props.disabled}
         onClick={() => props.onClick()}
       >
-        {t("Next")}
+        {props.label}
       </button>
     </div>
   );
+}
+
+export function NextRow(props: { disabled?: boolean; onClick: () => void }) {
+  return <WizardButtonRow label={t("Next")} disabled={props.disabled} onClick={props.onClick} />;
+}
+
+export function CreateRow(props: { disabled?: boolean; onClick: () => void }) {
+  return <WizardButtonRow label={t("Create")} disabled={props.disabled} onClick={props.onClick} />;
 }
 
 export function CheckList<T extends { id: string }>(props: {

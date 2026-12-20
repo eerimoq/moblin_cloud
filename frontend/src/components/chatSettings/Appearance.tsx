@@ -1,12 +1,11 @@
 import { Show } from "solid-js";
-import { PickerRow, Section } from "../sceneEditor/Form";
+import { PickerRow, Section, ToggleLink } from "../sceneEditor/Form";
 import { FontRows } from "../sceneEditor/settings/widgets/shared";
 import {
   ChatColor,
   ChatSlider,
   ChatToggle,
   showAllSettings,
-  ToggleLink,
   type ChatFormProps,
 } from "./ChatSettings";
 import type { ChatDisplayStyle } from "../../data/moblinChatSettings";

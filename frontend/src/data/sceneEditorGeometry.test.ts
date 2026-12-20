@@ -21,6 +21,7 @@ import {
   layoutCrop,
   layoutPosition,
   layoutScale,
+  sceneEditorVideoSourceSize,
   type Layout,
   type LayoutCrop,
   type Point,
@@ -72,6 +73,37 @@ const expectPercentage = (value: number) => {
 };
 
 describe("SceneEditorGeometrySuite", () => {
+  test.each<[string, Size, number, Size]>([
+    ["Same aspect ratio as canvas", { width: 3840, height: 2160 }, 0, { width: 960, height: 540 }],
+    [
+      "Narrow window is limited by height",
+      { width: 800, height: 1200 },
+      0,
+      { width: 360, height: 540 },
+    ],
+    [
+      "Wide window is limited by width",
+      { width: 2000, height: 500 },
+      0,
+      { width: 960, height: 240 },
+    ],
+    [
+      "Quarter turn swaps width and height",
+      { width: 2000, height: 500 },
+      90,
+      { width: 135, height: 540 },
+    ],
+    [
+      "Quarter turn of canvas sized source is portrait",
+      { width: 1920, height: 1080 },
+      90,
+      { width: 303.75, height: 540 },
+    ],
+  ])("videoSourceSizeFitsLayout %s", (_, size, rotation, expected) => {
+    const layout = { ...makeLayout("TopLeft"), size: 50 };
+    expect(sceneEditorVideoSourceSize(size, rotation, layout, canvasSize)).toEqual(expected);
+  });
+
   test.each(corners)("layoutPositionMatchesRect %s", (alignment) => {
     const rects = [
       { x: 500, y: 300, width: 400, height: 300 },
@@ -409,5 +441,15 @@ describe("widgetOutlineSize", () => {
     expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 540, height: 540 });
     widget.vTuber.type = "Live2D";
     expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 960, height: 540 });
+  });
+
+  test("videoSourceFollowsRotationAndIsSquareWithFaceTracking", () => {
+    const widget = defaultWidget("6F1C3A2B-0D4E-4F5A-8B7C-9D0E1F2A3B4C", "Video source");
+    const layout = { ...makeLayout("TopLeft"), size: 50 };
+    expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 960, height: 540 });
+    widget.videoSource.rotation = 90;
+    expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 303.75, height: 540 });
+    widget.videoSource.trackFaceEnabled = true;
+    expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 540, height: 540 });
   });
 });

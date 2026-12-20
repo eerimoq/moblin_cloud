@@ -3,8 +3,9 @@ import Icon from "../../Icon";
 import { ButtonRow, Footer, MenuRow, ReorderableList, Section } from "../Form";
 import { widgetIcon } from "../icons";
 import { SceneWizard } from "./SceneWizard";
-import { CheckList, InlineField, NextRow, Sheet } from "./Sheet";
+import { CreateRow, InlineField, NextRow, Sheet } from "./Sheet";
 import { formatShortDuration, Lines, validUrl } from "../settings/widgets/shared";
+import { browserSources } from "../settings/widgets/Browser";
 import { sports } from "../settings/widgets/Scoreboard";
 import { SuggestionsRow } from "../settings/widgets/Text";
 import type { Stack } from "../Stack";
@@ -25,6 +26,7 @@ import {
   widgetTypeDescription,
   widgetTypeName,
   widgetTypes,
+  type BrowserSource,
   type ScoreboardSport,
   type SettingsWidget,
   type SettingsWidgetType,
@@ -53,7 +55,6 @@ export function WidgetWizard(props: {
   };
   const [widget, setWidget] = createSignal<SettingsWidget>(initialWidget());
   const [creatingScene, setCreatingScene] = createSignal(false);
-  const [sceneIds, setSceneIds] = createSignal<string[]>(props.sceneId ? [props.sceneId] : []);
   const nameError = () =>
     editor.state.widgets.some((candidate) => candidate.name === name())
       ? t("The name '{name}' is already in use.", { name: name() })
@@ -74,59 +75,25 @@ export function WidgetWizard(props: {
           )
         : name();
     editor.addWidget(created);
+    const scene = editor.state.scenes.find((candidate) => sameId(candidate.id, props.sceneId));
     let added: string | undefined;
-    for (const scene of editor.state.scenes) {
-      if (!sceneIds().some((id) => sameId(id, scene.id))) {
-        continue;
-      }
-      const addable = new SceneResolver(editor.state.scenes, [
-        ...editor.state.widgets,
-        created,
-      ]).addableWidgets(scene);
-      if (addable.some((candidate) => sameId(candidate.id, created.id))) {
-        const sceneWidget = defaultSceneWidget(created.id, created.type, created.scoreboard.type);
-        editor.editScene(scene.id, (draft) => {
-          draft.widgets.push(sceneWidget);
-        });
-        if (sameId(scene.id, props.sceneId)) {
-          added = sceneWidget.id;
-        }
-      }
+    if (
+      scene &&
+      new SceneResolver(editor.state.scenes, [...editor.state.widgets, created])
+        .addableWidgets(scene)
+        .some((candidate) => sameId(candidate.id, created.id))
+    ) {
+      const sceneWidget = defaultSceneWidget(created.id, created.type, created.scoreboard.type);
+      editor.editScene(scene.id, (draft) => {
+        draft.widgets.push(sceneWidget);
+      });
+      added = sceneWidget.id;
     }
     props.onClose();
     if (added !== undefined) {
       props.onAdded?.(added);
     }
   };
-  const scenesPage = (stack: Stack) =>
-    stack.push({
-      title: t("Scenes to add the widget to"),
-      render: () => (
-        <>
-          <CheckList
-            items={editor.state.scenes}
-            label={(scene) => scene.name}
-            checked={(scene) => sceneIds().some((id) => sameId(id, scene.id))}
-            onToggle={(scene) =>
-              setSceneIds((ids) =>
-                ids.some((id) => sameId(id, scene.id))
-                  ? ids.filter((id) => !sameId(id, scene.id))
-                  : [...ids, scene.id],
-              )
-            }
-          />
-          <div class="shrink-0 overflow-hidden rounded-[10px] bg-phone-row">
-            <button
-              type="button"
-              class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-tint"
-              onClick={create}
-            >
-              {t("Create")}
-            </button>
-          </div>
-        </>
-      ),
-    });
   const phonePage = (
     stack: Stack,
     text: string,
@@ -154,7 +121,7 @@ export function WidgetWizard(props: {
             )}
           </Show>
           <Footer>{text}</Footer>
-          <NextRow onClick={() => scenesPage(stack)} />
+          <CreateRow onClick={create} />
         </>
       ),
     });
@@ -217,6 +184,20 @@ export function WidgetWizard(props: {
         );
       },
     });
+  const hasSettingsPage = () =>
+    [
+      "Text",
+      "Browser",
+      "Video source",
+      "Image",
+      "Slideshow",
+      "VTuber",
+      "PNGTuber",
+      "Wheel of luck",
+      "Bingo card",
+      "Scoreboard",
+      "Scene",
+    ].includes(type());
   const typePage = (stack: Stack) => {
     switch (type()) {
       case "Text":
@@ -248,10 +229,7 @@ export function WidgetWizard(props: {
                   })
                 }
               />
-              <NextRow
-                disabled={widget().text.formatString === ""}
-                onClick={() => scenesPage(stack)}
-              />
+              <CreateRow disabled={widget().text.formatString === ""} onClick={create} />
             </>
           ),
         });
@@ -260,20 +238,42 @@ export function WidgetWizard(props: {
           title: basicTitle(),
           render: () => (
             <>
-              <InlineField
-                header={t("URL")}
-                value={widget().browser.url}
-                placeholder="https://example.com"
-                error={validUrl(widget().browser.url)}
-                onInput={(value) =>
-                  edit((draft) => {
-                    draft.browser.url = value;
-                  })
+              <Section>
+                <MenuRow
+                  label={t("Source")}
+                  items={browserSources()}
+                  selected={widget().browser.source}
+                  onPick={(id) =>
+                    edit((draft) => {
+                      draft.browser.source = id as BrowserSource;
+                    })
+                  }
+                />
+              </Section>
+              <Show
+                when={widget().browser.source === "URL"}
+                fallback={
+                  <Footer>{t("Pick the website on the phone once the widget is created.")}</Footer>
                 }
-              />
-              <NextRow
-                disabled={widget().browser.url === "" || validUrl(widget().browser.url) !== null}
-                onClick={() => scenesPage(stack)}
+              >
+                <InlineField
+                  header={t("URL")}
+                  value={widget().browser.url}
+                  placeholder="https://example.com"
+                  error={validUrl(widget().browser.url)}
+                  onInput={(value) =>
+                    edit((draft) => {
+                      draft.browser.url = value;
+                    })
+                  }
+                />
+              </Show>
+              <CreateRow
+                disabled={
+                  widget().browser.source === "URL" &&
+                  (widget().browser.url === "" || validUrl(widget().browser.url) !== null)
+                }
+                onClick={create}
               />
             </>
           ),
@@ -296,7 +296,7 @@ export function WidgetWizard(props: {
                   }}
                 />
               </Section>
-              <NextRow onClick={() => scenesPage(stack)} />
+              <CreateRow onClick={create} />
             </>
           ),
         });
@@ -360,10 +360,7 @@ export function WidgetWizard(props: {
                   }
                 />
               </Section>
-              <NextRow
-                disabled={widget().slideshow.slides.length === 0}
-                onClick={() => scenesPage(stack)}
-              />
+              <CreateRow disabled={widget().slideshow.slides.length === 0} onClick={create} />
             </>
           ),
         });
@@ -408,7 +405,7 @@ export function WidgetWizard(props: {
                 ))}
                 <ButtonRow label={t("Create scene")} onClick={() => setCreatingScene(true)} />
               </Section>
-              <NextRow onClick={() => scenesPage(stack)} />
+              <CreateRow onClick={create} />
             </>
           ),
         });
@@ -430,10 +427,7 @@ export function WidgetWizard(props: {
                   })
                 }
               />
-              <NextRow
-                disabled={widget().wheelOfLuck.options.length === 0}
-                onClick={() => scenesPage(stack)}
-              />
+              <CreateRow disabled={widget().wheelOfLuck.options.length === 0} onClick={create} />
             </>
           ),
         });
@@ -458,7 +452,7 @@ export function WidgetWizard(props: {
                   })
                 }
               />
-              <NextRow onClick={() => scenesPage(stack)} />
+              <CreateRow onClick={create} />
             </>
           ),
         });
@@ -479,12 +473,10 @@ export function WidgetWizard(props: {
                   }
                 />
               </Section>
-              <NextRow onClick={() => scenesPage(stack)} />
+              <CreateRow onClick={create} />
             </>
           ),
         });
-      default:
-        return scenesPage(stack);
     }
   };
   return (
@@ -513,7 +505,12 @@ export function WidgetWizard(props: {
                 error={nameError()}
                 onInput={setName}
               />
-              <NextRow disabled={nameError() !== null} onClick={() => typePage(stack)} />
+              <Show
+                when={hasSettingsPage()}
+                fallback={<CreateRow disabled={nameError() !== null} onClick={create} />}
+              >
+                <NextRow disabled={nameError() !== null} onClick={() => typePage(stack)} />
+              </Show>
             </>
           ),
         })}

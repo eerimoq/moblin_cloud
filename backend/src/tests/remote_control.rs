@@ -297,6 +297,17 @@ fn messages_to_streamer_match_moblin() {
         ),
         r#"{"request":{"id":26,"data":{"triggerReaction":{"reaction":{"pizzaChef":{}}}}}}"#
     );
+    for (reaction, name) in [
+        (Reaction::MegaCook {}, "megaCook"),
+        (Reaction::SwarmIt {}, "swarmIt"),
+    ] {
+        assert_eq!(
+            control(27, Control::TriggerReaction { reaction }),
+            format!(
+                r#"{{"request":{{"id":27,"data":{{"triggerReaction":{{"reaction":{{"{name}":{{}}}}}}}}}}}}"#
+            )
+        );
+    }
     assert!(
         serde_json::from_str::<Control>(r#"{"setFilter":{"filter":"movie","on":true}}"#).is_err()
     );

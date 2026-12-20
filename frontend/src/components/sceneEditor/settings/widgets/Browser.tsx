@@ -1,9 +1,28 @@
 import { Show } from "solid-js";
-import { NumberRow, PickerRow, Section, SliderRow, TextRow, ToggleRow } from "../../Form";
+import { MenuRow, NumberRow, PickerRow, Section, SliderRow, TextRow, ToggleRow } from "../../Form";
 import { EffectsSection } from "./effects";
-import { validUrl, type WidgetFormProps } from "./shared";
-import { type BrowserMode } from "../../../../data/moblinSettings";
+import { PhoneFileSection, validUrl, type WidgetFormProps } from "./shared";
+import { type BrowserMode, type BrowserSource } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
+
+export const browserSources = (): { id: BrowserSource; name: string }[] => [
+  { id: "URL", name: t("URL") },
+  { id: "Files", name: t("Files") },
+];
+
+export function BrowserFilesSection(props: { fileName: string }) {
+  return (
+    <PhoneFileSection
+      header={t("Website")}
+      name={props.fileName}
+      placeholder={t("Select website")}
+      footers={[
+        t("A single HTML file, or a zip file with an index.html at its root."),
+        t("Pick the website on the phone."),
+      ]}
+    />
+  );
+}
 
 export function BrowserForm(props: WidgetFormProps) {
   const browser = () => props.widget.browser;
@@ -15,17 +34,34 @@ export function BrowserForm(props: WidgetFormProps) {
   return (
     <>
       <Section>
-        <TextRow
-          stack={props.stack}
-          label={t("URL")}
-          value={browser().url}
-          validate={validUrl}
-          onSubmit={(url) =>
+        <MenuRow
+          label={t("Source")}
+          items={browserSources()}
+          selected={browser().source}
+          onPick={(id) =>
             props.edit((draft) => {
-              draft.browser.url = url;
+              draft.browser.source = id as BrowserSource;
             })
           }
         />
+        <Show when={browser().source === "URL"}>
+          <TextRow
+            stack={props.stack}
+            label={t("URL")}
+            value={browser().url}
+            validate={validUrl}
+            onSubmit={(url) =>
+              props.edit((draft) => {
+                draft.browser.url = url;
+              })
+            }
+          />
+        </Show>
+      </Section>
+      <Show when={browser().source === "Files"}>
+        <BrowserFilesSection fileName={browser().fileName} />
+      </Show>
+      <Section>
         <TextRow
           stack={props.stack}
           label={t("Style sheet")}

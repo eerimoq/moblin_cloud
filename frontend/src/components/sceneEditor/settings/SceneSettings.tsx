@@ -307,6 +307,15 @@ export function SceneSettings(props: {
                   })
                 }
               />
+              <ToggleRow
+                label={t("Face effects")}
+                on={current().faceEffectsEnabled}
+                onToggle={(on) =>
+                  edit((draft) => {
+                    draft.faceEffectsEnabled = on;
+                  })
+                }
+              />
             </Show>
           </Section>
           <Section

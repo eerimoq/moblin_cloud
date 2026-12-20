@@ -1,6 +1,6 @@
 import { onCleanup, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { Empty, Loading, PanelView, Toggle, type Remote } from "../MoblinParts";
+import { Empty, Loading, PanelView, type Remote } from "../MoblinParts";
 import {
   ColorRow,
   ErrorText,
@@ -9,8 +9,8 @@ import {
   ReadOnly,
   Section,
   SliderRow,
+  ToggleLink,
   ToggleRow,
-  useReadOnly,
 } from "../sceneEditor/Form";
 import { createStack, type Stack } from "../sceneEditor/Stack";
 import { StackPanel } from "../streamSettings/StreamsSettings";
@@ -104,23 +104,6 @@ export function ChatColor(props: {
         })
       }
     />
-  );
-}
-
-export function ToggleLink(props: {
-  label: string;
-  on: boolean;
-  onToggle: (on: boolean) => void;
-  children: JSX.Element;
-}) {
-  const readOnly = useReadOnly();
-  return (
-    <div class="flex items-center">
-      <div class="min-w-0 flex-1">{props.children}</div>
-      <div class="flex items-center pr-4">
-        <Toggle label={props.label} on={props.on} disabled={readOnly()} onToggle={props.onToggle} />
-      </div>
-    </div>
   );
 }
 

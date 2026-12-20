@@ -111,8 +111,24 @@ export const validUrl = (value: string) => {
 
 export function ModelSection(props: { name: string; footers: string[] }) {
   return (
-    <Section
+    <PhoneFileSection
       header={t("Model")}
+      name={props.name}
+      placeholder={t("Select model")}
+      footers={props.footers}
+    />
+  );
+}
+
+export function PhoneFileSection(props: {
+  header: string;
+  name: string;
+  placeholder: string;
+  footers: string[];
+}) {
+  return (
+    <Section
+      header={props.header}
       footer={
         <span class="flex flex-col">
           {props.footers.map((footer) => (
@@ -122,7 +138,7 @@ export function ModelSection(props: { name: string; footers: string[] }) {
       }
     >
       <div class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-border">
-        <span class="min-w-0 truncate">{props.name === "" ? t("Select model") : props.name}</span>
+        <span class="min-w-0 truncate">{props.name === "" ? props.placeholder : props.name}</span>
       </div>
     </Section>
   );

@@ -255,7 +255,7 @@ function Reactions(props: { remote: Remote }) {
         remote={props.remote}
         apple={false}
         header="Moblin"
-        footer={t("Only works on faces in the scene's video source.")}
+        footer={t("Only works on faces in video sources with face effects enabled.")}
       />
       <FeatureVideosSection videos={[featureVideos.reactions]} />
     </>

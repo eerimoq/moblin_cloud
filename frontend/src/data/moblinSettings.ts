@@ -111,6 +111,8 @@ export type VideoStabilizationMode =
   | "Cinematic"
   | "Cinematic extended enhanced";
 
+export type SceneMicMode = "Auto" | "On" | "Off";
+
 export type SettingsScene = VideoSourceFields & {
   name: string;
   id: string;
@@ -120,8 +122,12 @@ export type SettingsScene = VideoSourceFields & {
   videoStabilizationMode: VideoStabilizationMode;
   overrideVideoStabilizationMode: boolean;
   fillFrame: boolean;
+  faceEffectsEnabled: boolean;
   overrideMic: boolean;
   micId: string;
+  overrideBuiltInMic: boolean;
+  builtInMicId: string;
+  micModes: Record<string, SceneMicMode>;
   quickSwitchGroup: number | null;
   mirror: boolean;
   backgroundColor: RgbColor;
@@ -342,8 +348,13 @@ export type SettingsWidgetText = {
 
 export type BrowserMode = "periodicAudioAndVideo" | "audioAndVideoOnly" | "audioOnly";
 
+export type BrowserSource = "URL" | "Files";
+
 export type SettingsWidgetBrowser = {
+  id: string;
+  source: BrowserSource;
   url: string;
+  fileName: string;
   width: number;
   height: number;
   mode: BrowserMode;
@@ -445,6 +456,7 @@ export type SettingsWidgetVideoSource = VideoSourceFields & {
   rotation: number;
   trackFaceEnabled: boolean;
   trackFaceZoom: number;
+  faceEffectsEnabled: boolean;
   mirror: boolean;
   borderWidth: number;
   borderColor: RgbColor;
@@ -556,6 +568,8 @@ export type SettingsWidgetChat = {
   animatedEmotes: boolean;
   height: number;
   maximumNumberOfMessages: number;
+  maximumAge: number;
+  maximumAgeEnabled: boolean;
 };
 
 export type SettingsWidgetChatEmoteCombo = { minimumCombo: number; resetAfter: number };
@@ -889,8 +903,12 @@ export const defaultScene = (id: string): SettingsScene => ({
   videoStabilizationMode: "Off",
   overrideVideoStabilizationMode: false,
   fillFrame: false,
+  faceEffectsEnabled: true,
   overrideMic: false,
   micId: "",
+  overrideBuiltInMic: false,
+  builtInMicId: "",
+  micModes: {},
   quickSwitchGroup: null,
   mirror: false,
   backgroundColor: rgb(142, 142, 147, 0.6),
@@ -1026,7 +1044,10 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     cornerRadius: 10,
   },
   browser: {
+    id: derivedId(`${id}:browser`),
+    source: "URL",
     url: "",
+    fileName: "",
     width: 500,
     height: 500,
     mode: "periodicAudioAndVideo",
@@ -1079,6 +1100,7 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     rotation: 0,
     trackFaceEnabled: false,
     trackFaceZoom: 0.75,
+    faceEffectsEnabled: false,
     mirror: false,
     borderWidth: 0,
     borderColor: black(),
@@ -1170,6 +1192,8 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     animatedEmotes: false,
     height: 1,
     maximumNumberOfMessages: 5,
+    maximumAge: 30,
+    maximumAgeEnabled: false,
   },
   chatEmoteCombo: { minimumCombo: 3, resetAfter: 5 },
   slideshow: { id: derivedId(`${id}:slideshow`), slides: [] },

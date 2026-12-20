@@ -110,6 +110,18 @@ export const layoutPosition = (layout: Layout, size: Size, canvas: Size): Point 
   ),
 });
 
+export const sceneEditorVideoSourceSize = (
+  size: Size,
+  rotation: number,
+  layout: Layout,
+  canvas: Size,
+): Size => {
+  const content =
+    rotation === 90 || rotation === 270 ? { width: size.height, height: size.width } : size;
+  const scale = layoutScale(layout, content, canvas);
+  return { width: content.width * scale, height: content.height * scale };
+};
+
 const fitInLayout = (size: Size | null, layout: Layout, canvas: Size): Size | null => {
   if (!size || size.width <= 0 || size.height <= 0) {
     return null;
@@ -175,6 +187,9 @@ const widgetContentOutlineSize = (
     case "VTuber":
       return widget.vTuber.type === "VRM" ? { width: side, height: side } : box;
     case "Video source":
+      return widget.videoSource.trackFaceEnabled
+        ? { width: side, height: side }
+        : sceneEditorVideoSourceSize(canvas, widget.videoSource.rotation, layout, canvas);
     case "Snapshot":
     case "Slideshow":
     case "PNGTuber":

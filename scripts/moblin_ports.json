@@ -12,7 +12,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/Various/Utils/Utils.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -32,7 +32,7 @@
       "moblin": [
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -43,7 +43,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorGeometry.swift",
         "MoblinTests/Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorGeometrySuite.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -58,7 +58,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorView.swift",
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -84,7 +84,7 @@
         "Moblin/Various/Model/ModelRemoteControlMacros.swift",
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
-      "commit": "696fce63d"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -105,7 +105,7 @@
         "Moblin/View/Settings/Scenes/Scene/SceneWizardSettingsView.swift",
         "Moblin/View/Settings/Scenes/ScenesSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -138,7 +138,7 @@
         "Moblin/View/Settings/Scenes/Widgets/Widget/WidgetWizardSettingsView.swift",
         "Moblin/View/Settings/Scenes/Widgets/Widget/Wizard"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -159,7 +159,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/VideoSource"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -168,7 +168,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Alerts"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -186,7 +186,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Browser"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -195,7 +195,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Chat"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -240,7 +240,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/PngTuber"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -312,7 +312,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/VTuber"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -331,7 +331,7 @@
       "moblin": [
         "Moblin/Various/Settings/SettingsStream.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -342,7 +342,7 @@
         "Common/Various/Validate.swift",
         "Common/Various/CommonUtils.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -353,7 +353,7 @@
         "Moblin/Various/Model/ModelStreamWizard.swift",
         "Moblin/Various/Model/ModelStream.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -374,7 +374,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/StreamSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -468,7 +468,7 @@
         "Moblin/View/Settings/Streams/Stream/Recording/StreamRecordingSettingsView.swift",
         "Moblin/View/Settings/Streams/Stream/Recording/StreamRecordingAudioSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -477,7 +477,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Snapshot/StreamSnapshotSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -486,7 +486,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/PreviewStream/StreamPreviewStreamSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -495,7 +495,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Replay/StreamReplaySettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -540,7 +540,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/OpenStreamingPlatform/StreamOpenStreamingPlatformSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -549,7 +549,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/ObsRemoteControl/StreamObsRemoteControlSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -614,7 +614,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Wizard/NetworkSetup/"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -652,7 +652,7 @@
         "Moblin/Various/Settings/SettingsChat.swift",
         "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -664,7 +664,7 @@
         "Moblin/View/Settings/Chat/ChatSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlChat.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -682,7 +682,7 @@
       "moblin": [
         "Moblin/View/Settings/Chat/ChatSettingsLayoutView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -719,7 +719,7 @@
         "Moblin/View/Settings/Chat/ChatBotSettingsView.swift",
         "Moblin/View/Utils/OpenAiSettingsView.swift"
       ],
-      "commit": "696fce63d"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -728,7 +728,7 @@
       "moblin": [
         "Moblin/View/Utils/VoicesView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "36cfa94d1"
     },
     {
       "files": [
@@ -740,7 +740,7 @@
         "Moblin/View/Settings/Macros/MacrosSettingsView.swift",
         "MoblinTests/Moblin/View/Settings/Macros/MacrosSettingsViewSuite.swift"
       ],
-      "commit": "696fce63d"
+      "commit": "36cfa94d1"
     },
     {
       "files": [

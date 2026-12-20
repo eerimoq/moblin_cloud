@@ -59,6 +59,22 @@ export function VideoSourceForm(props: WidgetFormProps) {
           }
         />
       </Section>
+      <Section
+        header={t("Face effects")}
+        footer={t(
+          "Show reactions, face effects, beauty and face positioned alerts on this video source.",
+        )}
+      >
+        <ToggleRow
+          label={t("Enabled")}
+          on={source().faceEffectsEnabled}
+          onToggle={(on) =>
+            props.edit((draft) => {
+              draft.videoSource.faceEffectsEnabled = on;
+            })
+          }
+        />
+      </Section>
       <EffectsSection {...props} />
     </>
   );

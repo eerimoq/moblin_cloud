@@ -1,5 +1,13 @@
 import { Show } from "solid-js";
-import { ColorRow, MenuRow, Section, SliderRow, ToggleRow } from "../../Form";
+import {
+  ColorRow,
+  MenuRow,
+  NumberRow,
+  Section,
+  SliderRow,
+  ToggleLink,
+  ToggleRow,
+} from "../../Form";
 import { FontRows, pickerItems, type WidgetFormProps } from "./shared";
 import { type ChatDisplayStyle } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
@@ -72,6 +80,29 @@ export function ChatForm(props: WidgetFormProps) {
             })
           }
         />
+        <ToggleLink
+          label={t("Maximum age")}
+          on={chat().maximumAgeEnabled}
+          onToggle={(on) =>
+            props.edit((draft) => {
+              draft.chat.maximumAgeEnabled = on;
+            })
+          }
+        >
+          <NumberRow
+            stack={props.stack}
+            label={t("Maximum age")}
+            value={chat().maximumAge}
+            minimum={1}
+            integer
+            footers={[t("Maximum message age in seconds.")]}
+            onSubmit={(value) =>
+              props.edit((draft) => {
+                draft.chat.maximumAge = value;
+              })
+            }
+          />
+        </ToggleLink>
         <Show when={showAll()}>
           <MenuRow
             label={t("Display style")}

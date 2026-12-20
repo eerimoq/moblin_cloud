@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { MenuRow, Section } from "../Form";
 import { widgetIcon } from "../icons";
-import { CheckList, InlineField, NextRow, Sheet } from "./Sheet";
+import { CheckList, CreateRow, InlineField, NextRow, Sheet } from "./Sheet";
 import type { Editor } from "../store";
 import {
   applyVideoSource,
@@ -72,18 +72,7 @@ export function SceneWizard(props: {
     });
     editor.selectScene(created.id);
   };
-  const createRow = () => (
-    <div class="shrink-0 overflow-hidden rounded-[10px] bg-phone-row">
-      <button
-        type="button"
-        class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-tint disabled:opacity-35"
-        disabled={nameError() !== null}
-        onClick={create}
-      >
-        {t("Create")}
-      </button>
-    </div>
-  );
+  const createRow = () => <CreateRow disabled={nameError() !== null} onClick={create} />;
   return (
     <Sheet
       onClose={props.onClose}

@@ -1,7 +1,7 @@
 import { createContext, createSignal, For, onCleanup, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Icon, { type IconName } from "../Icon";
-import { Choices, PhoneSwitch, rowClass } from "../MoblinParts";
+import { Choices, PhoneSwitch, rowClass, Toggle } from "../MoblinParts";
 import type { Stack } from "./Stack";
 import {
   type FeatureVideo,
@@ -246,6 +246,23 @@ export function TextRow(props: {
         })
       }
     />
+  );
+}
+
+export function ToggleLink(props: {
+  label: string;
+  on: boolean;
+  onToggle: (on: boolean) => void;
+  children: JSX.Element;
+}) {
+  const readOnly = useReadOnly();
+  return (
+    <div class="flex items-center">
+      <div class="min-w-0 flex-1">{props.children}</div>
+      <div class="flex items-center pr-4">
+        <Toggle label={props.label} on={props.on} disabled={readOnly()} onToggle={props.onToggle} />
+      </div>
+    </div>
   );
 }
 
