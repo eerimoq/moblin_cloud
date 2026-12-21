@@ -29,7 +29,7 @@ import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, PlaceList } from "../components/PlaceTiles";
-import MapToggles, { fogShown } from "../components/MapToggles";
+import MapToggles, { fogShown, timelineShown } from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
@@ -1539,8 +1539,13 @@ export default function Travels() {
             label={t("Map")}
             class="size-full"
           >
-            <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
-            <Show when={timeline().length > 1}>
+            <MapToggles
+              live={liveLayer()}
+              onPick={(live) => filter({ live })}
+              timeline={timelined()}
+              onTimeline={() => move(Infinity)}
+            />
+            <Show when={timeline().length > 1 && timelineShown()}>
               <MapTimeline
                 days={stops()}
                 at={until() ?? lastStop()}

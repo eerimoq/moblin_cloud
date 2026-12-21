@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { LiveLayer } from "../data/places";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
@@ -6,7 +6,9 @@ import Icon, { type IconName } from "./Icon";
 
 const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
 
-export { fogShown };
+const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") !== "0");
+
+export { fogShown, timelineShown };
 
 function MapToggle(props: {
   name: string;
@@ -32,7 +34,12 @@ function MapToggle(props: {
   );
 }
 
-export default function MapToggles(props: { live: LiveLayer; onPick: (live: LiveLayer) => void }) {
+export default function MapToggles(props: {
+  live: LiveLayer;
+  onPick: (live: LiveLayer) => void;
+  timeline?: boolean;
+  onTimeline?: () => void;
+}) {
   const live = () => props.live === "all" || props.live === "only";
   const others = () => props.live === "all" || props.live === "hidden";
   const pick = (live: boolean, others: boolean) =>
@@ -66,6 +73,19 @@ export default function MapToggles(props: { live: LiveLayer; onPick: (live: Live
           store("placeFog", shown ? "1" : null);
         }}
       />
+      <Show when={props.timeline}>
+        <MapToggle
+          name={t("Timeline")}
+          icon="clock"
+          on={timelineShown()}
+          onFlip={() => {
+            const shown = !timelineShown();
+            setTimelineShown(shown);
+            store("placeTimeline", shown ? null : "0");
+            props.onTimeline?.();
+          }}
+        />
+      </Show>
     </div>
   );
 }
