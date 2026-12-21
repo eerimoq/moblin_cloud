@@ -45,4 +45,10 @@ describe("shareLinks", () => {
       "https://www.reddit.com/submit?url=https%3A%2F%2Fcloud-api.moblin.app%2Fshare%2Ferik%2Ftravels&title=Erik's%20travels%20%26%20more",
     );
   });
+
+  it("opens Google Maps at the position", () => {
+    expect(shareLinks.googleMaps(59.3293, -18.0686)).toBe(
+      "https://www.google.com/maps/search/?api=1&query=59.3293%2C-18.0686",
+    );
+  });
 });

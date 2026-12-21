@@ -1154,6 +1154,11 @@ export default function Travels() {
     return place ? `${place.name} – ${travels}` : travels;
   };
 
+  const sharePosition = () => {
+    const place = current();
+    return place && (place.spots[focused()?.spot ?? -1] ?? place);
+  };
+
   const links = () => (
     <Show when={shownMap()?.profile}>
       {(profile) => <ChannelLinks profile={profile()} platform={route()?.platform ?? null} />}
@@ -1487,6 +1492,7 @@ export default function Travels() {
             <ShareButton
               text={shareText()}
               link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
+              position={sharePosition()}
             />
           </div>
         }

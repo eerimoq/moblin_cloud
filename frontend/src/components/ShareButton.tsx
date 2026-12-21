@@ -8,7 +8,11 @@ import Icon, { type IconName } from "./Icon";
 const itemClass =
   "flex w-full items-center gap-3 px-4 py-2.5 text-left text-[17px] text-ink transition-colors outline-none hover:bg-ghost focus-visible:bg-ghost";
 
-export default function ShareButton(props: { text: string; link: () => string }) {
+export default function ShareButton(props: {
+  text: string;
+  link: () => string;
+  position?: { latitude: number; longitude: number } | null;
+}) {
   const [open, setOpen] = createSignal(false);
   const [link, setLink] = createSignal("");
   const [copied, flashCopied] = createFlash(1500);
@@ -147,6 +151,18 @@ export default function ShareButton(props: { text: string; link: () => string })
           {service("X", "x", undefined, shareLinks.x(link(), props.text))}
           {service("Reddit", "reddit", "#ff4500", shareLinks.reddit(link(), props.text))}
           {service("WhatsApp", "whatsapp", "#25d366", shareLinks.whatsapp(link(), props.text))}
+          <Show when={props.position}>
+            {(position) =>
+              service(
+                "Google Maps",
+                "location",
+                undefined,
+                shareLinks.googleMaps(position().latitude, position().longitude),
+                undefined,
+                t("Opens the place's position in Google Maps"),
+              )
+            }
+          </Show>
         </div>
       </Show>
     </div>

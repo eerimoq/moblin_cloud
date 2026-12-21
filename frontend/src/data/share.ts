@@ -5,6 +5,8 @@ export const shareLinks = {
   x: (link: string, text: string) => `https://x.com/intent/post?text=${q(text)}&url=${q(link)}`,
   reddit: (link: string, text: string) =>
     `https://www.reddit.com/submit?url=${q(link)}&title=${q(text)}`,
+  googleMaps: (latitude: number, longitude: number) =>
+    `https://www.google.com/maps/search/?api=1&query=${q(`${latitude},${longitude}`)}`,
   whatsapp: (link: string, text: string) => `https://wa.me/?text=${q(`${text} ${link}`)}`,
 };
 
