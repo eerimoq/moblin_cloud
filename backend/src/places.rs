@@ -136,8 +136,14 @@ pub enum TileEntry {
         east: f64,
         #[serde(rename = "updatedAt")]
         updated_at: u64,
-        pages: Vec<String>,
+        pages: Vec<ClusterPage>,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ClusterPage {
+    pub page: String,
+    pub picture: String,
 }
 
 pub fn mercator(latitude: f64, longitude: f64) -> (f64, f64) {
@@ -872,10 +878,16 @@ impl Places {
                     found => {
                         let count = found.len() as f64;
                         let mut cluster = (0.0, 0.0, 90.0, 180.0, -90.0, -180.0, 0);
-                        let mut pages: Vec<String> = Vec::new();
+                        let mut pages: Vec<ClusterPage> = Vec::new();
                         for place in found {
-                            if pages.len() < 3 && !pages.contains(&place.page) {
-                                pages.push(place.page.clone());
+                            if pages.len() < 3
+                                && pages.iter().all(|known| known.page != place.page)
+                                && let Some(picture) = &place.picture
+                            {
+                                pages.push(ClusterPage {
+                                    page: place.page.clone(),
+                                    picture: picture.clone(),
+                                });
                             }
                             cluster.0 += place.latitude;
                             cluster.1 += place.longitude;

@@ -184,7 +184,9 @@ pub(super) async fn handle_place_tile(
         .iter()
         .flat_map(|entry| match entry {
             TileEntry::Place(pin) => vec![pin.page.as_str()],
-            TileEntry::Cluster { pages, .. } => pages.iter().map(String::as_str).collect(),
+            TileEntry::Cluster { pages, .. } => {
+                pages.iter().map(|page| page.page.as_str()).collect()
+            }
         })
         .collect();
     let streamers = streamers(&api, pages);

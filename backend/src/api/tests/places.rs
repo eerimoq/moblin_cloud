@@ -752,7 +752,12 @@ async fn a_tiles_group_comes_with_its_streamers() {
             &address,
             Some(&api.auth.session("2", 0)),
             &format!("{}/places", other.page_id),
-            &json!({"latitude": 59.36, "longitude": 18.0, "name": name}),
+            &json!({
+                "latitude": 59.36,
+                "longitude": 18.0,
+                "name": name,
+                "picture": "https://example.com/square.jpg"
+            }),
         )
         .await;
     }
@@ -760,14 +765,22 @@ async fn a_tiles_group_comes_with_its_streamers() {
     api.places.show(&other.page_id);
     let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
     assert_eq!(world["places"][0]["count"], 3);
-    let mut pages: Vec<&str> = world["places"][0]["pages"]
+    let mut pages: Vec<(&str, &str)> = world["places"][0]["pages"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|page| page.as_str().unwrap())
+        .map(|page| {
+            (
+                page["page"].as_str().unwrap(),
+                page["picture"].as_str().unwrap(),
+            )
+        })
         .collect();
     pages.sort();
-    let mut both = [other.page_id.as_str(), page_id.as_str()];
+    let mut both = [
+        (other.page_id.as_str(), "https://example.com/square.jpg"),
+        (page_id.as_str(), "https://example.com/square.jpg"),
+    ];
     both.sort();
     assert_eq!(pages, both);
     assert_eq!(world["streamers"][&other.page_id]["handle"], "anna");
@@ -893,7 +906,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
             "north": 59.36,
             "east": 18.07,
             "updatedAt": updated[0].max(updated[1]),
-            "pages": [page_id]
+            "pages": [{"page": page_id, "picture": "https://example.com/square.jpg"}]
         }])
     );
     assert_eq!(latest["latest"][1]["name"], "Solna");
