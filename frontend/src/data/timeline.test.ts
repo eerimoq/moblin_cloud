@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import {
+  clampedSpan,
+  dayAfter,
+  dayAt,
+  dayBefore,
+  dayNumber,
+  timelineTicks,
+  type Tick,
+} from "./timeline";
+
+const named = (ticks: Tick[]) => ticks.map((tick) => `${tick.kind} ${dayAt(tick.day)}`);
+
+describe("dayNumber and dayAt", () => {
+  it("count the days since 1970", () => {
+    expect(dayNumber("1970-01-01")).toBe(0);
+    expect(dayNumber("2024-03-01") - dayNumber("2024-02-28")).toBe(2);
+    expect(dayAt(dayNumber("2026-12-21"))).toBe("2026-12-21");
+  });
+
+  it("is the day a time is in", () => {
+    expect(dayAt(dayNumber("2026-12-21") + 0.99)).toBe("2026-12-21");
+  });
+});
+
+describe("timelineTicks", () => {
+  it("has a tick a day when there is room", () => {
+    expect(named(timelineTicks(dayNumber("2026-02-27"), dayNumber("2026-03-02"), 1))).toEqual([
+      "day 2026-02-27",
+      "day 2026-02-28",
+      "day 2026-03-01",
+      "day 2026-03-02",
+    ]);
+  });
+
+  it("has a tick each Monday when days are too close", () => {
+    expect(named(timelineTicks(dayNumber("2026-12-01"), dayNumber("2026-12-22"), 5))).toEqual([
+      "day 2026-12-07",
+      "day 2026-12-14",
+      "day 2026-12-21",
+    ]);
+  });
+
+  it("has a tick each month, the year at January", () => {
+    expect(named(timelineTicks(dayNumber("2025-11-15"), dayNumber("2026-02-15"), 20))).toEqual([
+      "month 2025-12-01",
+      "year 2026-01-01",
+      "month 2026-02-01",
+    ]);
+  });
+
+  it("has a tick each quarter starting at January", () => {
+    expect(named(timelineTicks(dayNumber("2025-02-01"), dayNumber("2026-02-01"), 60))).toEqual([
+      "month 2025-04-01",
+      "month 2025-07-01",
+      "month 2025-10-01",
+      "year 2026-01-01",
+    ]);
+  });
+
+  it("has a tick each year or every few years", () => {
+    expect(named(timelineTicks(dayNumber("2023-06-01"), dayNumber("2026-06-01"), 300))).toEqual([
+      "year 2024-01-01",
+      "year 2025-01-01",
+      "year 2026-01-01",
+    ]);
+    expect(named(timelineTicks(dayNumber("2001-06-01"), dayNumber("2026-06-01"), 1500))).toEqual([
+      "year 2005-01-01",
+      "year 2010-01-01",
+      "year 2015-01-01",
+      "year 2020-01-01",
+      "year 2025-01-01",
+    ]);
+  });
+
+  it("includes a tick on the first day", () => {
+    expect(named(timelineTicks(dayNumber("2026-01-01"), dayNumber("2026-01-20"), 20))).toEqual([
+      "year 2026-01-01",
+    ]);
+  });
+});
+
+describe("dayAfter and dayBefore", () => {
+  const days = [10, 20, 30];
+
+  it("find the nearest day on either side", () => {
+    expect(dayAfter(days, 20)).toBe(30);
+    expect(dayAfter(days, 19.5)).toBe(20);
+    expect(dayBefore(days, 20)).toBe(10);
+    expect(dayBefore(days, 20.5)).toBe(20);
+  });
+
+  it("find nothing past the ends", () => {
+    expect(dayAfter(days, 30)).toBeUndefined();
+    expect(dayBefore(days, 10)).toBeUndefined();
+  });
+});
+
+describe("clampedSpan", () => {
+  it("stays between two weeks and four times the range", () => {
+    expect(clampedSpan(1, 700)).toBe(14);
+    expect(clampedSpan(5000, 700)).toBe(2800);
+    expect(clampedSpan(500, 700)).toBe(500);
+  });
+
+  it("can show two months of a short range", () => {
+    expect(clampedSpan(500, 3)).toBe(60);
+  });
+});

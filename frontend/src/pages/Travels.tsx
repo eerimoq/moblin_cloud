@@ -37,6 +37,7 @@ import { fetchAccount, readSession, type Account } from "../data/account";
 import { backendUrl, isSignedOut } from "../data/backend";
 import { cloudName, pages } from "../data/links";
 import { sharedLink } from "../data/share";
+import { dayAfter, dayAt, dayNumber } from "../data/timeline";
 import {
   byDays,
   countriesIn,
@@ -309,9 +310,11 @@ export default function Travels() {
   const timeline = createMemo(() => timelineDays(timed()), { equals: sameData });
   const [until, setUntil] = createSignal<number | null>(null);
   const [playing, setPlaying] = createSignal(false);
+  const stops = createMemo(() => timeline().map(dayNumber));
+  const lastStop = () => stops()[stops().length - 1];
   const reached = createMemo(() => {
     const at = until();
-    return at !== null && at < timeline().length - 1 ? timeline()[at] : null;
+    return at !== null && at < lastStop() ? dayAt(at) : null;
   });
   const tagged = createMemo(() => {
     const day = reached();
@@ -712,33 +715,48 @@ export default function Travels() {
 
   const toggle = (tag: string) => filter({ tags: toggledTag(filtersOf().tags, tag) });
 
-  let ticking: ReturnType<typeof setInterval> | undefined;
+  let ticking: number | undefined;
 
   const pause = () => {
-    clearInterval(ticking);
-    ticking = undefined;
+    if (ticking !== undefined) {
+      cancelAnimationFrame(ticking);
+      ticking = undefined;
+    }
     setPlaying(false);
+  };
+
+  const move = (at: number) => {
+    pause();
+    setUntil(at < lastStop() ? Math.max(stops()[0], at) : null);
   };
 
   const play = () => {
     pause();
-    const last = timeline().length - 1;
-    let at = until() ?? last;
-    at = at < last ? at : 0;
-    setUntil(at);
+    const days = stops();
+    const last = lastStop();
+    const leg = Math.min(700, 30000 / (days.length - 1));
+    let from = until() ?? last;
+    from = from < last ? from : days[0];
+    let to = dayAfter(days, from) ?? last;
+    let started = performance.now();
+    setUntil(from);
     setPlaying(true);
-    ticking = setInterval(
-      () => {
-        at += 1;
-        if (at < last) {
-          setUntil(at);
-        } else {
-          pause();
-          setUntil(null);
-        }
-      },
-      Math.min(700, 30000 / last),
-    );
+    const tick = (now: number) => {
+      if (now - started < leg) {
+        setUntil(from + ((to - from) * (now - started)) / leg);
+      } else if (to < last) {
+        from = to;
+        to = dayAfter(days, from) ?? last;
+        started = now;
+        setUntil(from);
+      } else {
+        pause();
+        setUntil(null);
+        return;
+      }
+      ticking = requestAnimationFrame(tick);
+    };
+    ticking = requestAnimationFrame(tick);
   };
 
   onCleanup(pause);
@@ -1510,16 +1528,12 @@ export default function Travels() {
             <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
             <Show when={timeline().length > 1}>
               <MapTimeline
-                steps={timeline().length - 1}
-                at={Math.min(until() ?? timeline().length, timeline().length - 1)}
-                day={reached() ?? timeline()[timeline().length - 1]}
+                days={stops()}
+                at={until() ?? lastStop()}
                 playing={playing()}
                 onPlay={play}
                 onPause={pause}
-                onMove={(at) => {
-                  pause();
-                  setUntil(at < timeline().length - 1 ? at : null);
-                }}
+                onMove={move}
               />
             </Show>
             <Show

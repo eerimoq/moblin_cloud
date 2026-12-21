@@ -1,60 +1,211 @@
-import { createMemo } from "solid-js";
+import { createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { dateText } from "../data/places";
+import {
+  clampedSpan,
+  dayAfter,
+  dayAt,
+  dayBefore,
+  timelineTicks,
+  type Tick,
+} from "../data/timeline";
 import { language, t } from "../i18n";
-import Icon from "./Icon";
+import Icon, { type IconName } from "./Icon";
+
+const tickFormats = {
+  day: new Intl.DateTimeFormat(language, { month: "short", day: "numeric", timeZone: "UTC" }),
+  month: new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" }),
+  year: new Intl.DateTimeFormat(language, { year: "numeric", timeZone: "UTC" }),
+};
+
+const tickText = (tick: Tick) => tickFormats[tick.kind].format(tick.day * 86400000);
+
+function TimelineButton(props: {
+  name: string;
+  icon: IconName;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={props.name}
+      aria-label={props.name}
+      disabled={props.disabled}
+      class="flex h-full w-[30px] shrink-0 items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+      onClick={() => props.onPress()}
+    >
+      <Icon name={props.icon} class="size-4" />
+    </button>
+  );
+}
 
 export default function MapTimeline(props: {
-  steps: number;
+  days: number[];
   at: number;
-  day: string;
   playing: boolean;
   onPlay: () => void;
   onPause: () => void;
   onMove: (at: number) => void;
 }) {
-  const name = () => (props.playing ? t("Pause") : t("Play"));
-  const shown = () => dateText(props.day, language);
-  const year = createMemo(() => props.day.slice(0, 4));
-  const widest = createMemo(() =>
-    Array.from({ length: 12 }, (_, month) =>
-      dateText(`${year()}-${String(month + 1).padStart(2, "0")}-28`, language),
-    ),
+  let strip!: HTMLDivElement;
+  let drag: { x: number; at: number; moved: boolean } | null = null;
+  const [width, setWidth] = createSignal(0);
+  const [zoom, setZoom] = createSignal<number | null>(null);
+  const first = () => props.days[0];
+  const last = () => props.days[props.days.length - 1];
+  const range = () => last() - first();
+  const span = createMemo(() => clampedSpan(zoom() ?? range() * 2.2, range()));
+  const perDay = () => width() / span();
+  const x = (day: number) => width() / 2 + (day - props.at) * perDay();
+  const before = () => dayBefore(props.days, props.at);
+  const after = () => dayAfter(props.days, props.at);
+  const ticks = createMemo(() =>
+    width() > 0
+      ? timelineTicks(props.at - span() / 2, props.at + span() / 2, 64 / perDay()).map((tick) => ({
+          x: x(tick.day),
+          text: tickText(tick),
+        }))
+      : [],
   );
+  const marks = (passed: boolean) =>
+    props.days
+      .filter((day) => day <= props.at === passed && Math.abs(day - props.at) <= span() / 2)
+      .map((day) => `M${x(day).toFixed(1)} 20V34`)
+      .join("");
+  const scale = (factor: number) => setZoom(clampedSpan(span() * factor, range()));
+
+  const wheel = (event: WheelEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const pixels = event.deltaMode === 0 ? 1 : 20;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && !event.ctrlKey) {
+      props.onMove(props.at + (event.deltaX * pixels) / perDay());
+    } else {
+      scale(Math.exp(event.deltaY * pixels * (event.ctrlKey ? 0.01 : 0.002)));
+    }
+  };
+
+  onSettled(() => {
+    const observer = new ResizeObserver(() => setWidth(strip.clientWidth));
+    observer.observe(strip);
+    strip.addEventListener("wheel", wheel, { passive: false });
+    return () => observer.disconnect();
+  });
+
+  onCleanup(() => strip?.removeEventListener("wheel", wheel));
 
   return (
     <div
       role="group"
       aria-label={t("Timeline")}
-      class="absolute right-[54px] bottom-[25.4px] left-[54px] mx-auto hidden h-[34px] max-w-md items-center gap-2 rounded border-2 border-black/20 bg-clip-padding bg-card pr-2.5 lg:flex"
+      class="absolute right-[54px] bottom-[25.4px] left-[54px] mx-auto hidden h-[58px] max-w-2xl divide-x divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card lg:flex"
     >
-      <button
-        type="button"
-        title={name()}
-        aria-label={name()}
-        class="flex size-[30px] shrink-0 items-center justify-center rounded-l-sm text-muted transition-colors hover:bg-ghost-hover hover:text-ink"
-        onClick={() => (props.playing ? props.onPause() : props.onPlay())}
-      >
-        <Icon name={props.playing ? "pause" : "play"} class="size-4" />
-      </button>
-      <input
-        type="range"
-        aria-label={t("Timeline")}
-        aria-valuetext={shown()}
-        class="min-w-0 flex-1 accent-leaf"
-        min={0}
-        max={props.steps}
-        step={1}
-        value={props.at}
-        onInput={(event) => props.onMove(Number(event.currentTarget.value))}
+      <TimelineButton
+        name={t("Previous place")}
+        icon="chevron-left"
+        disabled={before() === undefined}
+        onPress={() => props.onMove(before() ?? props.at)}
       />
-      <span class="grid shrink-0 justify-items-end text-[13px] font-semibold whitespace-nowrap text-ink tabular-nums">
-        {widest().map((sample) => (
-          <span aria-hidden="true" class="invisible col-start-1 row-start-1">
-            {sample}
-          </span>
-        ))}
-        <span class="col-start-1 row-start-1">{shown()}</span>
-      </span>
+      <TimelineButton
+        name={props.playing ? t("Pause") : t("Play")}
+        icon={props.playing ? "pause" : "play"}
+        onPress={() => (props.playing ? props.onPause() : props.onPlay())}
+      />
+      <TimelineButton
+        name={t("Next place")}
+        icon="chevron-right"
+        disabled={after() === undefined}
+        onPress={() => props.onMove(after() ?? props.at)}
+      />
+      <div
+        ref={(element) => (strip = element)}
+        role="slider"
+        tabindex="0"
+        aria-label={t("Timeline")}
+        aria-orientation="horizontal"
+        aria-valuemin={first()}
+        aria-valuemax={last()}
+        aria-valuenow={Math.floor(props.at)}
+        aria-valuetext={dateText(dayAt(props.at), language)}
+        class="relative min-w-0 flex-1 cursor-grab touch-none outline-none select-none focus-visible:bg-ghost active:cursor-grabbing"
+        onPointerDown={(event) => {
+          if (event.button === 0) {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag = { x: event.clientX, at: props.at, moved: false };
+          }
+        }}
+        onPointerMove={(event) => {
+          if (drag) {
+            const moved = event.clientX - drag.x;
+            drag.moved ||= Math.abs(moved) > 3;
+            if (drag.moved) {
+              props.onMove(drag.at - moved / perDay());
+            }
+          }
+        }}
+        onPointerUp={(event) => {
+          if (drag && !drag.moved) {
+            const box = event.currentTarget.getBoundingClientRect();
+            props.onMove(props.at + (event.clientX - box.left - box.width / 2) / perDay());
+          }
+          drag = null;
+        }}
+        onPointerCancel={() => (drag = null)}
+        onKeyDown={(event) => {
+          const wanted =
+            event.key === "ArrowLeft"
+              ? before()
+              : event.key === "ArrowRight"
+                ? after()
+                : event.key === "Home"
+                  ? first()
+                  : event.key === "End"
+                    ? last()
+                    : undefined;
+          if (wanted !== undefined) {
+            event.preventDefault();
+            props.onMove(wanted);
+          }
+        }}
+      >
+        <svg width={width()} height="54" class="block" aria-hidden="true">
+          <rect x="0" y="0" width={Math.max(0, x(first()))} height="54" class="fill-muted/15" />
+          <rect
+            x={Math.min(width(), x(last()))}
+            y="0"
+            width={Math.max(0, width() - x(last()))}
+            height="54"
+            class="fill-muted/15"
+          />
+          <path
+            d={ticks()
+              .map((tick) => `M${tick.x.toFixed(1)} 37V42`)
+              .join("")}
+            class="stroke-muted"
+          />
+          {ticks().map((tick) => (
+            <text x={tick.x} y="51" text-anchor="middle" class="fill-muted text-[10px]">
+              {tick.text}
+            </text>
+          ))}
+          <path d={marks(false)} class="stroke-muted" stroke-width="2" stroke-linecap="round" />
+          <path d={marks(true)} class="stroke-leaf" stroke-width="2" stroke-linecap="round" />
+          <path d={`M${width() / 2} 17V37`} class="stroke-ink" stroke-width="1.5" />
+        </svg>
+        <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">
+          {dateText(dayAt(props.at), language)}
+        </span>
+      </div>
+      <TimelineButton
+        name={t("Zoom the timeline out")}
+        icon="zoom-out"
+        onPress={() => scale(1.6)}
+      />
+      <TimelineButton
+        name={t("Zoom the timeline in")}
+        icon="zoom-in"
+        onPress={() => scale(1 / 1.6)}
+      />
     </div>
   );
 }
