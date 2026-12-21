@@ -44,6 +44,7 @@ import {
   countryCode,
   pickedCountries,
   visitedCountries,
+  latestStarted,
   layerShows,
   placeCountries,
   tileSearch,
@@ -460,10 +461,14 @@ export default function Travels() {
   const rows = createMemo(
     () => new Map(localPlaces().map((place) => [place, listedPlace(place, language)])),
   );
+  const reachedLast = createMemo(() =>
+    timelined() && timelineShown() ? latestStarted(tagged()) : undefined,
+  );
   const listed = createMemo(() => {
     const owners = pageOf();
+    const last = reachedLast();
     return liveFirst(
-      seen().flatMap((place) => rows().get(place) ?? []),
+      (last ? [last] : seen()).flatMap((place) => rows().get(place) ?? []),
       isLive,
     ).map((place) => {
       const profile = profileOf(owners.get(place.id));
@@ -1268,6 +1273,7 @@ export default function Travels() {
               <div class="pt-2">
                 <PlaceList
                   places={listed()}
+                  wide={reachedLast() !== undefined}
                   onSelect={(place) =>
                     select({
                       page: (route() ? only() : pageOf().get(place.id)) ?? "",
@@ -1278,7 +1284,7 @@ export default function Travels() {
               </div>
             }
           >
-            <Match when={seen().length === 0}>{ownEmpty()}</Match>
+            <Match when={seen().length === 0 && !reachedLast()}>{ownEmpty()}</Match>
             <Match when={shownListing() === "countries"}>
               <Show
                 when={countries().length > 0}

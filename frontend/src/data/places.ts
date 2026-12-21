@@ -479,6 +479,15 @@ export const timelineDays = (places: { date?: string }[]) =>
 export const untilDay = <T extends { date?: string }>(places: T[], day: string) =>
   places.filter((place) => place.date === undefined || place.date <= day);
 
+export const latestStarted = <T extends { date?: string }>(places: T[]) =>
+  places.reduce<T | undefined>(
+    (latest, place) =>
+      place.date !== undefined && (latest?.date === undefined || place.date > latest.date)
+        ? place
+        : latest,
+    undefined,
+  );
+
 export type SharedPlace = {
   id: string;
   page: string;

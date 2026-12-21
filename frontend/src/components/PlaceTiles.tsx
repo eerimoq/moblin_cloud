@@ -55,9 +55,10 @@ type ListedStreamer = { name: string; avatar: string | null; verified?: boolean 
 export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
   onSelect: (place: T) => void;
+  wide?: boolean;
 }) {
   return (
-    <ul class="grid grid-cols-2 gap-x-1 gap-y-2.5 px-1 pb-3">
+    <ul class={["grid gap-x-1 gap-y-2.5 px-1 pb-3", props.wide ? "grid-cols-1" : "grid-cols-2"]}>
       <For each={props.places} keyed={(place) => place.id}>
         {(place) => (
           <PlaceTile

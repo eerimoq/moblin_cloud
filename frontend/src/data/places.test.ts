@@ -12,6 +12,7 @@ import {
   countryFlag,
   countryTag,
   pickedCountries,
+  latestStarted,
   layerShows,
   outlineIn,
   visitedCountries,
@@ -1774,6 +1775,34 @@ describe("timelineDays", () => {
 
   it("leaves out dates that are no days", () => {
     expect(timelineDays([{ date: "soon" }, { date: "2026-03-10" }])).toEqual(["2026-03-10"]);
+  });
+});
+
+describe("latestStarted", () => {
+  it("is the place with the latest start date", () => {
+    expect(
+      latestStarted([
+        { id: "a", date: "2026-03-01" },
+        { id: "b", date: "2026-03-10" },
+        { id: "c", date: "2026-03-05" },
+      ])?.id,
+    ).toBe("b");
+  });
+
+  it("is the first of the places that started on the same day", () => {
+    expect(
+      latestStarted([
+        { id: "a", date: "2026-03-10" },
+        { id: "b", date: "2026-03-10" },
+      ])?.id,
+    ).toBe("a");
+  });
+
+  it("is never a place without a date", () => {
+    expect(latestStarted([{ id: "a" }, { id: "b", date: "2026-03-01" }, { id: "c" }])?.id).toBe(
+      "b",
+    );
+    expect(latestStarted<{ id: string; date?: string }>([{ id: "a" }])).toBeUndefined();
   });
 });
 
