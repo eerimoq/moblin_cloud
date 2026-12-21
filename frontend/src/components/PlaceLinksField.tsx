@@ -8,7 +8,7 @@ import { PlaceAttachment } from "./PlaceCard";
 import type { ClipAdder } from "./PlaceMediaFields";
 import { DragHandle, DropMark, rowDrag } from "./rowDrag";
 
-function LinkPreview(props: { link: string }) {
+function LinkPreview(props: { link: string; thumbnail?: string }) {
   const [shown, setShown] = createSignal("");
 
   createEffect(
@@ -19,7 +19,12 @@ function LinkPreview(props: { link: string }) {
     },
   );
 
-  return <PlaceAttachment link={shown()} />;
+  return (
+    <PlaceAttachment
+      link={shown()}
+      thumbnail={shown() === props.link ? props.thumbnail : undefined}
+    />
+  );
 }
 
 export default function PlaceLinksField(props: {
@@ -30,7 +35,17 @@ export default function PlaceLinksField(props: {
   onChange: (links: PlaceLink[]) => void;
 }) {
   const change = (index: number, changes: Partial<PlaceLink>) =>
-    props.onChange(props.links.map((link, at) => (at === index ? { ...link, ...changes } : link)));
+    props.onChange(
+      props.links.map((link, at) =>
+        at === index
+          ? {
+              ...link,
+              ...changes,
+              thumbnail: (changes.url ?? link.url) === link.url ? link.thumbnail : undefined,
+            }
+          : link,
+      ),
+    );
 
   let dialog: HTMLDialogElement | undefined;
   const [open, setOpen] = createSignal(false);
@@ -112,7 +127,7 @@ export default function PlaceLinksField(props: {
                 />
               </div>
               <div class="flex w-52 max-w-full shrink-0 flex-col justify-center text-center [&_figure]:items-center [&_iframe]:rounded-xl [&_img]:max-h-28 [&_img]:w-auto [&_img]:max-w-full [&_img]:rounded-xl">
-                <LinkPreview link={link().url} />
+                <LinkPreview link={link().url} thumbnail={link().thumbnail} />
               </div>
             </div>
             <button
