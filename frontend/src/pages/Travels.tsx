@@ -6,6 +6,7 @@ import {
   lazy,
   Loading,
   Match,
+  onCleanup,
   onSettled,
   Show,
   Switch,
@@ -29,6 +30,7 @@ import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers"
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, PlaceList } from "../components/PlaceTiles";
 import MapToggles, { fogShown } from "../components/MapToggles";
+import MapTimeline from "../components/MapTimeline";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
 import { fetchAccount, readSession, type Account } from "../data/account";
@@ -76,7 +78,9 @@ import {
   shownOrder,
   tagKey,
   tagsOf,
+  timelineDays,
   today,
+  untilDay,
   toggledTag,
   withLoaded,
   withTag,
@@ -299,9 +303,20 @@ export default function Travels() {
     };
   };
   const dated = createMemo(() => byDays(localPlaces(), days()));
-  const tagged = createMemo(() =>
+  const timed = createMemo(() =>
     dated().filter((place) => hasTags(place, picked()) && layerShows(liveLayer(), isLive(place))),
   );
+  const timeline = createMemo(() => timelineDays(timed()), { equals: sameData });
+  const [until, setUntil] = createSignal<number | null>(null);
+  const [playing, setPlaying] = createSignal(false);
+  const reached = createMemo(() => {
+    const at = until();
+    return at !== null && at < timeline().length - 1 ? timeline()[at] : null;
+  });
+  const tagged = createMemo(() => {
+    const day = reached();
+    return day === null ? timed() : untilDay(timed(), day);
+  });
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
   const plans = createMemo(() => localPlaces().some((place) => planned(place, day)));
@@ -696,6 +711,45 @@ export default function Travels() {
   };
 
   const toggle = (tag: string) => filter({ tags: toggledTag(filtersOf().tags, tag) });
+
+  let ticking: ReturnType<typeof setInterval> | undefined;
+
+  const pause = () => {
+    clearInterval(ticking);
+    ticking = undefined;
+    setPlaying(false);
+  };
+
+  const play = () => {
+    pause();
+    const last = timeline().length - 1;
+    let at = until() ?? last;
+    at = at < last ? at : 0;
+    setUntil(at);
+    setPlaying(true);
+    ticking = setInterval(
+      () => {
+        at += 1;
+        if (at < last) {
+          setUntil(at);
+        } else {
+          pause();
+          setUntil(null);
+        }
+      },
+      Math.min(700, 30000 / last),
+    );
+  };
+
+  onCleanup(pause);
+
+  createEffect(
+    () => `${where()} ${filterSearch(filters())}`,
+    () => {
+      pause();
+      setUntil(null);
+    },
+  );
 
   const search = (shared: boolean) => (
     <TravelsSearch
@@ -1454,6 +1508,20 @@ export default function Travels() {
             class="size-full"
           >
             <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
+            <Show when={timeline().length > 1}>
+              <MapTimeline
+                steps={timeline().length - 1}
+                at={Math.min(until() ?? timeline().length, timeline().length - 1)}
+                day={reached() ?? timeline()[timeline().length - 1]}
+                playing={playing()}
+                onPlay={play}
+                onPause={pause}
+                onMove={(at) => {
+                  pause();
+                  setUntil(at < timeline().length - 1 ? at : null);
+                }}
+              />
+            </Show>
             <Show
               when={route()}
               fallback={

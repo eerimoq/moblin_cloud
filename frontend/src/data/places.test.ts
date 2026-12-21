@@ -83,6 +83,8 @@ import {
   twitchChannelEmbedUrl,
   liveFirst,
   youTubeEmbedUrl,
+  timelineDays,
+  untilDay,
   type Spot,
 } from "./places";
 
@@ -1749,5 +1751,49 @@ describe("withNearGroups", () => {
     expect(withNearGroups(opened, 10, "b")).toEqual(opened);
     const last = [group("a", 57.7, 11.97, 3), group("b", 57.7001, 11.9701, 2)];
     expect(withNearGroups(last, 21, null)).toEqual(last);
+  });
+});
+
+describe("timelineDays", () => {
+  it("is each start date once, oldest first", () => {
+    expect(
+      timelineDays([
+        { date: "2026-03-10" },
+        {},
+        { date: "2026-02-27" },
+        { date: "2026-03-10" },
+        { date: "2025-12-31" },
+      ]),
+    ).toEqual(["2025-12-31", "2026-02-27", "2026-03-10"]);
+  });
+
+  it("has no days without dated places", () => {
+    expect(timelineDays([])).toEqual([]);
+    expect(timelineDays([{}, {}])).toEqual([]);
+  });
+
+  it("leaves out dates that are no days", () => {
+    expect(timelineDays([{ date: "soon" }, { date: "2026-03-10" }])).toEqual(["2026-03-10"]);
+  });
+});
+
+describe("untilDay", () => {
+  const places = [
+    { id: "a", date: "2026-03-01" },
+    { id: "b", date: "2026-03-05", endDate: "2026-03-09" },
+    { id: "c" },
+    { id: "d", date: "2026-03-10" },
+  ];
+  const ids = (day: string) => untilDay(places, day).map((place) => place.id);
+
+  it("keeps the places that started on or before the day", () => {
+    expect(ids("2026-03-01")).toEqual(["a", "c"]);
+    expect(ids("2026-03-04")).toEqual(["a", "c"]);
+    expect(ids("2026-03-05")).toEqual(["a", "b", "c"]);
+    expect(ids("2026-03-10")).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("always keeps the places without a date", () => {
+    expect(ids("1999-01-01")).toEqual(["c"]);
   });
 });

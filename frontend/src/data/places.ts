@@ -471,6 +471,14 @@ export function byDays<T extends { date?: string; endDate?: string }>(places: T[
 
 export const planned = (place: { date?: string }, day: string) => inDays(place, { after: day });
 
+export const timelineDays = (places: { date?: string }[]) =>
+  [
+    ...new Set(places.flatMap((place) => (place.date && isDay(place.date) ? [place.date] : []))),
+  ].sort();
+
+export const untilDay = <T extends { date?: string }>(places: T[], day: string) =>
+  places.filter((place) => place.date === undefined || place.date <= day);
+
 export type SharedPlace = {
   id: string;
   page: string;
