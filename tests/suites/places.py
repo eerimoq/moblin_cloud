@@ -649,6 +649,32 @@ class PlacesKickClips(PlacesTestCase):
         self.backend.fake_kick.clips = []
 
 
+class PlacesKickClipBeforeSaving(PlacesTestCase):
+    """Answer the place editor the thumbnail of a Kick clip before its place is saved, and save the place without asking Kick for it again."""
+
+    def run(self):
+        streamer = self.sign_in("mapkickeditor")
+        page_id = streamer.page_id()
+        clip = "https://kick.com/mapkickeditor/clips/clip_01Square"
+        thumbnail = "https://clips.kick.com/clips/1d/clip_01Square/thumbnail.webp"
+        self.assert_equal(streamer.kick_thumbnail(page_id, clip), thumbnail)
+        self.assert_equal(streamer.kick_thumbnail(page_id, clip), thumbnail)
+        self.assert_equal(
+            streamer.kick_thumbnail(page_id, "https://kick.com/mapkickeditor/clips/clip_Missing"), None
+        )
+        self.assert_equal(streamer.kick_thumbnail(page_id, "https://example.com/square.jpg"), None)
+        added = streamer.add_place(
+            page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "links": [{"url": clip}]}
+        )
+        self.assert_equal(added["links"], [{"url": clip, "thumbnail": thumbnail}])
+        self.assert_equal(
+            self.backend.fake_kick.clips, ["mapkickeditor/clip_01Square", "mapkickeditor/clip_Missing"]
+        )
+
+    def teardown(self):
+        self.backend.fake_kick.clips = []
+
+
 class PlacesAutoClips(PlacesTestCase):
     """Add a premium streamer's featured and then most viewed Twitch clips to their places around today once they turn it on, never adding again a clip they removed while still suggesting it, and only for premium accounts."""
 
@@ -877,6 +903,7 @@ def tests(context: Context):
         PlacesStreamers(context),
         PlacesClips(context),
         PlacesKickClips(context),
+        PlacesKickClipBeforeSaving(context),
         PlacesAutoClips(context),
         PlacesLive(context),
         PlacesFromMoblin(context),

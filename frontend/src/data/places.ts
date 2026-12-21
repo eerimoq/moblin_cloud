@@ -3,7 +3,7 @@ import { call, post } from "./backend";
 import { t } from "../i18n";
 import { links } from "./links";
 import type { Identity } from "./remoteControl";
-import { mediaLink, youTubeThumbnail } from "./youtube";
+import { isKickClip, mediaLink, youTubeThumbnail } from "./youtube";
 
 export type PlaceDetails = {
   latitude: number;
@@ -1168,6 +1168,29 @@ export const placeClips = (
     ),
     session,
   );
+
+export const kickThumbnail = (session: string, page: string, link: string) =>
+  call<{ thumbnail: string | null }>(
+    placesPath(page, `/kick-thumbnail?${new URLSearchParams({ link })}`),
+    session,
+  );
+
+export const kickClipsWithoutThumbnail = (links: PlaceLink[]): string[] => [
+  ...new Set(
+    links.filter((link) => !link.thumbnail && isKickClip(link.url)).map((link) => link.url.trim()),
+  ),
+];
+
+export function withKickThumbnails(
+  links: PlaceLink[],
+  thumbnails: Map<string, string | null>,
+): PlaceLink[] {
+  const found = (link: PlaceLink) =>
+    link.thumbnail ? undefined : (thumbnails.get(link.url.trim()) ?? undefined);
+  return links.some(found)
+    ? links.map((link) => ({ ...link, thumbnail: found(link) ?? link.thumbnail }))
+    : links;
+}
 
 export const setAutoClips = (session: string, page: string, enabled: boolean) =>
   call<{ autoClips: boolean }>(placesPath(page, "/auto-clips"), session, post({ enabled }));

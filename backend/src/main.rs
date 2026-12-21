@@ -391,6 +391,7 @@ async fn main() -> Result<()> {
         started: crate::deliveries::now(),
         tests: Mutex::default(),
         lookups: Mutex::default(),
+        kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,

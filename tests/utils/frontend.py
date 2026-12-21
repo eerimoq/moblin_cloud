@@ -253,6 +253,12 @@ class Dashboard(Client):
     def update_place(self, page_id: str, place_id: str, place: dict) -> dict:
         return self.post(f"/account/pages/{quote(page_id, safe='')}/places/{place_id}", place)
 
+    def kick_thumbnail(self, page_id: str, link: str) -> str | None:
+        query = urlencode({"link": link})
+        return self.get(f"/account/pages/{quote(page_id, safe='')}/places/kick-thumbnail?{query}")[
+            "thumbnail"
+        ]
+
     def place_clips(
         self, page_id: str, date: str | None, clips: list[str], end_date: str | None = None
     ) -> dict:

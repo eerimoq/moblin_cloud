@@ -408,8 +408,12 @@ async fn add_thumbnails(api: &Api, page: &str, place: Option<&str>, links: &mut 
         let Some(clip) = kick_clip(&link.url) else {
             continue;
         };
-        if let Some(thumbnail) = known.get(link.url.trim()) {
-            link.thumbnail = Some(thumbnail.clone());
+        if let Some(thumbnail) = known
+            .get(link.url.trim())
+            .cloned()
+            .or_else(|| remembered_thumbnail(api, &clip))
+        {
+            link.thumbnail = Some(thumbnail);
             continue;
         }
         if !asking || !within_limit(&api.lookups, &format!("kick:{page}"), 10) {
@@ -420,6 +424,46 @@ async fn add_thumbnails(api: &Api, page: &str, place: Option<&str>, links: &mut 
             None => asking = false,
         }
     }
+}
+
+fn remembered_thumbnail(api: &Api, clip: &KickClip) -> Option<String> {
+    api.kick_thumbnails
+        .lock()
+        .unwrap()
+        .get(&format!("{}/{}", clip.channel, clip.id))
+        .cloned()
+}
+
+#[derive(Deserialize)]
+pub(super) struct KickLink {
+    link: String,
+}
+
+pub(super) async fn handle_place_kick_thumbnail(
+    State(api): State<Arc<Api>>,
+    Path(page_id): Path<String>,
+    headers: HeaderMap,
+    Query(query): Query<KickLink>,
+) -> Result<Json<Value>, Failure> {
+    editor(&api, &headers, &page_id)?;
+    let Some(clip) = kick_clip(&query.link) else {
+        return Ok(Json(json!({ "thumbnail": null })));
+    };
+    let mut thumbnail = remembered_thumbnail(&api, &clip);
+    if thumbnail.is_none()
+        && api.auth.has(Platform::Kick)
+        && within_limit(&api.lookups, &format!("kick:{page_id}"), 10)
+    {
+        thumbnail = kick_thumbnail(&api, &clip).await.flatten();
+        if let Some(thumbnail) = &thumbnail {
+            let mut remembered = api.kick_thumbnails.lock().unwrap();
+            if remembered.len() >= 1000 {
+                remembered.clear();
+            }
+            remembered.insert(format!("{}/{}", clip.channel, clip.id), thumbnail.clone());
+        }
+    }
+    Ok(Json(json!({ "thumbnail": thumbnail })))
 }
 
 async fn kick_thumbnail(api: &Api, clip: &KickClip) -> Option<Option<String>> {

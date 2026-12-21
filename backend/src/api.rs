@@ -132,6 +132,7 @@ pub struct Api {
     pub started: u64,
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
+    pub kick_thumbnails: Mutex<HashMap<String, String>>,
     pub requests: Requests,
     pub cpu: Cpu,
     pub stopping: watch::Sender<bool>,
@@ -279,6 +280,10 @@ pub fn router(api: Arc<Api>) -> Router {
             post(handle_places_remove),
         )
         .route("/account/pages/{id}/places/clips", get(handle_place_clips))
+        .route(
+            "/account/pages/{id}/places/kick-thumbnail",
+            get(handle_place_kick_thumbnail),
+        )
         .route(
             "/account/pages/{id}/places/auto-clips",
             post(handle_place_auto_clips),

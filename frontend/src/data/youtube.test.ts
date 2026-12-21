@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isKickClip,
   mediaLink,
   parseTime,
   timeText,
@@ -93,6 +94,34 @@ describe("youTubeUrl", () => {
   it("links to the start of the video", () => {
     expect(youTubeUrl("dQw4w9WgXcQ", 0)).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     expect(youTubeUrl("dQw4w9WgXcQ", 43)).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=43s");
+  });
+});
+
+describe("isKickClip", () => {
+  it.each([
+    "https://kick.com/erik/clips/clip_01M86Z1Z62360AM4D5KT55H4GS",
+    " https://www.kick.com/erik/clips/clip_01A?x=1 ",
+    "https://m.kick.com/erik/clips/clip_01A",
+    "https://KICK.com/erik?clip=clip_01A",
+    "https://kick.com/erik/?clip=clip_01A",
+  ])("finds a clip in %s", (link) => {
+    expect(isKickClip(link)).toBe(true);
+  });
+
+  it.each([
+    "",
+    "kick.com/erik/clips/clip_01A",
+    "http://kick.com/erik/clips/clip_01A",
+    "https://kick.com/erik",
+    "https://kick.com/erik/clips",
+    "https://kick.com/erik/clips/01A",
+    "https://kick.com/erik/videos/clip_01A",
+    "https://kick.com/erik/videos?clip=clip_01A",
+    "https://kick.com/?clip=clip_01A",
+    "https://kick.com.evil.example/erik/clips/clip_01A",
+    "https://clips.twitch.tv/clip_01A",
+  ])("finds none in %s", (link) => {
+    expect(isKickClip(link)).toBe(false);
   });
 });
 

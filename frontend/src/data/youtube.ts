@@ -73,6 +73,24 @@ export type MediaLink = { platform: "youtube" | "twitch"; id: string };
 
 const isClipSlug = (slug: string) => /^[A-Za-z0-9_-]{1,100}$/.test(slug);
 
+export function isKickClip(link: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return false;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname.toLowerCase().replace(/^(www|m)\./, "") !== "kick.com"
+  ) {
+    return false;
+  }
+  const [channel, second, third] = url.pathname.split("/").slice(1);
+  const id = second === "clips" ? third : second ? null : url.searchParams.get("clip");
+  return isClipSlug(channel) && !!id && isClipSlug(id) && id.startsWith("clip_");
+}
+
 export function mediaLink(link: string): MediaLink | null {
   const video = youTubeVideoId(link);
   if (video !== null) {

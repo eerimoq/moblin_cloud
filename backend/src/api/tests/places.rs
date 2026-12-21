@@ -1387,6 +1387,115 @@ async fn linked_kick_clips_get_their_thumbnail_looked_up_once() {
     );
 }
 
+async fn kick_thumbnail(
+    address: &str,
+    session: Option<&str>,
+    page_id: &str,
+    link: &str,
+) -> (StatusCode, Value) {
+    let mut request = reqwest::Client::new()
+        .get(format!(
+            "http://{address}/account/pages/{page_id}/places/kick-thumbnail"
+        ))
+        .query(&[("link", link)]);
+    if let Some(session) = session {
+        request = request.bearer_auth(session);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status();
+    (status, response.json().await.unwrap_or_default())
+}
+
+#[tokio::test]
+async fn the_editor_gets_a_kick_clips_thumbnail_before_saving_and_the_save_takes_it() {
+    let (kick, fake) = start_kick().await;
+    let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
+    let (session, _, page_id) = streamer(&api);
+    create_account(&api, "2", "Other", "other");
+    let other = api.auth.session("2", 0);
+    let clip = "https://kick.com/erik/clips/clip_01A";
+    assert_eq!(
+        kick_thumbnail(&address, None, &page_id, clip).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        kick_thumbnail(&address, Some(&other), &page_id, clip)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let found = json!({"thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"});
+    for _ in 0..2 {
+        assert_eq!(
+            kick_thumbnail(&address, Some(&session), &page_id, clip).await,
+            (StatusCode::OK, found.clone())
+        );
+    }
+    for link in [
+        "https://kick.com/erik/clips/clip_MISSING",
+        "https://kick.com/erik/clips/clip_DOWN",
+        "https://example.com/harbour.jpg",
+    ] {
+        assert_eq!(
+            kick_thumbnail(&address, Some(&session), &page_id, link).await,
+            (StatusCode::OK, json!({"thumbnail": null}))
+        );
+    }
+    let (status, added) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &json!({
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "name": "Stockholm",
+            "links": [{"url": clip}, {"url": "https://kick.com/erik/clips/clip_MISSING"}]
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        added["links"],
+        json!([
+            {
+                "url": "https://kick.com/erik/clips/clip_01A",
+                "thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"
+            },
+            {"url": "https://kick.com/erik/clips/clip_MISSING"}
+        ])
+    );
+    assert_eq!(
+        *fake.clips.lock().unwrap(),
+        [
+            "erik/clip_01A",
+            "erik/clip_MISSING",
+            "erik/clip_DOWN",
+            "erik/clip_MISSING"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_page_gets_ten_kick_clip_thumbnails_a_minute() {
+    let (kick, fake) = start_kick().await;
+    let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
+    let (session, _, page_id) = streamer(&api);
+    let mut found = Vec::new();
+    for number in 0..11 {
+        let link = format!("https://kick.com/erik/clips/clip_{number}");
+        let (status, answer) = kick_thumbnail(&address, Some(&session), &page_id, &link).await;
+        assert_eq!(status, StatusCode::OK);
+        found.push(answer["thumbnail"].is_string());
+    }
+    assert_eq!(
+        found,
+        [
+            true, true, true, true, true, true, true, true, true, true, false
+        ]
+    );
+    assert_eq!(fake.clips.lock().unwrap().len(), 10);
+}
+
 #[tokio::test]
 async fn kick_clips_are_linked_without_a_thumbnail_without_kick() {
     let (address, api) = start_api(None).await;

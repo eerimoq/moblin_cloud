@@ -3,6 +3,8 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
   clipLink,
   clipPictures,
+  kickClipsWithoutThumbnail,
+  kickThumbnail,
   lastDay,
   linkedClips,
   linkedPictures,
@@ -10,6 +12,7 @@ import {
   placeLinksLimit,
   placeClips,
   spotGroups,
+  withKickThumbnails,
   withSpotLinks,
   type PlaceClip,
   type PlaceLink,
@@ -116,6 +119,41 @@ export default function PlaceMediaFields(props: {
         current = false;
         clearTimeout(timer);
       };
+    },
+  );
+
+  const kickThumbnails = new Map<string, string | null>();
+  const [kickAnswers, setKickAnswers] = createSignal(0);
+
+  createEffect(
+    (): PlaceLink[] => {
+      kickAnswers();
+      return props.suggest ? props.links : [];
+    },
+    (links) => {
+      const filled = withKickThumbnails(links, kickThumbnails);
+      if (filled !== links) {
+        props.onLinks(filled);
+        return;
+      }
+      const clips = kickClipsWithoutThumbnail(links).filter((clip) => !kickThumbnails.has(clip));
+      if (clips.length === 0) {
+        return;
+      }
+      const timer = setTimeout(() => {
+        for (const clip of clips) {
+          kickThumbnails.set(clip, null);
+          kickThumbnail(props.session, props.page, clip)
+            .then(({ thumbnail }) => {
+              if (thumbnail) {
+                kickThumbnails.set(clip, thumbnail);
+                setKickAnswers((count) => count + 1);
+              }
+            })
+            .catch(() => {});
+        }
+      }, 600);
+      return () => clearTimeout(timer);
     },
   );
 

@@ -59,6 +59,8 @@ import {
   withoutSpot,
   withSpotLinks,
   linkedPictures,
+  kickClipsWithoutThumbnail,
+  withKickThumbnails,
   newPictures,
   groupBox,
   pickedTags,
@@ -306,6 +308,76 @@ describe("linkedPictures", () => {
       { url: "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp", title: "Fika" },
       { url: "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg", title: "" },
     ]);
+  });
+});
+
+describe("kickClipsWithoutThumbnail", () => {
+  it("is the linked Kick clips that have no thumbnail, each once", () => {
+    expect(
+      kickClipsWithoutThumbnail([
+        { url: " https://kick.com/erik/clips/clip_01A " },
+        { url: "https://kick.com/erik/clips/clip_01A", spot: 0 },
+        {
+          url: "https://kick.com/erik/clips/clip_01B",
+          thumbnail: "https://clips.kick.com/clips/1d/clip_01B/thumbnail.webp",
+        },
+        { url: "https://kick.com/erik?clip=clip_01C" },
+        { url: "https://kick.com/erik" },
+        { url: "https://youtu.be/dQw4w9WgXcQ" },
+      ]),
+    ).toEqual(["https://kick.com/erik/clips/clip_01A", "https://kick.com/erik?clip=clip_01C"]);
+  });
+});
+
+describe("withKickThumbnails", () => {
+  const thumbnails = new Map<string, string | null>([
+    [
+      "https://kick.com/erik/clips/clip_01A",
+      "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp",
+    ],
+    [
+      "https://kick.com/erik/clips/clip_01B",
+      "https://clips.kick.com/clips/1d/clip_NEW/thumbnail.webp",
+    ],
+    ["https://kick.com/erik/clips/clip_01C", null],
+  ]);
+
+  it("gives the links without a thumbnail the one found for them", () => {
+    expect(
+      withKickThumbnails(
+        [
+          { url: " https://kick.com/erik/clips/clip_01A ", description: "Fika", spot: 0 },
+          {
+            url: "https://kick.com/erik/clips/clip_01B",
+            thumbnail: "https://clips.kick.com/clips/1d/clip_01B/thumbnail.webp",
+          },
+          { url: "https://kick.com/erik/clips/clip_01C" },
+          { url: "https://kick.com/erik/clips/clip_01D" },
+        ],
+        thumbnails,
+      ),
+    ).toEqual([
+      {
+        url: " https://kick.com/erik/clips/clip_01A ",
+        description: "Fika",
+        spot: 0,
+        thumbnail: "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp",
+      },
+      {
+        url: "https://kick.com/erik/clips/clip_01B",
+        thumbnail: "https://clips.kick.com/clips/1d/clip_01B/thumbnail.webp",
+      },
+      { url: "https://kick.com/erik/clips/clip_01C" },
+      { url: "https://kick.com/erik/clips/clip_01D" },
+    ]);
+  });
+
+  it("is the same links when none gets one", () => {
+    const links = [
+      { url: "https://kick.com/erik/clips/clip_01C" },
+      { url: "https://kick.com/erik/clips/clip_01D" },
+    ];
+    expect(withKickThumbnails(links, thumbnails)).toBe(links);
   });
 });
 
