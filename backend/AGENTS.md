@@ -7,6 +7,7 @@ Run a single test: `cargo test payments::tests::orders_survive_restarts`. The AP
 ## General
 
 - It stops on SIGTERM or Ctrl-C by finishing the requests in flight first, so a deploy never cuts a payment capture off between taking the money and saving the delivery. Streams that never finish by themselves end when the shutdown starts (`Api::stopping`).
+- It raises its open files limit to the hard limit at start (`limits.rs`), since every event stream, Moblin socket and outgoing request is a file and the usual 1024 runs out with about a thousand connections, failing payment captures too. A failure to raise it only warns.
 - It does not start without `--backend-url` and `--frontend-url`, which have no defaults so a copy never points at cloud.moblin.app by mistake.
 - Everything optional degrades rather than fails: without a platform's credentials its sign in answers 503.
 - `--twitch-sign-in-url`, `--kick-sign-in-url`, `--paypal-url` and `--stripe-url` are for local development and the system tests only.

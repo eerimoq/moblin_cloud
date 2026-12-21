@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 
 use rlimit::Resource;
 use serde::Serialize;
@@ -33,6 +34,10 @@ impl Limits {
             tasks_limit: control_group("pids.max"),
         }
     }
+}
+
+pub fn raise_open_files() -> io::Result<u64> {
+    rlimit::increase_nofile_limit(u64::MAX)
 }
 
 fn limited(limit: u64) -> Option<u64> {

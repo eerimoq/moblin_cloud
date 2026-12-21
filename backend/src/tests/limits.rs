@@ -24,3 +24,12 @@ fn machine_memory_is_the_total_in_bytes() {
     assert_eq!(machine_memory(meminfo), Some(4114550784));
     assert_eq!(machine_memory("MemFree:          213560 kB\n"), None);
 }
+
+#[test]
+fn raising_the_open_files_limit_makes_it_the_soft_limit() {
+    let raised = raise_open_files().unwrap();
+    let (soft, hard) = Resource::NOFILE.get().unwrap();
+    assert_eq!(soft, raised);
+    assert!(raised <= hard);
+    assert_eq!(Limits::now().open_files_limit, limited(raised));
+}

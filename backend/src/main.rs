@@ -211,6 +211,10 @@ fn http_client() -> Client {
 #[tokio::main]
 async fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    match limits::raise_open_files() {
+        Ok(limit) => info!("at most {limit} open files"),
+        Err(error) => warn!("raising the open files limit failed: {error:#}"),
+    }
     let mut cli = Cli::parse();
     cli.admins.retain(|key| !key.is_empty());
     if cli
