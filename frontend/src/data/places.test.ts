@@ -1685,6 +1685,19 @@ describe("withLiveGroups", () => {
     expect(withLiveGroups([gothenburg], 3, null)).toEqual([gothenburg]);
   });
 
+  it("names the first two streamers in the group", () => {
+    const [joined] = withLiveGroups(
+      [
+        { ...group, faces: [{ name: "Anna" }] },
+        { ...gothenburg, owner: "Bo", avatar: "bo.png" },
+        { ...harbour, owner: "Cleo" },
+      ],
+      3,
+      null,
+    );
+    expect(joined.faces).toEqual([{ name: "Bo", avatar: "bo.png" }, { name: "Cleo" }]);
+  });
+
   it("leaves the opened place, the places of other cells and the last zoom level alone", () => {
     expect(withLiveGroups([group, gothenburg, harbour], 3, "a")).toMatchObject([
       { count: 3, rest: 2, members: [harbour] },
@@ -1743,6 +1756,28 @@ describe("withNearGroups", () => {
     expect(joined.latitude).toBeCloseTo(57.703);
     expect(far.id).toBe("d");
     expect(alone.id).toBe("e");
+  });
+
+  it("names the first two streamers of the groups and pins it joins", () => {
+    const [joined] = withNearGroups(
+      [
+        {
+          ...group("a", 57.7, 11.97, 5),
+          faces: [{ name: "Anna", avatar: "anna.png" }, { name: "Bo" }],
+        },
+        { ...group("b", 57.71, 11.98, 4), faces: [{ name: "Cleo" }] },
+        { ...pin("c", 57.705, 11.975), owner: "Bo" },
+        { ...pin("d", 57.704, 11.974), owner: "Bo", avatar: "bo.png" },
+        { ...pin("e", 57.703, 11.973), owner: "Dan" },
+      ],
+      10,
+      null,
+    );
+    expect(joined.count).toBe(12);
+    expect(joined.faces).toEqual([
+      { name: "Anna", avatar: "anna.png" },
+      { name: "Bo", avatar: "bo.png" },
+    ]);
   });
 
   it("leaves pins apart from groups, the opened place and the last zoom level alone", () => {

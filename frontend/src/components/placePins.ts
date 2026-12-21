@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { countText, type Pin } from "../data/places";
+import { countText, type Face, type Pin } from "../data/places";
 import { isColor } from "../data/remoteControl";
 import { t } from "../i18n";
 import { verifiedCheck, verifiedDisc } from "./VerifiedBadge";
@@ -51,7 +51,39 @@ const verifiedMark = () => {
   return mark;
 };
 
-const clusterIcon = (count: number, recent: boolean) => {
+const groupFaces = (faces: Face[], count: number) => {
+  const group = document.createElement("div");
+  const [front, back] = faces.map((face) => {
+    const frame = document.createElement("span");
+    frame.className = "place-face";
+    frame.append(faceOf(face.name, face.avatar));
+    return frame;
+  });
+  if (back) {
+    back.classList.add("place-face-back");
+    group.append(back);
+  }
+  const total = document.createElement("span");
+  total.className = "place-faces-count";
+  total.textContent = countText(count);
+  group.append(front, total);
+  return group;
+};
+
+const facesSize = (faces: Face[]) => (faces.length > 1 ? 40 : 28);
+
+const facesClass = (faces: Face[]) =>
+  faces.length > 1 ? "place-faces" : "place-faces place-faces-one";
+
+const clusterIcon = (count: number, recent: boolean, faces: Face[]) => {
+  if (faces.length > 0) {
+    const size = facesSize(faces);
+    return L.divIcon({
+      className: recent ? `${facesClass(faces)} place-cluster-recent` : facesClass(faces),
+      html: groupFaces(faces, count),
+      iconSize: [size, size],
+    });
+  }
   const size = count < 10 ? 32 : count < 100 ? 38 : 44;
   return L.divIcon({
     className: recent ? "place-cluster place-cluster-recent" : "place-cluster",
@@ -251,18 +283,22 @@ export function liveGroupMarker(
 ) {
   const members = place.members ?? [];
   const count = place.count ?? members.length;
-  const size = count < 10 ? 32 : count < 100 ? 38 : 44;
-  const group = document.createElement("div");
-  const total = document.createElement("span");
-  total.textContent = countText(count);
+  const faces = place.faces ?? [];
+  const size = faces.length > 0 ? facesSize(faces) : count < 10 ? 32 : count < 100 ? 38 : 44;
+  const group = faces.length > 0 ? groupFaces(faces, count) : document.createElement("div");
   const streams = document.createElement("strong");
   streams.className = "place-live-count";
   streams.innerHTML = liveIcon().innerHTML;
   streams.append(String(members.length));
-  group.append(total, streams);
+  if (faces.length === 0) {
+    const total = document.createElement("span");
+    total.textContent = countText(count);
+    group.append(total);
+  }
+  group.append(streams);
   const marker = steadyMarker([place.latitude, place.longitude], {
     icon: L.divIcon({
-      className: "place-cluster",
+      className: faces.length > 0 ? facesClass(faces) : "place-cluster",
       html: group,
       iconSize: [size, size],
       tooltipAnchor: [0, -size / 2],
@@ -313,7 +349,7 @@ export function clusterMarker(
   onAim: (bounds: L.LatLngBounds, zoom: number) => void,
 ) {
   const cluster = steadyMarker([place.latitude, place.longitude], {
-    icon: clusterIcon(count, place.recent === true),
+    icon: clusterIcon(count, place.recent === true, place.faces ?? []),
     title: place.name,
     alt: place.name,
   });
