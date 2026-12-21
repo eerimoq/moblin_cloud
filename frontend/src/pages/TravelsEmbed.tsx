@@ -10,6 +10,7 @@ import {
   inDays,
   layerShows,
   pickedCountries,
+  pickedVerified,
   placeCountries,
   placeMark,
   tileSearch,
@@ -22,7 +23,9 @@ import {
 } from "../data/places";
 import { t } from "../i18n";
 
-const filters = (): TileFilters => ({ tags: [], days: { to: today() }, verified: true });
+const verified = pickedVerified(location.search);
+
+const filters = (): TileFilters => ({ tags: [], days: { to: today() }, verified });
 
 export default function TravelsEmbed() {
   const [pins, setPins] = createSignal<Pin[]>([]);
@@ -38,8 +41,10 @@ export default function TravelsEmbed() {
     },
     listed: false,
   });
-  const verified = createMemo(() =>
-    live().streams.filter((stream) => live().streamers[stream.page]?.verified),
+  const streams = createMemo(() =>
+    verified
+      ? live().streams.filter((stream) => live().streamers[stream.page]?.verified)
+      : live().streams,
   );
   const [layer, setLayer] = createSignal<LiveLayer>("all");
   const [countries, setCountries] = createSignal<string[] | null>(null);
@@ -51,14 +56,14 @@ export default function TravelsEmbed() {
       return pins();
     }
     const drawn = new Set(pins().map((pin) => pin.id));
-    const ids = new Set(verified().map((stream) => stream.place));
+    const ids = new Set(streams().map((stream) => stream.place));
     return withoutApart(
       pins().filter((pin) => !ids.has(pin.id)),
-      verified().filter((stream) => !drawn.has(stream.place)),
+      streams().filter((stream) => !drawn.has(stream.place)),
     );
   });
   const shown = createMemo(() =>
-    withLive(others(), layerShows(layer(), true) ? verified() : [], live().streamers, {
+    withLive(others(), layerShows(layer(), true) ? streams() : [], live().streamers, {
       level: level(),
       grouped: (stream) => inDays(stream, filters().days),
     }),
@@ -66,7 +71,7 @@ export default function TravelsEmbed() {
   const visited = createMemo(() =>
     pickedCountries([
       ...(layerShows(layer(), false) ? (countries() ?? []) : []),
-      ...(layerShows(layer(), true) ? verified().flatMap((stream) => stream.tags) : []),
+      ...(layerShows(layer(), true) ? streams().flatMap((stream) => stream.tags) : []),
     ]),
   );
   createEffect(
@@ -90,8 +95,7 @@ export default function TravelsEmbed() {
       places={shown()}
       selected={null}
       onSelect={(id) => {
-        const page =
-          shared.owners.get(id) ?? verified().find((stream) => stream.place === id)?.page;
+        const page = shared.owners.get(id) ?? streams().find((stream) => stream.place === id)?.page;
         if (page) {
           open(
             `${asset(pages.travels)}${placeMark(false, { page, id, spot: null })}`,
