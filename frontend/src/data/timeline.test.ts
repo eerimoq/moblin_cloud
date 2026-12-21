@@ -6,6 +6,7 @@ import {
   dayBefore,
   dayNumber,
   timelineTicks,
+  widestSpan,
   type Tick,
 } from "./timeline";
 
@@ -97,13 +98,21 @@ describe("dayAfter and dayBefore", () => {
 });
 
 describe("clampedSpan", () => {
-  it("stays between two weeks and four times the range", () => {
+  it("stays between two weeks and the widest span", () => {
     expect(clampedSpan(1, 700)).toBe(14);
-    expect(clampedSpan(5000, 700)).toBe(2800);
+    expect(clampedSpan(5000, 700)).toBe(widestSpan(700));
+    expect(clampedSpan(Infinity, 700)).toBe(widestSpan(700));
     expect(clampedSpan(500, 700)).toBe(500);
   });
 
-  it("can show two months of a short range", () => {
-    expect(clampedSpan(500, 3)).toBe(60);
+  it("shows two weeks of a short range", () => {
+    expect(clampedSpan(500, 3)).toBe(14);
+  });
+});
+
+describe("widestSpan", () => {
+  it("has room for the range on both sides of its last day", () => {
+    expect(widestSpan(100)).toBeCloseTo(220);
+    expect(widestSpan(3)).toBe(14);
   });
 });

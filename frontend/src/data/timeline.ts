@@ -48,5 +48,9 @@ export const dayAfter = (days: number[], at: number) => days.find((day) => day >
 
 export const dayBefore = (days: number[], at: number) => days.filter((day) => day < at).pop();
 
+export const narrowestSpan = 14;
+
+export const widestSpan = (range: number) => Math.max(narrowestSpan, range * 2.2);
+
 export const clampedSpan = (span: number, range: number) =>
-  Math.max(14, Math.min(Math.max(60, range * 4), span));
+  Math.max(narrowestSpan, Math.min(widestSpan(range), span));

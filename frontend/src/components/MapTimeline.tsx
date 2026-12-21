@@ -5,7 +5,9 @@ import {
   dayAfter,
   dayAt,
   dayBefore,
+  narrowestSpan,
   timelineTicks,
+  widestSpan,
   type Tick,
 } from "../data/timeline";
 import { language, t } from "../i18n";
@@ -54,7 +56,7 @@ export default function MapTimeline(props: {
   const first = () => props.days[0];
   const last = () => props.days[props.days.length - 1];
   const range = () => last() - first();
-  const span = createMemo(() => clampedSpan(zoom() ?? range() * 2.2, range()));
+  const span = createMemo(() => clampedSpan(zoom() ?? Infinity, range()));
   const perDay = () => width() / span();
   const x = (day: number) => width() / 2 + (day - props.at) * perDay();
   const before = () => dayBefore(props.days, props.at);
@@ -199,11 +201,13 @@ export default function MapTimeline(props: {
       <TimelineButton
         name={t("Zoom the timeline out")}
         icon="zoom-out"
+        disabled={span() >= widestSpan(range())}
         onPress={() => scale(1.6)}
       />
       <TimelineButton
         name={t("Zoom the timeline in")}
         icon="zoom-in"
+        disabled={span() <= narrowestSpan}
         onPress={() => scale(1 / 1.6)}
       />
     </div>
