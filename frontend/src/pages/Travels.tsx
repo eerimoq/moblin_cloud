@@ -139,7 +139,10 @@ const note = (text: string) => <p class="px-5 text-ink-2 sm:px-6">{text}</p>;
 const linkClass =
   "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
 
+const besideQuery = matchMedia("(min-width: 64rem)");
+
 export default function Travels() {
+  const [beside, setBeside] = createSignal(besideQuery.matches);
   const [where, setWhere] = createSignal(whereOf());
   const [mark, setMark] = createSignal(location.hash.slice(1));
   const linked = pickedView(location.search);
@@ -320,6 +323,7 @@ export default function Travels() {
     const day = reached();
     return day === null ? timed() : untilDay(timed(), day);
   });
+  const timelined = () => beside() && timeline().length > 1;
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
   const plans = createMemo(() => localPlaces().some((place) => planned(place, day)));
@@ -445,7 +449,7 @@ export default function Travels() {
       return { places: [place, ...place.spots], title: t("Show the place"), close: true };
     }
     return route() || grouped()
-      ? { places: tagged(), title: t("Show all places"), close: false }
+      ? { places: timelined() ? timed() : tagged(), title: t("Show all places"), close: false }
       : { places: shownLatest() ?? [], title: t("Show the listed places"), close: false };
   });
   const seen = createMemo(() => {
@@ -760,6 +764,10 @@ export default function Travels() {
   };
 
   onCleanup(pause);
+
+  const followWidth = () => setBeside(besideQuery.matches);
+  besideQuery.addEventListener("change", followWidth);
+  onCleanup(() => besideQuery.removeEventListener("change", followWidth));
 
   createEffect(
     () => `${where()} ${filterSearch(filters())}`,
