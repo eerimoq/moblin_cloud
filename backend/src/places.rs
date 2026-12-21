@@ -1391,13 +1391,18 @@ impl Places {
         Ok(())
     }
 
-    pub fn add_all(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
+    pub fn add_all(
+        &self,
+        page: &str,
+        places: Vec<NewPlace>,
+        public: bool,
+    ) -> Result<Vec<Place>, PlaceError> {
         let places = places
             .into_iter()
             .enumerate()
             .map(|(index, place)| place.normalize().map_err(|_| PlaceError::InvalidAt(index)))
             .collect::<Result<Vec<NewPlace>, PlaceError>>()?;
-        self.insert(page, places, false)
+        self.insert(page, places, public)
     }
 
     fn insert(

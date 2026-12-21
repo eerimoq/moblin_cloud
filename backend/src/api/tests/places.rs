@@ -624,6 +624,37 @@ async fn places_are_imported_together_or_not_at_all() {
 }
 
 #[tokio::test]
+async fn imported_places_are_published_when_asked_for() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places/import");
+    let (status, imported) = post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"places": [stockholm()]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(imported["places"][0]["public"], false);
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    let (status, imported) = post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"places": [stockholm(), stockholm()], "public": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(imported["places"][0]["public"], true);
+    assert_eq!(imported["places"][1]["public"], true);
+    assert_eq!(
+        places(&address, &page_id).await.as_array().unwrap().len(),
+        2
+    );
+}
+
+#[tokio::test]
 async fn several_places_are_removed_together() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

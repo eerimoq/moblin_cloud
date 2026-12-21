@@ -23,11 +23,12 @@ export default function PlaceImportDialog(props: {
   working: boolean;
   error: string | null;
   onCloseError: () => void;
-  onImport: () => void;
+  onImport: (published: boolean) => void;
   onCancel: () => void;
 }) {
   let dialog: HTMLDialogElement | undefined;
   const [open, setOpen] = createSignal(false);
+  const [published, setPublished] = createSignal(false);
 
   const cancel = () => {
     if (!props.working) {
@@ -41,6 +42,7 @@ export default function PlaceImportDialog(props: {
       if (!shown) {
         dialog?.close();
       } else if (dialog && !dialog.open) {
+        setPublished(false);
         dialog.showModal();
         setOpen(true);
       }
@@ -157,12 +159,31 @@ export default function PlaceImportDialog(props: {
                   </Notice>
                 )}
               </Show>
+              <Show when={current().places.length > 0 && props.fits}>
+                <label class="flex items-start gap-3 text-ink-2">
+                  <input
+                    type="checkbox"
+                    checked={published()}
+                    disabled={props.working}
+                    onChange={(event) => setPublished(event.currentTarget.checked)}
+                    class="mt-0.5 size-5 shrink-0 accent-moss"
+                  />
+                  <span class="flex min-w-0 flex-col">
+                    <span>{t("Publish the places")}</span>
+                    <span class="text-[15px] text-muted">
+                      {published()
+                        ? t("The places are put on your map and the shared map at once.")
+                        : t("The places are not on any map until you publish them.")}
+                    </span>
+                  </span>
+                </label>
+              </Show>
               <div class="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   class={buttonClass}
                   disabled={props.working || current().places.length === 0 || !props.fits}
-                  onClick={props.onImport}
+                  onClick={() => props.onImport(published())}
                 >
                   {t("Import")}
                 </button>

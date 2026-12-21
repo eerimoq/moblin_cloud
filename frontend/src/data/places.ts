@@ -1042,8 +1042,19 @@ export function tilesIn(view: View, zoom: number): Tile[] {
 export const addPlace = (session: string, page: string, place: PlaceDetails) =>
   call<Place>(placesPath(page), session, post(place));
 
-export const importPlaces = async (session: string, page: string, places: PlaceDetails[]) =>
-  (await call<{ places: Place[] }>(placesPath(page, "/import"), session, post({ places }))).places;
+export const importPlaces = async (
+  session: string,
+  page: string,
+  places: PlaceDetails[],
+  published: boolean,
+) =>
+  (
+    await call<{ places: Place[] }>(
+      placesPath(page, "/import"),
+      session,
+      post({ places, public: published }),
+    )
+  ).places;
 
 export const updatePlace = (session: string, page: string, id: string, place: PlaceDetails) =>
   call<Place>(placesPath(page, `/${encodeURIComponent(id)}`), session, post(place));

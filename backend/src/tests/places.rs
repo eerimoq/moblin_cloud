@@ -91,13 +91,7 @@ impl Places {
     }
 
     fn shown_all(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
-        let mut places = self.add_all(page, places)?;
-        let ids: Vec<String> = places.iter().map(|place| place.id.clone()).collect();
-        self.publish(page, &ids, true)?;
-        for place in &mut places {
-            place.public = true;
-        }
-        Ok(places)
+        self.add_all(page, places, true)
     }
 
     fn unkept(database: Arc<Database>) -> Self {
@@ -2017,7 +2011,7 @@ fn a_place_is_private_until_it_is_published() {
     let added = places.add("page", tagged("Stockholm", &["food"])).unwrap();
     assert!(!added.public);
     let imported = places
-        .add_all("page", vec![tagged("Oslo", &["fjord"])])
+        .add_all("page", vec![tagged("Oslo", &["fjord"])], false)
         .unwrap();
     assert!(!imported[0].public);
     assert_eq!(places.list_json("page", false), r#"{"places":[]}"#);
@@ -2046,6 +2040,24 @@ fn a_place_is_private_until_it_is_published() {
     assert!(places.list_json("page", false).contains("Stockholm"));
     assert!(!places.list_json("page", false).contains("Oslo"));
     assert!(!places.list_json("page", false).contains("public"));
+}
+
+#[test]
+fn places_imported_as_published_are_on_the_maps_at_once() {
+    let places = Places::unkept(Database::temporary());
+    let imported = places
+        .add_all(
+            "page",
+            vec![tagged("Stockholm", &["food"]), tagged("Oslo", &["fjord"])],
+            true,
+        )
+        .unwrap();
+    assert!(imported[0].public);
+    assert!(imported[1].public);
+    assert!(places.any("page"));
+    assert_eq!(names(&places, 0, 0, 0), ["2"]);
+    assert_eq!(tag_names(&places), ["fjord", "food"]);
+    assert!(places.list_json("page", false).contains("Oslo"));
 }
 
 #[test]
@@ -2092,7 +2104,11 @@ fn a_saved_place_stays_private_or_public() {
 fn private_places_count_towards_the_500() {
     let places = Places::new(Database::temporary());
     places
-        .add_all("page", (0..500).map(|_| place("Home", None)).collect())
+        .add_all(
+            "page",
+            (0..500).map(|_| place("Home", None)).collect(),
+            false,
+        )
         .unwrap();
     assert_eq!(
         places.add("page", place("More", None)),

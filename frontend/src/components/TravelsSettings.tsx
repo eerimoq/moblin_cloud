@@ -279,13 +279,13 @@ export default function TravelsSettings(props: {
   const fits = () =>
     (places()?.length ?? 0) + (importing()?.places.length ?? 0) <= placesLimit(props.premium);
 
-  const add = () => {
+  const add = (published: boolean) => {
     const current = importing();
     if (!current || working()) {
       return;
     }
     void run(async () => {
-      await importPlaces(props.session, props.page, current.places);
+      await importPlaces(props.session, props.page, current.places, published);
       setImporting(null);
       controls?.show(current.places);
     });
@@ -619,7 +619,7 @@ export default function TravelsSettings(props: {
         working={working()}
         error={error()}
         onCloseError={() => setError(null)}
-        onImport={() => void add()}
+        onImport={add}
         onCancel={() => {
           setError(null);
           setImporting(null);

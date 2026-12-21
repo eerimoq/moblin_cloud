@@ -521,6 +521,8 @@ pub(super) async fn handle_place_add(
 #[derive(Deserialize)]
 pub(super) struct NewPlaces {
     places: Vec<NewPlace>,
+    #[serde(default)]
+    public: bool,
 }
 
 pub(super) async fn handle_place_import(
@@ -532,7 +534,7 @@ pub(super) async fn handle_place_import(
     editor(&api, &headers, &page_id)?;
     let places = api
         .places
-        .add_all(&page_id, request.places)
+        .add_all(&page_id, request.places, request.public)
         .map_err(place_error)?;
     if !places.is_empty() {
         api.remote_control.changes.notify(&page_id, Change::Page);
