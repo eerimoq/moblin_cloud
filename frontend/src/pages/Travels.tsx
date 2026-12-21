@@ -3,6 +3,8 @@ import {
   createMemo,
   createSignal,
   For,
+  lazy,
+  Loading,
   Match,
   onSettled,
   Show,
@@ -14,6 +16,7 @@ import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
 import { ghostButtonClass, Spinner } from "../components/PageParts";
 import PlaceCard, { BackButton } from "../components/PlaceCard";
+import type { PlaceEditorControls } from "../components/PlaceEditor";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import ShareButton from "../components/ShareButton";
 import { spotName } from "../components/PlaceSpotsField";
@@ -28,7 +31,8 @@ import { IconSwitch, PlaceList } from "../components/PlaceTiles";
 import MapToggles, { fogShown } from "../components/MapToggles";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
-import { backendUrl } from "../data/backend";
+import { fetchAccount, readSession, type Account } from "../data/account";
+import { backendUrl, isSignedOut } from "../data/backend";
 import { cloudName, pages } from "../data/links";
 import { sharedLink } from "../data/share";
 import {
@@ -48,6 +52,7 @@ import {
   listedPlace,
   liveFirst,
   markedPlace,
+  ownPlaces,
   recentlyUpdated,
   pickedFilters,
   updatedLately,
@@ -99,6 +104,8 @@ import {
 } from "../data/remoteControl";
 import { language, t } from "../i18n";
 import { sameData } from "../same";
+
+const PlaceEditor = lazy(() => import("../components/PlaceEditor"));
 
 type Opened = { page: string; id: string };
 
@@ -193,6 +200,14 @@ export default function Travels() {
   const { owners, streamers } = shared;
   const resolved = new Set<string>();
   const loaded = new Set<string>();
+  const [signedIn, setSignedIn] = createSignal<{ session: string; account: Account } | null>(null);
+  const [ownList, setOwnList] = createSignal<Place[] | null>(null, { equals: sameData });
+  const [assisted, setAssisted] = createSignal<Record<string, Account>>({});
+  const [edited, setEdited] = createSignal<Account | null>(null);
+  const asked = new Set<string>();
+  const [opening, setOpening] = createSignal(false);
+  let gotEditor: (editor: PlaceEditorControls) => void = () => {};
+  const editorReady = new Promise<PlaceEditorControls>((resolve) => (gotEditor = resolve));
   let rest: { view: View; at: MapView } | null = null;
   let controls: MapControls | undefined;
   let fitting = false;
@@ -542,6 +557,83 @@ export default function Travels() {
         }));
       })
       .catch(() => setMaps((known) => ({ ...known, [page]: null })));
+  };
+
+  const reload = (page: string) =>
+    streamerPlaces(page)
+      .then((places) =>
+        setMaps((known) => {
+          const map = known[page];
+          return map ? { ...known, [page]: { ...map, places } } : known;
+        }),
+      )
+      .catch(() => {});
+
+  const loadOwn = (session: string, page: string) =>
+    ownPlaces(session, page)
+      .then(({ places }) => {
+        setOwnList(places);
+        return places;
+      })
+      .catch((error) => {
+        if (isSignedOut(error)) {
+          signOut();
+        }
+        return null;
+      });
+
+  const signOut = () => {
+    setSignedIn(null);
+    setEdited(null);
+  };
+
+  const accountOf = (page: string | undefined) => {
+    const found = signedIn();
+    if (!found || page === undefined) {
+      return null;
+    }
+    return page === found.account.settings.id ? found.account : (assisted()[page] ?? null);
+  };
+
+  const editable = () => accountOf(opened()?.page)?.editSettings === true;
+
+  createEffect(
+    () => {
+      const found = signedIn();
+      const page = opened()?.page;
+      return found && page && found.account.assisting.some((streamer) => streamer.id === page)
+        ? `${page} ${found.session}`
+        : null;
+    },
+    (wanted) => {
+      if (wanted === null || asked.has(wanted)) {
+        return;
+      }
+      asked.add(wanted);
+      const [page, session] = wanted.split(" ");
+      fetchAccount(session, page)
+        .then((account) => setAssisted((known) => ({ ...known, [page]: account })))
+        .catch(() => {});
+    },
+  );
+
+  const edit = async (id: string) => {
+    const found = signedIn();
+    const account = accountOf(opened()?.page);
+    if (!found || !account || opening()) {
+      return;
+    }
+    setOpening(true);
+    setEdited(account);
+    const [places, editor] = await Promise.all([
+      loadOwn(found.session, account.settings.id),
+      editorReady,
+    ]);
+    setOpening(false);
+    const place = places?.find((place) => place.id === id);
+    if (place) {
+      editor.edit(place);
+    }
   };
 
   const select = (wanted: Opened | null) => {
@@ -961,6 +1053,12 @@ export default function Travels() {
     document.documentElement.style.scrollbarGutter = "auto";
     addEventListener("hashchange", follow);
     addEventListener("popstate", follow);
+    const session = readSession();
+    if (session) {
+      fetchAccount(session)
+        .then((account) => setSignedIn({ session, account }))
+        .catch(() => {});
+    }
     const stopLive = followLive((answer) => {
       setLive(answer.streams);
       setLiveStreamers(answer.streamers);
@@ -1059,6 +1157,8 @@ export default function Travels() {
             onBack={() => select(null)}
             focused={focused()}
             live={livePlaces().get(place().id)}
+            onEdit={editable() ? () => void edit(place().id) : undefined}
+            opening={opening()}
             onSpot={(index, spot) => {
               focus(index, false);
               controls?.panTo([spot]);
@@ -1304,87 +1404,118 @@ export default function Travels() {
   );
 
   return (
-    <MapSplit
-      accent={route() ? own()?.profile?.accent : undefined}
-      font={route() ? own()?.profile?.font : undefined}
-      covered={(route() ? current() : opened()) !== null}
-      over={placeSide()}
-      corner={
-        <div class="absolute top-4 right-5 z-10 sm:right-6 lg:top-5">
-          <ShareButton
-            text={shareText()}
-            link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
-          />
-        </div>
-      }
-      map={
-        <PlaceMap
-          places={shown()}
-          selected={current()?.id ?? null}
-          onSelect={(id) => {
-            const spot = spotIndex(id);
-            if (spot !== null) {
-              focus(spot, true);
-              return;
-            }
-            const page =
-              where() !== null
-                ? only()
-                : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
-            if (page) {
-              select({ page, id });
-            }
-          }}
-          onPick={() => select(null)}
-          onView={view}
-          onAim={(seen, zoom) => {
-            if (tiled()) {
-              shared.prefetch(seen, zoom, tileFilters());
-            }
-          }}
-          view={linked ?? undefined}
-          onControls={(given) => (controls = given)}
-          showable={showable()}
-          fit={route() !== null || grouped()}
-          follow={landing()}
-          countries={pickedCountries(picked())}
-          visited={fogShown() ? visited() : []}
-          label={t("Map")}
-          class="size-full"
-        >
-          <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
-          <Show
-            when={route()}
-            fallback={
-              <Show when={current() && home()}>
-                {(found) => (
-                  <a
-                    href={`${found().path}${viewSearch(query(), centred())}${placeMark(true, marked())}`}
-                    class={linkClass}
-                    onClick={go}
-                  >
-                    <Icon name="map" class="size-4 shrink-0 text-leaf" />
-                    <span class="truncate">{t("Show only {name}", { name: found().name })}</span>
-                  </a>
-                )}
-              </Show>
-            }
+    <>
+      <MapSplit
+        accent={route() ? own()?.profile?.accent : undefined}
+        font={route() ? own()?.profile?.font : undefined}
+        covered={(route() ? current() : opened()) !== null}
+        over={placeSide()}
+        corner={
+          <div class="absolute top-4 right-5 z-10 sm:right-6 lg:top-5">
+            <ShareButton
+              text={shareText()}
+              link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
+            />
+          </div>
+        }
+        map={
+          <PlaceMap
+            places={shown()}
+            selected={current()?.id ?? null}
+            onSelect={(id) => {
+              const spot = spotIndex(id);
+              if (spot !== null) {
+                focus(spot, true);
+                return;
+              }
+              const page =
+                where() !== null
+                  ? only()
+                  : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
+              if (page) {
+                select({ page, id });
+              }
+            }}
+            onPick={() => select(null)}
+            onView={view}
+            onAim={(seen, zoom) => {
+              if (tiled()) {
+                shared.prefetch(seen, zoom, tileFilters());
+              }
+            }}
+            view={linked ?? undefined}
+            onControls={(given) => (controls = given)}
+            showable={showable()}
+            fit={route() !== null || grouped()}
+            follow={landing()}
+            countries={pickedCountries(picked())}
+            visited={fogShown() ? visited() : []}
+            label={t("Map")}
+            class="size-full"
           >
-            <a
-              href={`${asset(pages.travels)}${viewSearch(query(), centred())}${placeMark(false, current() && marked())}`}
-              class={linkClass}
-              onClick={go}
+            <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
+            <Show
+              when={route()}
+              fallback={
+                <Show when={current() && home()}>
+                  {(found) => (
+                    <a
+                      href={`${found().path}${viewSearch(query(), centred())}${placeMark(true, marked())}`}
+                      class={linkClass}
+                      onClick={go}
+                    >
+                      <Icon name="map" class="size-4 shrink-0 text-leaf" />
+                      <span class="truncate">{t("Show only {name}", { name: found().name })}</span>
+                    </a>
+                  )}
+                </Show>
+              }
             >
-              <Icon name="globe" class="size-4 shrink-0 text-leaf" />
-              {t("Show all streamers")}
-            </a>
+              <a
+                href={`${asset(pages.travels)}${viewSearch(query(), centred())}${placeMark(false, current() && marked())}`}
+                class={linkClass}
+                onClick={go}
+              >
+                <Icon name="globe" class="size-4 shrink-0 text-leaf" />
+                {t("Show all streamers")}
+              </a>
+            </Show>
+          </PlaceMap>
+        }
+      >
+        <Show when={route()} fallback={latestSide()}>
+          {ownSide()}
+        </Show>
+      </MapSplit>
+      <Show when={signedIn()}>
+        {(found) => (
+          <Show when={edited()}>
+            {(account) => (
+              <Loading>
+                <PlaceEditor
+                  session={found().session}
+                  page={account().settings.id}
+                  readOnly={!account().editSettings}
+                  owner={{
+                    name: account().name,
+                    avatar: account().avatar,
+                    accent: account().settings.accent,
+                  }}
+                  places={ownList()}
+                  refresh={async () => {
+                    const page = account().settings.id;
+                    const places = await loadOwn(found().session, page);
+                    await reload(page);
+                    return places;
+                  }}
+                  onSignOut={signOut}
+                  onControls={gotEditor}
+                />
+              </Loading>
+            )}
           </Show>
-        </PlaceMap>
-      }
-    >
-      <Show when={route()} fallback={latestSide()}>
-        {ownSide()}
+        )}
       </Show>
-    </MapSplit>
+    </>
   );
 }

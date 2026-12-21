@@ -236,6 +236,8 @@ export default function PlaceCard(props: {
   onSpot: (index: number, spot: PlaceSpot) => void;
   focused: { spot: number; scroll: boolean } | null;
   live?: LiveStream;
+  onEdit?: () => void;
+  opening?: boolean;
 }) {
   const holders: HTMLElement[] = [];
   let article: HTMLElement | undefined;
@@ -293,7 +295,20 @@ export default function PlaceCard(props: {
 
   return (
     <article ref={(element) => (article = element)} class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
-      <BackButton onBack={() => props.onBack()} />
+      <div class="flex items-center justify-between gap-3">
+        <BackButton onBack={() => props.onBack()} />
+        <Show when={props.onEdit}>
+          <button
+            type="button"
+            class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink disabled:opacity-60"
+            disabled={props.opening}
+            onClick={() => props.onEdit?.()}
+          >
+            <Icon name="pencil" class="size-4" />
+            {t("Edit")}
+          </button>
+        </Show>
+      </div>
       <div>
         <h2 class="font-title text-[28px] leading-tight font-bold text-balance">
           {props.place.name}
