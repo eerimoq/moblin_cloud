@@ -75,6 +75,9 @@ const pinIcon = (
 ) => {
   const height = pinHeight(selected, spot);
   const width = height * 0.75;
+  const turn = (tilt * Math.PI) / 180;
+  const edge = selected ? 5.5 : 1.5;
+  const shadow = `<g class="place-pin-shadow" transform="translate(${Math.sin(turn)} ${Math.cos(turn)})" fill="none" stroke="black" stroke-linejoin="round"><path d="${pinShape}" stroke-width="${edge + 6.5}" opacity="0.04"/><path d="${pinShape}" stroke-width="${edge + 4}" opacity="0.08"/><path d="${pinShape}" stroke-width="${edge + 2}" opacity="0.11"/><path d="${pinShape}" fill="black" stroke-width="${edge}" opacity="0.15"/></g>`;
   return L.divIcon({
     className: [
       "place-pin",
@@ -84,7 +87,7 @@ const pinIcon = (
     ]
       .filter(Boolean)
       .join(" "),
-    html: `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
+    html: `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
     tooltipAnchor: [
@@ -139,6 +142,8 @@ const badgeIcon = (
   head.style.transform = `rotate(${-tilt}deg)`;
   const drop = document.createElement("em");
   drop.style.transform = `rotate(${tilt - 45}deg)`;
+  const turn = ((tilt - 45) * Math.PI) / 180;
+  drop.style.setProperty("--shadow", `${Math.sin(turn)}px ${Math.cos(turn)}px`);
   const face = document.createElement("span");
   face.style.transform = `rotate(${45 - tilt}deg)`;
   face.append(faceOf(owner, avatar));

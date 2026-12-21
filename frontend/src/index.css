@@ -389,7 +389,6 @@
 }
 .place-pin {
   color: var(--color-moss);
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
 }
 .place-pin svg {
   overflow: visible;
@@ -401,8 +400,12 @@
   stroke-linejoin: round;
 }
 .place-pin-selected.place-badge em {
-  box-shadow: 0 0 0 3px #10161f;
+  box-shadow:
+    0 0 0 3px #10161f,
+    var(--shadow, 0 1px) 4px 3px rgb(0 0 0 / 0.5);
 }
+.place-pin-recent::before,
+.place-pin-recent.place-badge > div > span::before,
 .place-pin-recent::after,
 .place-pin-recent.place-badge > div > span::after,
 .place-map .place-cluster-recent::after,
@@ -432,6 +435,9 @@
 .place-map .place-pin svg > * {
   pointer-events: auto;
 }
+.place-map .place-pin svg > .place-pin-shadow {
+  pointer-events: none;
+}
 .place-badge > div {
   display: flex;
   flex-direction: column;
@@ -453,6 +459,7 @@
   border: 2px solid white;
   border-radius: 50% 50% 50% 0;
   background: white;
+  box-shadow: var(--shadow, 0 1px) 4px rgb(0 0 0 / 0.5);
   font-style: normal;
   pointer-events: auto;
 }
@@ -471,22 +478,29 @@
 .place-badge em span:has(b) {
   background: var(--color-moss);
 }
+.place-pin-recent.place-badge::before,
 .place-pin-recent.place-badge::after {
   content: none;
 }
+.place-pin-recent.place-badge > div > span::before,
 .place-pin-recent.place-badge > div > span::after {
   top: -1.5px;
   right: -2px;
 }
+.place-pin-recent.place-pin-selected.place-badge > div > span::before,
 .place-pin-recent.place-pin-selected.place-badge > div > span::after {
   top: 1px;
   right: 0;
 }
+.place-pin-live.place-pin-recent::before,
+.place-pin-live.place-pin-recent.place-badge > div > span::before,
 .place-pin-live.place-pin-recent::after,
 .place-pin-live.place-pin-recent.place-badge > div > span::after {
   top: 13px;
   right: -6px;
 }
+.place-pin-live.place-pin-recent.place-pin-selected::before,
+.place-pin-live.place-pin-recent.place-pin-selected.place-badge > div > span::before,
 .place-pin-live.place-pin-recent.place-pin-selected::after,
 .place-pin-live.place-pin-recent.place-pin-selected.place-badge > div > span::after {
   top: 19px;
@@ -512,6 +526,7 @@
   flex: none;
   width: 2px;
   background: white;
+  box-shadow: 0 0 4px rgb(0 0 0 / 0.5);
   pointer-events: auto;
 }
 .place-live-icon {
@@ -528,6 +543,20 @@
   background: var(--color-live);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   pointer-events: none;
+}
+.place-pin .place-live-icon::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+}
+.place-pin-recent::before,
+.place-pin-recent.place-badge > div > span::before,
+.place-pin .place-live-icon::before {
+  z-index: -1;
+  border-color: transparent;
+  background: none;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
 }
 .place-live-icon svg {
   width: 8px;
