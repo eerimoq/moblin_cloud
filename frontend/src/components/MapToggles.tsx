@@ -6,7 +6,7 @@ import Icon, { type IconName } from "./Icon";
 
 const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
 
-const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") !== "0");
+const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") === "1");
 
 export { fogShown, timelineShown };
 
@@ -81,7 +81,7 @@ export default function MapToggles(props: {
           onFlip={() => {
             const shown = !timelineShown();
             setTimelineShown(shown);
-            store("placeTimeline", shown ? null : "0");
+            store("placeTimeline", shown ? "1" : null);
             props.onTimeline?.();
           }}
         />
