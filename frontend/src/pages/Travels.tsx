@@ -316,6 +316,13 @@ export default function Travels() {
   const [playing, setPlaying] = createSignal(false);
   const stops = createMemo(() => timeline().map(dayNumber));
   const lastStop = () => stops()[stops().length - 1];
+  const seenStops = createMemo(
+    () => {
+      const view = bounds();
+      return timelineDays(view ? placesIn(view, timed()) : timed()).map(dayNumber);
+    },
+    { equals: sameData },
+  );
   const reached = createMemo(() => {
     const at = until();
     return at !== null && at < lastStop() ? dayAt(at) : null;
@@ -462,7 +469,7 @@ export default function Travels() {
     () => new Map(localPlaces().map((place) => [place, listedPlace(place, language)])),
   );
   const reachedLast = createMemo(() =>
-    timelined() && timelineShown() ? latestStarted(tagged()) : [],
+    timelined() && timelineShown() ? latestStarted(seen()) : [],
   );
   const listed = createMemo(() => {
     const owners = pageOf();
@@ -741,10 +748,14 @@ export default function Travels() {
 
   const play = () => {
     pause();
-    const days = stops();
-    const last = lastStop();
+    const days = seenStops();
+    if (days.length === 0) {
+      setUntil(null);
+      return;
+    }
+    const last = days[days.length - 1];
     const leg = Math.min(700, 30000 / (days.length - 1));
-    let from = until() ?? last;
+    let from = until() ?? lastStop();
     from = from < last ? from : days[0];
     let to = dayAfter(days, from) ?? last;
     let started = performance.now();
@@ -1553,7 +1564,9 @@ export default function Travels() {
             />
             <Show when={timeline().length > 1 && timelineShown()}>
               <MapTimeline
-                days={stops()}
+                days={seenStops()}
+                first={stops()[0]}
+                last={lastStop()}
                 at={until() ?? lastStop()}
                 playing={playing()}
                 onPlay={play}

@@ -43,6 +43,8 @@ function TimelineButton(props: {
 
 export default function MapTimeline(props: {
   days: number[];
+  first: number;
+  last: number;
   at: number;
   playing: boolean;
   onPlay: () => void;
@@ -53,14 +55,14 @@ export default function MapTimeline(props: {
   let drag: { x: number; at: number; moved: boolean } | null = null;
   const [width, setWidth] = createSignal(0);
   const [zoom, setZoom] = createSignal<number | null>(null);
-  const first = () => props.days[0];
-  const last = () => props.days[props.days.length - 1];
+  const first = () => props.first;
+  const last = () => props.last;
   const range = () => last() - first();
   const span = createMemo(() => clampedSpan(zoom() ?? Infinity, range()));
   const perDay = () => width() / span();
   const x = (day: number) => width() / 2 + (day - props.at) * perDay();
   const before = () => dayBefore(props.days, props.at);
-  const after = () => dayAfter(props.days, props.at);
+  const after = () => dayAfter(props.days, props.at) ?? (props.at < last() ? last() : undefined);
   const ticks = createMemo(() =>
     width() > 0
       ? timelineTicks(props.at - span() / 2, props.at + span() / 2, 64 / perDay()).map((tick) => ({
