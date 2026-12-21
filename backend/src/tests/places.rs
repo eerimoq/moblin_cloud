@@ -983,76 +983,28 @@ fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
 }
 
 #[test]
-fn a_tiles_group_has_the_first_two_pages_with_a_picture_and_a_picture_of_each() {
+fn a_tiles_group_names_the_first_two_of_its_pages() {
     let places = Places::unkept(Database::temporary());
-    let pictured = |name: &str, longitude: f64, picture: Option<&str>| NewPlace {
-        picture: picture.map(str::to_string),
-        ..at(name, 59.33, longitude)
-    };
-    let found = |places: &Places| {
+    let pages = |places: &Places| {
         let tile = places
             .tile((0, 0, 0), &[], &Days::default(), false)
             .unwrap();
         let [TileEntry::Cluster { pages, .. }] = &tile.places[..] else {
             unreachable!()
         };
-        let mut found: Vec<(String, String, String)> = pages
-            .iter()
-            .map(|page| (page.page.clone(), page.name.clone(), page.picture.clone()))
-            .collect();
-        found.sort();
-        found
+        let mut pages = pages.clone();
+        pages.sort();
+        pages
     };
-    for (page, name, longitude, picture) in [
-        ("erik", "Stockholm", 18.07, None),
-        ("erik", "Nacka", 18.16, Some("https://example.com/1.jpg")),
-        ("anna", "Solna", 18.0, None),
-        ("erik", "Lidingö", 18.15, Some("https://example.com/2.jpg")),
-    ] {
-        places
-            .shown(page, pictured(name, longitude, picture))
-            .unwrap();
-    }
-    let erik = found(&places);
-    assert_eq!(erik.len(), 1);
-    assert_eq!(erik[0].0, "erik");
-    assert!(
-        [
-            ("Nacka", "https://example.com/1.jpg"),
-            ("Lidingö", "https://example.com/2.jpg")
-        ]
-        .contains(&(erik[0].1.as_str(), erik[0].2.as_str()))
-    );
-    for (page, picture) in [
-        ("bo", "https://example.com/3.jpg"),
-        ("cleo", "https://example.com/4.jpg"),
-    ] {
-        places
-            .shown(page, pictured("Täby", 18.08, Some(picture)))
-            .unwrap();
-    }
-    assert_eq!(
-        found(&places),
-        [
-            (
-                "bo".to_string(),
-                "Täby".to_string(),
-                "https://example.com/3.jpg".to_string()
-            ),
-            (
-                "cleo".to_string(),
-                "Täby".to_string(),
-                "https://example.com/4.jpg".to_string()
-            )
-        ]
-    );
-    places
-        .shown(
-            "dan",
-            pictured("Tyresö", 18.23, Some("https://example.com/5.jpg")),
-        )
-        .unwrap();
-    assert_eq!(found(&places).len(), 2);
+    places.shown("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    places.shown("erik", at("Nacka", 59.31, 18.16)).unwrap();
+    assert_eq!(pages(&places), ["erik"]);
+    places.shown("anna", at("Solna", 59.36, 18.0)).unwrap();
+    assert_eq!(pages(&places), ["anna", "erik"]);
+    places.shown("bo", at("Lidingö", 59.36, 18.15)).unwrap();
+    let named = pages(&places);
+    assert_eq!(named.len(), 2);
+    assert_ne!(named[0], named[1]);
 }
 
 #[test]
