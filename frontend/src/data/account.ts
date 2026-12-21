@@ -378,6 +378,14 @@ export type AdminStats = {
     memory: number | null;
     cpu: number | null;
     cores: number;
+    limits: {
+      openFiles: number | null;
+      openFilesLimit: number | null;
+      openFilesHardLimit: number | null;
+      memoryLimit: number | null;
+      tasks: number | null;
+      tasksLimit: number | null;
+    };
     integrations: {
       twitch: boolean;
       kick: boolean;

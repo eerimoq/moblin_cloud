@@ -653,6 +653,7 @@ class AccountAdmin(AccountTestCase):
                 "cores",
                 "cpu",
                 "integrations",
+                "limits",
                 "memory",
                 "now",
                 "requests",
@@ -664,6 +665,19 @@ class AccountAdmin(AccountTestCase):
         self.assert_true(0 < server["started"] <= server["now"])
         self.assert_true(server["memory"] > 0)
         self.assert_true(server["cores"] > 0)
+        limits = server["limits"]
+        self.assert_equal(
+            sorted(limits),
+            [
+                "memoryLimit",
+                "openFiles",
+                "openFilesHardLimit",
+                "openFilesLimit",
+                "tasks",
+                "tasksLimit",
+            ],
+        )
+        self.assert_true(0 < limits["openFiles"] <= limits["openFilesLimit"])
         self.assert_true(server["cpu"] is None or server["cpu"] >= 0)
         served = server["requests"]
         self.assert_equal(sorted(served), ["endpoints", "statuses", "total"])

@@ -1369,6 +1369,7 @@ function Loaded(props: {
   const today = (name: string) => counters().get(name).today;
 
   const server = () => props.stats.server;
+  const limits = () => server().limits;
 
   const statuses = () =>
     Object.entries(server().requests.statuses)
@@ -1625,6 +1626,29 @@ function Loaded(props: {
               label="CPU"
               value={server().cpu === null ? "–" : `${(server().cpu ?? 0).toFixed(1)}%`}
               hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores.`}
+            />
+            <Tile
+              label="Memory limit"
+              value={limits().memoryLimit === null ? "–" : formatBytes(limits().memoryLimit ?? 0)}
+              hint="The most memory the backend may use before the operating system kills it: its container's limit, or all of the machine's memory when the container has none. Unknown outside Linux."
+            />
+            <Tile
+              label="Open files"
+              value={limits().openFiles === null ? "–" : format(limits().openFiles ?? 0)}
+              hint="Files the backend process has open right now. Every connection is one: each viewer's and dashboard's event stream, each Moblin and the requests in flight, besides the database's files. Amber from 80% of the limit."
+              attention={(limits().openFiles ?? 0) >= 0.8 * (limits().openFilesLimit ?? Infinity)}
+            />
+            <Tile
+              label="Open files limit"
+              value={
+                limits().openFilesLimit === null ? "No limit" : format(limits().openFilesLimit ?? 0)
+              }
+              hint={`The most files, and so connections, the operating system lets the backend process have open at once. A connection over it is refused. This is the soft limit, and the hard limit it can be raised to is ${limits().openFilesHardLimit === null ? "unlimited" : format(limits().openFilesHardLimit ?? 0)}.`}
+            />
+            <Tile
+              label="Threads limit"
+              value={limits().tasksLimit === null ? "–" : format(limits().tasksLimit ?? 0)}
+              hint={`The most threads and processes the backend's container may run, – when it has no limit or outside Linux. ${limits().tasks === null ? "How many it runs now is unknown." : `It runs ${format(limits().tasks ?? 0)} now.`}`}
             />
           </div>
           <div
