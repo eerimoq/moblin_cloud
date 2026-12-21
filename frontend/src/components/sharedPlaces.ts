@@ -82,7 +82,7 @@ export function sharedPlaces(options: {
       pins: found.flatMap(({ key, z, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {
-            const faces = (entry.pages ?? []).flatMap(({ page }) => {
+            const faces = (entry.pages ?? []).flatMap((page) => {
               const owner = streamers[page];
               const streamer = owner && shownStreamer(owner, null);
               return streamer

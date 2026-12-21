@@ -514,7 +514,7 @@ export type TileEntry =
       north?: number;
       east?: number;
       updatedAt?: number;
-      pages?: { page: string }[];
+      pages?: string[];
     };
 
 export const countText = (count: number) => (count < 100 ? String(count) : "100+");
