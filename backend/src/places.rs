@@ -143,6 +143,7 @@ pub enum TileEntry {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ClusterPage {
     pub page: String,
+    pub name: String,
     pub picture: String,
 }
 
@@ -880,12 +881,13 @@ impl Places {
                         let mut cluster = (0.0, 0.0, 90.0, 180.0, -90.0, -180.0, 0);
                         let mut pages: Vec<ClusterPage> = Vec::new();
                         for place in found {
-                            if pages.len() < 3
+                            if pages.len() < 2
                                 && pages.iter().all(|known| known.page != place.page)
                                 && let Some(picture) = &place.picture
                             {
                                 pages.push(ClusterPage {
                                     page: place.page.clone(),
+                                    name: place.name.clone(),
                                     picture: picture.clone(),
                                 });
                             }

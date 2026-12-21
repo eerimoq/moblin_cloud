@@ -983,7 +983,7 @@ fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
 }
 
 #[test]
-fn a_tiles_group_has_the_first_three_pages_with_a_picture_and_a_picture_of_each() {
+fn a_tiles_group_has_the_first_two_pages_with_a_picture_and_a_picture_of_each() {
     let places = Places::unkept(Database::temporary());
     let pictured = |name: &str, longitude: f64, picture: Option<&str>| NewPlace {
         picture: picture.map(str::to_string),
@@ -996,9 +996,9 @@ fn a_tiles_group_has_the_first_three_pages_with_a_picture_and_a_picture_of_each(
         let [TileEntry::Cluster { pages, .. }] = &tile.places[..] else {
             unreachable!()
         };
-        let mut found: Vec<(String, String)> = pages
+        let mut found: Vec<(String, String, String)> = pages
             .iter()
-            .map(|page| (page.page.clone(), page.picture.clone()))
+            .map(|page| (page.page.clone(), page.name.clone(), page.picture.clone()))
             .collect();
         found.sort();
         found
@@ -1017,7 +1017,11 @@ fn a_tiles_group_has_the_first_three_pages_with_a_picture_and_a_picture_of_each(
     assert_eq!(erik.len(), 1);
     assert_eq!(erik[0].0, "erik");
     assert!(
-        ["https://example.com/1.jpg", "https://example.com/2.jpg"].contains(&erik[0].1.as_str())
+        [
+            ("Nacka", "https://example.com/1.jpg"),
+            ("Lidingö", "https://example.com/2.jpg")
+        ]
+        .contains(&(erik[0].1.as_str(), erik[0].2.as_str()))
     );
     for (page, picture) in [
         ("bo", "https://example.com/3.jpg"),
@@ -1028,10 +1032,18 @@ fn a_tiles_group_has_the_first_three_pages_with_a_picture_and_a_picture_of_each(
             .unwrap();
     }
     assert_eq!(
-        found(&places)[..2],
+        found(&places),
         [
-            ("bo".to_string(), "https://example.com/3.jpg".to_string()),
-            ("cleo".to_string(), "https://example.com/4.jpg".to_string())
+            (
+                "bo".to_string(),
+                "Täby".to_string(),
+                "https://example.com/3.jpg".to_string()
+            ),
+            (
+                "cleo".to_string(),
+                "Täby".to_string(),
+                "https://example.com/4.jpg".to_string()
+            )
         ]
     );
     places
@@ -1040,7 +1052,7 @@ fn a_tiles_group_has_the_first_three_pages_with_a_picture_and_a_picture_of_each(
             pictured("Tyresö", 18.23, Some("https://example.com/5.jpg")),
         )
         .unwrap();
-    assert_eq!(found(&places).len(), 3);
+    assert_eq!(found(&places).len(), 2);
 }
 
 #[test]

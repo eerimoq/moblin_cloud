@@ -906,7 +906,11 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
             "north": 59.36,
             "east": 18.07,
             "updatedAt": updated[0].max(updated[1]),
-            "pages": [{"page": page_id, "picture": "https://example.com/square.jpg"}]
+            "pages": [{
+                "page": page_id,
+                "name": "Stockholm",
+                "picture": "https://example.com/square.jpg"
+            }]
         }])
     );
     assert_eq!(latest["latest"][1]["name"], "Solna");
