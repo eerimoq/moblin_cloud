@@ -287,16 +287,23 @@ describe("linkedClips", () => {
 });
 
 describe("linkedPictures", () => {
-  it("is the thumbnails of the linked YouTube videos", () => {
+  it("is the thumbnails of the linked YouTube videos and Kick clips", () => {
     expect(
       linkedPictures([
         { url: "https://youtu.be/dQw4w9WgXcQ", description: " The song " },
+        {
+          url: "https://kick.com/erik/clips/clip_01A",
+          description: " Fika ",
+          thumbnail: "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp",
+        },
         { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa" },
         { url: "https://clips.twitch.tv/FunnyClip" },
+        { url: "https://kick.com/erik/clips/clip_01B" },
         { url: "https://example.com/a.jpg" },
       ]),
     ).toEqual([
       { url: "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg", title: "The song" },
+      { url: "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp", title: "Fika" },
       { url: "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg", title: "" },
     ]);
   });

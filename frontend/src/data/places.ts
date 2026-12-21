@@ -1121,10 +1121,11 @@ export function linkedClips(links: PlaceLink[]): string[] {
 
 export function linkedPictures(links: PlaceLink[]): PlacePicture[] {
   const pictures: PlacePicture[] = [];
-  for (const { url, description } of links) {
+  for (const { url, description, thumbnail } of links) {
     const found = attachment(url);
-    if (found?.kind === "youtube") {
-      pictures.push({ url: youTubeThumbnail(found.id), title: description?.trim() ?? "" });
+    const picture = found?.kind === "youtube" ? youTubeThumbnail(found.id) : thumbnail;
+    if (picture) {
+      pictures.push({ url: picture, title: description?.trim() ?? "" });
     }
   }
   return pictures;
