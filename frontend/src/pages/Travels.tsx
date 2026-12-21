@@ -250,10 +250,6 @@ export default function Travels() {
     const page = where() !== null ? only() : found?.page;
     return found && page ? { page, id: found.id } : null;
   });
-  const marked = () => {
-    const place = opened();
-    return place && { ...place, spot: focused()?.spot ?? null };
-  };
   const own = () => {
     const page = only();
     return page ? maps()[page] : undefined;
@@ -1580,7 +1576,7 @@ export default function Travels() {
                 <Show when={current() && home()}>
                   {(found) => (
                     <a
-                      href={`${found().path}${viewSearch(query(), centred())}${placeMark(true, marked())}`}
+                      href={`${found().path}${viewSearch(query(), centred())}`}
                       class={linkClass}
                       onClick={go}
                     >
@@ -1592,7 +1588,7 @@ export default function Travels() {
               }
             >
               <a
-                href={`${asset(pages.travels)}${viewSearch(query(), centred())}${placeMark(false, current() && marked())}`}
+                href={`${asset(pages.travels)}${viewSearch(query(), centred())}`}
                 class={linkClass}
                 onClick={go}
               >
