@@ -623,6 +623,32 @@ class PlacesClips(PlacesTestCase):
         self.backend.fake_twitch.down = False
 
 
+class PlacesKickClips(PlacesTestCase):
+    """Look the thumbnail of a linked Kick clip up when its place is saved, once, and link a clip Kick does not have without one."""
+
+    def run(self):
+        streamer = self.sign_in("mapkickclips")
+        page_id = streamer.page_id()
+        clip = "https://kick.com/mapkickclips/clips/clip_01Harbour"
+        missing = "https://kick.com/mapkickclips/clips/clip_Missing"
+        thumbnail = "https://clips.kick.com/clips/1d/clip_01Harbour/thumbnail.webp"
+        place = {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm"}
+        added = streamer.add_place(
+            page_id, {**place, "links": [{"url": clip, "description": "The harbour"}, {"url": missing}]}
+        )
+        links = [{"url": clip, "description": "The harbour", "thumbnail": thumbnail}, {"url": missing}]
+        self.assert_equal(added["links"], links)
+        self.assert_equal(self.places(page_id)[0]["links"], links)
+        looked_up = ["mapkickclips/clip_01Harbour", "mapkickclips/clip_Missing"]
+        self.assert_equal(self.backend.fake_kick.clips, looked_up)
+        updated = streamer.update_place(page_id, added["id"], {**place, "links": [{"url": clip}]})
+        self.assert_equal(updated["links"], [{"url": clip, "thumbnail": thumbnail}])
+        self.assert_equal(self.backend.fake_kick.clips, looked_up)
+
+    def teardown(self):
+        self.backend.fake_kick.clips = []
+
+
 class PlacesAutoClips(PlacesTestCase):
     """Add a premium streamer's featured and then most viewed Twitch clips to their places around today once they turn it on, never adding again a clip they removed while still suggesting it, and only for premium accounts."""
 
@@ -850,6 +876,7 @@ def tests(context: Context):
         PlacesCountries(context),
         PlacesStreamers(context),
         PlacesClips(context),
+        PlacesKickClips(context),
         PlacesAutoClips(context),
         PlacesLive(context),
         PlacesFromMoblin(context),

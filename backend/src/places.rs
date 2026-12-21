@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::auto_clips::hand_over;
-use crate::clips::is_https;
+use crate::clips::{is_https, is_kick_thumbnail, kick_clip};
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
 
@@ -63,6 +63,8 @@ pub struct Link {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spot: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -426,8 +428,12 @@ impl NewPlace {
                 if link.spot.is_some_and(|spot| spot >= spots.len()) {
                     return Err(PlaceError::Invalid);
                 }
+                let url = link.url.trim().to_string();
                 Ok(Link {
-                    url: link.url.trim().to_string(),
+                    thumbnail: link.thumbnail.filter(|thumbnail| {
+                        kick_clip(&url).is_some() && is_kick_thumbnail(thumbnail)
+                    }),
+                    url,
                     description: text(link.description, LINK_DESCRIPTION)?,
                     spot: link.spot,
                 })
@@ -1180,6 +1186,68 @@ impl Places {
                 warn!("failed to read places: {error:#}");
                 None
             })
+    }
+
+    pub fn thumbnails(&self, page: &str, id: &str) -> HashMap<String, String> {
+        let links: Option<String> = self
+            .database
+            .read()
+            .query_row(
+                "SELECT links FROM places WHERE page = ?1 AND id = ?2",
+                [page, id],
+                |row| row.get(0),
+            )
+            .optional()
+            .unwrap_or_default();
+        serde_json::from_str::<Vec<Link>>(&links.unwrap_or_default())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|link| Some((link.url, link.thumbnail?)))
+            .collect()
+    }
+
+    pub fn without_thumbnail(&self) -> Vec<(String, String)> {
+        let places: Vec<(String, String)> = query_all(
+            &self.database.read(),
+            "SELECT id, links FROM places WHERE links LIKE '%kick.com%' ORDER BY rowid",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read places with Kick links",
+        );
+        let mut seen = HashSet::new();
+        places
+            .into_iter()
+            .flat_map(|(id, links)| {
+                serde_json::from_str::<Vec<Link>>(&links)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|link| link.thumbnail.is_none() && kick_clip(&link.url).is_some())
+                    .map(move |link| (id.clone(), link.url))
+            })
+            .filter(|link| seen.insert(link.clone()))
+            .collect()
+    }
+
+    pub fn set_thumbnail(&self, id: &str, url: &str, thumbnail: &str) -> rusqlite::Result<()> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction()?;
+        let links: Option<String> = transaction
+            .query_row("SELECT links FROM places WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        let mut links: Vec<Link> =
+            serde_json::from_str(&links.unwrap_or_default()).unwrap_or_default();
+        for link in &mut links {
+            if link.url == url && link.thumbnail.is_none() {
+                link.thumbnail = Some(thumbnail.to_string());
+            }
+        }
+        transaction.execute(
+            "UPDATE places SET links = ?2 WHERE id = ?1",
+            params![id, serde_json::to_string(&links).unwrap()],
+        )?;
+        transaction.commit()
     }
 
     pub fn any(&self, page: &str) -> bool {

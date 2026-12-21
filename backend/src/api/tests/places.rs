@@ -1293,3 +1293,255 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
     .await;
     assert_eq!(found("er").await, json!({"streamers": []}));
 }
+
+#[tokio::test]
+async fn linked_kick_clips_get_their_thumbnail_looked_up_once() {
+    let (kick, fake) = start_kick().await;
+    let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
+    let (session, _, page_id) = streamer(&api);
+    let place = |links: Value| {
+        json!({
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "name": "Stockholm",
+            "links": links
+        })
+    };
+    let (status, added) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &place(json!([
+            {
+                "url": "https://kick.com/erik/clips/clip_01A",
+                "description": "Fika",
+                "thumbnail": "https://clips.kick.com/clips/1d/clip_OTHER/thumbnail.webp"
+            },
+            {"url": "https://kick.com/erik/clips/clip_MISSING"},
+            {"url": "https://kick.com/erik/clips/clip_LOGO"},
+            {
+                "url": "https://example.com/harbour.jpg",
+                "thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"
+            }
+        ])),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        added["links"],
+        json!([
+            {
+                "url": "https://kick.com/erik/clips/clip_01A",
+                "description": "Fika",
+                "thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"
+            },
+            {"url": "https://kick.com/erik/clips/clip_MISSING"},
+            {"url": "https://kick.com/erik/clips/clip_LOGO"},
+            {"url": "https://example.com/harbour.jpg"}
+        ])
+    );
+    assert_eq!(
+        *fake.clips.lock().unwrap(),
+        ["erik/clip_01A", "erik/clip_MISSING", "erik/clip_LOGO"]
+    );
+    let id = added["id"].as_str().unwrap();
+    let (status, updated) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{id}"),
+        &place(json!([
+            {"url": "https://kick.com/erik/clips/clip_01A"},
+            {"url": "https://kick.com/erik?clip=clip_01B"},
+            {"url": "https://kick.com/erik/clips/clip_DOWN"},
+            {"url": "https://kick.com/erik/clips/clip_01C"}
+        ])),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let links = json!([
+        {
+            "url": "https://kick.com/erik/clips/clip_01A",
+            "thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"
+        },
+        {
+            "url": "https://kick.com/erik?clip=clip_01B",
+            "thumbnail": "https://clips.kick.com/clips/1d/clip_01B/thumbnail.webp"
+        },
+        {"url": "https://kick.com/erik/clips/clip_DOWN"},
+        {"url": "https://kick.com/erik/clips/clip_01C"}
+    ]);
+    assert_eq!(updated["links"], links);
+    assert_eq!(
+        own(&address, Some(&session), &page_id).await.1[0]["links"],
+        links
+    );
+    assert_eq!(
+        *fake.clips.lock().unwrap(),
+        [
+            "erik/clip_01A",
+            "erik/clip_MISSING",
+            "erik/clip_LOGO",
+            "erik/clip_01B",
+            "erik/clip_DOWN"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn kick_clips_are_linked_without_a_thumbnail_without_kick() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let (status, added) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &json!({
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "name": "Stockholm",
+            "links": [{"url": "https://kick.com/erik/clips/clip_01A"}]
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        added["links"],
+        json!([{"url": "https://kick.com/erik/clips/clip_01A"}])
+    );
+}
+
+#[tokio::test]
+async fn stored_kick_clips_without_a_thumbnail_are_looked_up() {
+    let (kick, fake) = start_kick().await;
+    let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
+    let (session, _, page_id) = streamer(&api);
+    let add = |name: &str, links: Value| {
+        let place = json!({"latitude": 59.33, "longitude": 18.07, "name": name, "links": links});
+        api.places
+            .add(&page_id, serde_json::from_value(place).unwrap())
+            .unwrap()
+            .id
+    };
+    add(
+        "Stockholm",
+        json!([
+            {"url": "https://kick.com/erik/clips/clip_01A", "description": "Fika"},
+            {"url": "https://example.com/kick.com.jpg"},
+            {"url": "https://kick.com/erik/clips/clip_MISSING"},
+            {"url": "https://kick.com/erik/clips/clip_01A"}
+        ]),
+    );
+    let down = add(
+        "Uppsala",
+        json!([
+            {"url": "https://kick.com/erik/clips/clip_DOWN"},
+            {"url": "https://kick.com/erik?clip=clip_01B"}
+        ]),
+    );
+    let links = async || {
+        let (_, places) = own(&address, Some(&session), &page_id).await;
+        let mut links: Vec<(String, Value)> = places
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|place| {
+                (
+                    place["name"].as_str().unwrap().to_string(),
+                    place["links"].clone(),
+                )
+            })
+            .collect();
+        links.sort_by(|a, b| a.0.cmp(&b.0));
+        links
+    };
+    let looked_up = || std::mem::take(&mut *fake.clips.lock().unwrap());
+    crate::api::add_kick_thumbnails(api.clone(), std::time::Duration::ZERO).await;
+    let stockholm = json!([
+        {
+            "url": "https://kick.com/erik/clips/clip_01A",
+            "description": "Fika",
+            "thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"
+        },
+        {"url": "https://example.com/kick.com.jpg"},
+        {"url": "https://kick.com/erik/clips/clip_MISSING"},
+        {
+            "url": "https://kick.com/erik/clips/clip_01A",
+            "thumbnail": "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp"
+        }
+    ]);
+    assert_eq!(
+        links().await,
+        [
+            ("Stockholm".to_string(), stockholm.clone()),
+            (
+                "Uppsala".to_string(),
+                json!([
+                    {"url": "https://kick.com/erik/clips/clip_DOWN"},
+                    {"url": "https://kick.com/erik?clip=clip_01B"}
+                ])
+            )
+        ]
+    );
+    assert_eq!(
+        looked_up(),
+        ["erik/clip_01A", "erik/clip_MISSING", "erik/clip_DOWN"]
+    );
+    api.places.remove(&page_id, &down).unwrap();
+    add(
+        "Uppsala",
+        json!([{"url": "https://kick.com/erik?clip=clip_01B"}]),
+    );
+    crate::api::add_kick_thumbnails(api.clone(), std::time::Duration::ZERO).await;
+    let uppsala = json!([{
+        "url": "https://kick.com/erik?clip=clip_01B",
+        "thumbnail": "https://clips.kick.com/clips/1d/clip_01B/thumbnail.webp"
+    }]);
+    assert_eq!(
+        links().await,
+        [
+            ("Stockholm".to_string(), stockholm.clone()),
+            ("Uppsala".to_string(), uppsala.clone())
+        ]
+    );
+    assert_eq!(looked_up(), ["erik/clip_MISSING", "erik/clip_01B"]);
+    add(
+        "Västerås",
+        json!([{"url": "https://kick.com/erik/clips/clip_01C"}]),
+    );
+    crate::api::add_kick_thumbnails(api.clone(), std::time::Duration::ZERO).await;
+    assert_eq!(
+        links().await,
+        [
+            ("Stockholm".to_string(), stockholm),
+            ("Uppsala".to_string(), uppsala),
+            (
+                "Västerås".to_string(),
+                json!([{
+                    "url": "https://kick.com/erik/clips/clip_01C",
+                    "thumbnail": "https://clips.kick.com/clips/1d/clip_01C/thumbnail.webp"
+                }])
+            )
+        ]
+    );
+    assert_eq!(looked_up(), ["erik/clip_MISSING", "erik/clip_01C"]);
+}
+
+#[tokio::test]
+async fn stored_kick_clips_are_left_alone_without_kick() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let place = json!({
+        "latitude": 59.33,
+        "longitude": 18.07,
+        "name": "Stockholm",
+        "links": [{"url": "https://kick.com/erik/clips/clip_01A"}]
+    });
+    api.places
+        .add(&page_id, serde_json::from_value(place).unwrap())
+        .unwrap();
+    crate::api::add_kick_thumbnails(api.clone(), std::time::Duration::ZERO).await;
+    assert_eq!(
+        own(&address, Some(&session), &page_id).await.1[0]["links"],
+        json!([{"url": "https://kick.com/erik/clips/clip_01A"}])
+    );
+}

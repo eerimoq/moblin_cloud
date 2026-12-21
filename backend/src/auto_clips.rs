@@ -268,7 +268,7 @@ fn clip_link(slug: &str, title: &str) -> Link {
     Link {
         url: clip_url(slug),
         description: (!description.is_empty()).then(|| description.to_string()),
-        spot: None,
+        ..Link::default()
     }
 }
 
@@ -286,7 +286,7 @@ fn remembered(database: &Connection, place: &str) -> rusqlite::Result<HashMap<St
                     link: Link {
                         url: clip_url(&slug),
                         description: row.get(2)?,
-                        spot: None,
+                        ..Link::default()
                     },
                     removed: row.get(3)?,
                 },

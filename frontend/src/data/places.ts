@@ -18,7 +18,7 @@ export type PlaceDetails = {
   tags: string[];
 };
 
-export type PlaceLink = { url: string; description?: string; spot?: number };
+export type PlaceLink = { url: string; description?: string; spot?: number; thumbnail?: string };
 
 export type Spot = { latitude: number; longitude: number };
 

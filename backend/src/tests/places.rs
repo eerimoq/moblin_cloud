@@ -2711,3 +2711,35 @@ fn the_feeds_current_place_is_the_latest_of_the_day_wherever_it_is_in_the_feed()
     assert_eq!(fed(&places, "2025-06-11", 0).2, None);
     assert_eq!(places.feed("page", "today", 0), Err(PlaceError::Invalid));
 }
+
+#[test]
+fn only_a_kick_clip_keeps_a_thumbnail_at_kicks_clip_host() {
+    let thumbnail = "https://clips.kick.com/clips/1d/clip_01A/thumbnail.webp";
+    let with = |url: &str, thumbnail: &str| Link {
+        thumbnail: Some(thumbnail.to_string()),
+        ..link(url)
+    };
+    let place = NewPlace {
+        links: vec![
+            with(" https://kick.com/erik/clips/clip_01A ", thumbnail),
+            with(
+                "https://kick.com/erik/clips/clip_01A",
+                "https://example.com/a.webp",
+            ),
+            with("https://kick.com/erik", thumbnail),
+            with("https://example.com/harbour.jpg", thumbnail),
+        ],
+        ..place("Stockholm", None)
+    }
+    .normalize()
+    .unwrap();
+    assert_eq!(
+        place.links,
+        [
+            with("https://kick.com/erik/clips/clip_01A", thumbnail),
+            link("https://kick.com/erik/clips/clip_01A"),
+            link("https://kick.com/erik"),
+            link("https://example.com/harbour.jpg"),
+        ]
+    );
+}

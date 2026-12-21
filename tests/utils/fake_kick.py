@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Pretends to be Kick's sign in (OAuth with PKCE), the public API endpoints it needs and the website
-API's channel user lookup, for signing in as made-up users.
+"""Pretends to be Kick's sign in (OAuth with PKCE), the public API endpoints it needs, the website
+API's channel user lookup and the website's clip pages, for signing in as made-up users.
 
 Any login signs in. Its Kick user id is a number of 8 digits made from the login, like a real one,
 and its channel slug is the login. A login ending in 1, 2 or 3 is a subscriber of everyone, like on
-the fake Twitch. Any login can be added as a Kick assistant.
+the fake Twitch. Any login can be added as a Kick assistant. Every clip has a page with its
+thumbnail, except ids starting with clip_Missing.
 """
 
 import argparse
@@ -111,6 +112,7 @@ def challenge_of(verifier: str) -> str:
 class FakeKick:
     def __init__(self, port: int = 0):
         self.signed_in: set[str] = set()
+        self.clips: list[str] = []
         self.url = ""
         self._port = port
         self._server: ThreadingHTTPServer | None = None
@@ -147,6 +149,7 @@ class FakeKick:
                 parts = urlsplit(self.path)
                 query = {key: values[0] for key, values in parse_qs(parts.query).items()}
                 channel_user = re.match(r"^/api/v2/channels/([^/]+)/users/([^/]+)$", parts.path)
+                clip = re.match(r"^/([^/]+)/clips/([^/]+)$", parts.path)
                 if parts.path == "/oauth/authorize":
                     self.authorize(query)
                 elif parts.path == "/public/v1/users":
@@ -157,6 +160,8 @@ class FakeKick:
                     self.answer(channel_of)
                 elif channel_user:
                     self.channel_user(channel_user[1].lower(), channel_user[2].lower())
+                elif clip:
+                    self.clip(clip[1], clip[2])
                 else:
                     self.json({"message": "Not Found"}, 404)
 
@@ -261,6 +266,17 @@ class FakeKick:
                 self.send_header("location", f"{url}{separator}{urlencode(params)}")
                 self.send_header("content-length", "0")
                 self.end_headers()
+
+            def clip(self, channel: str, clip: str):
+                fake.clips.append(f"{channel}/{clip}")
+                missing = clip.startswith("clip_Missing")
+                image = (
+                    "https://kick.com/img/kick-social-logo-1600x840.png"
+                    if missing
+                    else f"https://clips.kick.com/clips/1d/{clip}/thumbnail.webp"
+                )
+                page = f'<html><head><meta property="og:image" content="{image}"/></head></html>'
+                self.respond(404 if missing else 200, "text/html; charset=utf-8", page.encode())
 
             def json(self, body: dict, status: int = 200):
                 self.respond(status, "application/json", json.dumps(body).encode())

@@ -10,7 +10,10 @@ use serde_json::{Value, json};
 
 use crate::accounts::{Account, Platform};
 use crate::auto_clips::{Target, share};
-use crate::places::{Days, Latest, NewPlace, Place, PlaceError, Tile, TileEntry, View, is_date};
+use crate::clips::{KickClip, kick_clip};
+use crate::places::{
+    Days, Latest, Link, NewPlace, Place, PlaceError, Tile, TileEntry, View, is_date,
+};
 
 use super::*;
 
@@ -395,13 +398,77 @@ fn streamer(account: &Account, accent: Option<String>) -> Value {
     })
 }
 
+async fn add_thumbnails(api: &Api, page: &str, place: Option<&str>, links: &mut [Link]) {
+    let known = place
+        .map(|place| api.places.thumbnails(page, place))
+        .unwrap_or_default();
+    let mut asking = api.auth.has(Platform::Kick);
+    for link in links {
+        link.thumbnail = None;
+        let Some(clip) = kick_clip(&link.url) else {
+            continue;
+        };
+        if let Some(thumbnail) = known.get(link.url.trim()) {
+            link.thumbnail = Some(thumbnail.clone());
+            continue;
+        }
+        if !asking || !within_limit(&api.lookups, &format!("kick:{page}"), 10) {
+            continue;
+        }
+        match kick_thumbnail(api, &clip).await {
+            Some(thumbnail) => link.thumbnail = thumbnail,
+            None => asking = false,
+        }
+    }
+}
+
+async fn kick_thumbnail(api: &Api, clip: &KickClip) -> Option<Option<String>> {
+    let lookup = api.auth.kick_clip_thumbnail(clip);
+    match tokio::time::timeout(Duration::from_secs(5), lookup).await {
+        Ok(Ok(thumbnail)) => Some(thumbnail),
+        Ok(Err(error)) => {
+            warn!("failed to look up Kick clip {}: {error:#}", clip.id);
+            None
+        }
+        Err(_) => {
+            warn!("Kick did not answer for clip {}", clip.id);
+            None
+        }
+    }
+}
+
+pub async fn add_kick_thumbnails(api: Arc<Api>, pause: Duration) {
+    if !api.auth.has(Platform::Kick) {
+        return;
+    }
+    for (place, url) in api.places.without_thumbnail() {
+        let Some(clip) = kick_clip(&url) else {
+            continue;
+        };
+        match kick_thumbnail(&api, &clip).await {
+            Some(Some(thumbnail)) => {
+                if let Err(error) = api.places.set_thumbnail(&place, &url, &thumbnail) {
+                    warn!(
+                        "failed to save the thumbnail of Kick clip {}: {error:#}",
+                        clip.id
+                    );
+                }
+            }
+            Some(None) => {}
+            None => return,
+        }
+        tokio::time::sleep(pause).await;
+    }
+}
+
 pub(super) async fn handle_place_add(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,
     headers: HeaderMap,
-    Json(request): Json<NewPlace>,
+    Json(mut request): Json<NewPlace>,
 ) -> Result<Json<Place>, Failure> {
     editor(&api, &headers, &page_id)?;
+    add_thumbnails(&api, &page_id, None, &mut request.links).await;
     let place = api.places.add(&page_id, request).map_err(place_error)?;
     api.remote_control.changes.notify(&page_id, Change::Page);
     Ok(Json(place))
@@ -433,9 +500,10 @@ pub(super) async fn handle_place_update(
     State(api): State<Arc<Api>>,
     Path((page_id, place_id)): Path<(String, String)>,
     headers: HeaderMap,
-    Json(request): Json<NewPlace>,
+    Json(mut request): Json<NewPlace>,
 ) -> Result<Json<Place>, Failure> {
     editor(&api, &headers, &page_id)?;
+    add_thumbnails(&api, &page_id, Some(&place_id), &mut request.links).await;
     let place = api
         .places
         .update(&page_id, &place_id, request)

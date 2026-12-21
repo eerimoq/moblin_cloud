@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::extract::{Path, Query};
 use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
+use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
@@ -18,6 +18,7 @@ use crate::auth::KickApp;
 pub(crate) struct FakeKick {
     pub(crate) challenge: Arc<std::sync::Mutex<Option<String>>>,
     pub(crate) tokens: Arc<std::sync::Mutex<Vec<Value>>>,
+    pub(crate) clips: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 pub(crate) async fn start_kick() -> (String, FakeKick) {
@@ -192,6 +193,38 @@ pub(crate) async fn start_kick() -> (String, FakeKick) {
                     .into_response()
                 },
             ),
+        )
+        .route(
+            "/{channel}/clips/{clip}",
+            get({
+                let clips = fake.clips.clone();
+                move |Path((channel, clip)): Path<(String, String)>| async move {
+                    clips.lock().unwrap().push(format!("{channel}/{clip}"));
+                    let page = |image: String| {
+                        Html(format!(
+                            "<html><head><meta property=\"og:title\" content=\"A clip\"/>\
+                             <meta property=\"og:image\" content=\"{image}\"/>\
+                             <meta property=\"og:image:alt\" content=\"A clip\"/></head></html>"
+                        ))
+                    };
+                    match clip.as_str() {
+                        "clip_MISSING" => (
+                            StatusCode::NOT_FOUND,
+                            page("https://kick.com/img/kick-social-logo-1600x840.png".to_string()),
+                        )
+                            .into_response(),
+                        "clip_DOWN" => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                        "clip_LOGO" => {
+                            page("https://kick.com/img/kick-social-logo-1600x840.png".to_string())
+                                .into_response()
+                        }
+                        _ => page(format!(
+                            "https://clips.kick.com/clips/1d/{clip}/thumbnail.webp"
+                        ))
+                        .into_response(),
+                    }
+                }
+            }),
         );
     let address = serve_local(router).await;
     (format!("http://{address}"), fake)
@@ -206,5 +239,6 @@ pub(crate) fn kick_app(kick: &str) -> KickApp {
         users_url: format!("{kick}/users"),
         channels_url: format!("{kick}/channels"),
         channel_users_url: format!("{kick}/api/v2/channels"),
+        clips_url: kick.to_string(),
     }
 }

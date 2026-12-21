@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::accounts::{Assistant, Identity, Platform};
 use crate::auto_clips::{ChannelClip, ranked};
-use crate::clips::{self, Clip};
+use crate::clips::{self, Clip, KickClip};
 use crate::pictures::{self, PlaceClip, Window};
 use crate::rate_limit::RateLimit;
 
@@ -99,6 +99,7 @@ pub struct KickApp {
     pub users_url: String,
     pub channels_url: String,
     pub channel_users_url: String,
+    pub clips_url: String,
 }
 
 impl KickApp {
@@ -110,6 +111,7 @@ impl KickApp {
             client_secret,
         );
         app.channel_users_url = "https://kick.com/api/v2/channels".to_string();
+        app.clips_url = "https://kick.com".to_string();
         app
     }
 
@@ -124,6 +126,7 @@ impl KickApp {
             users_url: format!("{api_url}/public/v1/users"),
             channels_url: format!("{api_url}/public/v1/channels"),
             channel_users_url: format!("{api_url}/api/v2/channels"),
+            clips_url: api_url.to_string(),
         }
     }
 }
@@ -646,6 +649,29 @@ impl Auth {
             .badges
             .iter()
             .any(|badge| badge.kind == "subscriber" && badge.active))
+    }
+
+    pub async fn kick_clip_thumbnail(&self, clip: &KickClip) -> Result<Option<String>> {
+        let app = self.kick.as_ref().context("Kick not configured")?;
+        let response = self
+            .client
+            .get(format!(
+                "{}/{}/clips/{}",
+                app.clips_url, clip.channel, clip.id
+            ))
+            .send()
+            .await
+            .context("failed to get the Kick clip")?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let page = response
+            .error_for_status()
+            .context("the Kick clip was refused")?
+            .text()
+            .await
+            .context("unexpected answer to the request for the Kick clip")?;
+        Ok(clips::kick_thumbnail(&page))
     }
 
     pub async fn twitch_clip(&self, slug: &str) -> Result<Option<Clip>> {

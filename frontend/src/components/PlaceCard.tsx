@@ -88,7 +88,47 @@ function Picture(props: { link: string }) {
   );
 }
 
-export function PlaceAttachment(props: { link: string; description?: string }) {
+function Thumbnail(props: { link: string; thumbnail: string; description?: string }) {
+  const [broken, setBroken] = createSignal<string | null>(null);
+
+  return (
+    <Show
+      when={broken() !== props.thumbnail}
+      fallback={
+        <a href={props.link} target="_blank" rel="noopener noreferrer" class={linkClass}>
+          {props.description ?? props.link}
+        </a>
+      }
+    >
+      <figure class="flex flex-col gap-2">
+        <a
+          href={props.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={props.description ?? t("Clip")}
+          class="group relative block"
+        >
+          <img
+            src={props.thumbnail}
+            alt=""
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            class="aspect-video w-full rounded-2xl bg-black object-cover"
+            onError={() => setBroken(props.thumbnail)}
+          />
+          <span class="absolute inset-0 m-auto flex size-14 items-center justify-center rounded-full bg-black/60 text-white transition-colors group-hover:bg-black/80">
+            <Icon name="play" class="size-6" />
+          </span>
+        </a>
+        <Show when={props.description}>
+          <figcaption class="text-[15px] text-muted">{props.description}</figcaption>
+        </Show>
+      </figure>
+    </Show>
+  );
+}
+
+export function PlaceAttachment(props: { link: string; description?: string; thumbnail?: string }) {
   const found = createMemo(() => attachment(props.link));
   const media = () => {
     const current = found();
@@ -101,9 +141,27 @@ export function PlaceAttachment(props: { link: string; description?: string }) {
       fallback={
         <Show when={found()}>
           {(current) => (
-            <a href={current().link} target="_blank" rel="noopener noreferrer" class={linkClass}>
-              {props.description ?? (current() as Attachment & { kind: "link" }).host}
-            </a>
+            <Show
+              when={props.thumbnail}
+              fallback={
+                <a
+                  href={current().link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class={linkClass}
+                >
+                  {props.description ?? (current() as Attachment & { kind: "link" }).host}
+                </a>
+              }
+            >
+              {(thumbnail) => (
+                <Thumbnail
+                  link={current().link}
+                  thumbnail={thumbnail()}
+                  description={props.description}
+                />
+              )}
+            </Show>
           )}
         </Show>
       }
@@ -254,7 +312,13 @@ export default function PlaceCard(props: {
       </Show>
       <Show when={cardPicture(props.place)}>{(link) => <Picture link={link()} />}</Show>
       <For each={groups().loose}>
-        {(link) => <PlaceAttachment link={link.url} description={link.description} />}
+        {(link) => (
+          <PlaceAttachment
+            link={link.url}
+            description={link.description}
+            thumbnail={link.thumbnail}
+          />
+        )}
       </For>
       <For each={groups().spots}>
         {(group) => (
@@ -278,7 +342,13 @@ export default function PlaceCard(props: {
             </div>
             <Show when={spotPicture(group.spot)}>{(link) => <Picture link={link()} />}</Show>
             <For each={group.links}>
-              {(link) => <PlaceAttachment link={link.url} description={link.description} />}
+              {(link) => (
+                <PlaceAttachment
+                  link={link.url}
+                  description={link.description}
+                  thumbnail={link.thumbnail}
+                />
+              )}
             </For>
           </section>
         )}

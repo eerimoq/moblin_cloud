@@ -1,5 +1,6 @@
 use reqwest::Url;
 
+use crate::places::is_image;
 use crate::youtube;
 
 #[derive(Debug, PartialEq)]
@@ -51,6 +52,41 @@ pub fn twitch_slug(link: &str) -> Option<String> {
         _ => return None,
     };
     is_slug(&slug).then_some(slug)
+}
+
+#[derive(Debug, PartialEq)]
+pub struct KickClip {
+    pub channel: String,
+    pub id: String,
+}
+
+pub fn kick_clip(link: &str) -> Option<KickClip> {
+    let url = Url::parse(link.trim()).ok()?;
+    if url.scheme() != "https" || host_of(&url)? != "kick.com" {
+        return None;
+    }
+    let mut path = url.path_segments()?;
+    let channel = path.next()?.to_string();
+    let id = match path.next() {
+        Some("clips") => path.next()?.to_string(),
+        None | Some("") => url
+            .query_pairs()
+            .find(|(name, _)| name == "clip")
+            .map(|(_, id)| id.into_owned())?,
+        _ => return None,
+    };
+    (is_slug(&channel) && is_slug(&id) && id.starts_with("clip_"))
+        .then_some(KickClip { channel, id })
+}
+
+pub fn is_kick_thumbnail(link: &str) -> bool {
+    Url::parse(link).is_ok_and(|url| url.host_str() == Some("clips.kick.com") && is_image(&url))
+}
+
+pub fn kick_thumbnail(page: &str) -> Option<String> {
+    let (_, found) = page.split_once("property=\"og:image\" content=\"")?;
+    let (thumbnail, _) = found.split_once('"')?;
+    is_kick_thumbnail(thumbnail).then(|| thumbnail.to_string())
 }
 
 pub fn is_https(link: &str) -> bool {
