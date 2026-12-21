@@ -983,6 +983,41 @@ fn a_tiles_pins_and_groups_say_when_they_were_last_updated() {
 }
 
 #[test]
+fn a_tiles_group_names_three_of_its_pages() {
+    let places = Places::unkept(Database::temporary());
+    let pages = |places: &Places| {
+        let tile = places
+            .tile((0, 0, 0), &[], &Days::default(), false)
+            .unwrap();
+        let [TileEntry::Cluster { pages, .. }] = &tile.places[..] else {
+            unreachable!()
+        };
+        let mut pages = pages.clone();
+        pages.sort();
+        pages
+    };
+    places.shown("erik", at("Stockholm", 59.33, 18.07)).unwrap();
+    places.shown("anna", at("Solna", 59.36, 18.0)).unwrap();
+    places
+        .shown("anna", at("Sundbyberg", 59.36, 17.97))
+        .unwrap();
+    assert_eq!(pages(&places), ["anna", "erik"]);
+    places.shown("bo", at("Nacka", 59.31, 18.16)).unwrap();
+    assert_eq!(pages(&places), ["anna", "bo", "erik"]);
+    for name in ["Lidingö", "Täby", "Tyresö"] {
+        places.shown("cleo", at(name, 59.36, 18.15)).unwrap();
+    }
+    let named = pages(&places);
+    assert_eq!(named.len(), 3);
+    assert!(
+        named
+            .iter()
+            .all(|page| ["anna", "bo", "cleo", "erik"].contains(&page.as_str()))
+    );
+    assert!(named.windows(2).all(|pair| pair[0] != pair[1]));
+}
+
+#[test]
 fn places_updated_in_the_same_second_are_last_added_first() {
     let places = Places::unkept(Database::temporary());
     for name in ["First", "Second", "Third"] {

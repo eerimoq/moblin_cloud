@@ -136,6 +136,7 @@ pub enum TileEntry {
         east: f64,
         #[serde(rename = "updatedAt")]
         updated_at: u64,
+        pages: Vec<String>,
     },
 }
 
@@ -871,7 +872,11 @@ impl Places {
                     found => {
                         let count = found.len() as f64;
                         let mut cluster = (0.0, 0.0, 90.0, 180.0, -90.0, -180.0, 0);
+                        let mut pages: Vec<String> = Vec::new();
                         for place in found {
+                            if pages.len() < 3 && !pages.contains(&place.page) {
+                                pages.push(place.page.clone());
+                            }
                             cluster.0 += place.latitude;
                             cluster.1 += place.longitude;
                             cluster.2 = place.latitude.min(cluster.2);
@@ -889,6 +894,7 @@ impl Places {
                             north: cluster.4,
                             east: cluster.5,
                             updated_at: cluster.6,
+                            pages,
                         });
                     }
                 }

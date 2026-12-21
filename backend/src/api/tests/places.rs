@@ -736,6 +736,45 @@ async fn places_are_deleted_with_the_account() {
 }
 
 #[tokio::test]
+async fn a_tiles_group_comes_with_its_streamers() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let other = create_account(&api, "2", "Anna", "anna");
+    post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places"),
+        &stockholm(),
+    )
+    .await;
+    for name in ["Solna", "Sundbyberg"] {
+        post(
+            &address,
+            Some(&api.auth.session("2", 0)),
+            &format!("{}/places", other.page_id),
+            &json!({"latitude": 59.36, "longitude": 18.0, "name": name}),
+        )
+        .await;
+    }
+    api.places.show(&page_id);
+    api.places.show(&other.page_id);
+    let (_, world) = get_json(&address, "/places/tiles/0/0/0").await;
+    assert_eq!(world["places"][0]["count"], 3);
+    let mut pages: Vec<&str> = world["places"][0]["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|page| page.as_str().unwrap())
+        .collect();
+    pages.sort();
+    let mut both = [other.page_id.as_str(), page_id.as_str()];
+    both.sort();
+    assert_eq!(pages, both);
+    assert_eq!(world["streamers"][&other.page_id]["handle"], "anna");
+    assert_eq!(world["streamers"][&page_id]["handle"], "erik");
+}
+
+#[tokio::test]
 async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
@@ -853,11 +892,12 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
             "west": 18.0,
             "north": 59.36,
             "east": 18.07,
-            "updatedAt": updated[0].max(updated[1])
+            "updatedAt": updated[0].max(updated[1]),
+            "pages": [page_id]
         }])
     );
     assert_eq!(latest["latest"][1]["name"], "Solna");
-    assert_eq!(tile["streamers"], json!({}));
+    assert_eq!(tile["streamers"], streamers);
     for path in ["19/0/0", "1/2/0", "1/0/x", "1/0"] {
         let (status, _) = get_json(&address, &format!("/places/tiles/{path}")).await;
         assert!(status.is_client_error(), "{path}");

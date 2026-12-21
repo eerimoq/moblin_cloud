@@ -182,9 +182,9 @@ pub(super) async fn handle_place_tile(
     let pages = tile
         .places
         .iter()
-        .filter_map(|entry| match entry {
-            TileEntry::Place(pin) => Some(pin.page.as_str()),
-            TileEntry::Cluster { .. } => None,
+        .flat_map(|entry| match entry {
+            TileEntry::Place(pin) => vec![pin.page.as_str()],
+            TileEntry::Cluster { pages, .. } => pages.iter().map(String::as_str).collect(),
         })
         .collect();
     let streamers = streamers(&api, pages);
