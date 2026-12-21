@@ -321,8 +321,7 @@
   stroke: var(--color-moss);
   stroke-width: calc(2.5px / var(--place-country-scale, 1));
   stroke-linejoin: round;
-  fill: var(--color-moss);
-  fill-opacity: 0.08;
+  fill: none;
 }
 .place-map path.place-fog {
   stroke: none;
