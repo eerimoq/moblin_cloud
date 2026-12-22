@@ -90,12 +90,9 @@ const clusterIcon = (place: Pin, count: number) => {
   });
 };
 
-const dotIcon = (size: number) => {
+const dotIcon = (spacing: number) => {
   const dot = document.createElement("div");
-  dot.style.width = `${size}px`;
-  dot.style.height = `${size}px`;
-  dot.style.borderWidth = `${size / 8}px`;
-  dot.style.boxShadow = `0 0 ${size / 4}px rgb(0 0 0 / ${size / 24})`;
+  dot.style.setProperty("--spacing", String(spacing));
   return L.divIcon({
     className: "place-dot",
     html: dot,

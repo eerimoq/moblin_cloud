@@ -14,7 +14,7 @@ import {
   pickedCountries,
   latestStarted,
   currentPlaces,
-  dotSizes,
+  dotSpacings,
   layerShows,
   outlineIn,
   visitedCountries,
@@ -1850,32 +1850,51 @@ describe("latestStarted", () => {
   });
 });
 
-describe("dotSizes", () => {
-  const sizes = (pixels: number[], zoom = 0) => [
-    ...dotSizes(
-      pixels.map((x, index) => ({
-        id: String(index),
-        latitude: 0,
-        longitude: (x / 256) * 360 - 180,
-      })),
-      zoom,
-    ).values(),
-  ];
+describe("dotSpacings", () => {
+  const spacings = (pixels: [number, number][]) =>
+    pixels.map((_, index) =>
+      dotSpacings(
+        pixels.map(([x, y], index) => ({
+          id: String(index),
+          latitude: (Math.atan(Math.sinh(Math.PI * (1 - y / 32768))) * 180) / Math.PI,
+          longitude: (x / 65536) * 360 - 180,
+        })),
+      ).get(String(index)),
+    );
 
-  it("is smaller the closer the nearest dot is", () => {
-    expect(sizes([10])).toEqual([12]);
-    expect(sizes([10, 30])).toEqual([12, 12]);
-    expect(sizes([10, 19, 40])).toEqual([8, 8, 12]);
-    expect(sizes([10, 13, 16])).toEqual([6, 6, 6]);
+  it("is the distance to the nearest dot at zoom 8", () => {
+    expect(
+      spacings([
+        [1000, 1000],
+        [1010, 1000],
+        [1010, 1030],
+      ]),
+    ).toEqual([10, 10, 30]);
   });
 
-  it("grows when zooming in", () => {
-    expect(sizes([10, 15], 0)).toEqual([6, 6]);
-    expect(sizes([10, 15], 2)).toEqual([12, 12]);
+  it("finds the nearest dot past others that are closer sideways", () => {
+    expect(
+      spacings([
+        [1000, 1000],
+        [1005, 3000],
+        [1040, 1000],
+      ]),
+    ).toEqual([40, 2000, 40]);
   });
 
-  it("is not smaller for places at the same spot", () => {
-    expect(sizes([10, 10])).toEqual([12, 12]);
+  it("leaves out places at the same spot", () => {
+    expect(
+      spacings([
+        [1000, 1000],
+        [1000, 1000],
+        [1001, 1000],
+        [1100, 1000],
+      ]),
+    ).toEqual([100, 100, 99, 99]);
+  });
+
+  it("has an end for a place far from the others", () => {
+    expect(spacings([[1000, 1000]])).toEqual([4096]);
   });
 });
 

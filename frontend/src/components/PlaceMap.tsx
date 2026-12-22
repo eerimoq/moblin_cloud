@@ -6,7 +6,7 @@ import { mapTiles } from "../data/links";
 import { t } from "../i18n";
 import {
   countryOutline,
-  dotSizes,
+  dotSpacings,
   outlineIn,
   pinTilts,
   type MapView,
@@ -211,26 +211,27 @@ export default function PlaceMap(props: {
     });
   };
 
+  let dotted = false;
   const draw = () => {
     const { places, selected, movable, fit, refit, follow } = latest;
     if (!map || !pins) {
       return;
     }
     const kept = new Set<string>();
-    const zoomedOut = map.getZoom() < 8;
+    dotted = map.getZoom() < 8;
     const isDot = (place: Pin) =>
-      zoomedOut &&
+      dotted &&
       place.small === true &&
       place.id !== selected &&
       place.live !== true &&
       place.latest !== true;
     const tilts = pinTilts(places.filter((place) => !isDot(place)));
-    const sizes = dotSizes(places.filter(isDot), map.getZoom());
+    const spacings = dotSpacings(places.filter(isDot));
     for (const place of places) {
       const picked = place.id === selected;
       const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
       const dragged = movable && !place.fixed && (picked || place.spot === true);
-      const dot = sizes.get(place.id);
+      const dot = spacings.get(place.id);
       const drawn = JSON.stringify([place, picked, dragged, tilt, spread, dot]);
       const known = markers.get(place.id);
       kept.add(place.id);
@@ -440,9 +441,18 @@ export default function PlaceMap(props: {
     const observer = new ResizeObserver(fit);
     observer.observe(container);
 
+    const sizeDots = (zoom: number) =>
+      container.style.setProperty("--place-dot-zoom", String(2 ** (zoom - 8)));
+    created.on("zoom", () => {
+      sizeDots(created.getZoom());
+      if (dotted !== created.getZoom() < 8) {
+        draw();
+      }
+    });
+    created.on("zoomanim", ({ zoom }) => sizeDots(zoom));
+    sizeDots(created.getZoom());
     draw();
     drawOutline(true);
-    created.on("zoomend", draw);
 
     const view = () => {
       const [latitude, longitude] = at(created.getCenter());

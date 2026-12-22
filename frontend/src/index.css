@@ -444,10 +444,18 @@
   color: var(--color-moss);
 }
 .place-dot > div {
+  --size: clamp(0.5, var(--spacing) * var(--place-dot-zoom) / 12, 1);
+  width: 12px;
+  height: 12px;
   box-sizing: border-box;
-  border: solid white;
+  border: 1.5px solid white;
   border-radius: 9999px;
   background: currentColor;
+  box-shadow: 0 0 3px rgb(0 0 0 / calc(var(--size) / 2));
+  transform: scale(var(--size));
+}
+.leaflet-zoom-anim .place-dot > div {
+  transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
 }
 .place-badge > div {
   display: flex;

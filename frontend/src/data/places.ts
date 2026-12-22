@@ -1083,39 +1083,31 @@ export function pinTilts(
   return tilts;
 }
 
-export function dotSizes(
+export function dotSpacings(
   places: { id: string; latitude: number; longitude: number }[],
-  zoom: number,
 ): Map<string, number> {
-  const cells = new Map<string, { x: number; y: number }[]>();
-  const points = places.map(({ id, latitude, longitude }) => {
-    const { x, y } = tileAt(Math.max(-85.0511, Math.min(85.0511, latitude)), longitude, zoom);
-    return { id, x: x * 256, y: y * 256 };
-  });
-  for (const point of points) {
-    const cell = `${Math.floor(point.x / 12)} ${Math.floor(point.y / 12)}`;
-    const known = cells.get(cell);
-    if (known) {
-      known.push(point);
-    } else {
-      cells.set(cell, [point]);
-    }
-  }
+  const points = places
+    .map(({ id, latitude, longitude }) => {
+      const { x, y } = tileAt(Math.max(-85.0511, Math.min(85.0511, latitude)), longitude, 8);
+      return { id, x: x * 256, y: y * 256 };
+    })
+    .sort((first, second) => first.x - second.x);
   return new Map(
-    points.map(({ id, x, y }) => {
-      let nearest = 12;
-      for (let column = -1; column <= 1; column++) {
-        for (let row = -1; row <= 1; row++) {
-          const cell = `${Math.floor(x / 12) + column} ${Math.floor(y / 12) + row}`;
-          for (const other of cells.get(cell) ?? []) {
-            const distance = Math.hypot(other.x - x, other.y - y);
-            if (distance >= 2 && distance < nearest) {
-              nearest = distance;
-            }
+    points.map(({ id, x, y }, index) => {
+      let nearest = 4096;
+      for (const step of [-1, 1]) {
+        for (let at = index + step; at >= 0 && at < points.length; at += step) {
+          const other = points[at];
+          if (Math.abs(other.x - x) >= nearest) {
+            break;
+          }
+          const distance = Math.hypot(other.x - x, other.y - y);
+          if (distance >= 2 && distance < nearest) {
+            nearest = distance;
           }
         }
       }
-      return [id, Math.max(6, 2 * Math.floor(nearest / 2))];
+      return [id, Math.round(nearest * 10) / 10];
     }),
   );
 }
