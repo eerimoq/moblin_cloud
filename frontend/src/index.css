@@ -621,7 +621,7 @@
   box-sizing: border-box;
   border: 1.5px solid white;
   border-radius: 9999px;
-  background: #1c2430;
+  background: var(--color-moss);
   color: white;
   font-size: 11px;
   font-weight: 800;
