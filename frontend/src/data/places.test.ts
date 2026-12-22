@@ -1924,7 +1924,7 @@ describe("currentPlaces", () => {
     ).toEqual(["yesterday"]);
   });
 
-  it("is the place that started last when the streamer is not travelling", () => {
+  it("is no place when the streamer is not travelling", () => {
     expect(
       ids([
         { id: "undated" },
@@ -1932,20 +1932,24 @@ describe("currentPlaces", () => {
         { id: "last", date: "2025-08-13" },
         { id: "planned", date: "2026-06-01" },
       ]),
-    ).toEqual(["last"]);
+    ).toEqual([]);
   });
 
-  it("is the first place when none has started", () => {
-    expect(ids([{ id: "first", date: "2026-06-01" }, { id: "second" }])).toEqual(["first"]);
+  it("is the only place whatever its days", () => {
+    expect(ids([{ id: "old", date: "2025-03-01" }])).toEqual(["old"]);
+    expect(ids([{ id: "planned", date: "2026-06-01" }])).toEqual(["planned"]);
+    expect(ids([{ id: "undated" }])).toEqual(["undated"]);
     expect(ids([])).toEqual([]);
   });
 
   it("is one place for each streamer", () => {
     expect(
       ids([
-        { id: "a", date: "2025-03-01", page: "one" },
-        { id: "b", date: "2025-04-01", page: "one" },
+        { id: "a", date: "2026-03-01", page: "one" },
+        { id: "b", date: "2026-03-10", page: "one" },
         { id: "c", date: "2024-04-01", page: "two" },
+        { id: "d", date: "2024-04-01", page: "three" },
+        { id: "e", date: "2024-05-01", page: "three" },
       ]),
     ).toEqual(["b", "c"]);
   });

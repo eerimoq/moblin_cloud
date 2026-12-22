@@ -518,15 +518,21 @@ export function currentPlaces<T extends { id: string; date?: string; endDate?: s
     return date <= day && end >= day ? 3 : end >= early ? 2 : 1;
   };
   const found = new Map<string | undefined, T>();
+  const counts = new Map<string | undefined, number>();
   for (const place of places) {
     const page = owner(place);
+    counts.set(page, (counts.get(page) ?? 0) + 1);
     const best = found.get(page);
     const ahead = best ? rank(place) - rank(best) : 1;
     if (ahead > 0 || (ahead === 0 && rank(place) > 0 && (place.date ?? "") > (best?.date ?? ""))) {
       found.set(page, place);
     }
   }
-  return new Set([...found.values()].map((place) => place.id));
+  return new Set(
+    [...found]
+      .filter(([page, place]) => rank(place) >= 2 || counts.get(page) === 1)
+      .map(([, place]) => place.id),
+  );
 }
 
 export type SharedPlace = {
