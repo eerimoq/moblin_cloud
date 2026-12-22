@@ -257,6 +257,7 @@ export default function TravelsSearch(props: {
           selected={props.picked}
           active={activeTag()}
           row
+          all={typed() !== ""}
           onPick={(tag) => {
             setQuery("");
             props.onTag(tag);
