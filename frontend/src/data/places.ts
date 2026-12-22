@@ -727,6 +727,9 @@ export function withLiveGroups(pins: Pin[], level: number, opened: string | null
         live: true,
         rest,
         members: streams,
+        ...([...streams, ...(others.get(cell) ?? [])].some((part) => part.recent) && {
+          recent: true,
+        }),
         ...(faces.length > 0 && { faces }),
       },
     ];

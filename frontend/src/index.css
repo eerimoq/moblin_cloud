@@ -644,6 +644,18 @@
   top: 1px;
   right: -3px;
 }
+.place-map .place-cluster-live.place-cluster-recent::after {
+  top: 7px;
+  right: -7px;
+}
+.place-map .place-faces.place-cluster-live.place-cluster-recent::after {
+  top: 16px;
+  right: -4px;
+}
+.place-map .place-faces-one.place-cluster-live.place-cluster-recent::after {
+  top: 13px;
+  right: -6px;
+}
 .place-faces .place-live-count {
   top: 0;
   left: 25px;

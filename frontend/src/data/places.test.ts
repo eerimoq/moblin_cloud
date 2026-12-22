@@ -1687,6 +1687,12 @@ describe("withLiveGroups", () => {
     expect(withLiveGroups([gothenburg], 3, null)).toEqual([gothenburg]);
   });
 
+  it("is recently updated when one of its places is", () => {
+    expect(withLiveGroups([{ ...group, recent: true }, gothenburg], 3, null)[0].recent).toBe(true);
+    expect(withLiveGroups([group, { ...gothenburg, recent: true }], 3, null)[0].recent).toBe(true);
+    expect(withLiveGroups([group, gothenburg], 3, null)[0].recent).toBeUndefined();
+  });
+
   it("names the first two streamers in the group", () => {
     const [joined] = withLiveGroups(
       [

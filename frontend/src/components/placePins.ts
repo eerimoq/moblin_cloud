@@ -298,7 +298,11 @@ export function liveGroupMarker(
   group.append(streams);
   const marker = steadyMarker([place.latitude, place.longitude], {
     icon: L.divIcon({
-      className: faces.length > 0 ? facesClass(faces) : "place-cluster",
+      className: [
+        faces.length > 0 ? facesClass(faces) : "place-cluster",
+        "place-cluster-live",
+        ...(place.recent ? ["place-cluster-recent"] : []),
+      ].join(" "),
       html: group,
       iconSize: [size, size],
       tooltipAnchor: [0, -size / 2],
