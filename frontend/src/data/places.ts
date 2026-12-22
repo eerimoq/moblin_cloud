@@ -43,7 +43,7 @@ export type Pin = {
   live?: boolean;
   rest?: number;
   members?: Pin[];
-  faces?: Face[];
+  face?: Face;
 };
 
 export type Face = { name: string; avatar?: string };
@@ -543,24 +543,20 @@ export function cellAt(spot: Spot, level: number) {
   return `${inside(x)}/${inside(y)}`;
 }
 
-function groupFaces(parts: Pin[]): Face[] {
-  const faces = new Map<string, Face>();
-  for (const part of parts) {
-    const found =
-      part.faces ??
-      (part.owner !== undefined && part.count === undefined
-        ? [
-            {
-              name: part.owner,
-              ...(part.avatar !== undefined && { avatar: part.avatar }),
-            },
-          ]
-        : []);
-    for (const face of found) {
-      faces.set(face.name, { ...face, ...faces.get(face.name) });
-    }
+function groupFace(parts: Pin[]): Face | undefined {
+  if (parts.reduce((sum, part) => sum + (part.count ?? 1), 0) >= 100) {
+    return undefined;
   }
-  return [...faces.values()].slice(0, 2);
+  const [first, ...others] = parts.map(
+    (part): Face | undefined =>
+      part.face ??
+      (part.owner !== undefined && part.count === undefined
+        ? { name: part.owner, avatar: part.avatar }
+        : undefined),
+  );
+  return others.every((face) => face?.name === first?.name && face?.avatar === first?.avatar)
+    ? first
+    : undefined;
 }
 
 export function withNearGroups(pins: Pin[], level: number, opened: string | null): Pin[] {
@@ -627,7 +623,7 @@ export function withNearGroups(pins: Pin[], level: number, opened: string | null
     );
     const mean = (part: "latitude" | "longitude") =>
       parts.reduce((sum, member) => sum + member[part] * (member.count ?? 1), 0) / count;
-    const faces = groupFaces(parts);
+    const face = groupFace(parts);
     const group: Pin = {
       id: parts[0].id,
       latitude: mean("latitude"),
@@ -646,7 +642,7 @@ export function withNearGroups(pins: Pin[], level: number, opened: string | null
       ],
       ...(parts.some((part) => part.recent) && { recent: true }),
       ...(members.length > 0 && { live: true, rest: count - members.length, members }),
-      ...(faces.length > 0 && { faces }),
+      ...(face && { face }),
     };
     for (const part of heap.pins) {
       drawn.set(part, part === heap.pins[0] ? group : null);
@@ -715,7 +711,7 @@ export function withLiveGroups(pins: Pin[], level: number, opened: string | null
     }
     const mean = (part: "latitude" | "longitude") =>
       streams.reduce((sum, stream) => sum + stream[part], 0) / streams.length;
-    const faces = groupFaces([...streams, ...(others.get(cell) ?? [])]);
+    const face = groupFace([...streams, ...(others.get(cell) ?? [])]);
     return [
       {
         id: `live:${level}/${cell}`,
@@ -730,7 +726,7 @@ export function withLiveGroups(pins: Pin[], level: number, opened: string | null
         ...([...streams, ...(others.get(cell) ?? [])].some((part) => part.recent) && {
           recent: true,
         }),
-        ...(faces.length > 0 && { faces }),
+        ...(face && { face }),
       },
     ];
   });

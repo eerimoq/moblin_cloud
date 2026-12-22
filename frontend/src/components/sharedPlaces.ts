@@ -82,18 +82,9 @@ export function sharedPlaces(options: {
       pins: found.flatMap(({ key, z, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {
-            const faces = (entry.pages ?? []).flatMap((page) => {
-              const owner = streamers[page];
-              const streamer = owner && shownStreamer(owner, null);
-              return streamer
-                ? [
-                    {
-                      name: streamer.name,
-                      avatar: streamer.avatar ?? undefined,
-                    },
-                  ]
-                : [];
-            });
+            const [page, another] = entry.pages ?? [];
+            const owner = another === undefined && entry.count < 100 ? streamers[page] : undefined;
+            const streamer = owner && shownStreamer(owner, null);
             return {
               id: `${key}/${index}`,
               latitude: entry.latitude,
@@ -103,7 +94,9 @@ export function sharedPlaces(options: {
               level: z + 3,
               box: groupBox(entry),
               recent: updatedLately(entry.updatedAt),
-              ...(faces.length > 0 && { faces }),
+              ...(streamer && {
+                face: { name: streamer.name, avatar: streamer.avatar ?? undefined },
+              }),
             };
           }
           owners.set(entry.id, entry.page);
