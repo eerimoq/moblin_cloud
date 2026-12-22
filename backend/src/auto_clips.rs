@@ -18,7 +18,6 @@ pub struct Dated {
     pub place: String,
     pub date: String,
     pub end: String,
-    pub public: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -62,19 +61,19 @@ pub fn share(places: &[Dated], clips: Vec<ChannelClip>) -> HashMap<String, Vec<C
         let Some(day) = clip.created_at.get(..10) else {
             continue;
         };
-        let mut chosen: Option<(bool, bool, &Dated)> = None;
+        let mut chosen: Option<(bool, &Dated)> = None;
         for (place, window) in &windows {
             if clip.created_at < window.start || clip.created_at >= window.end {
                 continue;
             }
             let on_day = place.date.as_str() <= day && day <= place.end.as_str();
-            if chosen.is_none_or(|(chosen_public, chosen_on_day, chosen)| {
-                (place.public, on_day, &place.date) > (chosen_public, chosen_on_day, &chosen.date)
+            if chosen.is_none_or(|(chosen_on_day, chosen)| {
+                (on_day, &place.date) > (chosen_on_day, &chosen.date)
             }) {
-                chosen = Some((place.public, on_day, place));
+                chosen = Some((on_day, place));
             }
         }
-        if let Some((_, _, place)) = chosen {
+        if let Some((_, place)) = chosen {
             shared.entry(place.place.clone()).or_default().push(clip);
         }
     }
@@ -105,12 +104,13 @@ impl AutoClips {
         let rows: Vec<(String, String, Dated)> = query_all(
             &self.database.read(),
             "SELECT accounts.page_id, identities.user_id, places.id, places.date,
-                 coalesce(places.end_date, places.date), places.public
+                 coalesce(places.end_date, places.date)
              FROM accounts
              CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
              CROSS JOIN places ON places.page = accounts.page_id
              WHERE accounts.auto_clips AND accounts.premium AND NOT accounts.banned
                  AND identities.platform = 'twitch'
+                 AND places.public
                  AND places.date <= ?1
                  AND coalesce(places.end_date, places.date) >= ?2
              ORDER BY places.date DESC, places.rowid DESC",
@@ -123,7 +123,6 @@ impl AutoClips {
                         place: row.get(2)?,
                         date: row.get(3)?,
                         end: row.get(4)?,
-                        public: row.get(5)?,
                     },
                 ))
             },
@@ -159,7 +158,7 @@ impl AutoClips {
         let transaction = database.transaction()?;
         let found: Option<(String, Option<String>)> = transaction
             .query_row(
-                "SELECT links, picture FROM places WHERE page = ?1 AND id = ?2
+                "SELECT links, picture FROM places WHERE page = ?1 AND id = ?2 AND public
                  AND EXISTS (SELECT 1 FROM accounts WHERE page_id = ?1
                      AND auto_clips AND premium AND NOT banned)",
                 [page, place],

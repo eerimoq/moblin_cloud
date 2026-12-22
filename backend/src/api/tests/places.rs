@@ -164,7 +164,7 @@ async fn premium_streamers_who_turn_it_on_get_their_clips_on_their_places_around
     let today = crate::live::day(crate::deliveries::now());
     let place = api
         .places
-        .add(
+        .create(
             &page_id,
             serde_json::from_value(json!({
                 "latitude": 59.33,
@@ -173,6 +173,7 @@ async fn premium_streamers_who_turn_it_on_get_their_clips_on_their_places_around
                 "date": today,
             }))
             .unwrap(),
+            true,
         )
         .unwrap();
     assert_eq!(

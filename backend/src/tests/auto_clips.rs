@@ -20,14 +20,6 @@ fn dated(place: &str, date: &str, end: &str) -> Dated {
         place: place.to_string(),
         date: date.to_string(),
         end: end.to_string(),
-        public: true,
-    }
-}
-
-fn private(place: &str, date: &str, end: &str) -> Dated {
-    Dated {
-        public: false,
-        ..dated(place, date, end)
     }
 }
 
@@ -114,7 +106,7 @@ fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
     let on = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let today = setup
         .places
-        .add(&on, place("Today", Some("2026-12-17"), None))
+        .create(&on, place("Today", Some("2026-12-17"), None), true)
         .unwrap()
         .id;
     let off = setup.streamer(&Identity::twitch("2", "Bob", "bob"), "2");
@@ -127,7 +119,7 @@ fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
     for page in [&off, &kick, &banned, &plain] {
         setup
             .places
-            .add(page, place("Today", Some("2026-12-17"), None))
+            .create(page, place("Today", Some("2026-12-17"), None), true)
             .unwrap();
     }
     assert_eq!(
@@ -135,7 +127,7 @@ fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
         vec![Target {
             page: on,
             user_id: "1".to_string(),
-            places: vec![private(&today, "2026-12-17", "2026-12-17")],
+            places: vec![dated(&today, "2026-12-17", "2026-12-17")],
         }]
     );
     setup.accounts.set_premium("1", false).unwrap();
@@ -161,7 +153,7 @@ fn a_place_gets_clips_from_the_day_before_it_starts_to_a_week_after_it_ends() {
         let page = setup.streamer(&Identity::twitch(&id, &id, &id), &id);
         setup
             .places
-            .add(&page, place("Place", date, end_date))
+            .create(&page, place("Place", date, end_date), date.is_some())
             .unwrap();
         page
     })
@@ -180,17 +172,19 @@ fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_day() {
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let first = setup
         .places
-        .add(
+        .create(
             &page,
             place("First", Some("2026-12-10"), Some("2026-12-12")),
+            true,
         )
         .unwrap()
         .id;
     let second = setup
         .places
-        .add(
+        .create(
             &page,
             place("Second", Some("2026-12-16"), Some("2026-12-20")),
+            true,
         )
         .unwrap()
         .id;
@@ -201,8 +195,8 @@ fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_day() {
             page,
             user_id: "1".to_string(),
             places: vec![
-                private(&second, "2026-12-16", "2026-12-20"),
-                private(&first, "2026-12-10", "2026-12-12"),
+                dated(&second, "2026-12-16", "2026-12-20"),
+                dated(&first, "2026-12-10", "2026-12-12"),
             ],
         }]
     );
@@ -228,7 +222,7 @@ fn at_most_500_accounts_are_asked_for_with_the_latest_places_first() {
         };
         setup
             .places
-            .add(&page, place("Place", Some(date), None))
+            .create(&page, place("Place", Some(date), None), true)
             .unwrap();
     }
     let pages = setup.pages();
@@ -267,32 +261,23 @@ fn a_clip_goes_to_the_place_of_its_day_or_else_the_latest_place_around_it() {
 }
 
 #[test]
-fn a_clip_goes_to_a_private_place_only_without_a_published_one_around_it() {
-    let places = vec![
-        private("later", "2026-12-20", "2026-12-20"),
-        private("hotel", "2026-12-17", "2026-12-17"),
-        dated("trip", "2026-12-10", "2026-12-17"),
-    ];
-    let shared = share(
-        &places,
-        vec![
-            clip("Trip", "2026-12-17T10:00:00Z", 3),
-            clip("After", "2026-12-18T11:00:00Z", 2),
-            clip("Later", "2026-12-20T10:00:00Z", 1),
-        ],
-    );
-    assert_eq!(shared.len(), 2);
-    assert_eq!(
-        shared["trip"],
-        vec![
-            clip("Trip", "2026-12-17T10:00:00Z", 3),
-            clip("After", "2026-12-18T11:00:00Z", 2),
-        ]
-    );
-    assert_eq!(
-        shared["later"],
-        vec![clip("Later", "2026-12-20T10:00:00Z", 1)]
-    );
+fn only_published_places_get_clips() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = setup
+        .places
+        .add(&page, place("Hotel", Some("2026-12-17"), None))
+        .unwrap()
+        .id;
+    let clips = [clip("Clip", "2026-12-17T10:00:00Z", 1)];
+    assert_eq!(setup.auto_clips.targets(TODAY), vec![]);
+    assert!(!setup.auto_clips.add(&page, &id, &clips).unwrap());
+    setup
+        .places
+        .publish(&page, std::slice::from_ref(&id), true)
+        .unwrap();
+    assert_eq!(setup.auto_clips.targets(TODAY)[0].places[0].place, id);
+    assert!(setup.auto_clips.add(&page, &id, &clips).unwrap());
 }
 
 #[test]
@@ -301,7 +286,7 @@ fn a_clip_the_streamer_removed_is_never_added_again() {
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let id = setup
         .places
-        .add(&page, place("Today", Some("2026-12-17"), None))
+        .create(&page, place("Today", Some("2026-12-17"), None), true)
         .unwrap()
         .id;
     setup.auto_clips.add(&page, &id, &clips(2)).unwrap();
@@ -335,7 +320,7 @@ fn clips_only_fill_the_links_up_to_ten_and_keep_the_streamers_own() {
         .collect();
     let id = setup
         .places
-        .add(
+        .create(
             &page,
             NewPlace {
                 picture: Some("https://example.com/own.jpg".to_string()),
@@ -352,6 +337,7 @@ fn clips_only_fill_the_links_up_to_ten_and_keep_the_streamers_own() {
                     .collect(),
                 ..place("Today", Some("2026-12-17"), None)
             },
+            true,
         )
         .unwrap()
         .id;
@@ -370,7 +356,7 @@ fn no_clips_are_added_once_it_is_turned_off_and_a_removed_place_forgets_its_clip
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let id = setup
         .places
-        .add(&page, place("Today", Some("2026-12-17"), None))
+        .create(&page, place("Today", Some("2026-12-17"), None), true)
         .unwrap()
         .id;
     setup.accounts.set_auto_clips("1", false).unwrap();
@@ -396,17 +382,19 @@ fn an_ended_place_is_asked_for_again_only_after_12_hours() {
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let ongoing = setup
         .places
-        .add(
+        .create(
             &page,
             place("Ongoing", Some("2026-12-17"), Some("2026-12-18")),
+            true,
         )
         .unwrap()
         .id;
     let ended = setup
         .places
-        .add(
+        .create(
             &page,
             place("Ended", Some("2026-12-10"), Some("2026-12-12")),
+            true,
         )
         .unwrap()
         .id;
@@ -452,7 +440,7 @@ fn a_picture_the_streamer_chose_stays_and_a_clip_twitch_no_longer_answers_is_kep
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let id = setup
         .places
-        .add(&page, place("Today", Some("2026-12-17"), None))
+        .create(&page, place("Today", Some("2026-12-17"), None), true)
         .unwrap()
         .id;
     assert!(
@@ -504,7 +492,7 @@ fn a_picture_the_streamer_chose_stays_and_a_clip_twitch_no_longer_answers_is_kep
 fn with_own_links(setup: &Setup, page: &str) -> String {
     setup
         .places
-        .add(
+        .create(
             page,
             NewPlace {
                 links: (0..5)
@@ -515,6 +503,7 @@ fn with_own_links(setup: &Setup, page: &str) -> String {
                     .collect(),
                 ..place("Today", Some("2026-12-17"), None)
             },
+            true,
         )
         .unwrap()
         .id
@@ -531,7 +520,7 @@ fn clips_are_added_up_to_all_ten_links_with_the_first_ones_thumbnail_as_picture(
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
     let id = setup
         .places
-        .add(&page, place("Today", Some("2026-12-17"), None))
+        .create(&page, place("Today", Some("2026-12-17"), None), true)
         .unwrap()
         .id;
     assert!(setup.auto_clips.add(&page, &id, &clips(12)).unwrap());
