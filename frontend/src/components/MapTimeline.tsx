@@ -5,11 +5,13 @@ import {
   dayAfter,
   dayAt,
   dayBefore,
+  dayShares,
   narrowestSpan,
   timelineTicks,
   widestSpan,
   type Tick,
 } from "../data/timeline";
+import { accentAttributes } from "../data/remoteControl";
 import { language, t } from "../i18n";
 import Icon, { type IconName } from "./Icon";
 
@@ -43,6 +45,7 @@ function TimelineButton(props: {
 
 export default function MapTimeline(props: {
   days: number[];
+  marks: { accent?: string; days: number[] }[];
   first: number;
   last: number;
   at: number;
@@ -71,10 +74,14 @@ export default function MapTimeline(props: {
         }))
       : [],
   );
-  const marks = (passed: boolean) =>
-    props.days
-      .filter((day) => day <= props.at === passed && Math.abs(day - props.at) <= span() / 2)
-      .map((day) => `M${x(day).toFixed(1)} 20V34`)
+  const shares = createMemo(() => dayShares(props.marks));
+  const marks = (index: number, passed: boolean) =>
+    (shares()[index] ?? [])
+      .filter(({ day }) => day <= props.at === passed && Math.abs(day - props.at) <= span() / 2)
+      .map(
+        ({ day, from, to }) =>
+          `M${x(day).toFixed(1)} ${(19 + from * 16).toFixed(1)}V${(19 + to * 16).toFixed(1)}`,
+      )
       .join("");
   const scale = (factor: number) => setZoom(clampedSpan(span() * factor, range()));
 
@@ -192,8 +199,15 @@ export default function MapTimeline(props: {
               {tick.text}
             </text>
           ))}
-          <path d={marks(false)} class="stroke-muted" stroke-width="2" stroke-linecap="round" />
-          <path d={marks(true)} class="stroke-leaf" stroke-width="2" stroke-linecap="round" />
+          {props.marks.map(({ accent }, index) => (
+            <g {...accentAttributes(accent)} stroke-width="2">
+              <path
+                d={marks(index, false)}
+                class={props.marks.length > 1 ? "stroke-leaf/40" : "stroke-muted"}
+              />
+              <path d={marks(index, true)} class="stroke-leaf" />
+            </g>
+          ))}
           <path d={`M${width() / 2} 17V37`} class="stroke-ink" stroke-width="1.5" />
         </svg>
         <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">

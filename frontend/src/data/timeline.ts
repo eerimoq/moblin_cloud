@@ -20,6 +20,22 @@ const tickSteps: { kind: Tick["kind"]; count: number; days: number }[] = [
   { kind: "year", count: 100, days: 36524 },
 ];
 
+export function dayShares(marks: { days: number[] }[]) {
+  const owners = new Map<number, number[]>();
+  for (const [index, { days }] of marks.entries()) {
+    for (const day of days) {
+      owners.set(day, [...(owners.get(day) ?? []), index]);
+    }
+  }
+  return marks.map(({ days }, index) =>
+    days.map((day) => {
+      const sharing = owners.get(day) ?? [index];
+      const from = sharing.indexOf(index);
+      return { day, from: from / sharing.length, to: (from + 1) / sharing.length };
+    }),
+  );
+}
+
 export function timelineTicks(from: number, to: number, room: number): Tick[] {
   const step = tickSteps.find((step) => step.days >= room) ?? tickSteps[tickSteps.length - 1];
   const ticks: Tick[] = [];

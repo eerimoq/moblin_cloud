@@ -6,6 +6,7 @@ import {
   dayBefore,
   dayNumber,
   timelineTicks,
+  dayShares,
   widestSpan,
   type Tick,
 } from "./timeline";
@@ -21,6 +22,21 @@ describe("dayNumber and dayAt", () => {
 
   it("is the day a time is in", () => {
     expect(dayAt(dayNumber("2026-12-21") + 0.99)).toBe("2026-12-21");
+  });
+});
+
+describe("dayShares", () => {
+  it("splits a day between the streamers with a place that started on it", () => {
+    expect(dayShares([{ days: [1, 2] }, { days: [2, 3] }])).toEqual([
+      [
+        { day: 1, from: 0, to: 1 },
+        { day: 2, from: 0, to: 0.5 },
+      ],
+      [
+        { day: 2, from: 0.5, to: 1 },
+        { day: 3, from: 0, to: 1 },
+      ],
+    ]);
   });
 });
 

@@ -320,6 +320,21 @@ export default function Travels() {
     },
     { equals: sameData },
   );
+  const stopMarks = createMemo(
+    () => {
+      if (!grouped()) {
+        return [{ days: seenStops() }];
+      }
+      const view = bounds();
+      const owners = pageOf();
+      const places = view ? placesIn(view, timed()) : timed();
+      return group().map((page) => ({
+        accent: profileOf(page)?.accent ?? undefined,
+        days: timelineDays(places.filter((place) => owners.get(place.id) === page)).map(dayNumber),
+      }));
+    },
+    { equals: sameData },
+  );
   const reached = createMemo(() => {
     const at = until();
     return at !== null && at < lastStop() ? dayAt(at) : null;
@@ -1568,6 +1583,7 @@ export default function Travels() {
             <Show when={timeline().length > 1 && timelineShown()}>
               <MapTimeline
                 days={seenStops()}
+                marks={stopMarks()}
                 first={stops()[0]}
                 last={lastStop()}
                 at={until() ?? lastStop()}
