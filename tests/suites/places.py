@@ -139,8 +139,19 @@ class PlacesMap(PlacesTestCase):
         self.assert_equal([self.places(page_id), self.has_map(page_id)], [[], False])
         self.assert_equal(tagged(), before)
         streamer.publish_places(page_id, [stockholm["id"]])
-        undated = streamer.add_place(page_id, {"latitude": -33.87, "longitude": 151.21, "name": " Sydney "})
+        undated = streamer.add_place(
+            page_id, {"latitude": -33.87, "longitude": 151.21, "name": " Sydney ", "date": "2018-04-01"}
+        )
         self.assert_equal(undated["name"], "Sydney")
+        undated_id = streamer.add_place(
+            page_id, {"latitude": 0, "longitude": 0, "name": "Someday"}, publish=False
+        )["id"]
+        self.assert_backend_error(
+            422,
+            lambda: streamer.publish_places(page_id, [undated_id]),
+            "Add a date to publish this place.",
+        )
+        streamer.remove_place(page_id, undated_id)
         older = streamer.add_place(
             page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
         )
@@ -403,7 +414,7 @@ class PlacesDays(PlacesTestCase):
         ]:
             streamer.add_place(page_id, {**nuuk, "name": name, "date": date, "tags": tags})
         streamer.add_place(page_id, {**nuuk, "name": "Trip", "date": "2025-01-15", "endDate": "2025-01-20"})
-        streamer.add_place(page_id, {**nuuk, "name": "Undated"})
+        streamer.add_place(page_id, {**nuuk, "name": "Oldest", "date": "2019-05-01"})
 
         def found(*tags: str, **days: str) -> list:
             tile = self.read_tile(12, 64.18, -51.72, *tags, **days)
@@ -413,10 +424,8 @@ class PlacesDays(PlacesTestCase):
                 [tag["tag"] for tag in tile["tags"]],
             ]
 
-        self.assert_equal(
-            found(), [["Later", "Soon", "Trip", "Visited", "Undated"], [5], ["trains", "boats"]]
-        )
-        self.assert_equal(found(to="2026-01-01"), [["Trip", "Visited", "Undated"], [3], ["boats"]])
+        self.assert_equal(found(), [["Later", "Soon", "Trip", "Visited", "Oldest"], [5], ["trains", "boats"]])
+        self.assert_equal(found(to="2026-01-01"), [["Trip", "Visited", "Oldest"], [3], ["boats"]])
         self.assert_equal(found(after="2026-01-01"), [["Soon", "Later"], [2], ["trains"]])
         self.assert_equal(found(after="2025-01-15"), [["Soon", "Later"], [2], ["trains"]])
         self.assert_equal(found(after="2025-01-14"), [["Trip", "Soon", "Later"], [3], ["trains"]])
@@ -438,13 +447,23 @@ class PlacesTags(PlacesTestCase):
         second = self.sign_in("maptagstoo")
         nuuk = first.add_place(
             first.page_id(),
-            {"latitude": 64.18, "longitude": -51.72, "name": "Nuuk", "tags": [" Ice ", "#Boats", "ice", " "]},
+            {
+                "latitude": 64.18,
+                "longitude": -51.72,
+                "name": "Nuuk",
+                "date": "2025-06-01",
+                "tags": [" Ice ", "#Boats", "ice", " "],
+            },
         )
         self.assert_equal(nuuk["tags"], ["ice", "boats"])
         second.add_place(
-            second.page_id(), {"latitude": 64.2, "longitude": -51.7, "name": "Nuussuaq", "tags": ["ice"]}
+            second.page_id(),
+            {"latitude": 64.2, "longitude": -51.7, "name": "Nuussuaq", "date": "2025-06-01", "tags": ["ice"]},
         )
-        second.add_place(second.page_id(), {"latitude": 64.19, "longitude": -51.71, "name": "Untagged"})
+        second.add_place(
+            second.page_id(),
+            {"latitude": 64.19, "longitude": -51.71, "name": "Untagged", "date": "2025-07-01"},
+        )
         self.backend.restart()
         self.assert_equal(self.places(first.page_id())[0]["tags"], ["ice", "boats"])
         self.assert_equal(self.places(second.page_id())[0]["tags"], [])
@@ -483,7 +502,9 @@ class PlacesCountries(PlacesTestCase):
         first.add_place(
             first.page_id(), {**nuuk, "name": "Nuuk", "date": "2020-05-01", "tags": ["Greenland"]}
         )
-        first.add_place(first.page_id(), {**nuuk, "name": "Undated", "tags": ["greenland", "ice"]})
+        first.add_place(
+            first.page_id(), {**nuuk, "name": "Oldest", "date": "2019-05-01", "tags": ["greenland", "ice"]}
+        )
         first.add_place(first.page_id(), {**nuuk, "name": "Private", "tags": ["greenland"]}, publish=False)
         second.add_place(
             second.page_id(),
@@ -497,7 +518,13 @@ class PlacesCountries(PlacesTestCase):
         )
         second.add_place(
             second.page_id(),
-            {"latitude": -8.52, "longitude": 179.2, "name": "Funafuti", "tags": ["tuvalu"]},
+            {
+                "latitude": -8.52,
+                "longitude": 179.2,
+                "name": "Funafuti",
+                "date": "2025-06-01",
+                "tags": ["tuvalu"],
+            },
         )
 
         def counted(*tags: str, **days: str) -> list:
@@ -525,7 +552,9 @@ class PlacesStreamers(PlacesTestCase):
         first = self.sign_in("mapfinder")
         self.sign_in("mapfindertoo")
         self.assert_equal(self.find_streamers("mapfind"), [])
-        place = first.add_place(first.page_id(), {"latitude": 60.39, "longitude": 5.32, "name": "Bergen"})
+        place = first.add_place(
+            first.page_id(), {"latitude": 60.39, "longitude": 5.32, "name": "Bergen", "date": "2025-06-01"}
+        )
         self.backend.restart()
         found = [
             {
@@ -632,7 +661,7 @@ class PlacesKickClips(PlacesTestCase):
         clip = "https://kick.com/mapkickclips/clips/clip_01Harbour"
         missing = "https://kick.com/mapkickclips/clips/clip_Missing"
         thumbnail = "https://clips.kick.com/clips/1d/clip_01Harbour/thumbnail.webp"
-        place = {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm"}
+        place = {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "date": "2025-06-01"}
         added = streamer.add_place(
             page_id, {**place, "links": [{"url": clip, "description": "The harbour"}, {"url": missing}]}
         )
@@ -664,7 +693,14 @@ class PlacesKickClipBeforeSaving(PlacesTestCase):
         )
         self.assert_equal(streamer.kick_thumbnail(page_id, "https://example.com/square.jpg"), None)
         added = streamer.add_place(
-            page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "links": [{"url": clip}]}
+            page_id,
+            {
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "name": "Stockholm",
+                "date": "2025-06-01",
+                "links": [{"url": clip}],
+            },
         )
         self.assert_equal(added["links"], [{"url": clip, "thumbnail": thumbnail}])
         self.assert_equal(

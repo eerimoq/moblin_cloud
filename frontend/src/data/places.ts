@@ -159,6 +159,9 @@ export const ownPlaces = async (
 
 export const isPublished = (place: { public?: boolean }) => place.public !== false;
 
+export const undatedCount = (places: { date?: string }[]) =>
+  places.filter((place) => !place.date).length;
+
 export type TagCount = { tag: string; count: number };
 
 export const tagKey = (tag: string) =>
@@ -279,6 +282,13 @@ export type When =
   | { kind: "dates"; from?: string; to?: string };
 
 export const today = () => new Date(Date.now() + 14 * 3600 * 1000).toISOString().slice(0, 10);
+
+export const localDay = (now: Date) =>
+  [
+    String(now.getFullYear()).padStart(4, "0"),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
 
 export const isDay = (day: string) => {
   const time = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
@@ -1091,7 +1101,11 @@ export const removePlace = (session: string, page: string, id: string) =>
   call<void>(placesPath(page, `/${encodeURIComponent(id)}/remove`), session, post());
 
 export const publishPlaces = (session: string, page: string, ids: string[], published: boolean) =>
-  call<void>(placesPath(page, "/publish"), session, post({ places: ids, public: published }));
+  call<{ undated: number } | undefined>(
+    placesPath(page, "/publish"),
+    session,
+    post({ places: ids, public: published }),
+  );
 
 export const removePlaces = (session: string, page: string, ids: string[]) =>
   call<void>(placesPath(page, "/remove"), session, post({ places: ids }));

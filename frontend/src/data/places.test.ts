@@ -58,6 +58,8 @@ import {
   movedSpot,
   tileAt,
   withoutSpot,
+  localDay,
+  undatedCount,
   withSpotLinks,
   linkedPictures,
   kickClipsWithoutThumbnail,
@@ -1861,5 +1863,18 @@ describe("untilDay", () => {
 
   it("always keeps the places without a date", () => {
     expect(ids("1999-01-01")).toEqual(["c"]);
+  });
+});
+
+describe("localDay", () => {
+  it("is the day where the streamer is", () => {
+    expect(localDay(new Date(2026, 0, 5, 0, 30))).toBe("2026-01-05");
+    expect(localDay(new Date(2026, 11, 31, 23, 30))).toBe("2026-12-31");
+  });
+});
+
+describe("undatedCount", () => {
+  it("counts the places without a date", () => {
+    expect(undatedCount([{ date: "2026-03-01" }, {}, { date: "" }, { date: undefined }])).toBe(3);
   });
 });

@@ -9,6 +9,7 @@ import {
   countryNamed,
   isPublished,
   lastDay,
+  localDay,
   namedCountries,
   placeCountry,
   placeTagsLimit,
@@ -53,6 +54,7 @@ type Editing = {
   id: string | null;
   form: PlaceDetails;
   foundName: string;
+  givenDate: string | undefined;
   tag: string;
   typedCountry: string;
   country: string | null;
@@ -79,6 +81,7 @@ const editingOf = (id: string | null, form: PlaceDetails, country: string | null
   id,
   form,
   foundName: form.name,
+  givenDate: form.date,
   tag: "",
   typedCountry: "",
   country,
@@ -144,7 +147,7 @@ const entered = (current: Editing) => {
   const form = formOf(current);
   return (
     form.name !== "" ||
-    form.date !== undefined ||
+    form.date !== current.givenDate ||
     form.text !== undefined ||
     form.picture !== null ||
     form.links.length > 0 ||
@@ -279,6 +282,7 @@ export default function PlaceEditor(props: {
           latitude: 0,
           longitude: 0,
           name: "",
+          date: localDay(new Date()),
           links: [],
           spots: [],
           tags: [],
@@ -480,6 +484,7 @@ export default function PlaceEditor(props: {
   };
 
   const formId = createUniqueId();
+  const dateHelp = createUniqueId();
   let dialog: HTMLDialogElement | undefined;
   const [dialogOpen, setDialogOpen] = createSignal(false);
   const [tried, setTried] = createSignal(false);
@@ -507,15 +512,19 @@ export default function PlaceEditor(props: {
     scrollMark = top;
   };
   let nameInput: HTMLInputElement | undefined;
+  let dateInput: HTMLInputElement | undefined;
   let mapArea: HTMLDivElement | undefined;
 
+  const missingDate = (current: Editing) => editedPublished() && !current.form.date;
+
   const trySave = (current: Editing) => {
-    if (current.located && !unnamed(current)) {
+    if (current.located && !unnamed(current) && !missingDate(current)) {
       void save(current);
       return;
     }
     setTried(true);
-    (current.located ? nameInput : mapArea)?.scrollIntoView({
+    const missing = !current.located ? mapArea : unnamed(current) ? nameInput : dateInput;
+    missing?.scrollIntoView({
       behavior: "smooth",
       block: "nearest",
     });
@@ -671,14 +680,22 @@ export default function PlaceEditor(props: {
                     </label>
                     <div class="flex flex-col gap-5 sm:flex-row">
                       <label class="flex flex-col gap-2">
-                        <span class={labelClass}>{t("Date")}</span>
+                        <span class={labelClass}>
+                          {editedPublished() ? t("Date (required)") : t("Date")}
+                        </span>
                         <input
+                          ref={(element) => (dateInput = element)}
                           type="date"
                           min="1900-01-01"
                           max="9999-12-31"
                           value={current().form.date ?? ""}
+                          aria-invalid={tried() && missingDate(current()) ? "true" : "false"}
+                          aria-describedby={current().form.date ? undefined : dateHelp}
                           onInput={(event) => change({ date: event.currentTarget.value })}
-                          class={[inputClass, "min-w-0 appearance-none text-left sm:w-60"]}
+                          class={[
+                            inputClass,
+                            "min-w-0 scroll-mt-20 appearance-none text-left aria-invalid:border-danger sm:w-60",
+                          ]}
                         />
                       </label>
                       <label class="flex flex-col gap-2">
@@ -694,6 +711,24 @@ export default function PlaceEditor(props: {
                         />
                       </label>
                     </div>
+                    <Show when={!current().form.date}>
+                      <p
+                        id={dateHelp}
+                        class={[
+                          "-mt-3 flex items-start gap-2 text-[15px]",
+                          tried() && missingDate(current())
+                            ? "font-semibold text-danger"
+                            : "text-muted",
+                        ]}
+                      >
+                        <Show when={tried() && missingDate(current())}>
+                          <Icon name="warning" class="mt-0.5 size-5 shrink-0" />
+                        </Show>
+                        {editedPublished()
+                          ? t("A published place needs a date.")
+                          : t("The place needs a date before you can publish it.")}
+                      </p>
+                    </Show>
                     <label class="flex flex-col gap-2">
                       <span class={labelClass}>{t("Description")}</span>
                       <textarea

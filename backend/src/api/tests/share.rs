@@ -55,6 +55,7 @@ async fn a_shared_place_is_previewed_and_opened_on_the_map_it_was_shared_from() 
             "latitude": 32.72,
             "longitude": -117.16,
             "name": "San Diego <TwitchCon>",
+            "date": "2025-06-01",
                         "picture": "https://example.com/square.jpg",
             "spots": [
                 {"latitude": 32.71, "longitude": -117.16, "name": "Gaslamp", "picture": "https://example.com/gaslamp.jpg"},

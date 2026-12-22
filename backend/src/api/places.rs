@@ -36,6 +36,11 @@ fn place_error(error: PlaceError) -> Failure {
             StatusCode::CONFLICT,
             &format!("At most {limit} places can be added."),
         ),
+        PlaceError::Undated => failure(
+            "undated-place",
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "A published place needs a date.",
+        ),
         PlaceError::Unknown => failure(
             "no-place",
             StatusCode::NOT_FOUND,
@@ -55,6 +60,7 @@ pub(super) fn moblin_place_error(error: PlaceError) -> String {
             "A place needs a name of at most 100 characters.".to_string()
         }
         PlaceError::Full(limit) => format!("At most {limit} places can be added."),
+        PlaceError::Undated => "A published place needs a date.".to_string(),
         PlaceError::Unknown => "This place is no longer on the map.".to_string(),
         PlaceError::NotSaved => "This is unavailable right now. Try again later.".to_string(),
     }
@@ -611,7 +617,7 @@ pub(super) async fn handle_places_publish(
     Path(page_id): Path<String>,
     headers: HeaderMap,
     Json(request): Json<PublishedPlaces>,
-) -> Result<StatusCode, Failure> {
+) -> Result<Json<Value>, Failure> {
     editor(&api, &headers, &page_id)?;
     if request.places.len() > 2000 {
         return Err(failure(
@@ -620,14 +626,29 @@ pub(super) async fn handle_places_publish(
             "At most 2000 places can be published at once.",
         ));
     }
-    let changed = api
+    let published = api
         .places
         .publish(&page_id, &request.places, request.public)
         .map_err(place_error)?;
-    if changed > 0 {
+    if published.changed == 0 && published.undated > 0 {
+        return Err(if published.undated == 1 {
+            failure(
+                "undated-place",
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Add a date to publish this place.",
+            )
+        } else {
+            failure(
+                "undated-place",
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Add a date to these places to publish them.",
+            )
+        });
+    }
+    if published.changed > 0 {
         api.remote_control.changes.notify(&page_id, Change::Page);
     }
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(json!({ "undated": published.undated })))
 }
 
 #[cfg(test)]

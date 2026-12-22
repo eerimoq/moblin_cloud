@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { dateText, type PlaceDetails } from "../data/places";
+import { dateText, undatedCount, type PlaceDetails } from "../data/places";
 import type { Pin } from "../data/places";
 import { language, t } from "../i18n";
 import Icon from "./Icon";
@@ -175,6 +175,15 @@ export default function PlaceImportDialog(props: {
                         ? t("The places are put on your map and the shared map at once.")
                         : t("The places are not on any map until you publish them.")}
                     </span>
+                    <Show when={published() && undatedCount(current().places) > 0}>
+                      <span class="text-[15px] text-amber-ink">
+                        {undatedCount(current().places) === 1
+                          ? t("1 place without a date is added without being published.")
+                          : t("{count} places without a date are added without being published.", {
+                              count: undatedCount(current().places),
+                            })}
+                      </span>
+                    </Show>
                   </span>
                 </label>
               </Show>

@@ -301,8 +301,15 @@ pub enum PlaceError {
     Invalid,
     InvalidAt(usize),
     Full(usize),
+    Undated,
     Unknown,
     NotSaved,
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct Published {
+    pub changed: usize,
+    pub undated: usize,
 }
 
 fn not_saved(error: rusqlite::Error) -> PlaceError {
@@ -1442,6 +1449,7 @@ impl Places {
         let mut added = Vec::new();
         for details in places {
             let id = Uuid::new_v4().to_string();
+            let public = public && details.date.is_some();
             let cell = if public && !banned {
                 cell(details.latitude, details.longitude)
             } else {
@@ -1496,6 +1504,9 @@ impl Places {
             .optional()
             .map_err(not_saved)?
             .ok_or(PlaceError::Unknown)?;
+        if public && details.date.is_none() {
+            return Err(PlaceError::Undated);
+        }
         let cell = if public {
             cell(details.latitude, details.longitude)
         } else {
@@ -1533,24 +1544,33 @@ impl Places {
         })
     }
 
-    pub fn publish(&self, page: &str, ids: &[String], public: bool) -> Result<usize, PlaceError> {
+    pub fn publish(
+        &self,
+        page: &str,
+        ids: &[String],
+        public: bool,
+    ) -> Result<Published, PlaceError> {
         let mut database = self.database.lock();
         let transaction = database.transaction().map_err(not_saved)?;
         let updated_at = now();
-        let mut changed = 0;
+        let mut published = Published::default();
         for id in ids {
-            let place: Option<(f64, f64)> = transaction
+            let place: Option<(f64, f64, bool)> = transaction
                 .query_row(
-                    "SELECT latitude, longitude FROM places
+                    "SELECT latitude, longitude, date IS NOT NULL FROM places
                      WHERE page = ?1 AND id = ?2 AND public != ?3",
                     params![page, id, public],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
                 )
                 .optional()
                 .map_err(not_saved)?;
-            let Some((latitude, longitude)) = place else {
+            let Some((latitude, longitude, dated)) = place else {
                 continue;
             };
+            if public && !dated {
+                published.undated += 1;
+                continue;
+            }
             let cell = if public {
                 cell(latitude, longitude)
             } else {
@@ -1569,10 +1589,10 @@ impl Places {
                     params![id, cell],
                 )
                 .map_err(not_saved)?;
-            changed += 1;
+            published.changed += 1;
         }
         transaction.commit().map_err(not_saved)?;
-        Ok(changed)
+        Ok(published)
     }
 
     pub fn remove(&self, page: &str, id: &str) -> Result<(), PlaceError> {

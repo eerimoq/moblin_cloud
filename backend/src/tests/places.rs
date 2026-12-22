@@ -80,18 +80,45 @@ impl Places {
 
     pub(crate) fn shown(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let mut place = self.add(page, place)?;
-        self.publish(page, std::slice::from_ref(&place.id), true)?;
+        self.publish_undated(page, std::slice::from_ref(&place.id));
         place.public = true;
         Ok(place)
     }
 
     pub(crate) fn show(&self, page: &str) {
         let ids: Vec<String> = self.list(page).into_iter().map(|place| place.id).collect();
-        self.publish(page, &ids, true).unwrap();
+        self.publish_undated(page, &ids);
+    }
+
+    fn publish_undated(&self, page: &str, ids: &[String]) {
+        let set_date = |id: &String, from: Option<&str>, to: Option<&str>| {
+            self.database
+                .lock()
+                .execute(
+                    "UPDATE places SET date = ?3 WHERE id = ?1 AND date IS ?2",
+                    params![id, from, to],
+                )
+                .unwrap()
+                > 0
+        };
+        let undated: Vec<&String> = ids
+            .iter()
+            .filter(|id| set_date(id, None, Some("1900-01-01")))
+            .collect();
+        self.publish(page, ids, true).unwrap();
+        for id in undated {
+            set_date(id, Some("1900-01-01"), None);
+        }
     }
 
     fn shown_all(&self, page: &str, places: Vec<NewPlace>) -> Result<Vec<Place>, PlaceError> {
-        self.add_all(page, places, true)
+        let mut places = self.add_all(page, places, false)?;
+        let ids: Vec<String> = places.iter().map(|place| place.id.clone()).collect();
+        self.publish_undated(page, &ids);
+        for place in &mut places {
+            place.public = true;
+        }
+        Ok(places)
     }
 
     fn unkept(database: Arc<Database>) -> Self {
@@ -367,7 +394,7 @@ fn a_place_has_named_spots_its_links_are_in() {
             NewPlace {
                 links: vec![in_spot("https://example.com", 0)],
                 spots: vec![spot(Some("Shibuya"), 1.5, -2.5)],
-                ..place("Tokyo", None)
+                ..place("Tokyo", Some("2025-06-01"))
             },
         )
         .unwrap();
@@ -782,7 +809,14 @@ fn a_moved_place_changes_tile() {
     let added = places.shown("erik", at("Stockholm", 59.33, 18.07)).unwrap();
     assert_eq!(names(&places, 1, 1, 0), ["Stockholm"]);
     places
-        .update("erik", &added.id, at("Sydney", -33.87, 151.21))
+        .update(
+            "erik",
+            &added.id,
+            NewPlace {
+                date: Some("2025-06-01".to_string()),
+                ..at("Sydney", -33.87, 151.21)
+            },
+        )
         .unwrap();
     assert!(names(&places, 1, 1, 0).is_empty());
     assert_eq!(names(&places, 1, 1, 1), ["Sydney"]);
@@ -1139,7 +1173,10 @@ fn a_picture_is_kept_and_changed() {
         .update(
             "erik",
             &added.id,
-            pictured("Stockholm", "https://example.com/b.png"),
+            NewPlace {
+                date: Some("2025-06-01".to_string()),
+                ..pictured("Stockholm", "https://example.com/b.png")
+            },
         )
         .unwrap();
     assert_eq!(
@@ -1147,7 +1184,7 @@ fn a_picture_is_kept_and_changed() {
         Some("https://example.com/b.png")
     );
     places
-        .update("erik", &added.id, place("Stockholm", None))
+        .update("erik", &added.id, place("Stockholm", Some("2025-06-01")))
         .unwrap();
     assert_eq!(places.list("erik")[0].details.picture, None);
 }
@@ -1276,17 +1313,21 @@ fn tags_are_kept_in_order_and_replaced_and_removed_with_their_place() {
         [vec![], vec!["hiking".to_string(), "food".to_string()]]
     );
     places
-        .update("erik", &added.id, tagged("Stockholm", &["food", "boats"]))
+        .update(
+            "erik",
+            &added.id,
+            tagged_on("Stockholm", "2025-06-01", &["food", "boats"]),
+        )
         .unwrap();
     assert_eq!(
         tags(&places),
-        [vec![], vec!["food".to_string(), "boats".to_string()]]
+        [vec!["food".to_string(), "boats".to_string()], vec![]]
     );
     assert_eq!(
         places.update("other", &added.id, tagged("Stockholm", &["stolen"])),
         Err(PlaceError::Unknown)
     );
-    assert_eq!(places.list("erik")[1].details.tags, ["food", "boats"]);
+    assert_eq!(places.list("erik")[0].details.tags, ["food", "boats"]);
     places.remove("erik", &added.id).unwrap();
     let left: u32 = database
         .lock()
@@ -1601,7 +1642,11 @@ fn tags_are_found_by_how_they_start_most_used_first() {
     assert_eq!(found("trip").len(), 20);
     let stockholm = places.list("erik").remove(0);
     places
-        .update("erik", &stockholm.id, tagged("Stockholm", &["football"]))
+        .update(
+            "erik",
+            &stockholm.id,
+            tagged_on("Stockholm", "2025-06-01", &["football"]),
+        )
         .unwrap();
     assert_eq!(found("f"), [tag("football", 2), tag("food", 1)]);
     places.remove("erik", &stockholm.id).unwrap();
@@ -2033,10 +2078,16 @@ fn tag_names(places: &Places) -> Vec<String> {
 #[test]
 fn a_place_is_private_until_it_is_published() {
     let places = Places::unkept(Database::temporary());
-    let added = places.add("page", tagged("Stockholm", &["food"])).unwrap();
+    let added = places
+        .add("page", tagged_on("Stockholm", "2025-06-01", &["food"]))
+        .unwrap();
     assert!(!added.public);
     let imported = places
-        .add_all("page", vec![tagged("Oslo", &["fjord"])], false)
+        .add_all(
+            "page",
+            vec![tagged_on("Oslo", "2025-06-01", &["fjord"])],
+            false,
+        )
         .unwrap();
     assert!(!imported[0].public);
     assert_eq!(places.list_json("page", false), r#"{"places":[]}"#);
@@ -2046,10 +2097,28 @@ fn a_place_is_private_until_it_is_published() {
     assert_eq!(tag_names(&places), Vec::<String>::new());
     set_updated(&places, &added.id, 5);
     let ids = [added.id.clone(), "gone".to_string()];
-    assert_eq!(places.publish("other", &ids, true), Ok(0));
+    assert_eq!(
+        places.publish("other", &ids, true),
+        Ok(Published {
+            changed: 0,
+            undated: 0
+        })
+    );
     assert!(!places.any("page"));
-    assert_eq!(places.publish("page", &ids, true), Ok(1));
-    assert_eq!(places.publish("page", &ids, true), Ok(0));
+    assert_eq!(
+        places.publish("page", &ids, true),
+        Ok(Published {
+            changed: 1,
+            undated: 0
+        })
+    );
+    assert_eq!(
+        places.publish("page", &ids, true),
+        Ok(Published {
+            changed: 0,
+            undated: 0
+        })
+    );
     assert!(updated_at(&places, &added.id) > 5);
     assert!(places.any("page"));
     assert_eq!(names(&places, 0, 0, 0), ["Stockholm"]);
@@ -2073,7 +2142,10 @@ fn places_imported_as_published_are_on_the_maps_at_once() {
     let imported = places
         .add_all(
             "page",
-            vec![tagged("Stockholm", &["food"]), tagged("Oslo", &["fjord"])],
+            vec![
+                tagged_on("Stockholm", "2025-06-01", &["food"]),
+                tagged_on("Oslo", "2025-06-01", &["fjord"]),
+            ],
             true,
         )
         .unwrap();
@@ -2089,11 +2161,17 @@ fn places_imported_as_published_are_on_the_maps_at_once() {
 fn an_unpublished_place_leaves_the_maps_and_keeps_when_it_was_updated() {
     let places = Places::unkept(Database::temporary());
     let added = places
-        .shown("page", tagged("Stockholm", &["food"]))
+        .shown("page", tagged_on("Stockholm", "2025-06-01", &["food"]))
         .unwrap();
     set_updated(&places, &added.id, 5);
     let ids = [added.id.clone()];
-    assert_eq!(places.publish("page", &ids, false), Ok(1));
+    assert_eq!(
+        places.publish("page", &ids, false),
+        Ok(Published {
+            changed: 1,
+            undated: 0
+        })
+    );
     assert_eq!(updated_at(&places, &added.id), 5);
     assert!(!places.any("page"));
     assert_eq!(names(&places, 0, 0, 0), Vec::<String>::new());
@@ -2104,25 +2182,102 @@ fn an_unpublished_place_leaves_the_maps_and_keeps_when_it_was_updated() {
 #[test]
 fn a_saved_place_stays_private_or_public() {
     let places = Places::unkept(Database::temporary());
-    let private = places.add("page", tagged("Stockholm", &["food"])).unwrap();
+    let private = places
+        .add("page", tagged_on("Stockholm", "2025-06-01", &["food"]))
+        .unwrap();
     let updated = places
-        .update("page", &private.id, tagged("Solna", &["park"]))
+        .update(
+            "page",
+            &private.id,
+            tagged_on("Solna", "2025-06-01", &["park"]),
+        )
         .unwrap();
     assert!(!updated.public);
     assert_eq!(names(&places, 0, 0, 0), Vec::<String>::new());
     assert_eq!(tag_names(&places), Vec::<String>::new());
     assert_eq!(
         places.publish("page", std::slice::from_ref(&private.id), true),
-        Ok(1)
+        Ok(Published {
+            changed: 1,
+            undated: 0
+        })
     );
     let updated = places
-        .update("page", &private.id, tagged("Sundbyberg", &["cafe"]))
+        .update(
+            "page",
+            &private.id,
+            tagged_on("Sundbyberg", "2025-06-01", &["cafe"]),
+        )
         .unwrap();
     assert!(updated.public);
     assert_eq!(names(&places, 0, 0, 0), ["Sundbyberg"]);
     assert_eq!(tag_names(&places), ["cafe"]);
     places.remove("page", &private.id).unwrap();
     assert_eq!(tag_names(&places), Vec::<String>::new());
+}
+
+#[test]
+fn only_places_with_a_date_are_published() {
+    let places = Places::unkept(Database::temporary());
+    let dated = places
+        .add("page", place("Dated", Some("2025-06-01")))
+        .unwrap();
+    let undated = places.add("page", place("Undated", None)).unwrap();
+    let ids = [undated.id.clone(), dated.id.clone()];
+    assert_eq!(
+        places.publish("page", &ids, true),
+        Ok(Published {
+            changed: 1,
+            undated: 1
+        })
+    );
+    assert_eq!(names(&places, 0, 0, 0), ["Dated"]);
+    assert_eq!(
+        places.publish("page", &ids, false),
+        Ok(Published {
+            changed: 1,
+            undated: 0
+        })
+    );
+}
+
+#[test]
+fn a_published_place_can_not_be_saved_without_a_date() {
+    let places = Places::unkept(Database::temporary());
+    let undated = places.shown("page", place("Undated", None)).unwrap();
+    assert!(places.any("page"));
+    assert_eq!(
+        places.update("page", &undated.id, place("Still undated", None)),
+        Err(PlaceError::Undated)
+    );
+    let dated = places
+        .update("page", &undated.id, place("Dated", Some("2025-06-01")))
+        .unwrap();
+    assert!(dated.public);
+    let private = places.add("page", place("Private", None)).unwrap();
+    assert!(
+        places
+            .update("page", &private.id, place("Private", None))
+            .is_ok()
+    );
+}
+
+#[test]
+fn an_undated_place_imported_as_published_is_added_private() {
+    let places = Places::unkept(Database::temporary());
+    let imported = places
+        .add_all(
+            "page",
+            vec![
+                place("Undated", None),
+                tagged_on("Dated", "2025-06-01", &["food"]),
+            ],
+            true,
+        )
+        .unwrap();
+    assert!(!imported[0].public);
+    assert!(imported[1].public);
+    assert_eq!(names(&places, 0, 0, 0), ["Dated"]);
 }
 
 #[test]

@@ -488,7 +488,8 @@ class AccountVerified(AccountTestCase):
         self.assert_true(viewer.profile()["verified"])
         self.assert_true(streamer.account()["verified"])
         place = streamer.add_place(
-            streamer.page_id(), {"latitude": -77.85, "longitude": 166.67, "name": "McMurdo"}
+            streamer.page_id(),
+            {"latitude": -77.85, "longitude": 166.67, "name": "McMurdo", "date": "2025-06-01"},
         )
         self.assert_in(place["id"], self.verified_places())
         streamer.set_names("verifiedrenamed", "Verified Renamed")
@@ -531,7 +532,14 @@ class AccountBanned(AccountTestCase):
         port = self.backend.port
         account_id = self.account_id_of(admin, "bannedstreamer")
         place = streamer.add_place(
-            page_id, {"latitude": -33.87, "longitude": 151.21, "name": "Sydney", "tags": ["bannedtag"]}
+            page_id,
+            {
+                "latitude": -33.87,
+                "longitude": 151.21,
+                "name": "Sydney",
+                "date": "2025-06-01",
+                "tags": ["bannedtag"],
+            },
         )
         self.assert_equal(self.pinned(), 1)
         moblin = identified(port, key, "A")

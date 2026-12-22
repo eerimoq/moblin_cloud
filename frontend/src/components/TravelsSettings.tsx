@@ -13,6 +13,7 @@ import {
   setAutoClips,
   planned,
   today,
+  undatedCount,
   type MapView,
   type Place,
 } from "../data/places";
@@ -40,7 +41,7 @@ function PlaceLabel(props: { place: Place; current: boolean }) {
   const notes = () => {
     const place = props.place;
     return [
-      place.date ? dateText(place.date, language, place.endDate) : null,
+      place.date ? dateText(place.date, language, place.endDate) : t("No date"),
       place.date && planned(place, today()) ? t("Planned") : null,
     ].filter((note) => note !== null);
   };
@@ -229,7 +230,17 @@ export default function TravelsSettings(props: {
   };
 
   const publish = (ids: string[], published: boolean) =>
-    run(() => publishPlaces(props.session, props.page, ids, published));
+    run(async () => {
+      const answer = await publishPlaces(props.session, props.page, ids, published);
+      const undated = answer?.undated ?? 0;
+      if (undated > 0) {
+        setError(
+          undated === 1
+            ? t("1 place was not published, since it needs a date.")
+            : t("{count} places were not published, since they need a date.", { count: undated }),
+        );
+      }
+    });
 
   const pickedToPublish = (published: boolean) =>
     pickedListed()
@@ -237,6 +248,8 @@ export default function TravelsSettings(props: {
       .map((place) => place.id);
 
   const unpublished = () => (places() ?? []).filter((place) => !isPublished(place)).length;
+
+  const publishedUndated = () => undatedCount((places() ?? []).filter(isPublished));
 
   const removePicked = async () => {
     const ids = pickedListed().map((place) => place.id);
@@ -470,6 +483,18 @@ export default function TravelsSettings(props: {
                   </span>
                 </Show>
               </p>
+              <Show when={publishedUndated() > 0}>
+                <Notice status>
+                  {publishedUndated() === 1
+                    ? t(
+                        "1 published place has no date. Add one to show it on the timeline and when you are live there.",
+                      )
+                    : t(
+                        "{count} published places have no date. Add dates to show them on the timeline and when you are live there.",
+                        { count: publishedUndated() },
+                      )}
+                </Notice>
+              </Show>
               <div class="flex flex-wrap items-center gap-3">
                 <input
                   type="search"

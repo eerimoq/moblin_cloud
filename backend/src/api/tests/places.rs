@@ -330,7 +330,7 @@ async fn places_are_added_updated_and_removed() {
         &json!({"places": [id, "gone"], "public": true}),
     )
     .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(events.next().await.0, "page");
     assert_eq!(places(&address, &page_id).await, json!([expected]));
     let mut public = expected.clone();
@@ -350,7 +350,7 @@ async fn places_are_added_updated_and_removed() {
         &json!({"places": [id], "public": false}),
     )
     .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(events.next().await.0, "page");
     assert_eq!(places(&address, &page_id).await, json!([]));
     let (_, profile) = get_json(&address, &format!("/pages/{page_id}")).await;
@@ -363,7 +363,18 @@ async fn places_are_added_updated_and_removed() {
     )
     .await;
     assert_eq!(events.next().await.0, "page");
-    let oslo = json!({"latitude": 59.91, "longitude": 10.75, "name": " Oslo "});
+    let oslo =
+        json!({"latitude": 59.91, "longitude": 10.75, "name": " Oslo ", "date": "2025-06-05"});
+    let undated = json!({"latitude": 59.91, "longitude": 10.75, "name": "Oslo"});
+    let (status, text) = post(
+        &address,
+        Some(&session),
+        &format!("{page_id}/places/{id}"),
+        &undated,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(text, "A published place needs a date.");
     let (status, updated) = post(
         &address,
         Some(&session),
@@ -375,7 +386,7 @@ async fn places_are_added_updated_and_removed() {
     assert_eq!(events.next().await.0, "page");
     assert_eq!(
         updated,
-        json!({"id": id, "public": true, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "picture": null, "links": [], "spots": [], "tags": []})
+        json!({"id": id, "public": true, "latitude": 59.91, "longitude": 10.75, "name": "Oslo", "date": "2025-06-05", "picture": null, "links": [], "spots": [], "tags": []})
     );
     assert_eq!(
         own(&address, Some(&session), &page_id).await.1,
@@ -507,7 +518,7 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
     );
     assert_eq!(
         post(&address, Some(&other), &publish, &published).await.0,
-        StatusCode::NO_CONTENT
+        StatusCode::OK
     );
     let (status, listed) = own(&address, Some(&other), &page_id).await;
     assert_eq!(status, StatusCode::OK);
@@ -1724,4 +1735,50 @@ async fn stored_kick_clips_are_left_alone_without_kick() {
         own(&address, Some(&session), &page_id).await.1[0]["links"],
         json!([{"url": "https://kick.com/erik/clips/clip_01A"}])
     );
+}
+
+#[tokio::test]
+async fn undated_places_are_not_published() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let undated = json!({"latitude": 59.91, "longitude": 10.75, "name": "Oslo"});
+    let mut ids = Vec::new();
+    for place in [&undated, &undated, &stockholm()] {
+        let (_, added) = post(
+            &address,
+            Some(&session),
+            &format!("{page_id}/places"),
+            place,
+        )
+        .await;
+        ids.push(added["id"].clone());
+    }
+    let publish = format!("{page_id}/places/publish");
+    for (chosen, message) in [
+        (&ids[..1], "Add a date to publish this place."),
+        (&ids[..2], "Add a date to these places to publish them."),
+    ] {
+        let (status, text) = post(
+            &address,
+            Some(&session),
+            &publish,
+            &json!({"places": chosen, "public": true}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(text, message);
+    }
+    assert_eq!(places(&address, &page_id).await, json!([]));
+    let (status, answer) = post(
+        &address,
+        Some(&session),
+        &publish,
+        &json!({"places": ids, "public": true}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(answer, json!({"undated": 2}));
+    let listed = places(&address, &page_id).await;
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["name"], "Stockholm");
 }

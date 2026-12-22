@@ -131,7 +131,9 @@ class OptionsTwitchExtension(OptionsTestCase):
     def run(self):
         streamer = self.sign_in("optionsextension")
         page_id = streamer.page_id()
-        place = streamer.add_place(page_id, {"latitude": 60.39, "longitude": 5.32, "name": "Bergen"})
+        place = streamer.add_place(
+            page_id, {"latitude": 60.39, "longitude": 5.32, "name": "Bergen", "date": "2025-06-01"}
+        )
         extension = "https://extensionclient.ext-twitch.tv"
         path = f"/pages/twitch-id/{user_id_of('optionsextension')}"
         response = requests.get(f"{self.backend.url}{path}", timeout=10)
