@@ -545,7 +545,11 @@ export default function Travels() {
       accent,
     }));
     if (route() || grouped()) {
-      return [...ownPins(), ...spots];
+      const last = new Set(reachedLast().map((place) => place.id));
+      return [
+        ...ownPins().map((pin) => (last.has(pin.id) ? { ...pin, latest: true } : pin)),
+        ...spots,
+      ];
     }
     const others = liveOnly() || liveNone() ? [] : liveHidden() ? notLivePins() : sharedPins();
     if (!place || others.some((pin) => pin.id === place.id)) {

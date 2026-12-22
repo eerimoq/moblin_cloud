@@ -90,8 +90,14 @@ const clusterIcon = (place: Pin, count: number) => {
   });
 };
 
-const pinHeight = (selected: boolean, spot: boolean) =>
-  spot ? (selected ? 36 : 24) : selected ? 48 : 32;
+const latestRing = () => {
+  const ring = document.createElement("div");
+  ring.className = "place-latest-ring";
+  return ring;
+};
+
+const pinHeight = (selected: boolean, spot: boolean, latest: boolean) =>
+  spot ? (selected ? 36 : 24) : selected ? 48 : latest ? 42 : 32;
 
 const pinShape = "M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z";
 
@@ -102,8 +108,9 @@ const pinIcon = (
   spot: boolean,
   recent: boolean,
   live: boolean,
+  latest: boolean,
 ) => {
-  const height = pinHeight(selected, spot);
+  const height = pinHeight(selected, spot, latest);
   const width = height * 0.75;
   const turn = (tilt * Math.PI) / 180;
   const edge = selected ? 5.5 : 1.5;
@@ -117,7 +124,7 @@ const pinIcon = (
     ]
       .filter(Boolean)
       .join(" "),
-    html: `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
+    html: `${latest ? latestRing().outerHTML : ""}${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
     tooltipAnchor: [
@@ -141,19 +148,20 @@ const faceOf = (name: string, avatar: string | undefined) => {
   return picture;
 };
 
-const badgeSize = (selected: boolean) => (selected ? 44 : 28);
+const badgeSize = (selected: boolean, latest: boolean) => (selected ? 44 : latest ? 38 : 28);
 
-const badgeStem = (selected: boolean, spread: number) => {
+const badgeStem = (selected: boolean, latest: boolean, spread: number) => {
   if (spread === 0) {
     return 0;
   }
-  const size = badgeSize(selected);
+  const size = badgeSize(selected, latest);
   const radius = (size / 2 + 2) / Math.sin((spread * Math.PI) / 360);
   return Math.max(0, Math.round(radius - size * Math.SQRT1_2));
 };
 
-const badgeHeight = (selected: boolean, spread: number) =>
-  Math.round(badgeSize(selected) * (0.5 + Math.SQRT1_2)) + badgeStem(selected, spread);
+const badgeHeight = (selected: boolean, latest: boolean, spread: number) =>
+  Math.round(badgeSize(selected, latest) * (0.5 + Math.SQRT1_2)) +
+  badgeStem(selected, latest, spread);
 
 const badgeIcon = (
   selected: boolean,
@@ -163,11 +171,15 @@ const badgeIcon = (
   spread: number,
   recent: boolean,
   live: boolean,
+  latest: boolean,
 ) => {
-  const size = badgeSize(selected);
-  const height = badgeHeight(selected, spread);
+  const size = badgeSize(selected, latest);
+  const height = badgeHeight(selected, latest, spread);
   const badge = document.createElement("div");
   badge.style.transform = `rotate(${tilt}deg)`;
+  if (latest) {
+    badge.append(latestRing());
+  }
   const head = document.createElement("span");
   head.style.transform = `rotate(${-tilt}deg)`;
   const drop = document.createElement("em");
@@ -183,7 +195,7 @@ const badgeIcon = (
     head.append(liveIcon());
   }
   badge.append(head);
-  const stem = badgeStem(selected, spread);
+  const stem = badgeStem(selected, latest, spread);
   if (stem > 0) {
     const line = document.createElement("i");
     line.style.height = `${stem}px`;
@@ -361,14 +373,32 @@ export function placeMarker(
   const owner = spot ? undefined : place.owner;
   const selected = spot ? place.marked === true : picked;
   const live = !spot && place.live === true;
+  const latest = !spot && place.latest === true;
   const marker = steadyMarker([place.latitude, place.longitude], {
     icon:
       owner !== undefined
-        ? badgeIcon(selected, owner, place.avatar, tilt, spread, place.recent === true, live)
-        : pinIcon(selected, Boolean(place.picture), tilt, spot, place.recent === true, live),
+        ? badgeIcon(
+            selected,
+            owner,
+            place.avatar,
+            tilt,
+            spread,
+            place.recent === true,
+            live,
+            latest,
+          )
+        : pinIcon(
+            selected,
+            Boolean(place.picture),
+            tilt,
+            spot,
+            place.recent === true,
+            live,
+            latest,
+          ),
     alt: place.name,
     draggable,
-    zIndexOffset: picked ? 1000 : place.marked ? 2000 : live ? 500 : 0,
+    zIndexOffset: picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
   });
   if (place.accent) {
     const accent = place.accent;
@@ -382,7 +412,8 @@ export function placeMarker(
       }
     });
   }
-  const pin = owner !== undefined ? badgeHeight(selected, spread) : pinHeight(selected, spot);
+  const pin =
+    owner !== undefined ? badgeHeight(selected, latest, spread) : pinHeight(selected, spot, latest);
   let needed = place.picture ? 220 : 70;
   const position = () => placePreview(map, marker, pin, pin, needed);
   let built: HTMLElement | undefined;

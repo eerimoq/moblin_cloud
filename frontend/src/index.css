@@ -438,6 +438,20 @@
 .place-map .place-pin svg > .place-pin-shadow {
   pointer-events: none;
 }
+.place-latest-ring {
+  position: absolute;
+  bottom: -14px;
+  left: calc(50% - 14px);
+  z-index: -1;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 3px solid white;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-moss) 45%, transparent);
+  box-shadow: 0 0 4px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
 .place-badge > div {
   display: flex;
   flex-direction: column;

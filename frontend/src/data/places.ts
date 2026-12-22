@@ -40,6 +40,7 @@ export type Pin = {
   verified?: boolean;
   accent?: string;
   recent?: boolean;
+  latest?: boolean;
   live?: boolean;
   rest?: number;
   members?: Pin[];
