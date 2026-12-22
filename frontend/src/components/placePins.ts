@@ -435,7 +435,7 @@ export function placeMarker(
         ? badgeHeight(selected, latest, spread)
         : pinHeight(selected, spot, latest);
   let needed = place.picture ? 220 : 70;
-  const position = () => placePreview(map, marker, pin, pin, needed);
+  const position = () => placePreview(map, marker, pin, dot !== undefined ? 16 : pin, needed);
   let built: HTMLElement | undefined;
   const content = () => {
     if (built) {

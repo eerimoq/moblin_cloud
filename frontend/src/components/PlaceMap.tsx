@@ -212,13 +212,14 @@ export default function PlaceMap(props: {
   };
 
   let dotted = false;
+  const isZoomedOut = (zoom: number) => zoom < 7;
   const draw = () => {
     const { places, selected, movable, fit, refit, follow } = latest;
     if (!map || !pins) {
       return;
     }
     const kept = new Set<string>();
-    dotted = map.getZoom() < 8;
+    dotted = isZoomedOut(map.getZoom());
     const isDot = (place: Pin) =>
       dotted &&
       place.small === true &&
@@ -445,7 +446,7 @@ export default function PlaceMap(props: {
       container.style.setProperty("--place-dot-zoom", String(2 ** (zoom - 8)));
     created.on("zoom", () => {
       sizeDots(created.getZoom());
-      if (dotted !== created.getZoom() < 8) {
+      if (dotted !== isZoomedOut(created.getZoom())) {
         draw();
       }
     });
