@@ -273,6 +273,9 @@ async fn the_dashboard_has_the_current_place() {
     place["date"] = json!(crate::live::day(now));
     place["endDate"] = json!(crate::live::day(now + 24 * 60 * 60));
     let (_, added) = post(&address, Some(&session), &path, &place).await;
+    assert_eq!(current().await, Value::Null);
+    let id = added["id"].as_str().unwrap().to_string();
+    api.places.publish(&page_id, &[id], true).unwrap();
     assert_eq!(current().await, added["id"]);
 }
 

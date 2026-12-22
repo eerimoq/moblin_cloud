@@ -771,7 +771,7 @@ class PlacesAutoClips(PlacesTestCase):
 
 
 class PlacesLive(PlacesTestCase):
-    """Show a premium streamer as live at their published current place while they stream on Twitch, in any category, and stop when they leave it, end the stream or are no longer premium."""
+    """Show a premium streamer as live at their current place while they stream on Twitch, in any category, and stop when they leave it, end the stream or are no longer premium."""
 
     def live(self, page_id: str) -> list:
         response = requests.get(f"{self.backend.url}/places/live", timeout=10)
@@ -896,6 +896,8 @@ class PlacesFromMoblin(PlacesTestCase):
         )
         self.assert_equal(moblin.update_place({**undated, "public": False})["result"], {"ok": {}})
         self.assert_equal([place["name"] for place in self.places(page_id)], ["Visby"])
+        self.assert_equal(moblin.update_place({**visby, "public": False})["result"], {"ok": {}})
+        self.assert_equal("current" in moblin.get_places()["data"]["getPlaces"], False)
         self.assert_equal(moblin.delete_place(visby["id"])["result"], {"ok": {}})
         self.assert_equal(self.places(page_id), [])
         gone = moblin.delete_place(visby["id"])

@@ -552,14 +552,14 @@ async fn moblin_lists_creates_updates_and_deletes_places() {
                 "longitude": 2.5,
                 "date": today,
                 "endDate": later,
-                "public": false,
+                "public": true,
             }}),
         )
         .await,
         json!({"id": 3, "result": {"ok": {}}})
     );
     assert_eq!(changes.try_recv(), Ok(Change::Page));
-    let someday_listed = json!({"id": someday, "name": "Someday", "latitude": 1.5, "longitude": 2.5, "date": today, "endDate": later, "public": false});
+    let someday_listed = json!({"id": someday, "name": "Someday", "latitude": 1.5, "longitude": 2.5, "date": today, "endDate": later, "public": true});
     assert_eq!(
         ask(&mut socket, 4, places).await,
         json!({"id": 4, "result": {"ok": {}}, "data": {"getPlaces": {
@@ -622,7 +622,8 @@ async fn moblin_lists_creates_updates_and_deletes_places() {
     );
     assert_eq!(changes.try_recv(), Ok(Change::Page));
     let (_, public) = get_json(&address, &format!("/pages/{page_id}/places")).await;
-    assert_eq!(public["places"], json!([]));
+    assert_eq!(public["places"].as_array().unwrap().len(), 1);
+    assert_eq!(public["places"][0]["id"], someday);
 }
 
 #[tokio::test]

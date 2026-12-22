@@ -20,6 +20,14 @@ fn dated(place: &str, date: &str, end: &str) -> Dated {
         place: place.to_string(),
         date: date.to_string(),
         end: end.to_string(),
+        public: true,
+    }
+}
+
+fn private(place: &str, date: &str, end: &str) -> Dated {
+    Dated {
+        public: false,
+        ..dated(place, date, end)
     }
 }
 
@@ -127,7 +135,7 @@ fn only_premium_twitch_streamers_who_turned_it_on_get_clips() {
         vec![Target {
             page: on,
             user_id: "1".to_string(),
-            places: vec![dated(&today, "2026-12-17", "2026-12-17")],
+            places: vec![private(&today, "2026-12-17", "2026-12-17")],
         }]
     );
     setup.accounts.set_premium("1", false).unwrap();
@@ -193,8 +201,8 @@ fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_day() {
             page,
             user_id: "1".to_string(),
             places: vec![
-                dated(&second, "2026-12-16", "2026-12-20"),
-                dated(&first, "2026-12-10", "2026-12-12"),
+                private(&second, "2026-12-16", "2026-12-20"),
+                private(&first, "2026-12-10", "2026-12-12"),
             ],
         }]
     );
@@ -256,6 +264,35 @@ fn a_clip_goes_to_the_place_of_its_day_or_else_the_latest_place_around_it() {
     assert_eq!(slugs("later"), vec!["After", "Night"]);
     assert_eq!(slugs("earlier"), vec!["Early", "Before", "Morning"]);
     assert_eq!(shared.len(), 2);
+}
+
+#[test]
+fn a_clip_goes_to_a_private_place_only_without_a_published_one_around_it() {
+    let places = vec![
+        private("later", "2026-12-20", "2026-12-20"),
+        private("hotel", "2026-12-17", "2026-12-17"),
+        dated("trip", "2026-12-10", "2026-12-17"),
+    ];
+    let shared = share(
+        &places,
+        vec![
+            clip("Trip", "2026-12-17T10:00:00Z", 3),
+            clip("After", "2026-12-18T11:00:00Z", 2),
+            clip("Later", "2026-12-20T10:00:00Z", 1),
+        ],
+    );
+    assert_eq!(shared.len(), 2);
+    assert_eq!(
+        shared["trip"],
+        vec![
+            clip("Trip", "2026-12-17T10:00:00Z", 3),
+            clip("After", "2026-12-18T11:00:00Z", 2),
+        ]
+    );
+    assert_eq!(
+        shared["later"],
+        vec![clip("Later", "2026-12-20T10:00:00Z", 1)]
+    );
 }
 
 #[test]

@@ -67,7 +67,7 @@ pub struct Link {
     pub thumbnail: Option<String>,
 }
 
-pub const CURRENT: &str = "places.date <= date(?1 + 43200, 'unixepoch')
+pub const CURRENT: &str = "places.public AND places.date <= date(?1 + 43200, 'unixepoch')
     AND coalesce(places.end_date, places.date) >= date(?1 - 43200, 'unixepoch')
     ORDER BY places.date <= date(?1, 'unixepoch')
         AND coalesce(places.end_date, places.date) >= date(?1, 'unixepoch') DESC,

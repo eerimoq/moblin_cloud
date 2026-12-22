@@ -188,17 +188,20 @@ fn the_label_the_live_stream_and_a_new_clip_are_at_the_same_place() {
 }
 
 #[test]
-fn no_place_is_live_while_the_current_one_is_private() {
+fn a_private_place_is_never_current_nor_live() {
     let setup = Setup::new();
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
-    setup.published(&page, place("Trip", Some("2026-12-10"), Some("2026-12-20")));
-    assert_eq!(setup.names().len(), 1);
-    let private = setup
+    setup
         .places
         .add(&page, place("Hotel", Some("2026-12-17"), None))
         .unwrap();
-    assert_eq!(setup.places.current(&page, TODAY).unwrap().id, private.id);
-    assert_eq!(setup.names(), vec![]);
+    assert_eq!(setup.places.current(&page, TODAY), None);
+    assert_eq!(setup.live.candidates(TODAY), vec![]);
+    let trip = setup.published(&page, place("Trip", Some("2026-12-10"), Some("2026-12-20")));
+    assert_eq!(setup.places.current(&page, TODAY).unwrap().id, trip);
+    let candidates = setup.live.candidates(TODAY);
+    assert_eq!(candidates.len(), 1);
+    assert_eq!(candidates[0].place, trip);
 }
 
 #[test]
