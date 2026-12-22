@@ -253,7 +253,7 @@ async fn clips_are_only_added_from_a_twitch_channel() {
 }
 
 #[tokio::test]
-async fn the_streamer_is_told_the_place_their_live_stream_shows_at() {
+async fn the_dashboard_has_the_current_place() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     let current = || async {
@@ -265,26 +265,15 @@ async fn the_streamer_is_told_the_place_their_live_stream_shows_at() {
             .unwrap();
         response.json::<Value>().await.unwrap()["current"].take()
     };
-    let mut place = stockholm();
-    place["date"] = json!(crate::live::day(crate::deliveries::now()));
-    place.as_object_mut().unwrap().remove("endDate");
-    let (_, added) = post(
-        &address,
-        Some(&session),
-        &format!("{page_id}/places"),
-        &place,
-    )
-    .await;
-    let id = added["id"].clone();
-    let publish = format!("{page_id}/places/publish");
-    let published = json!({"places": [id], "public": true});
-    post(&address, Some(&session), &publish, &published).await;
+    let path = format!("{page_id}/places");
+    post(&address, Some(&session), &path, &stockholm()).await;
     assert_eq!(current().await, Value::Null);
-    api.accounts.set_premium("1", true).unwrap();
-    assert_eq!(current().await, id);
-    let (_, body) = get_json(&address, &format!("/pages/{page_id}/places")).await;
-    assert_eq!(body["current"], Value::Null);
-    assert_eq!(body["places"][0]["id"], id);
+    let mut place = stockholm();
+    let now = crate::deliveries::now();
+    place["date"] = json!(crate::live::day(now));
+    place["endDate"] = json!(crate::live::day(now + 24 * 60 * 60));
+    let (_, added) = post(&address, Some(&session), &path, &place).await;
+    assert_eq!(current().await, added["id"]);
 }
 
 #[tokio::test]

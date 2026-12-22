@@ -490,7 +490,10 @@ async fn ask(socket: &mut Socket, id: u64, request: Value) -> Value {
 }
 
 #[tokio::test]
-async fn moblin_lists_creates_and_selects_places() {
+async fn moblin_lists_creates_updates_and_deletes_places() {
+    let now = crate::deliveries::now();
+    let today = &crate::live::day(now);
+    let later = &crate::live::day(now + 3 * 24 * 60 * 60);
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, page_id) = streamer(&api);
     let someday = api
@@ -505,11 +508,11 @@ async fn moblin_lists_creates_and_selects_places() {
         .unwrap()
         .id;
     let mut socket = connect(&address, &moblin_cloud_key).await;
-    let places = json!({"getPlaces": {"day": "2025-06-05", "offset": 0}});
+    let places = json!({"getPlaces": {"offset": 0}});
     assert_eq!(
         ask(&mut socket, 1, places.clone()).await,
         json!({"id": 1, "result": {"ok": {}}, "data": {"getPlaces": {
-            "places": [{"id": someday, "name": "Someday", "public": false}],
+            "places": [{"id": someday, "name": "Someday", "latitude": 0.0, "longitude": 0.0, "public": false}],
             "more": false,
         }}})
     );
@@ -522,7 +525,8 @@ async fn moblin_lists_creates_and_selects_places() {
                 "name": " Visby ",
                 "latitude": 57.64,
                 "longitude": 18.29,
-                "day": "2025-06-04",
+                "date": "2025-06-04",
+                "public": true,
                 "countryCode": "SE",
             }}),
         )
@@ -541,20 +545,27 @@ async fn moblin_lists_creates_and_selects_places() {
         ask(
             &mut socket,
             3,
-            json!({"selectPlace": {"id": someday, "day": "2025-06-05"}}),
+            json!({"updatePlace": {
+                "id": someday,
+                "name": "Someday",
+                "latitude": 1.5,
+                "longitude": 2.5,
+                "date": today,
+                "endDate": later,
+                "public": false,
+            }}),
         )
         .await,
         json!({"id": 3, "result": {"ok": {}}})
     );
     assert_eq!(changes.try_recv(), Ok(Change::Page));
-    let someday_listed =
-        json!({"id": someday, "name": "Someday", "date": "2025-06-05", "public": false});
+    let someday_listed = json!({"id": someday, "name": "Someday", "latitude": 1.5, "longitude": 2.5, "date": today, "endDate": later, "public": false});
     assert_eq!(
         ask(&mut socket, 4, places).await,
         json!({"id": 4, "result": {"ok": {}}, "data": {"getPlaces": {
             "places": [
                 someday_listed,
-                {"id": visby, "name": "Visby", "date": "2025-06-04", "public": true},
+                {"id": visby, "name": "Visby", "latitude": 57.64, "longitude": 18.29, "date": "2025-06-04", "public": true},
             ],
             "more": false,
             "current": someday_listed,
@@ -568,7 +579,8 @@ async fn moblin_lists_creates_and_selects_places() {
                 "name": " ",
                 "latitude": 57.64,
                 "longitude": 18.29,
-                "day": "2025-06-05",
+                "date": today,
+                "public": false,
             }}),
         )
         .await,
@@ -577,12 +589,7 @@ async fn moblin_lists_creates_and_selects_places() {
         }}})
     );
     assert_eq!(
-        ask(
-            &mut socket,
-            6,
-            json!({"selectPlace": {"id": "nothing", "day": "2025-06-05"}}),
-        )
-        .await,
+        ask(&mut socket, 6, json!({"deletePlace": {"id": "nothing"}}),).await,
         json!({"id": 6, "result": {"error": {}}, "data": {"error": {
             "message": "This place is no longer on the map.",
         }}})
@@ -591,7 +598,31 @@ async fn moblin_lists_creates_and_selects_places() {
         ask(&mut socket, 7, json!({"getWeather": {}})).await,
         json!({"id": 7, "result": {"unknownRequest": {}}})
     );
+    assert_eq!(
+        ask(
+            &mut socket,
+            8,
+            json!({"updatePlace": {
+                "id": visby,
+                "name": "Visby",
+                "latitude": 57.64,
+                "longitude": 18.29,
+                "public": true,
+            }}),
+        )
+        .await,
+        json!({"id": 8, "result": {"error": {}}, "data": {"error": {
+            "message": "A published place needs a date.",
+        }}})
+    );
     assert!(changes.try_recv().is_err());
+    assert_eq!(
+        ask(&mut socket, 9, json!({"deletePlace": {"id": visby}})).await,
+        json!({"id": 9, "result": {"ok": {}}})
+    );
+    assert_eq!(changes.try_recv(), Ok(Change::Page));
+    let (_, public) = get_json(&address, &format!("/pages/{page_id}/places")).await;
+    assert_eq!(public["places"], json!([]));
 }
 
 #[tokio::test]
@@ -607,7 +638,8 @@ async fn a_place_created_in_moblin_without_a_known_country_has_no_tag() {
                 "name": name,
                 "latitude": 0,
                 "longitude": 0,
-                "day": "2025-06-04",
+                "date": "2025-06-04",
+                "public": true,
                 "countryCode": code,
             }}),
         )
@@ -625,12 +657,14 @@ async fn a_banned_accounts_place_created_in_moblin_is_on_no_map() {
     let (_, _, page_id) = streamer(&api);
     api.accounts.set_banned("1", true).unwrap();
     api.places
-        .add_public(
+        .create(
             &page_id,
             NewPlace {
                 name: "Visby".to_string(),
+                date: Some("2025-06-04".to_string()),
                 ..NewPlace::default()
             },
+            true,
         )
         .unwrap();
     let tile = api

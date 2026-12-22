@@ -64,29 +64,28 @@ fn handle_request(
     request: StreamerRequest,
 ) -> Result<Option<StreamerResponse>, String> {
     let changed = match request {
-        StreamerRequest::GetPlaces { day, offset } => {
-            return api
-                .places
-                .feed(page_id, &day, offset)
-                .map(|feed| Some(StreamerResponse::GetPlaces(feed)))
-                .map_err(places::moblin_place_error);
+        StreamerRequest::GetPlaces { offset } => {
+            let feed = api.places.feed(page_id, crate::deliveries::now(), offset);
+            return Ok(Some(StreamerResponse::GetPlaces(feed)));
         }
-        StreamerRequest::SelectPlace { id, day } => api.places.select(page_id, &id, &day),
         StreamerRequest::CreatePlace {
             name,
             latitude,
             longitude,
-            day,
+            date,
+            end_date,
+            public,
             country_code,
         } => api
             .places
-            .add_public(
+            .create(
                 page_id,
                 NewPlace {
                     latitude,
                     longitude,
                     name,
-                    date: Some(day),
+                    date,
+                    end_date,
                     tags: country_code
                         .as_deref()
                         .and_then(country_tag)
@@ -94,8 +93,31 @@ fn handle_request(
                         .collect(),
                     ..NewPlace::default()
                 },
+                public,
             )
             .map(|_| ()),
+        StreamerRequest::UpdatePlace {
+            id,
+            name,
+            latitude,
+            longitude,
+            date,
+            end_date,
+            public,
+        } => api.places.edit(
+            page_id,
+            &id,
+            NewPlace {
+                latitude,
+                longitude,
+                name,
+                date,
+                end_date,
+                ..NewPlace::default()
+            },
+            public,
+        ),
+        StreamerRequest::DeletePlace { id } => api.places.remove(page_id, &id),
     };
     changed.map_err(places::moblin_place_error)?;
     api.remote_control.changes.notify(page_id, Change::Page);

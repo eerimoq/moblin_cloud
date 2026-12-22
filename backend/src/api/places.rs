@@ -87,9 +87,9 @@ pub(super) async fn handle_own_places(
 ) -> Result<Response, Failure> {
     editor(&api, &headers, &page_id)?;
     let mut places = api.places.list_json(&page_id, true);
-    if let Some(current) = api.live.place(&page_id, crate::deliveries::now()) {
+    if let Some(current) = api.places.current(&page_id, crate::deliveries::now()) {
         places.pop();
-        places.push_str(&format!(",\"current\":{}}}", json!(current)));
+        places.push_str(&format!(",\"current\":{}}}", json!(current.id)));
     }
     Ok(([(CONTENT_TYPE, "application/json")], places).into_response())
 }

@@ -65,7 +65,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - The `mediaShare` tip kind, the `mediaShare` event and the `setTipsMediaShareWidget` and `skipMediaShare` requests need a Moblin that has them. An older Moblin never sends the `mediaShare` event, so its page takes no videos.
 - The `getChat` and `updateChat` requests need a Moblin that has them. An older Moblin does not know them, so its chat settings can't be opened.
 - The `getMacros` and `updateMacros` requests and the editor options' `djiDevices` need a Moblin that has them. An older Moblin does not know them, so its macros settings can't be opened, and its macros can only be run and stopped.
-- Moblin asks the backend too: a `request` from Moblin is answered with a `response` to Moblin, the same envelopes as the other way, with their own request and response types (`getPlaces`, `selectPlace`, `createPlace`). They need a Moblin and a backend that both have them: an older Moblin never asks, and an older backend never answers, so Moblin gives up after 10 seconds.
+- Moblin asks the backend too: a `request` from Moblin is answered with a `response` to Moblin, the same envelopes as the other way, with their own request and response types (`getPlaces`, `createPlace`, `updatePlace`, `deletePlace`). They need a Moblin and a backend that both have them: an older Moblin never asks, and an older backend never answers, so Moblin gives up after 10 seconds.
 - A tag publishes the Docker images and a push to main deploys the frontend, so never create a tag or dispatch a deploy workflow to test a change.
 
 ## Conventions

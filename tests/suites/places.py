@@ -771,7 +771,7 @@ class PlacesAutoClips(PlacesTestCase):
 
 
 class PlacesLive(PlacesTestCase):
-    """Show a premium streamer as live at their published place around today while they stream on Twitch, in any category, and stop when they leave it, end the stream or are no longer premium."""
+    """Show a premium streamer as live at their published current place while they stream on Twitch, in any category, and stop when they leave it, end the stream or are no longer premium."""
 
     def live(self, page_id: str) -> list:
         response = requests.get(f"{self.backend.url}/places/live", timeout=10)
@@ -844,81 +844,74 @@ class PlacesLive(PlacesTestCase):
 
 
 class PlacesFromMoblin(PlacesTestCase):
-    """Answer Moblin's requests for the streamer's places, 25 at a time, and let it create a public place where it is and pick the current one."""
+    """Answer Moblin's requests for the streamer's places, 25 at a time with the current one, and let it create, update and delete places, keeping what it does not show."""
 
     def run(self):
         moblin = self.context.moblin
         streamer = self.sign_in("mapmoblin")
         page_id = streamer.page_id()
         moblin.connect_to_backend(streamer.moblin_cloud_key())
-        someday = streamer.add_place(
-            page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Someday"}, publish=False
-        )
-        listed_someday = {"id": someday["id"], "name": "Someday", "public": False}
-        listed = moblin.get_places("2025-06-04")
+        today = datetime.now(timezone.utc).date().isoformat()
+        midsummer = streamer.add_place(page_id, STOCKHOLM, publish=False)
+        stockholm = {
+            key: midsummer[key]
+            for key in ["id", "name", "latitude", "longitude", "date", "endDate", "public"]
+        }
+        listed = moblin.get_places()
         self.assert_equal(
             [listed["result"], listed["data"]],
-            [{"ok": {}}, {"getPlaces": {"places": [listed_someday], "more": False}}],
+            [{"ok": {}}, {"getPlaces": {"places": [stockholm], "more": False}}],
         )
-        created = moblin.create_place("Visby", 57.64, 18.29, "2025-06-04", "SE")
+        visby: dict = {
+            "name": "Visby",
+            "latitude": 57.64,
+            "longitude": 18.29,
+            "date": today,
+            "public": True,
+        }
+        created = moblin.create_place({**visby, "countryCode": "SE"})
         self.assert_equal([created["result"], "data" in created], [{"ok": {}}, False])
-        places = self.places(page_id)
-        visby = {"id": places[0]["id"], "name": "Visby", "date": "2025-06-04", "public": True}
+        [public] = self.places(page_id)
+        visby["id"] = public["id"]
+        self.assert_equal([public["name"], public["tags"]], ["Visby", ["sweden"]])
         self.assert_equal(
-            places,
-            [
-                {
-                    "id": visby["id"],
-                    "latitude": 57.64,
-                    "longitude": 18.29,
-                    "name": "Visby",
-                    "date": "2025-06-04",
-                    "picture": None,
-                    "links": [],
-                    "spots": [],
-                    "tags": ["sweden"],
-                }
-            ],
+            moblin.get_places()["data"]["getPlaces"],
+            {"places": [visby, stockholm], "more": False, "current": visby},
         )
+        moved = {**stockholm, "name": "Solna", "latitude": 59.36, "date": today, "public": True}
+        del moved["endDate"]
+        self.assert_equal(moblin.update_place(moved)["result"], {"ok": {}})
         self.assert_equal(
-            moblin.get_places("2025-06-04")["data"]["getPlaces"],
-            {"places": [visby, listed_someday], "more": False, "current": visby},
+            moblin.get_places()["data"]["getPlaces"],
+            {"places": [visby, moved], "more": False, "current": visby},
         )
-        self.assert_equal(moblin.select_place(someday["id"], "2025-06-05")["result"], {"ok": {}})
-        self.assert_equal(moblin.select_place(visby["id"], "2025-06-06")["result"], {"ok": {}})
+        kept = {**midsummer, **moved}
+        del kept["endDate"], kept["public"]
+        self.assert_equal(self.places(page_id)[1], kept)
+        undated = {key: value for key, value in moved.items() if key != "date"}
+        refused = moblin.update_place(undated)
         self.assert_equal(
-            moblin.get_places("2025-06-06")["data"]["getPlaces"],
-            {
-                "places": [{**listed_someday, "date": "2025-06-05"}, {**visby, "endDate": "2025-06-06"}],
-                "more": False,
-                "current": {**visby, "endDate": "2025-06-06"},
-            },
+            [refused["result"], refused["data"]],
+            [{"error": {}}, {"error": {"message": "A published place needs a date."}}],
         )
-        self.assert_equal(moblin.select_place(visby["id"], "2025-07-01")["result"], {"ok": {}})
-        feed = moblin.get_places("2025-07-01")["data"]["getPlaces"]
-        again = {"id": feed["places"][0]["id"], "name": "Visby", "date": "2025-07-01", "public": True}
+        self.assert_equal(moblin.update_place({**undated, "public": False})["result"], {"ok": {}})
+        self.assert_equal([place["name"] for place in self.places(page_id)], ["Visby"])
+        self.assert_equal(moblin.delete_place(visby["id"])["result"], {"ok": {}})
+        self.assert_equal(self.places(page_id), [])
+        gone = moblin.delete_place(visby["id"])
         self.assert_equal(
-            feed,
-            {
-                "places": [
-                    again,
-                    {**listed_someday, "date": "2025-06-05"},
-                    {**visby, "endDate": "2025-06-06"},
-                ],
-                "more": False,
-                "current": again,
-            },
+            [gone["result"], gone["data"]],
+            [{"error": {}}, {"error": {"message": "This place is no longer on the map."}}],
         )
-        self.assert_equal([place["tags"] for place in self.places(page_id)], [["sweden"], ["sweden"]])
-        for index in range(24):
+        for index in range(26):
             streamer.add_place(
                 page_id, {"latitude": 59.33, "longitude": 18.07, "name": f"Later {index}"}, publish=False
             )
-        feed = moblin.get_places("2025-07-01")["data"]["getPlaces"]
+        feed = moblin.get_places()["data"]["getPlaces"]
         self.assert_equal([len(feed["places"]), feed["more"]], [25, True])
-        feed = moblin.get_places("2025-07-01", offset=25)["data"]["getPlaces"]
-        self.assert_equal([len(feed["places"]), feed["more"], feed["current"]], [2, False, again])
-        refused = moblin.create_place(" ", 57.64, 18.29, "2025-07-01")
+        feed = moblin.get_places(offset=25)["data"]["getPlaces"]
+        self.assert_equal([len(feed["places"]), feed["more"]], [2, False])
+        refused = moblin.create_place({**visby, "name": " "})
         self.assert_equal(
             [refused["result"], refused["data"]],
             [{"error": {}}, {"error": {"message": "A place needs a name of at most 100 characters."}}],

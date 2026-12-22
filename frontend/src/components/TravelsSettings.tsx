@@ -52,7 +52,7 @@ function PlaceLabel(props: { place: Place; current: boolean }) {
         <Show when={props.current}>
           <span
             class="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[11px] leading-none font-bold tracking-[0.06em] text-leaf uppercase"
-            title={t("Your live stream shows at this place.")}
+            title={t("You are at this place today, by its dates.")}
           >
             {t("Current")}
           </span>

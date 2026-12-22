@@ -114,20 +114,30 @@ enum Event {
 #[serde(rename_all = "camelCase")]
 pub enum StreamerRequest {
     GetPlaces {
-        day: String,
         offset: usize,
-    },
-    SelectPlace {
-        id: String,
-        day: String,
     },
     #[serde(rename_all = "camelCase")]
     CreatePlace {
         name: String,
         latitude: f64,
         longitude: f64,
-        day: String,
+        date: Option<String>,
+        end_date: Option<String>,
+        public: bool,
         country_code: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    UpdatePlace {
+        id: String,
+        name: String,
+        latitude: f64,
+        longitude: f64,
+        date: Option<String>,
+        end_date: Option<String>,
+        public: bool,
+    },
+    DeletePlace {
+        id: String,
     },
 }
 

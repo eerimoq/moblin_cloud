@@ -67,10 +67,18 @@ pub struct Link {
     pub thumbnail: Option<String>,
 }
 
+pub const CURRENT: &str = "places.date <= date(?1 + 43200, 'unixepoch')
+    AND coalesce(places.end_date, places.date) >= date(?1 - 43200, 'unixepoch')
+    ORDER BY places.date <= date(?1, 'unixepoch')
+        AND coalesce(places.end_date, places.date) >= date(?1, 'unixepoch') DESC,
+        places.date DESC, places.rowid DESC";
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Summary {
     pub id: String,
     pub name: String,
+    pub latitude: f64,
+    pub longitude: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<String>,
     #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
@@ -485,6 +493,18 @@ pub fn first_image(links: &str) -> Option<String> {
         .filter_map(|link| Url::parse(&link.url).ok())
         .find(is_image)
         .map(String::from)
+}
+
+fn summary(row: &Row) -> rusqlite::Result<Summary> {
+    Ok(Summary {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        date: row.get(2)?,
+        end_date: row.get(3)?,
+        public: row.get(4)?,
+        latitude: row.get(5)?,
+        longitude: row.get(6)?,
+    })
 }
 
 fn pin(row: &Row) -> rusqlite::Result<Pin> {
@@ -1291,44 +1311,39 @@ impl Places {
             })
     }
 
-    pub fn feed(&self, page: &str, day: &str, offset: usize) -> Result<Feed, PlaceError> {
-        if !is_date(day) {
-            return Err(PlaceError::Invalid);
-        }
-        let summary = |row: &Row| {
-            Ok(Summary {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                date: row.get(2)?,
-                end_date: row.get(3)?,
-                public: row.get(4)?,
-            })
-        };
-        let database = self.database.read();
+    pub fn feed(&self, page: &str, now: u64, offset: usize) -> Feed {
+        let current = self.current(page, now);
         let mut places: Vec<Summary> = query_all(
-            &database,
-            "SELECT id, name, date, end_date, public FROM places WHERE page = ?1
+            &self.database.read(),
+            "SELECT id, name, date, end_date, public, latitude, longitude FROM places
+             WHERE page = ?1
              ORDER BY date IS NULL, date DESC, rowid DESC LIMIT 26 OFFSET ?2",
             params![page, offset.min(2000)],
             summary,
             "read places",
         );
-        let current: Vec<Summary> = query_all(
-            &database,
-            "SELECT id, name, date, end_date, public FROM places
-             WHERE page = ?1 AND date <= ?2 AND coalesce(end_date, date) >= ?2
-             ORDER BY date DESC, rowid DESC LIMIT 1",
-            [page, day],
-            summary,
-            "read places",
-        );
         let more = places.len() > 25;
         places.truncate(25);
-        Ok(Feed {
+        Feed {
             places,
             more,
-            current: current.into_iter().next(),
-        })
+            current,
+        }
+    }
+
+    pub fn current(&self, page: &str, now: u64) -> Option<Summary> {
+        let current: Vec<Summary> = query_all(
+            &self.database.read(),
+            &format!(
+                "SELECT places.id, places.name, places.date, places.end_date, places.public,
+                 places.latitude, places.longitude
+                 FROM places WHERE places.page = ?2 AND {CURRENT} LIMIT 1"
+            ),
+            params![now, page],
+            summary,
+            "read the current place",
+        );
+        current.into_iter().next()
     }
 
     pub fn add(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
@@ -1336,72 +1351,66 @@ impl Places {
         Ok(self.insert(page, vec![details], false)?.remove(0))
     }
 
-    pub fn add_public(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
+    pub fn create(&self, page: &str, place: NewPlace, public: bool) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
-        Ok(self.insert(page, vec![details], true)?.remove(0))
+        if public && details.date.is_none() {
+            return Err(PlaceError::Undated);
+        }
+        Ok(self.insert(page, vec![details], public)?.remove(0))
     }
 
-    pub fn select(&self, page: &str, id: &str, day: &str) -> Result<(), PlaceError> {
-        if !is_date(day) {
-            return Err(PlaceError::Invalid);
+    pub fn edit(
+        &self,
+        page: &str,
+        id: &str,
+        place: NewPlace,
+        public: bool,
+    ) -> Result<(), PlaceError> {
+        let details = place.normalize()?;
+        let mut database = self.database.lock();
+        let transaction = database.transaction().map_err(not_saved)?;
+        let banned: bool = transaction
+            .query_row(
+                "SELECT coalesce((SELECT banned FROM accounts WHERE page_id = ?1), 0)
+                 FROM places WHERE page = ?1 AND id = ?2",
+                [page, id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(not_saved)?
+            .ok_or(PlaceError::Unknown)?;
+        if public && details.date.is_none() {
+            return Err(PlaceError::Undated);
         }
-        let visit = {
-            let database = self.database.lock();
-            let (date, since, visit): (Option<String>, Option<f64>, NewPlace) = database
-                .query_row(
-                    "SELECT date, julianday(?3) - julianday(coalesce(end_date, date)),
-                     latitude, longitude, name, (
-                         SELECT json_group_array(tag) FROM (
-                             SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
-                         )
-                     ) FROM places WHERE page = ?1 AND id = ?2",
-                    [page, id, day],
-                    |row| {
-                        Ok((
-                            row.get(0)?,
-                            row.get(1)?,
-                            NewPlace {
-                                latitude: row.get(2)?,
-                                longitude: row.get(3)?,
-                                name: row.get(4)?,
-                                date: Some(day.to_string()),
-                                tags: serde_json::from_str(row.get_ref(5)?.as_str()?)
-                                    .unwrap_or_default(),
-                                ..NewPlace::default()
-                            },
-                        ))
-                    },
-                )
-                .optional()
-                .map_err(not_saved)?
-                .ok_or(PlaceError::Unknown)?;
-            let days = match (date.as_deref(), since) {
-                (None, _) => Some("date = ?3, end_date = NULL,"),
-                (Some(date), _) if day < date => Some("date = ?3,"),
-                (_, Some(since)) if since > 7.5 => None,
-                (_, Some(since)) if since > 0.5 => Some("end_date = ?3,"),
-                _ => Some(""),
-            };
-            match days {
-                Some(days) => {
-                    database
-                        .execute(
-                            &format!(
-                                "UPDATE places SET {days} updated_at = ?4
-                                 WHERE page = ?1 AND id = ?2"
-                            ),
-                            params![page, id, day, now()],
-                        )
-                        .map_err(not_saved)?;
-                    None
-                }
-                None => Some(visit),
-            }
+        let cell = if public && !banned {
+            cell(details.latitude, details.longitude)
+        } else {
+            -1
         };
-        if let Some(visit) = visit {
-            self.insert(page, vec![visit], true)?;
-        }
-        Ok(())
+        transaction
+            .execute(
+                "UPDATE places SET latitude = ?2, longitude = ?3, name = ?4, date = ?5,
+                 end_date = ?6, public = ?7, cell = ?8, updated_at = ?9 WHERE id = ?1",
+                params![
+                    id,
+                    details.latitude,
+                    details.longitude,
+                    details.name,
+                    details.date,
+                    details.end_date,
+                    public,
+                    cell,
+                    now()
+                ],
+            )
+            .map_err(not_saved)?;
+        transaction
+            .execute(
+                "UPDATE place_tags SET cell = ?2 WHERE place = ?1",
+                params![id, cell],
+            )
+            .map_err(not_saved)?;
+        transaction.commit().map_err(not_saved)
     }
 
     pub fn add_all(

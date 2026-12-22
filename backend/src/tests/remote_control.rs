@@ -457,6 +457,8 @@ fn messages_to_streamer_match_moblin() {
                     Summary {
                         id: "a".to_string(),
                         name: "Stockholm".to_string(),
+                        latitude: 59.33,
+                        longitude: 18.07,
                         date: Some("2025-06-01".to_string()),
                         end_date: Some("2025-06-03".to_string()),
                         public: true,
@@ -464,6 +466,8 @@ fn messages_to_streamer_match_moblin() {
                     Summary {
                         id: "b".to_string(),
                         name: "Someday".to_string(),
+                        latitude: 1.5,
+                        longitude: -2.5,
                         date: None,
                         end_date: None,
                         public: false,
@@ -473,7 +477,7 @@ fn messages_to_streamer_match_moblin() {
                 current: None,
             })),
         }),
-        r#"{"response":{"id":3,"result":{"ok":{}},"data":{"getPlaces":{"places":[{"id":"a","name":"Stockholm","date":"2025-06-01","endDate":"2025-06-03","public":true},{"id":"b","name":"Someday","public":false}],"more":true}}}}"#
+        r#"{"response":{"id":3,"result":{"ok":{}},"data":{"getPlaces":{"places":[{"id":"a","name":"Stockholm","latitude":59.33,"longitude":18.07,"date":"2025-06-01","endDate":"2025-06-03","public":true},{"id":"b","name":"Someday","latitude":1.5,"longitude":-2.5,"public":false}],"more":true}}}}"#
     );
     assert_eq!(
         encode(&MessageToStreamer::Response {
@@ -485,13 +489,15 @@ fn messages_to_streamer_match_moblin() {
                 current: Some(Summary {
                     id: "a".to_string(),
                     name: "Stockholm".to_string(),
+                    latitude: 59.33,
+                    longitude: 18.07,
                     date: Some("2025-06-01".to_string()),
                     end_date: None,
                     public: true,
                 }),
             })),
         }),
-        r#"{"response":{"id":4,"result":{"ok":{}},"data":{"getPlaces":{"places":[],"more":false,"current":{"id":"a","name":"Stockholm","date":"2025-06-01","public":true}}}}}"#
+        r#"{"response":{"id":4,"result":{"ok":{}},"data":{"getPlaces":{"places":[],"more":false,"current":{"id":"a","name":"Stockholm","latitude":59.33,"longitude":18.07,"date":"2025-06-01","public":true}}}}}"#
     );
     assert_eq!(
         encode(&MessageToStreamer::Response {
@@ -690,10 +696,10 @@ fn events_match_moblin() {
             .is_err()
     );
     assert_eq!(
-        decode(r#"{"request":{"id":7,"data":{"getPlaces":{"day":"2025-06-04","offset":25}}}}"#),
+        decode(r#"{"request":{"id":7,"data":{"getPlaces":{"offset":25}}}}"#),
         MessageToAssistant::Request {
             id: 7,
-            data: serde_json::json!({"getPlaces": {"day": "2025-06-04", "offset": 25}}),
+            data: serde_json::json!({"getPlaces": {"offset": 25}}),
         }
     );
 }
@@ -946,39 +952,53 @@ fn request(data: &str) -> StreamerRequest {
 #[test]
 fn moblins_requests_match_moblin() {
     assert_eq!(
-        request(r#"{"getPlaces":{"day":"2025-06-04","offset":25}}"#),
-        StreamerRequest::GetPlaces {
-            day: "2025-06-04".to_string(),
-            offset: 25,
-        }
-    );
-    assert_eq!(
-        request(r#"{"selectPlace":{"id":"a","day":"2025-06-04"}}"#),
-        StreamerRequest::SelectPlace {
-            id: "a".to_string(),
-            day: "2025-06-04".to_string(),
-        }
+        request(r#"{"getPlaces":{"offset":25}}"#),
+        StreamerRequest::GetPlaces { offset: 25 }
     );
     assert_eq!(
         request(
-            r#"{"createPlace":{"name":"Visby","latitude":57.64,"longitude":18.29,"day":"2025-06-04","countryCode":"SE"}}"#
+            r#"{"createPlace":{"name":"Visby","latitude":57.64,"longitude":18.29,"date":"2025-06-04","endDate":"2025-06-06","public":true,"countryCode":"SE"}}"#
         ),
         StreamerRequest::CreatePlace {
             name: "Visby".to_string(),
             latitude: 57.64,
             longitude: 18.29,
-            day: "2025-06-04".to_string(),
+            date: Some("2025-06-04".to_string()),
+            end_date: Some("2025-06-06".to_string()),
+            public: true,
             country_code: Some("SE".to_string()),
         }
     );
     assert_eq!(
-        request(r#"{"createPlace":{"name":"Sea","latitude":0,"longitude":0,"day":"2025-06-04"}}"#),
+        request(r#"{"createPlace":{"name":"Sea","latitude":0,"longitude":0,"public":false}}"#),
         StreamerRequest::CreatePlace {
             name: "Sea".to_string(),
             latitude: 0.0,
             longitude: 0.0,
-            day: "2025-06-04".to_string(),
+            date: None,
+            end_date: None,
+            public: false,
             country_code: None,
+        }
+    );
+    assert_eq!(
+        request(
+            r#"{"updatePlace":{"id":"a","name":"Visby","latitude":57.64,"longitude":18.29,"date":"2025-06-04","endDate":"2025-06-06","public":true}}"#
+        ),
+        StreamerRequest::UpdatePlace {
+            id: "a".to_string(),
+            name: "Visby".to_string(),
+            latitude: 57.64,
+            longitude: 18.29,
+            date: Some("2025-06-04".to_string()),
+            end_date: Some("2025-06-06".to_string()),
+            public: true,
+        }
+    );
+    assert_eq!(
+        request(r#"{"deletePlace":{"id":"a"}}"#),
+        StreamerRequest::DeletePlace {
+            id: "a".to_string(),
         }
     );
 }
@@ -989,7 +1009,7 @@ async fn moblins_requests_are_always_answered() {
     let session = streamers.connect("page", "device", Arc::default()).unwrap();
     let on_icon = |_: &'static Icon| {};
     let on_request = |request: StreamerRequest| match request {
-        StreamerRequest::SelectPlace { .. } => Ok(None),
+        StreamerRequest::DeletePlace { .. } => Ok(None),
         _ => Err("No.".to_string()),
     };
     let answer = |message: &str| {
@@ -1001,7 +1021,7 @@ async fn moblins_requests_are_always_answered() {
         )
     };
     assert_eq!(
-        answer(r#"{"request":{"id":1,"data":{"selectPlace":{"id":"a","day":"2025-06-04"}}}}"#),
+        answer(r#"{"request":{"id":1,"data":{"deletePlace":{"id":"a"}}}}"#),
         Some(MessageToStreamer::Response {
             id: 1,
             result: Outcome::Ok {},
@@ -1009,7 +1029,7 @@ async fn moblins_requests_are_always_answered() {
         })
     );
     assert_eq!(
-        answer(r#"{"request":{"id":2,"data":{"getPlaces":{"day":"2025-06-04","offset":0}}}}"#),
+        answer(r#"{"request":{"id":2,"data":{"getPlaces":{"offset":0}}}}"#),
         Some(MessageToStreamer::Response {
             id: 2,
             result: Outcome::Error {},

@@ -2,22 +2,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use log::warn;
-use rusqlite::params;
 use serde::Serialize;
 
 use crate::auth::{Auth, TwitchStream};
 use crate::database::{Database, query_all};
 use crate::pictures;
+use crate::places::CURRENT;
 
 const DAY: u64 = 24 * 60 * 60;
-
-const SHOWN: &str = "FROM accounts
-    CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
-    CROSS JOIN places ON places.page = accounts.page_id
-    WHERE accounts.premium AND NOT accounts.banned
-        AND identities.platform = 'twitch'
-        AND places.public AND places.date <= ?1
-        AND coalesce(places.end_date, places.date) >= ?2";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Candidate {
@@ -132,51 +124,46 @@ impl Live {
     }
 
     pub fn candidates(&self, now: u64) -> Vec<Candidate> {
-        let rows: Vec<Candidate> = query_all(
+        let rows: Vec<(bool, Candidate)> = query_all(
             &self.database.read(),
             &format!(
                 "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
                  identities.user_id, places.picture, places.date, places.end_date,
                  (SELECT json_group_array(tag)
-                     FROM (SELECT tag FROM place_tags WHERE place = places.id ORDER BY position))
-             {SHOWN} ORDER BY places.date DESC, places.rowid DESC"
+                     FROM (SELECT tag FROM place_tags WHERE place = places.id ORDER BY position)),
+                 places.public
+             FROM accounts
+             CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
+             CROSS JOIN places ON places.page = accounts.page_id
+             WHERE accounts.premium AND NOT accounts.banned
+                 AND identities.platform = 'twitch' AND {CURRENT}"
             ),
-            params![day(now + DAY), day(now.saturating_sub(DAY))],
+            [now],
             |row| {
-                Ok(Candidate {
-                    page: row.get(0)?,
-                    place: row.get(1)?,
-                    name: row.get(2)?,
-                    latitude: row.get(3)?,
-                    longitude: row.get(4)?,
-                    user_id: row.get(5)?,
-                    picture: row.get(6)?,
-                    date: row.get(7)?,
-                    end_date: row.get(8)?,
-                    tags: serde_json::from_str(&row.get::<_, String>(9)?).unwrap_or_default(),
-                })
+                Ok((
+                    row.get(10)?,
+                    Candidate {
+                        page: row.get(0)?,
+                        place: row.get(1)?,
+                        name: row.get(2)?,
+                        latitude: row.get(3)?,
+                        longitude: row.get(4)?,
+                        user_id: row.get(5)?,
+                        picture: row.get(6)?,
+                        date: row.get(7)?,
+                        end_date: row.get(8)?,
+                        tags: serde_json::from_str(&row.get::<_, String>(9)?).unwrap_or_default(),
+                    },
+                ))
             },
             "read the places to check for live streams",
         );
         let mut seen = HashSet::new();
         rows.into_iter()
-            .filter(|candidate| seen.insert(candidate.page.clone()))
+            .filter(|(_, candidate)| seen.insert(candidate.page.clone()))
+            .filter_map(|(public, candidate)| public.then_some(candidate))
             .take(500)
             .collect()
-    }
-
-    pub fn place(&self, page: &str, now: u64) -> Option<String> {
-        let places: Vec<String> = query_all(
-            &self.database.read(),
-            &format!(
-                "SELECT places.id {SHOWN} AND accounts.page_id = ?3
-                 ORDER BY places.date DESC, places.rowid DESC LIMIT 1"
-            ),
-            params![day(now + DAY), day(now.saturating_sub(DAY)), page],
-            |row| row.get(0),
-            "read the place a live stream shows at",
-        );
-        places.into_iter().next()
     }
 
     pub async fn check(&self, auth: &Auth, now: u64) {
