@@ -90,11 +90,13 @@ const clusterIcon = (place: Pin, count: number) => {
   });
 };
 
-const latestRing = () => {
-  const ring = document.createElement("div");
-  ring.className = "place-latest-ring";
-  return ring;
-};
+const dotIcon = () =>
+  L.divIcon({
+    className: "place-dot",
+    html: document.createElement("div"),
+    iconSize: [20, 20],
+    tooltipAnchor: [0, -8],
+  });
 
 const pinHeight = (selected: boolean, spot: boolean, latest: boolean) =>
   spot ? (selected ? 36 : 24) : selected ? 48 : latest ? 42 : 32;
@@ -124,7 +126,7 @@ const pinIcon = (
     ]
       .filter(Boolean)
       .join(" "),
-    html: `${latest ? latestRing().outerHTML : ""}${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
+    html: `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
     iconSize: [width, height],
     iconAnchor: [width / 2, height],
     tooltipAnchor: [
@@ -177,9 +179,6 @@ const badgeIcon = (
   const height = badgeHeight(selected, latest, spread);
   const badge = document.createElement("div");
   badge.style.transform = `rotate(${tilt}deg)`;
-  if (latest) {
-    badge.append(latestRing());
-  }
   const head = document.createElement("span");
   head.style.transform = `rotate(${-tilt}deg)`;
   const drop = document.createElement("em");
@@ -368,6 +367,7 @@ export function placeMarker(
   draggable: boolean,
   tilt: number,
   spread: number,
+  dot: boolean,
 ) {
   const spot = place.spot === true;
   const owner = spot ? undefined : place.owner;
@@ -375,8 +375,9 @@ export function placeMarker(
   const live = !spot && place.live === true;
   const latest = !spot && place.latest === true;
   const marker = steadyMarker([place.latitude, place.longitude], {
-    icon:
-      owner !== undefined
+    icon: dot
+      ? dotIcon()
+      : owner !== undefined
         ? badgeIcon(
             selected,
             owner,
@@ -398,7 +399,7 @@ export function placeMarker(
           ),
     alt: place.name,
     draggable,
-    zIndexOffset: picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
+    zIndexOffset: dot ? -500 : picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
   });
   if (place.accent) {
     const accent = place.accent;
@@ -412,8 +413,11 @@ export function placeMarker(
       }
     });
   }
-  const pin =
-    owner !== undefined ? badgeHeight(selected, latest, spread) : pinHeight(selected, spot, latest);
+  const pin = dot
+    ? 8
+    : owner !== undefined
+      ? badgeHeight(selected, latest, spread)
+      : pinHeight(selected, spot, latest);
   let needed = place.picture ? 220 : 70;
   const position = () => placePreview(map, marker, pin, pin, needed);
   let built: HTMLElement | undefined;

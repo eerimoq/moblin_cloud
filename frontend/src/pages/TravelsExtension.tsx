@@ -1,4 +1,4 @@
-import { createSignal, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import Icon from "../components/Icon";
 import { followLive } from "../components/liveStreams";
 import MapToggles, { fogShown } from "../components/MapToggles";
@@ -13,6 +13,7 @@ import {
   streamerPlaces,
   today,
   updatedLately,
+  currentPlaces,
   visitedCountries,
   layerShows,
   type LiveLayer,
@@ -41,6 +42,7 @@ export default function TravelsExtension() {
   const [layer, setLayer] = createSignal<LiveLayer>("all");
   const livePlace = () => streams().find((stream) => stream.page === page())?.place;
   const mapped = () => places().filter((place) => layerShows(layer(), place.id === livePlace()));
+  const current = createMemo(() => currentPlaces(mapped()));
   const visited = () => visitedCountries(mapped());
   const [loaded, setLoaded] = createSignal(false);
   const [selected, setSelected] = createSignal<string | null>(null);
@@ -123,6 +125,7 @@ export default function TravelsExtension() {
             ...place,
             picture: undefined,
             recent: updatedLately(place.updatedAt),
+            small: !current().has(place.id),
             live: place.id === livePlace(),
           }))}
           selected={selected()}

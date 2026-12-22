@@ -1,4 +1,4 @@
-import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, lazy, Loading, onSettled, Show } from "solid-js";
 import Icon, { kindIcons, type IconName } from "../components/Icon";
 import MapToggles, { fogShown } from "../components/MapToggles";
 import { cardClass, ghostButtonClass, Spinner } from "../components/PageParts";
@@ -23,6 +23,7 @@ import {
   toggledTag,
   today,
   updatedLately,
+  currentPlaces,
   visitedCountries,
   layerShows,
   type LiveLayer,
@@ -124,6 +125,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const tagged = () => places().filter((place) => hasTags(place, picked()));
   const [layer, setLayer] = createSignal<LiveLayer>("all");
   const mapped = () => tagged().filter((place) => layerShows(layer(), place.id === live()?.place));
+  const current = createMemo(() => currentPlaces(mapped()));
   const visited = () => visitedCountries(mapped());
   const platform = () => props.platform ?? null;
   const openPlace = (place: string) => {
@@ -289,6 +291,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                             ...place,
                             picture: undefined,
                             recent: updatedLately(place.updatedAt),
+                            small: !current().has(place.id),
                             live: place.id === live()?.place,
                             owner: streamer()?.name,
                             avatar: streamer()?.avatar ?? undefined,

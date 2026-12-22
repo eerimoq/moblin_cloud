@@ -13,6 +13,7 @@ import {
   countryTag,
   pickedCountries,
   latestStarted,
+  currentPlaces,
   layerShows,
   outlineIn,
   visitedCountries,
@@ -1845,6 +1846,59 @@ describe("latestStarted", () => {
   it("is never a place without a date", () => {
     expect(ids([{ id: "a" }, { id: "b", date: "2026-03-01" }, { id: "c" }])).toEqual(["b"]);
     expect(ids([{ id: "a" }])).toEqual([]);
+  });
+});
+
+describe("currentPlaces", () => {
+  const now = Date.parse("2026-03-10T10:00:00Z");
+  const ids = (places: { id: string; date?: string; endDate?: string; page?: string }[]) => [
+    ...currentPlaces(places, (place) => place.page, now),
+  ];
+
+  it("is the place whose days include today, the one that started last first", () => {
+    expect(
+      ids([
+        { id: "next", date: "2026-03-12" },
+        { id: "long", date: "2026-03-01", endDate: "2026-03-20" },
+        { id: "short", date: "2026-03-08", endDate: "2026-03-11" },
+        { id: "before", date: "2026-03-09" },
+      ]),
+    ).toEqual(["short"]);
+  });
+
+  it("is a place of the day somewhere in the world when none is of today", () => {
+    expect(
+      ids([
+        { id: "tomorrow", date: "2026-03-11" },
+        { id: "yesterday", date: "2026-03-09" },
+      ]),
+    ).toEqual(["yesterday"]);
+  });
+
+  it("is the place that started last when the streamer is not travelling", () => {
+    expect(
+      ids([
+        { id: "undated" },
+        { id: "old", date: "2025-03-01" },
+        { id: "last", date: "2025-08-13" },
+        { id: "planned", date: "2026-06-01" },
+      ]),
+    ).toEqual(["last"]);
+  });
+
+  it("is the first place when none has started", () => {
+    expect(ids([{ id: "first", date: "2026-06-01" }, { id: "second" }])).toEqual(["first"]);
+    expect(ids([])).toEqual([]);
+  });
+
+  it("is one place for each streamer", () => {
+    expect(
+      ids([
+        { id: "a", date: "2025-03-01", page: "one" },
+        { id: "b", date: "2025-04-01", page: "one" },
+        { id: "c", date: "2024-04-01", page: "two" },
+      ]),
+    ).toEqual(["b", "c"]);
   });
 });
 

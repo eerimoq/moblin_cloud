@@ -81,6 +81,7 @@ import {
   tagKey,
   tagsOf,
   timelineDays,
+  currentPlaces,
   today,
   untilDay,
   toggledTag,
@@ -514,12 +515,14 @@ export default function Travels() {
   );
   const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
   const ownPins = createMemo(() => {
-    if (grouped()) {
-      const owners = pageOf();
-      return tagged().map((place): Pin => ({ ...pinOf(place), ...faceOf(owners.get(place.id)) }));
-    }
+    const owners = pageOf();
+    const now = currentPlaces(tagged(), (place) => owners.get(place.id));
     const worn = face();
-    return tagged().map((place): Pin => ({ ...pinOf(place), ...worn }));
+    return tagged().map((place): Pin => ({
+      ...pinOf(place),
+      ...(grouped() ? faceOf(owners.get(place.id)) : worn),
+      small: !now.has(place.id),
+    }));
   });
   const notLivePins = createMemo(() => {
     const pins = sharedPins();

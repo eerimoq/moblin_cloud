@@ -41,6 +41,7 @@ export type Pin = {
   accent?: string;
   recent?: boolean;
   latest?: boolean;
+  small?: boolean;
   live?: boolean;
   rest?: number;
   members?: Pin[];
@@ -500,6 +501,32 @@ export function latestStarted<T extends { date?: string }>(places: T[]) {
     undefined,
   );
   return latest === undefined ? [] : places.filter((place) => place.date === latest);
+}
+
+export function currentPlaces<T extends { id: string; date?: string; endDate?: string }>(
+  places: T[],
+  owner: (place: T) => string | undefined = () => undefined,
+  now = Date.now(),
+): Set<string> {
+  const dayIn = (hours: number) => new Date(now + hours * 3_600_000).toISOString().slice(0, 10);
+  const [early, day, late] = [dayIn(-12), dayIn(0), dayIn(12)];
+  const rank = ({ date, endDate }: T) => {
+    if (date === undefined || date > late) {
+      return 0;
+    }
+    const end = lastDay(date, endDate) ?? date;
+    return date <= day && end >= day ? 3 : end >= early ? 2 : 1;
+  };
+  const found = new Map<string | undefined, T>();
+  for (const place of places) {
+    const page = owner(place);
+    const best = found.get(page);
+    const ahead = best ? rank(place) - rank(best) : 1;
+    if (ahead > 0 || (ahead === 0 && rank(place) > 0 && (place.date ?? "") > (best?.date ?? ""))) {
+      found.set(page, place);
+    }
+  }
+  return new Set([...found.values()].map((place) => place.id));
 }
 
 export type SharedPlace = {

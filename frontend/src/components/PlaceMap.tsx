@@ -216,12 +216,20 @@ export default function PlaceMap(props: {
       return;
     }
     const kept = new Set<string>();
-    const tilts = pinTilts(places);
+    const zoomedOut = map.getZoom() < 8;
+    const isDot = (place: Pin) =>
+      zoomedOut &&
+      place.small === true &&
+      place.id !== selected &&
+      place.live !== true &&
+      place.latest !== true;
+    const tilts = pinTilts(places.filter((place) => !isDot(place)));
     for (const place of places) {
       const picked = place.id === selected;
       const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
       const dragged = movable && !place.fixed && (picked || place.spot === true);
-      const drawn = JSON.stringify([place, picked, dragged, tilt, spread]);
+      const dot = isDot(place);
+      const drawn = JSON.stringify([place, picked, dragged, tilt, spread, dot]);
       const known = markers.get(place.id);
       kept.add(place.id);
       if (known?.drawn === drawn) {
@@ -237,7 +245,7 @@ export default function PlaceMap(props: {
       } else if (place.count !== undefined) {
         marker = clusterMarker(map, place, place.count, aim);
       } else {
-        marker = placeMarker(map, place, picked, dragged, tilt, spread);
+        marker = placeMarker(map, place, picked, dragged, tilt, spread, dot);
         marker.on("click", () => props.onSelect(place.id));
         marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
       }
@@ -254,23 +262,25 @@ export default function PlaceMap(props: {
     const target = places.find((place) => place.id === selected);
     const shown = places.map((place) => place.id).join(" ");
     const spot = (place: Pin) => `${place.latitude} ${place.longitude}`;
-    if (target && follow && spots.get(target.id) !== spot(target)) {
+    const moved = target && spots.get(target.id) !== spot(target);
+    const settled = placed;
+    for (const place of places) {
+      spots.set(place.id, spot(place));
+    }
+    if (target && follow && moved) {
+      placed = true;
       const point = L.latLng(target.latitude, near(target.longitude));
-      if (!placed && map.getZoom() < 5) {
+      if (!settled && map.getZoom() < 5) {
         map.setView(point, 6);
       } else if (map.getZoom() < 5) {
         map.flyTo(point, 5);
       } else if (!map.getBounds().pad(-0.2).contains(point)) {
         map.panTo(point);
       }
-      placed = true;
     } else if (places.length > 0 && ((!placed && fit) || (refit && fitted !== shown))) {
-      show(places, props.fitZoom ?? 6, placed);
       placed = true;
       fitted = shown;
-    }
-    for (const place of places) {
-      spots.set(place.id, spot(place));
+      show(places, props.fitZoom ?? 6, settled);
     }
   };
 
@@ -430,6 +440,7 @@ export default function PlaceMap(props: {
 
     draw();
     drawOutline(true);
+    created.on("zoomend", draw);
 
     const view = () => {
       const [latitude, longitude] = at(created.getCenter());
