@@ -14,6 +14,7 @@ import {
   pickedCountries,
   latestStarted,
   currentPlaces,
+  dotSizes,
   layerShows,
   outlineIn,
   visitedCountries,
@@ -1846,6 +1847,35 @@ describe("latestStarted", () => {
   it("is never a place without a date", () => {
     expect(ids([{ id: "a" }, { id: "b", date: "2026-03-01" }, { id: "c" }])).toEqual(["b"]);
     expect(ids([{ id: "a" }])).toEqual([]);
+  });
+});
+
+describe("dotSizes", () => {
+  const sizes = (pixels: number[], zoom = 0) => [
+    ...dotSizes(
+      pixels.map((x, index) => ({
+        id: String(index),
+        latitude: 0,
+        longitude: (x / 256) * 360 - 180,
+      })),
+      zoom,
+    ).values(),
+  ];
+
+  it("is smaller the closer the nearest dot is", () => {
+    expect(sizes([10])).toEqual([12]);
+    expect(sizes([10, 30])).toEqual([12, 12]);
+    expect(sizes([10, 19, 40])).toEqual([8, 8, 12]);
+    expect(sizes([10, 13, 16])).toEqual([6, 6, 6]);
+  });
+
+  it("grows when zooming in", () => {
+    expect(sizes([10, 15], 0)).toEqual([6, 6]);
+    expect(sizes([10, 15], 2)).toEqual([12, 12]);
+  });
+
+  it("is not smaller for places at the same spot", () => {
+    expect(sizes([10, 10])).toEqual([12, 12]);
   });
 });
 

@@ -6,6 +6,7 @@ import { mapTiles } from "../data/links";
 import { t } from "../i18n";
 import {
   countryOutline,
+  dotSizes,
   outlineIn,
   pinTilts,
   type MapView,
@@ -224,11 +225,12 @@ export default function PlaceMap(props: {
       place.live !== true &&
       place.latest !== true;
     const tilts = pinTilts(places.filter((place) => !isDot(place)));
+    const sizes = dotSizes(places.filter(isDot), map.getZoom());
     for (const place of places) {
       const picked = place.id === selected;
       const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
       const dragged = movable && !place.fixed && (picked || place.spot === true);
-      const dot = isDot(place);
+      const dot = sizes.get(place.id);
       const drawn = JSON.stringify([place, picked, dragged, tilt, spread, dot]);
       const known = markers.get(place.id);
       kept.add(place.id);

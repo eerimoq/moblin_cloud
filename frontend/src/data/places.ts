@@ -1083,6 +1083,43 @@ export function pinTilts(
   return tilts;
 }
 
+export function dotSizes(
+  places: { id: string; latitude: number; longitude: number }[],
+  zoom: number,
+): Map<string, number> {
+  const cells = new Map<string, { x: number; y: number }[]>();
+  const points = places.map(({ id, latitude, longitude }) => {
+    const { x, y } = tileAt(Math.max(-85.0511, Math.min(85.0511, latitude)), longitude, zoom);
+    return { id, x: x * 256, y: y * 256 };
+  });
+  for (const point of points) {
+    const cell = `${Math.floor(point.x / 12)} ${Math.floor(point.y / 12)}`;
+    const known = cells.get(cell);
+    if (known) {
+      known.push(point);
+    } else {
+      cells.set(cell, [point]);
+    }
+  }
+  return new Map(
+    points.map(({ id, x, y }) => {
+      let nearest = 12;
+      for (let column = -1; column <= 1; column++) {
+        for (let row = -1; row <= 1; row++) {
+          const cell = `${Math.floor(x / 12) + column} ${Math.floor(y / 12) + row}`;
+          for (const other of cells.get(cell) ?? []) {
+            const distance = Math.hypot(other.x - x, other.y - y);
+            if (distance >= 2 && distance < nearest) {
+              nearest = distance;
+            }
+          }
+        }
+      }
+      return [id, Math.max(6, 2 * Math.floor(nearest / 2))];
+    }),
+  );
+}
+
 export function tilesIn(view: View, zoom: number): Tile[] {
   const z = Math.max(0, Math.min(18, Math.floor(zoom) - 1));
   const size = 2 ** z;
