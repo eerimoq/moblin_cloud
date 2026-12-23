@@ -3,7 +3,7 @@ import { Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 
 const paneClass =
-  "flex min-h-0 flex-col gap-5 overflow-y-auto scroll-pt-16 [scrollbar-gutter:stable]";
+  "isolate flex min-h-0 flex-col gap-5 overflow-y-auto lg:scroll-pt-16 [scrollbar-gutter:stable]";
 
 export default function MapSplit(props: {
   map: JSX.Element;
@@ -11,7 +11,6 @@ export default function MapSplit(props: {
   font?: string | null;
   covered?: boolean;
   over?: JSX.Element;
-  corner?: JSX.Element;
   children: JSX.Element;
 }) {
   return (
@@ -28,7 +27,6 @@ export default function MapSplit(props: {
         <Show when={props.covered}>
           <div class={`${paneClass} absolute inset-0 bg-page`}>{props.over}</div>
         </Show>
-        {props.corner}
       </aside>
     </div>
   );

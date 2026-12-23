@@ -1211,7 +1211,7 @@ export default function Travels() {
   };
 
   const bar = (children: JSX.Element) => (
-    <div class="sticky top-0 z-1 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-page pr-[71px] pl-3 sm:pr-[75px] sm:pl-4">
+    <div class="relative z-1 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-page lg:sticky lg:top-0 pr-5 pl-3 sm:pr-6 sm:pl-4">
       <Show when={banner()}>
         {(src) => (
           <img
@@ -1222,6 +1222,11 @@ export default function Travels() {
         )}
       </Show>
       {children}
+      <ShareButton
+        text={shareText()}
+        link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
+        position={sharePosition()}
+      />
     </div>
   );
 
@@ -1427,7 +1432,7 @@ export default function Travels() {
   const latestSide = () => (
     <>
       {bar(
-        <div class="flex min-w-0 items-center gap-2 pl-2">
+        <div class="flex min-w-0 flex-1 items-center gap-2 pl-2">
           <a
             href={asset(pages.dashboard)}
             class="shrink-0 transition-opacity hover:opacity-80"
@@ -1589,15 +1594,6 @@ export default function Travels() {
         font={route() ? own()?.profile?.font : undefined}
         covered={(route() ? current() : opened()) !== null}
         over={placeSide()}
-        corner={
-          <div class="absolute top-3 right-5 z-10 sm:right-6">
-            <ShareButton
-              text={shareText()}
-              link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
-              position={sharePosition()}
-            />
-          </div>
-        }
         map={
           <PlaceMap
             places={shown()}

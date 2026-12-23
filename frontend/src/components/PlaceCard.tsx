@@ -246,10 +246,12 @@ export default function PlaceCard(props: {
       while (pane && getComputedStyle(pane).overflowY !== "auto") {
         pane = pane.parentElement;
       }
-      const room = pane?.clientHeight ?? 0;
+      const room = pane
+        ? pane.clientHeight - (parseFloat(getComputedStyle(pane).scrollPaddingTop) || 0)
+        : 0;
       const align = (behavior: ScrollBehavior) => {
         const top = holder.getBoundingClientRect().top - card.getBoundingClientRect().top;
-        card.style.minHeight = `${top + room - 64}px`;
+        card.style.minHeight = `${top + room}px`;
         holder.scrollIntoView({ behavior, block: "start" });
       };
       const events = ["wheel", "touchstart", "pointerdown"];
