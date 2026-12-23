@@ -791,8 +791,9 @@ export default function Travels() {
     setUntil(from);
     setPlaying(true);
     const tick = (now: number) => {
-      if (now - started < leg) {
-        setUntil(from + ((to - from) * (now - started)) / leg);
+      const passed = Math.max(0, now - started);
+      if (passed < leg) {
+        setUntil(from + ((to - from) * passed) / leg);
       } else if (to < last) {
         from = to;
         to = dayAfter(days, from) ?? last;
