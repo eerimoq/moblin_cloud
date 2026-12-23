@@ -23,7 +23,6 @@ import {
   macroEventVariables,
   macroFilters,
   macroIfComparisons,
-  macroName,
   macroReactions,
   reactionOf,
   type MacroActionFunction,
@@ -33,6 +32,7 @@ import {
   type SettingsMacro,
   type SettingsMacroAction,
 } from "../../data/moblinMacros";
+import { pickerItems } from "../sceneEditor/settings/widgets/shared";
 import { t } from "../../i18n";
 
 export const sceneItems = (props: MacrosFormProps) => props.remote.settings?.scenes ?? [];
@@ -113,7 +113,7 @@ export const actionSummary = (
       return `${action.ifValue} ${comparison} ${action.ifOtherValue}`;
     }
     case "Macro":
-      return macroName(props.macros, action.macroId);
+      return nameOf(props.macros, action.macroId);
     default:
       return undefined;
   }
@@ -494,10 +494,7 @@ function ActionSettings(
             )}
             <MenuRow
               label={t("Actions to run")}
-              items={Array.from({ length: 10 }, (_, index) => ({
-                id: String(index + 1),
-                name: String(index + 1),
-              }))}
+              items={pickerItems([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])}
               selected={String(action().ifRunCount)}
               onPick={(id) =>
                 props.editAction((draft) => {

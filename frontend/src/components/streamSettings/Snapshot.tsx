@@ -1,7 +1,14 @@
-import { FeatureVideosSection, Secret, Section, TextRow, ToggleRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
+import {
+  FeatureVideosSection,
+  Secret,
+  Section,
+  TextRow,
+  ToggleRow,
+  FooterLines,
+} from "../sceneEditor/Form";
 import { featureVideos } from "../../data/featureVideos";
 import { cleanUrl } from "../../data/streamUrls";
+import { type StreamFormProps, StreamToggle } from "./shared";
 import { t } from "../../i18n";
 
 export function SnapshotSettings(props: StreamFormProps) {
@@ -21,17 +28,15 @@ export function SnapshotSettings(props: StreamFormProps) {
       <Section
         header={t("Discord")}
         footer={
-          <span class="flex flex-col">
-            <span>
-              {t(
+          <FooterLines
+            lines={[
+              t(
                 "Automatically upload quick button snapshots and chat bot snapshots to channels in your Discord server.",
-              )}
-            </span>
-            <span>&nbsp;</span>
-            <span>
-              {t("Create a webhook in your Discord server's settings and paste it's URL above.")}
-            </span>
-          </span>
+              ),
+              "",
+              t("Create a webhook in your Discord server's settings and paste it's URL above."),
+            ]}
+          />
         }
       >
         <Secret allowed={props.remote.secrets} label={t("Webhook URL")}>
@@ -62,14 +67,10 @@ export function SnapshotSettings(props: StreamFormProps) {
             }
           />
         </Secret>
-        <ToggleRow
+        <StreamToggle
+          form={props}
           label={t("Only when live")}
-          on={props.stream.discordSnapshotWebhookOnlyWhenLive}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.discordSnapshotWebhookOnlyWhenLive = on;
-            })
-          }
+          field="discordSnapshotWebhookOnlyWhenLive"
         />
       </Section>
       <FeatureVideosSection videos={[featureVideos.chatSnapshotsToDiscord]} />

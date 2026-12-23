@@ -1,7 +1,6 @@
-import { MenuRow, Secret, Section } from "../sceneEditor/Form";
-import { EditRow, liveDisabled, Lines } from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
+import { MenuRow, Secret, Section, FooterLines, TextRow } from "../sceneEditor/Form";
 import type { WhipHttpTransport } from "../../data/moblinStreamSettings";
+import { type StreamFormProps, liveDisabled } from "./shared";
 import { t } from "../../i18n";
 
 export function WhipSettings(props: StreamFormProps) {
@@ -16,7 +15,7 @@ export function WhipSettings(props: StreamFormProps) {
     <>
       <Section>
         <Secret allowed={props.remote.secrets} label={t("Bearer token")}>
-          <EditRow
+          <TextRow
             stack={props.stack}
             label={t("Bearer token")}
             value={bearerToken()}
@@ -40,7 +39,7 @@ export function WhipSettings(props: StreamFormProps) {
       </Section>
       <Section
         footer={
-          <Lines
+          <FooterLines
             lines={[
               t("Select {name} to use standard WHIP.", { name: t("Standard") }),
               "",

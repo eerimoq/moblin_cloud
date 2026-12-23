@@ -7,7 +7,7 @@ import { extractSrtStreamId } from "../../../data/streamWizard";
 import { cleanUrl, isValidUrl } from "../../../data/streamUrls";
 import { t } from "../../../i18n";
 
-export const urlError = (url: string, allowedSchemes: string[], rtmpStreamKeyRequired = true) => {
+export const urlError = (url: string, allowedSchemes?: string[], rtmpStreamKeyRequired = true) => {
   const cleaned = cleanUrl(url);
   return cleaned === "" ? "" : (isValidUrl(cleaned, allowedSchemes, rtmpStreamKeyRequired) ?? "");
 };
@@ -38,11 +38,9 @@ export function SrtUrlFields(props: WizardPageProps) {
         placeholder="srt://107.32.12.132:5000?streamid=1234"
         error={srtUrlError(wizard)}
         onInput={(url) =>
-          wizard.set((state) => {
-            Object.assign(state, {
-              customSrtUrl: url,
-              customSrtStreamId: extractSrtStreamId(url) ?? "",
-            });
+          wizard.update({
+            customSrtUrl: url,
+            customSrtStreamId: extractSrtStreamId(url) ?? "",
           })
         }
       />
@@ -51,11 +49,7 @@ export function SrtUrlFields(props: WizardPageProps) {
         value={wizard.state.customSrtStreamId}
         placeholder="#!::r=stream/-NDZ1WPA4zjMBTJTyNwU,m=publish,..."
         footer={t("Replaces or adds the stream id to the URL.")}
-        onInput={(streamId) =>
-          wizard.set((state) => {
-            state.customSrtStreamId = streamId;
-          })
-        }
+        onInput={(streamId) => wizard.update({ customSrtStreamId: streamId })}
       />
     </>
   );
@@ -70,21 +64,13 @@ export function RtmpUrlFields(props: WizardPageProps) {
         value={wizard.state.customRtmpUrl}
         placeholder="rtmp://arn03.contribute.live-video.net/app/"
         error={rtmpUrlError(wizard)}
-        onInput={(url) =>
-          wizard.set((state) => {
-            state.customRtmpUrl = url;
-          })
-        }
+        onInput={(url) => wizard.update({ customRtmpUrl: url })}
       />
       <Field
         header={t("Stream key")}
         value={wizard.state.customRtmpStreamKey}
         placeholder="live_48950233_okF4f455GRWEF443fFr23GRbt5rEv"
-        onInput={(streamKey) =>
-          wizard.set((state) => {
-            state.customRtmpStreamKey = streamKey;
-          })
-        }
+        onInput={(streamKey) => wizard.update({ customRtmpStreamKey: streamKey })}
       />
     </>
   );
@@ -95,9 +81,7 @@ const pushGeneral = (wizard: Wizard) => pushPage(wizard, t("General"), General);
 function CustomSrt(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, { customProtocol: "srt", name: wizard.uniqueName(t("Custom SRT")) });
-    }),
+    wizard.update({ customProtocol: "srt", name: wizard.uniqueName(t("Custom SRT")) }),
   );
   return (
     <>
@@ -110,9 +94,7 @@ function CustomSrt(props: WizardPageProps) {
 function CustomRtmp(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, { customProtocol: "rtmp", name: wizard.uniqueName(t("Custom RTMP")) });
-    }),
+    wizard.update({ customProtocol: "rtmp", name: wizard.uniqueName(t("Custom RTMP")) }),
   );
   return (
     <>
@@ -125,9 +107,7 @@ function CustomRtmp(props: WizardPageProps) {
 function CustomRist(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, { customProtocol: "rist", name: wizard.uniqueName(t("Custom RIST")) });
-    }),
+    wizard.update({ customProtocol: "rist", name: wizard.uniqueName(t("Custom RIST")) }),
   );
   const error = () => urlError(wizard.state.customRistUrl, ["rist"]);
   return (
@@ -137,11 +117,7 @@ function CustomRist(props: WizardPageProps) {
         value={wizard.state.customRistUrl}
         placeholder="rist://120.35.234.2:2030"
         error={error()}
-        onInput={(url) =>
-          wizard.set((state) => {
-            state.customRistUrl = url;
-          })
-        }
+        onInput={(url) => wizard.update({ customRistUrl: url })}
       />
       <NextRow
         disabled={wizard.state.customRistUrl === "" || error() !== ""}
@@ -154,9 +130,7 @@ function CustomRist(props: WizardPageProps) {
 function CustomWhip(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, { customProtocol: "whip", name: wizard.uniqueName(t("Custom WHIP")) });
-    }),
+    wizard.update({ customProtocol: "whip", name: wizard.uniqueName(t("Custom WHIP")) }),
   );
   const error = () => urlError(wizard.state.customWhipUrl, ["whip", "whips"]);
   return (
@@ -166,11 +140,7 @@ function CustomWhip(props: WizardPageProps) {
         value={wizard.state.customWhipUrl}
         placeholder="whip://120.12.32.12:8889/mystream/whip"
         error={error()}
-        onInput={(url) =>
-          wizard.set((state) => {
-            state.customWhipUrl = url;
-          })
-        }
+        onInput={(url) => wizard.update({ customWhipUrl: url })}
       />
       <NextRow
         disabled={wizard.state.customWhipUrl === "" || error() !== ""}
@@ -183,12 +153,10 @@ function CustomWhip(props: WizardPageProps) {
 export function Custom(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, {
-        platform: "custom",
-        customProtocol: "none",
-        name: wizard.uniqueName(t("Custom")),
-      });
+    wizard.update({
+      platform: "custom",
+      customProtocol: "none",
+      name: wizard.uniqueName(t("Custom")),
     }),
   );
   return (

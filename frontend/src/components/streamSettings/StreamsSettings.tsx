@@ -1,33 +1,19 @@
-import { For, onCleanup, Show, onSettled } from "solid-js";
-import { Empty, Loading, PanelView, type Remote } from "../MoblinParts";
-import { ButtonRow, ErrorText, LinkRow, ReadOnly, Section } from "../sceneEditor/Form";
-import { createStack, pageTitle, type Page, type Stack } from "../sceneEditor/Stack";
+import { For, Show, onSettled } from "solid-js";
+import { Loading, type Remote } from "../MoblinParts";
+import { ButtonRow, ErrorText, LinkRow, Section } from "../sceneEditor/Form";
+import type { Stack } from "../sceneEditor/Stack";
 import { StreamSettings } from "./StreamSettings";
-import { StreamWizard } from "./wizard/StreamWizard";
+import { StreamWizard, createWizard } from "./wizard/StreamWizard";
 import { createStreams, type StreamItem, type Streams } from "./store";
 import { Toggle } from "../MoblinParts";
-import { makeUniqueName, sameId } from "../../data/moblinSettings";
-import { cloneStream, type SettingsStream } from "../../data/moblinStreamSettings";
+import { makeUniqueName } from "../../data/moblinSettings";
+import { type StreamFormProps, liveOrRecording } from "./shared";
+import { SettingsPanel } from "../SettingsPanel";
+import { pushPage } from "./wizard/shared";
+import { cloneStream } from "../../data/moblinStreamSettings";
 import { t } from "../../i18n";
 
-export type StreamFormProps = {
-  streams: Streams;
-  remote: Remote;
-  stack: Stack;
-  stream: SettingsStream;
-  edit: (change: (stream: SettingsStream) => void) => void;
-};
-
-export const isLive = (remote: Remote) => remote.state.streaming === true;
-
-export const isRecording = (remote: Remote) => remote.state.recording === true;
-
-export const liveOrRecording = (remote: Remote) => isLive(remote) || isRecording(remote);
-
-export const inUse = (props: { remote: Remote; stream: SettingsStream }) =>
-  sameId(props.remote.settings?.currentStreamId, props.stream.id);
-
-export const formProps = (
+const formProps = (
   streams: Streams,
   remote: Remote,
   stack: Stack,
@@ -68,19 +54,15 @@ function StreamPage(props: { streams: Streams; remote: Remote; stack: Stack; id:
 }
 
 function StreamRow(props: { streams: Streams; remote: Remote; stack: Stack; item: StreamItem }) {
-  const open = () =>
+  const open = () => {
+    const { id, name } = props.item;
     props.stack.push({
-      title: () =>
-        props.streams.list().find((item) => item.id === props.item.id)?.name ?? props.item.name,
+      title: () => props.streams.list().find((item) => item.id === id)?.name ?? name,
       render: () => (
-        <StreamPage
-          streams={props.streams}
-          remote={props.remote}
-          stack={props.stack}
-          id={props.item.id}
-        />
+        <StreamPage streams={props.streams} remote={props.remote} stack={props.stack} id={id} />
       ),
     });
+  };
   const duplicate = async () => {
     const stream = await props.streams.load(props.item.id);
     if (stream) {
@@ -131,16 +113,31 @@ const highestBitrate = (remote: Remote) => {
 };
 
 function StreamsList(props: { streams: Streams; remote: Remote; stack: Stack }) {
+  const create = () =>
+    pushPage(
+      createWizard(
+        props.streams,
+        props.stack,
+        () => highestBitrate(props.remote),
+        (stream) => {
+          props.stack.reset();
+          props.streams.add(stream);
+          props.streams.select(stream.id);
+        },
+      ),
+      t("Create stream"),
+      StreamWizard,
+    );
   return (
     <Show when={props.remote.settings} fallback={<Loading />}>
       <Section footer={<ErrorText text={props.streams.state.error} />}>
-        <For each={props.streams.list()}>
+        <For each={props.streams.list()} keyed={(item) => item.id}>
           {(item) => (
             <StreamRow
               streams={props.streams}
               remote={props.remote}
               stack={props.stack}
-              item={item}
+              item={item()}
             />
           )}
         </For>
@@ -148,23 +145,7 @@ function StreamsList(props: { streams: Streams; remote: Remote; stack: Stack }) 
           <ButtonRow
             label={t("Create")}
             disabled={liveOrRecording(props.remote)}
-            onClick={() =>
-              props.stack.push({
-                title: t("Create stream"),
-                render: () => (
-                  <StreamWizard
-                    streams={props.streams}
-                    stack={props.stack}
-                    highestBitrate={highestBitrate(props.remote)}
-                    onCreated={(stream) => {
-                      props.stack.reset();
-                      props.streams.add(stream);
-                      props.streams.select(stream.id);
-                    }}
-                  />
-                ),
-              })
-            }
+            onClick={create}
           />
         </Show>
       </Section>
@@ -172,60 +153,23 @@ function StreamsList(props: { streams: Streams; remote: Remote; stack: Stack }) 
   );
 }
 
-export function StackPanel(props: {
-  stack: Stack;
-  root: Page;
-  back: { label: string; onBack: () => void };
-}) {
-  const top = () => props.stack.pages().at(-1) ?? props.root;
-  const previous = () => {
-    const pages = props.stack.pages();
-    return pages.length === 0 ? undefined : pages.length === 1 ? props.root : pages.at(-2);
-  };
-  return (
-    <PanelView
-      title={pageTitle(top())}
-      back={(() => {
-        const page = previous();
-        return page ? { label: pageTitle(page), onBack: () => props.stack.pop() } : props.back;
-      })()}
-    >
-      <Show when={top()} keyed>
-        {(page) => page.render()}
-      </Show>
-    </PanelView>
-  );
-}
-
 export default function StreamsSettings(props: { remote: Remote; onBack: () => void }) {
-  const stack = createStack();
-  const request = props.remote.request;
-  if (!request) {
-    return (
-      <PanelView title={t("Streams")} back={{ label: t("Settings"), onBack: props.onBack }}>
-        <Empty text={t("This Moblin can't be configured remotely.")} />
-      </PanelView>
-    );
-  }
-  const streams = createStreams(
-    request,
-    props.remote.control,
-    () => props.remote.settings,
-    () => props.remote.readOnly,
-  );
-  onCleanup(() => {
-    void streams.flush().finally(() => streams.dispose());
-  });
   return (
-    <ReadOnly value={() => props.remote.readOnly}>
-      <StackPanel
-        stack={stack}
-        root={{
-          title: t("Streams"),
-          render: () => <StreamsList streams={streams} remote={props.remote} stack={stack} />,
-        }}
-        back={{ label: t("Settings"), onBack: props.onBack }}
-      />
-    </ReadOnly>
+    <SettingsPanel
+      title={t("Streams")}
+      remote={props.remote}
+      onBack={props.onBack}
+      create={(request) =>
+        createStreams(
+          request,
+          props.remote.control,
+          () => props.remote.settings,
+          () => props.remote.readOnly,
+        )
+      }
+      render={(streams, stack) => (
+        <StreamsList streams={streams} remote={props.remote} stack={stack} />
+      )}
+    />
   );
 }

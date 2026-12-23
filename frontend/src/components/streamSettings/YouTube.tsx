@@ -1,5 +1,5 @@
 import { PlainRow, Section, TextRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 export function YouTubeSettings(props: StreamFormProps) {

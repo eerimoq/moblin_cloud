@@ -1,4 +1,4 @@
-import { idOf, mergedList, newUuid, sameId } from "./moblinSettings";
+import { idOf, makeUniqueName, mergedList, newUuid } from "./moblinSettings";
 import { asset } from "../asset";
 import { t } from "../i18n";
 
@@ -338,36 +338,15 @@ export const normalizeMacros = (raw: unknown): SettingsMacro[] =>
     ),
   }));
 
-export const uniqueName = (name: string, names: string[]) => {
-  if (!names.includes(name)) {
-    return name;
-  }
-  let number = 1;
-  while (names.includes(`${name} ${number}`)) {
-    number += 1;
-  }
-  return `${name} ${number}`;
-};
-
 export const newMacro = (macros: SettingsMacro[]): SettingsMacro => ({
   ...defaultMacro(newUuid()),
-  name: uniqueName(
+  name: makeUniqueName(
     macroBaseName(),
     macros.map((macro) => macro.name),
   ),
 });
 
 export const newMacroAction = () => defaultMacroAction(newUuid());
-
-export const macroNameError = (name: string, macro: SettingsMacro, macros: SettingsMacro[]) => {
-  if (name === "") {
-    return t("Empty names are not allowed.");
-  }
-  if (name !== macro.name && macros.some((other) => other.name === name)) {
-    return t("The name '{name}' is already in use.", { name });
-  }
-  return null;
-};
 
 export type MacroIfBar = { level: number; isFirst: boolean; isLast: boolean };
 
@@ -391,6 +370,3 @@ export const macroActionIfBars = (actions: SettingsMacroAction[]): MacroIfBar[][
     }));
   });
 };
-
-export const macroName = (macros: SettingsMacro[], id: string | null) =>
-  macros.find((macro) => sameId(macro.id, id))?.name;

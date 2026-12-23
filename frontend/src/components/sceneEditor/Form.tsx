@@ -1,6 +1,5 @@
 import { createContext, createSignal, For, onCleanup, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon, { type IconName } from "../Icon";
 import { Choices, PhoneSwitch, rowClass, Toggle } from "../MoblinParts";
 import type { Stack } from "./Stack";
 import {
@@ -8,10 +7,11 @@ import {
   featureVideoThumbnailUrl,
   featureVideoUrl,
 } from "../../data/featureVideos";
-import { type RgbColor } from "../../data/moblinSettings";
+import type { RgbColor } from "../../data/moblinSettings";
 import { clamped } from "../../data/sceneEditorGeometry";
 import { toPixels } from "../../data/widgetOutlines";
 import { t } from "../../i18n";
+import Icon, { type IconName } from "../Icon";
 
 export const ReadOnly = createContext<() => boolean>(() => false);
 
@@ -30,6 +30,14 @@ export function Section(props: { header?: string; footer?: JSX.Element; children
         <span class="px-4 pt-1.5 text-[13px] text-phone-border">{props.footer}</span>
       </Show>
     </div>
+  );
+}
+
+export function FooterLines(props: { lines: string[] }) {
+  return (
+    <span class="flex flex-col">
+      <For each={props.lines}>{(line) => <span>{line === "" ? "\u00a0" : line}</span>}</For>
+    </span>
   );
 }
 
@@ -116,6 +124,7 @@ export function ToggleRow(props: {
   on: boolean;
   disabled?: boolean;
   onToggle: (on: boolean) => void;
+  children?: JSX.Element;
 }) {
   const readOnly = useReadOnly();
   return (
@@ -125,7 +134,9 @@ export function ToggleRow(props: {
       on={props.on}
       disabled={(props.disabled ?? false) || readOnly()}
       onToggle={props.onToggle}
-    />
+    >
+      {props.children}
+    </PhoneSwitch>
   );
 }
 
@@ -218,9 +229,11 @@ export function TextRow(props: {
   stack: Stack;
   label: string;
   value: string;
+  display?: string;
   placeholder?: string;
   multiline?: boolean;
   masked?: boolean;
+  disabled?: boolean;
   footers?: string[];
   validate?: (value: string) => string | null;
   onSubmit: (value: string) => void;
@@ -228,7 +241,8 @@ export function TextRow(props: {
   return (
     <LinkRow
       label={props.label}
-      value={props.masked && props.value ? "••••••" : props.value}
+      value={props.masked && props.value ? "••••••" : (props.display ?? props.value)}
+      disabled={props.disabled}
       onClick={() =>
         props.stack.push({
           title: props.label,

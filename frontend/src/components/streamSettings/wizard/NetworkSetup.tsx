@@ -1,27 +1,19 @@
 import { For, Match, Switch, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon from "../../Icon";
 import { rowClass } from "../../MoblinParts";
 import { Section } from "../../sceneEditor/Form";
 import { NextRow } from "../../sceneEditor/wizards/Sheet";
 import { urlError } from "./Custom";
 import { General } from "./General";
 import { MyServers } from "./MyServers";
-import { ObsRemoteControl } from "./ObsRemoteControl";
+import { pushObsRemoteControl } from "./ObsRemoteControl";
 import { ExternalLink, Field, pushPage, type Wizard, type WizardPageProps } from "./shared";
-import { cleanUrl, isValidUrl } from "../../../data/streamUrls";
 import { t, tRich } from "../../../i18n";
-
-const pushObsRemoteControl = (wizard: Wizard) =>
-  pushPage(wizard, t("OBS remote control"), ObsRemoteControl);
+import Icon from "../../Icon";
 
 export function NetworkSetupObs(props: WizardPageProps) {
   const wizard = props.wizard;
-  onSettled(() =>
-    wizard.set((state) => {
-      state.networkSetup = "obs";
-    }),
-  );
+  onSettled(() => wizard.update({ networkSetup: "obs" }));
   const portError = () => {
     const port = wizard.state.obsPort.trim();
     if (port === "" || (/^\d+$/.test(port) && Number(port) > 0 && Number(port) <= 65535)) {
@@ -40,11 +32,7 @@ export function NetworkSetupObs(props: WizardPageProps) {
         value={wizard.state.obsAddress}
         placeholder="213.33.45.132"
         footer={t("Your public IP address if streaming over the internet.")}
-        onInput={(address) =>
-          wizard.set((state) => {
-            state.obsAddress = address;
-          })
-        }
+        onInput={(address) => wizard.update({ obsAddress: address })}
       />
       <Field
         header={t("Port")}
@@ -52,11 +40,7 @@ export function NetworkSetupObs(props: WizardPageProps) {
         placeholder="7654"
         error={portError()}
         footer={t("Configure port forwarding in your router to forward incoming traffic to OBS.")}
-        onInput={(port) =>
-          wizard.set((state) => {
-            state.obsPort = port;
-          })
-        }
+        onInput={(port) => wizard.update({ obsPort: port })}
       />
       <Section header={t("Configure OBS on your computer")}>
         <div class="flex flex-col gap-4 px-4 py-2 text-[17px]">
@@ -73,11 +57,7 @@ export function NetworkSetupObs(props: WizardPageProps) {
 
 function NetworkSetupBelabox(props: WizardPageProps) {
   const wizard = props.wizard;
-  onSettled(() =>
-    wizard.set((state) => {
-      state.networkSetup = "belaboxCloudObs";
-    }),
-  );
+  onSettled(() => wizard.update({ networkSetup: "belaboxCloudObs" }));
   const error = () => urlError(wizard.state.belaboxUrl, ["srt", "srtla"]);
   return (
     <>
@@ -89,11 +69,7 @@ function NetworkSetupBelabox(props: WizardPageProps) {
         footer={t(
           'Press "Add automatically to Moblin" on https://cloud.belabox.net SRT(LA) relays (requires login). See screenshot below.',
         )}
-        onInput={(url) =>
-          wizard.set((state) => {
-            state.belaboxUrl = url;
-          })
-        }
+        onInput={(url) => wizard.update({ belaboxUrl: url })}
       />
       <NextRow
         disabled={wizard.state.belaboxUrl.trim() === "" || error() !== ""}
@@ -105,15 +81,8 @@ function NetworkSetupBelabox(props: WizardPageProps) {
 
 function NetworkSetupDirect(props: WizardPageProps) {
   const wizard = props.wizard;
-  onSettled(() =>
-    wizard.set((state) => {
-      state.networkSetup = "direct";
-    }),
-  );
-  const ingestError = () => {
-    const url = cleanUrl(wizard.state.directIngest);
-    return url === "" ? "" : (isValidUrl(url, undefined, false) ?? "");
-  };
+  onSettled(() => wizard.update({ networkSetup: "direct" }));
+  const ingestError = () => urlError(wizard.state.directIngest, undefined, false);
   const nextDisabled = () =>
     wizard.state.directIngest === "" || wizard.state.directStreamKey === "" || ingestError() !== "";
   const twitchStreamKeyUrl = () =>
@@ -125,11 +94,7 @@ function NetworkSetupDirect(props: WizardPageProps) {
       placeholder={placeholder}
       error={ingestError()}
       footer={footer}
-      onInput={(url) =>
-        wizard.set((state) => {
-          state.directIngest = url;
-        })
-      }
+      onInput={(url) => wizard.update({ directIngest: url })}
     />
   );
   const streamKey = (placeholder: string, footer: JSX.Element) => (
@@ -138,11 +103,7 @@ function NetworkSetupDirect(props: WizardPageProps) {
       value={wizard.state.directStreamKey}
       placeholder={placeholder}
       footer={footer}
-      onInput={(key) =>
-        wizard.set((state) => {
-          state.directStreamKey = key;
-        })
-      }
+      onInput={(key) => wizard.update({ directStreamKey: key })}
     />
   );
   return (

@@ -1,32 +1,38 @@
 import { createSignal, Show } from "solid-js";
-import { ButtonRow, LinkRow, ReorderableList, Secret, Section } from "../sceneEditor/Form";
+import {
+  ButtonRow,
+  LinkRow,
+  ReorderableList,
+  Secret,
+  Section,
+  FooterLines,
+} from "../sceneEditor/Form";
 import { NameRow } from "../sceneEditor/settings/SceneSettings";
-import { liveOrRecordingDisabled, sensitive, TextBlock, ToggleLinkRow } from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
 import { Examples, MultiStreamingUrlSettings, rtmpExamples } from "./Url";
 import { CreatePage } from "../sceneEditor/wizards/Sheet";
-import { makeUniqueName, sameId } from "../../data/moblinSettings";
+import { makeUniqueName, sameId, editById } from "../../data/moblinSettings";
 import {
   defaultDestination,
   type MultiStreamingDestination,
 } from "../../data/moblinStreamSettings";
 import { cleanUrl, isValidUrl } from "../../data/streamUrls";
+import {
+  type StreamFormProps,
+  sensitive,
+  liveOrRecordingDisabled,
+  TextBlock,
+  ToggleLinkRow,
+} from "./shared";
+import { removeWhere } from "../../store";
 import { t } from "../../i18n";
 
 type DestinationProps = StreamFormProps & { destinationId: string };
 
 const editDestination = (
-  props: DestinationProps,
+  props: StreamFormProps,
+  id: string,
   change: (destination: MultiStreamingDestination) => void,
-) =>
-  props.edit((draft) => {
-    const destination = draft.multiStreaming.destinations.find((candidate) =>
-      sameId(candidate.id, props.destinationId),
-    );
-    if (destination) {
-      change(destination);
-    }
-  });
+) => props.edit((draft) => editById(draft.multiStreaming.destinations, id, change));
 
 function DestinationSettings(props: DestinationProps) {
   const destination = () =>
@@ -43,7 +49,7 @@ function DestinationSettings(props: DestinationProps) {
               name={current().name}
               existing={props.stream.multiStreaming.destinations.map((candidate) => candidate.name)}
               onSubmit={(name) =>
-                editDestination(props, (draft) => {
+                editDestination(props, props.destinationId, (draft) => {
                   draft.name = name;
                 })
               }
@@ -138,13 +144,13 @@ function MultiStreamingSettings(props: StreamFormProps) {
     <>
       <Section>
         <TextBlock>
-          <span class="flex flex-col">
-            <span>{t("Stream to additional destinations directly from this device.")}</span>
-            <br />
-            <span>
-              {t("⚠️ This will increase network bandwidth usage, system load and device heat.")}
-            </span>
-          </span>
+          <FooterLines
+            lines={[
+              t("Stream to additional destinations directly from this device."),
+              "",
+              t("⚠️ This will increase network bandwidth usage, system load and device heat."),
+            ]}
+          />
         </TextBlock>
       </Section>
       <Section>
@@ -156,7 +162,7 @@ function MultiStreamingSettings(props: StreamFormProps) {
               on={destination.enabled}
               disabled={liveOrRecordingDisabled(props)}
               onToggle={(on) =>
-                editDestination({ ...props, destinationId: destination.id }, (draft) => {
+                editDestination(props, destination.id, (draft) => {
                   draft.enabled = on;
                 })
               }
@@ -170,8 +176,8 @@ function MultiStreamingSettings(props: StreamFormProps) {
           )}
           onDelete={(destination) =>
             props.edit((draft) => {
-              draft.multiStreaming.destinations = draft.multiStreaming.destinations.filter(
-                (candidate) => !sameId(candidate.id, destination.id),
+              removeWhere(draft.multiStreaming.destinations, (candidate) =>
+                sameId(candidate.id, destination.id),
               );
             })
           }

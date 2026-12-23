@@ -1,21 +1,21 @@
-import { Section, TextRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
+import { Section, TextRow, FooterLines } from "../sceneEditor/Form";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 export function SoopSettings(props: StreamFormProps) {
   return (
     <Section
       footer={
-        <span class="flex flex-col">
-          <span>{t("Very experimental and very secret!")}</span>
-          <span>&nbsp;</span>
-          <span>
-            {t(
+        <FooterLines
+          lines={[
+            t("Very experimental and very secret!"),
+            "",
+            t(
               "Find your channel name (myChannelName) and video id (myVideoId) in your stream's URL.",
-            )}
-          </span>
-          <span>{t("Example URL: https://play.sooplive.co.kr/myChannelName/myVideoId")}</span>
-        </span>
+            ),
+            t("Example URL: https://play.sooplive.co.kr/myChannelName/myVideoId"),
+          ]}
+        />
       }
     >
       <TextRow

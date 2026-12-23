@@ -8,18 +8,13 @@ import {
   ToggleLink,
   ToggleRow,
 } from "../../Form";
-import { FontRows, pickerItems, type WidgetFormProps } from "./shared";
-import { type ChatDisplayStyle } from "../../../../data/moblinSettings";
+import { FontRows, pickerItems, type WidgetFormProps, displayStyleItems } from "./shared";
+import type { ChatDisplayStyle } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
 
 export function ChatForm(props: WidgetFormProps) {
   const chat = () => props.widget.chat;
   const showAll = () => props.editor.state.options?.showAllSettings ?? true;
-  const styles: { id: ChatDisplayStyle; name: string }[] = [
-    { id: "internationalName", name: t("International name") },
-    { id: "internationalNameAndUsername", name: t("International name (Username)") },
-    { id: "username", name: t("Username") },
-  ];
   return (
     <>
       <Section header={t("Font")}>
@@ -106,7 +101,7 @@ export function ChatForm(props: WidgetFormProps) {
         <Show when={showAll()}>
           <MenuRow
             label={t("Display style")}
-            items={styles}
+            items={displayStyleItems()}
             selected={chat().displayStyle}
             onPick={(id) =>
               props.edit((draft) => {

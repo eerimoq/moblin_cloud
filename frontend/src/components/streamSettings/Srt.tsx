@@ -7,19 +7,11 @@ import {
   Section,
   ToggleRow,
   useReadOnly,
+  FooterLines,
+  TextRow,
 } from "../sceneEditor/Form";
-import {
-  CommitSlider,
-  EditRow,
-  liveDisabled,
-  Lines,
-  parseInt32,
-  TextBlock,
-  ToggleLinkRow,
-} from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
 import { formatBits } from "../../data/moblin";
-import { sameId } from "../../data/moblinSettings";
+import { sameId, editById } from "../../data/moblinSettings";
 import {
   isSrtla,
   srtAlgorithmName,
@@ -32,6 +24,15 @@ import {
   type SrtImplementation,
   type SrtlaImplementation,
 } from "../../data/moblinStreamSettings";
+import {
+  type StreamFormProps,
+  parseInt32,
+  liveDisabled,
+  TextBlock,
+  ToggleLinkRow,
+  CommitSlider,
+} from "./shared";
+import { removeWhere } from "../../store";
 import { t } from "../../i18n";
 
 const integerRange = (minimum: number, maximum: number) => (value: string) => {
@@ -59,7 +60,7 @@ export function SrtSettings(props: StreamFormProps) {
           "Big packets means 7 MPEG-TS packets per SRT packet, 6 otherwise. Sometimes Android hotspots does not work with big packets.",
         )}
       >
-        <EditRow
+        <TextRow
           stack={props.stack}
           label={t("Latency")}
           value={String(srt().latency)}
@@ -115,7 +116,7 @@ export function SrtSettings(props: StreamFormProps) {
               })
             }
           />
-          <EditRow
+          <TextRow
             stack={props.stack}
             label={t("Overhead bandwidth")}
             value={String(srt().overheadBandwidth)}
@@ -243,7 +244,7 @@ export function SrtAdaptiveBitrateSettings(props: StreamFormProps) {
         <Section
           header={t("Packets in flight decrease threshold")}
           footer={
-            <Lines
+            <FooterLines
               lines={[
                 t(
                   "The bitrate will decrease quickly when the number of packets in flight are above this value.",
@@ -268,7 +269,9 @@ export function SrtAdaptiveBitrateSettings(props: StreamFormProps) {
         </Section>
         <Section
           header={t("Minimum bitrate")}
-          footer={<Lines lines={[t("The minimum encoder bitrate."), t("250 Kbps by default.")]} />}
+          footer={
+            <FooterLines lines={[t("The minimum encoder bitrate."), t("250 Kbps by default.")]} />
+          }
         >
           <CommitSlider
             value={1000 * adaptiveBitrate().fastIrlSettings.minimumBitrate}
@@ -395,7 +398,9 @@ export function SrtAdaptiveBitrateSettings(props: StreamFormProps) {
       <Show when={algorithm() === "belabox"}>
         <Section
           header={t("Minimum bitrate")}
-          footer={<Lines lines={[t("The minimum encoder bitrate."), t("250 Kbps by default.")]} />}
+          footer={
+            <FooterLines lines={[t("The minimum encoder bitrate."), t("250 Kbps by default.")]} />
+          }
         >
           <CommitSlider
             value={1000 * adaptiveBitrate().belaboxSettings.minimumBitrate}
@@ -458,14 +463,7 @@ function PriorityRow(props: {
 export function SrtConnectionPrioritiesSettings(props: StreamFormProps) {
   const priorities = () => props.stream.srt.connectionPriorities;
   const editPriority = (id: string, change: (priority: SrtConnectionPriority) => void) =>
-    props.edit((draft) => {
-      const priority = draft.srt.connectionPriorities.priorities.find((candidate) =>
-        sameId(candidate.id, id),
-      );
-      if (priority) {
-        change(priority);
-      }
-    });
+    props.edit((draft) => editById(draft.srt.connectionPriorities.priorities, id, change));
   return (
     <Show
       when={isSrtla(props.stream)}
@@ -493,7 +491,7 @@ export function SrtConnectionPrioritiesSettings(props: StreamFormProps) {
       </Section>
       <Section
         footer={
-          <Lines
+          <FooterLines
             lines={[
               t(
                 "A connection with high priority will be used more than a connection with low priority if the high priority connection is stable. Unstable connections will get lowest priority regardless of configured priority until they are stable again.",
@@ -523,10 +521,9 @@ export function SrtConnectionPrioritiesSettings(props: StreamFormProps) {
           )}
           onDelete={(priority) =>
             props.edit((draft) => {
-              draft.srt.connectionPriorities.priorities =
-                draft.srt.connectionPriorities.priorities.filter(
-                  (candidate) => !sameId(candidate.id, priority.id),
-                );
+              removeWhere(draft.srt.connectionPriorities.priorities, (candidate) =>
+                sameId(candidate.id, priority.id),
+              );
             })
           }
           deleteDisabled={(priority) => ["Cellular", "WiFi"].includes(priority.name)}

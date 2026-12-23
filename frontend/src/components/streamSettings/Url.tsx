@@ -1,13 +1,13 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import Icon from "../Icon";
 import { copyText } from "../CopyButton";
 import { ButtonRow, ErrorText, Section, useReadOnly } from "../sceneEditor/Form";
 import type { Stack } from "../sceneEditor/Stack";
-import { liveOrRecording, type StreamFormProps } from "./StreamsSettings";
-import { sameId } from "../../data/moblinSettings";
+import { sameId, editById } from "../../data/moblinSettings";
 import { mobcamStreamPort } from "../../data/moblinStreamSettings";
 import { cleanUrl, isValidUrl } from "../../data/streamUrls";
+import { type StreamFormProps, liveOrRecording } from "./shared";
 import { t } from "../../i18n";
+import Icon from "../Icon";
 
 export type UrlExample = { title: string; url: string };
 
@@ -173,12 +173,9 @@ export function MultiStreamingUrlSettings(props: StreamFormProps & { destination
           disabled={liveOrRecording(props.remote)}
           onSubmit={(url) =>
             props.edit((draft) => {
-              const target = draft.multiStreaming.destinations.find((candidate) =>
-                sameId(candidate.id, props.destinationId),
-              );
-              if (target) {
-                target.url = url;
-              }
+              editById(draft.multiStreaming.destinations, props.destinationId, (destination) => {
+                destination.url = url;
+              });
             })
           }
         />

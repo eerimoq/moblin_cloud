@@ -9,9 +9,7 @@ import { t, tRich } from "../../../i18n";
 export function Mobcam(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, { platform: "mobcam", name: wizard.uniqueName(t("Custom Mobcam")) });
-    }),
+    wizard.update({ platform: "mobcam", name: wizard.uniqueName(t("Custom Mobcam")) }),
   );
   return (
     <>

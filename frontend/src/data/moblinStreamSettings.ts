@@ -418,22 +418,20 @@ export const defaultDestination = (name: string): MultiStreamingDestination => (
 export const normalizeStream = (raw: Record<string, unknown>): SettingsStream => {
   const id = idOf(raw, "stream");
   const stream = merged(defaultStream(id), raw);
-  const srt = isPlainObject(raw.srt) ? raw.srt : {};
-  const priorities = isPlainObject(srt.connectionPriorities) ? srt.connectionPriorities : {};
-  if (Array.isArray(priorities.priorities)) {
-    stream.srt.connectionPriorities.priorities = mergedList(priorities.priorities, (item, index) =>
-      connectionPriority(idOf(item, `${id}:priority:${index}`), ""),
-    );
-  }
-  const whip = isPlainObject(raw.whip) ? raw.whip : {};
-  stream.whip.headers = mergedList(whip.headers, () => ({ name: "", value: "" }));
-  const multiStreaming = isPlainObject(raw.multiStreaming) ? raw.multiStreaming : {};
-  stream.multiStreaming.destinations = mergedList(multiStreaming.destinations, (_, index) => ({
-    id: derivedId(`${id}:destination:${index}`),
-    name: "My destination",
-    url: defaultRtmpStreamUrl,
-    enabled: false,
-  }));
+  stream.srt.connectionPriorities.priorities = mergedList(
+    stream.srt.connectionPriorities.priorities,
+    (item, index) => connectionPriority(idOf(item, `${id}:priority:${index}`), ""),
+  );
+  stream.whip.headers = mergedList(stream.whip.headers, () => ({ name: "", value: "" }));
+  stream.multiStreaming.destinations = mergedList(
+    stream.multiStreaming.destinations,
+    (_, index) => ({
+      id: derivedId(`${id}:destination:${index}`),
+      name: "My destination",
+      url: defaultRtmpStreamUrl,
+      enabled: false,
+    }),
+  );
   const replay = isPlainObject(raw.replay) ? raw.replay : {};
   stream.replay.centerOffsetMigrated = replay.centerOffsetMigrated === true;
   migrateCenterOffsets(stream.replay);

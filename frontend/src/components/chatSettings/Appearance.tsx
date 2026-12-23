@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { PickerRow, Section, ToggleLink } from "../sceneEditor/Form";
-import { FontRows } from "../sceneEditor/settings/widgets/shared";
+import { FontRows, displayStyleItems } from "../sceneEditor/settings/widgets/shared";
 import {
   ChatColor,
   ChatSlider,
@@ -8,14 +8,8 @@ import {
   showAllSettings,
   type ChatFormProps,
 } from "./ChatSettings";
-import type { ChatDisplayStyle } from "../../data/moblinChatSettings";
+import type { ChatDisplayStyle } from "../../data/moblinSettings";
 import { t } from "../../i18n";
-
-const displayStyles = (): { id: ChatDisplayStyle; name: string }[] => [
-  { id: "internationalName", name: t("International name") },
-  { id: "internationalNameAndUsername", name: t("International name (Username)") },
-  { id: "username", name: t("Username") },
-];
 
 const whole = (value: number) => String(Math.round(value));
 
@@ -63,7 +57,7 @@ export function AppearanceSettings(props: ChatFormProps) {
           <PickerRow
             stack={props.stack}
             label={t("Display style")}
-            items={displayStyles()}
+            items={displayStyleItems()}
             selected={props.chat.displayStyle}
             onPick={(id) =>
               props.edit((draft) => {

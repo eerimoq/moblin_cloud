@@ -1,15 +1,7 @@
-import {
-  createRoot,
-  createStore,
-  onCleanup,
-  reconcile,
-  type Accessor,
-  runWithOwner,
-  type StoreSetter,
-} from "solid-js";
+import { createRoot, createStore, reconcile, type Accessor, runWithOwner } from "solid-js";
 import { removeWhere } from "../../store";
 import { clone, errorText, same } from "../sceneEditor/store";
-import { BackendError } from "../../data/backend";
+import { createSyncLoop, refused } from "../syncLoop";
 import { sameId, type EditorOptions } from "../../data/moblinSettings";
 import {
   encodeStream,
@@ -28,13 +20,10 @@ export type StreamsState = {
   removed: string[];
   selected: string | null;
   error: string | null;
-  syncing: boolean;
-  dirty: boolean;
 };
 
 export type Streams = {
   state: StreamsState;
-  set: StoreSetter<StreamsState>;
   list: () => StreamItem[];
   names: () => string[];
   load: (id: string) => Promise<SettingsStream | undefined>;
@@ -47,8 +36,6 @@ export type Streams = {
   flush: () => Promise<void>;
   dispose: () => void;
 };
-
-const refused = (error: unknown) => error instanceof BackendError && error.status === 409;
 
 const has = (ids: string[], id: string) => ids.some((candidate) => sameId(candidate, id));
 
@@ -68,24 +55,11 @@ export function createStreams(
         removed: [],
         selected: null,
         error: null,
-        syncing: false,
-        dirty: false,
       });
-      let dirty = false;
-      const setDirty = (value: boolean) => {
-        dirty = value;
-        setState((draft) => {
-          draft.dirty = value;
-        });
-      };
       let synced: SettingsStream[] = [];
       let deleted: string[] = [];
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let syncing: Promise<void> | null = null;
-      let lastSync = 0;
       let pendingSelect: string | null = null;
       let refusal: string | null = null;
-      let disposed = false;
 
       const draft = (id: string) => state.drafts.find((stream) => sameId(stream.id, id));
 
@@ -134,7 +108,7 @@ export function createStreams(
               ? Promise.resolve({ options: state.options })
               : request<{ options: EditorOptions }>({ getEditorOptions: {} }),
           ]);
-          if (disposed) {
+          if (loop.disposed()) {
             return undefined;
           }
           const fresh = normalizeStream(answer.stream);
@@ -142,7 +116,7 @@ export function createStreams(
           const editedMeanwhile = now !== undefined && !same(now, before);
           synced = [...synced.filter((stream) => !sameId(stream.id, id)), clone(fresh)];
           if (editedMeanwhile) {
-            markDirty();
+            loop.markDirty();
           } else {
             setDraft(fresh);
           }
@@ -193,131 +167,67 @@ export function createStreams(
         }
       };
 
-      const markDirty = () => {
-        setDirty(true);
-        if (timer !== undefined || syncing || disposed) {
-          return;
-        }
-        const wait = lastSync + 1000 - Date.now();
-        if (wait <= 0) {
-          void sync();
-        } else {
-          timer = setTimeout(() => {
-            timer = undefined;
-            void sync();
-          }, wait);
-        }
-      };
+      const setError = (error: string | null) =>
+        setState((draft) => {
+          draft.error = error;
+        });
 
-      const sync = async () => {
-        if (syncing) {
-          return;
-        }
-        const run = async () => {
-          lastSync = Date.now();
-          setState((draft) => {
-            draft.syncing = true;
-          });
-          setDirty(false);
+      const push = async () => {
+        for (const id of state.removed.filter((id) => !has(deleted, id))) {
           try {
-            await Promise.resolve();
-            for (const id of state.removed.filter((id) => !has(deleted, id))) {
-              try {
-                if (!has(state.added, id) || syncedStream(id)) {
-                  await request({ deleteStream: { id } });
-                }
-                deleted.push(id);
-                synced = synced.filter((stream) => !sameId(stream.id, id));
-              } catch (error) {
-                if (!refused(error)) {
-                  throw error;
-                }
-                refusal = errorText(error);
-                setState((draft) =>
-                  removeWhere(draft.removed, (candidate) => sameId(candidate, id)),
-                );
-              }
+            if (!has(state.added, id) || syncedStream(id)) {
+              await request({ deleteStream: { id } });
             }
-            for (const stream of clone(state.drafts)) {
-              const old = syncedStream(stream.id);
-              try {
-                if (!old && has(state.added, stream.id)) {
-                  await request({ createStream: { stream: encodeStream(stream) } });
-                  synced.push(stream);
-                } else if (old && !same(old, stream)) {
-                  await request({ updateStream: { stream: encodeStream(stream) } });
-                  synced = synced.map((candidate) =>
-                    sameId(candidate.id, stream.id) ? stream : candidate,
-                  );
-                }
-              } catch (error) {
-                if (!refused(error)) {
-                  throw error;
-                }
-                refusal = errorText(error);
-                if (old) {
-                  await refetch(stream.id);
-                } else {
-                  forget(stream.id);
-                }
-              }
+            deleted.push(id);
+            synced = synced.filter((stream) => !sameId(stream.id, id));
+          } catch (error) {
+            if (!refused(error)) {
+              throw error;
             }
-            if (pendingSelect && syncedStream(pendingSelect)) {
-              const id = pendingSelect;
-              pendingSelect = null;
-              void control({ setStream: { id } }).finally(() =>
-                setState((draft) => {
-                  draft.selected = null;
-                }),
+            refusal = errorText(error);
+            setState((draft) => removeWhere(draft.removed, (candidate) => sameId(candidate, id)));
+          }
+        }
+        for (const stream of clone(state.drafts)) {
+          const old = syncedStream(stream.id);
+          try {
+            if (!old && has(state.added, stream.id)) {
+              await request({ createStream: { stream: encodeStream(stream) } });
+              synced.push(stream);
+            } else if (old && !same(old, stream)) {
+              await request({ updateStream: { stream: encodeStream(stream) } });
+              synced = synced.map((candidate) =>
+                sameId(candidate.id, stream.id) ? stream : candidate,
               );
             }
-            setState((draft) => {
-              draft.error = refusal;
-            });
           } catch (error) {
-            setState((draft) => {
-              draft.error = errorText(error);
-            });
-            setDirty(true);
-            if (!disposed) {
-              timer = setTimeout(() => {
-                timer = undefined;
-                void sync();
-              }, 5000);
+            if (!refused(error)) {
+              throw error;
             }
-          } finally {
-            setState((draft) => {
-              draft.syncing = false;
-            });
+            refusal = errorText(error);
+            if (old) {
+              await refetch(stream.id);
+            } else {
+              forget(stream.id);
+            }
           }
-        };
-        syncing = run();
-        try {
-          await syncing;
-        } finally {
-          syncing = null;
         }
-        if (dirty && timer === undefined) {
-          markDirty();
+        if (pendingSelect && syncedStream(pendingSelect)) {
+          const id = pendingSelect;
+          pendingSelect = null;
+          void control({ setStream: { id } }).finally(() =>
+            setState((draft) => {
+              draft.selected = null;
+            }),
+          );
         }
+        setError(refusal);
       };
 
-      const flush = async () => {
-        while (syncing) {
-          await syncing;
-        }
-        if (timer !== undefined) {
-          clearTimeout(timer);
-          timer = undefined;
-        }
-        if (dirty) {
-          await sync();
-        }
-      };
+      const loop = createSyncLoop(push, setError);
 
       const streams: Streams = {
         state,
-        set: setState,
         list,
         names: () => list().map((item) => item.name),
         load,
@@ -337,7 +247,7 @@ export function createStreams(
             }
           });
           if (found) {
-            markDirty();
+            loop.markDirty();
           }
         },
         add: (stream) => {
@@ -349,7 +259,7 @@ export function createStreams(
             draft.drafts.push(stream);
             draft.added.push(stream.id);
           });
-          markDirty();
+          loop.markDirty();
         },
         remove: (id) => {
           if (readOnly()) {
@@ -360,7 +270,7 @@ export function createStreams(
             draft.removed.push(id);
             removeWhere(draft.drafts, (stream) => sameId(stream.id, id));
           });
-          markDirty();
+          loop.markDirty();
         },
         select: (id) => {
           if (readOnly()) {
@@ -374,7 +284,7 @@ export function createStreams(
           });
           if (unsynced) {
             pendingSelect = id;
-            markDirty();
+            loop.markDirty();
           } else {
             void control({ setStream: { id } }).finally(() =>
               setState((draft) => {
@@ -383,18 +293,12 @@ export function createStreams(
             );
           }
         },
-        flush,
+        flush: loop.flush,
         dispose: () => {
-          disposed = true;
-          if (timer !== undefined) {
-            clearTimeout(timer);
-          }
+          loop.dispose();
           dispose();
         },
       };
-      onCleanup(() => {
-        disposed = true;
-      });
       return streams;
     }),
   );

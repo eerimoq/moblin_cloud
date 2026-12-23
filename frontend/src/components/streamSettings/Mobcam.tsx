@@ -1,9 +1,8 @@
-import { FeatureVideosSection, Section, ValueRow } from "../sceneEditor/Form";
-import { Lines } from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
+import { FeatureVideosSection, Section, ValueRow, FooterLines } from "../sceneEditor/Form";
 import { featureVideos } from "../../data/featureVideos";
 import { mobcamStreamPort } from "../../data/moblinStreamSettings";
 import { urlPort } from "../../data/streamUrls";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 export function MobcamSettings(props: StreamFormProps) {
@@ -15,7 +14,7 @@ export function MobcamSettings(props: StreamFormProps) {
     <>
       <Section
         footer={
-          <Lines
+          <FooterLines
             lines={[
               t(
                 "Connect this device to a computer with a USB cable and run the Moblin Mobcam host tool on the computer to receive the stream. The computer connects to the port above over the cable.",

@@ -1,9 +1,16 @@
 import { createSignal } from "solid-js";
-import { LinkRow, Secret, Section, TextRow, useReadOnly } from "../sceneEditor/Form";
-import { Toggle, rowClass } from "../MoblinParts";
-import type { StreamFormProps } from "./StreamsSettings";
+import {
+  LinkRow,
+  Secret,
+  Section,
+  TextRow,
+  useReadOnly,
+  FooterLines,
+  ToggleRow,
+} from "../sceneEditor/Form";
 import { links } from "../../data/links";
 import { cleanUrl } from "../../data/streamUrls";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 function GoLiveNotificationDiscordSettings(props: StreamFormProps) {
@@ -14,15 +21,15 @@ function GoLiveNotificationDiscordSettings(props: StreamFormProps) {
       <Section
         header={t("Message")}
         footer={
-          <span class="flex flex-col">
-            <span>
-              {t(
+          <FooterLines
+            lines={[
+              t(
                 "Markdown works. Add emojis as <:myEmojiName:8912739817498174>. Send \\:myEmojiName: in Discord to get it.",
-              )}
-            </span>
-            <span>&nbsp;</span>
-            <span>{t("A snapshot will also be uploaded.")}</span>
-          </span>
+              ),
+              "",
+              t("A snapshot will also be uploaded."),
+            ]}
+          />
         }
       >
         <textarea
@@ -79,7 +86,15 @@ export function GoLiveNotificationSettings(props: StreamFormProps) {
         />
       </Section>
       <Section>
-        <div class={[rowClass, "justify-between"]}>
+        <ToggleRow
+          label={t("Moblin website")}
+          on={props.stream.goLiveNotificationMoblinWebsite}
+          onToggle={(on) =>
+            props.edit((draft) => {
+              draft.goLiveNotificationMoblinWebsite = on;
+            })
+          }
+        >
           <a
             class="min-w-0 flex-1 truncate text-phone-tint"
             href={`${links.website}/#streamers`}
@@ -88,17 +103,7 @@ export function GoLiveNotificationSettings(props: StreamFormProps) {
           >
             {t("Moblin website")}
           </a>
-          <Toggle
-            label={t("Moblin website")}
-            on={props.stream.goLiveNotificationMoblinWebsite}
-            disabled={false}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.goLiveNotificationMoblinWebsite = on;
-              })
-            }
-          />
-        </div>
+        </ToggleRow>
       </Section>
     </>
   );

@@ -1,5 +1,5 @@
 import { Section, ToggleRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 export function EmotesSettings(props: StreamFormProps) {

@@ -14,6 +14,7 @@ import type {
   FontWeight,
   SettingsWidget,
   VideoSourceFields,
+  ChatDisplayStyle,
 } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
 
@@ -191,6 +192,12 @@ export function SensitivitySection(props: {
     </Section>
   );
 }
+
+export const displayStyleItems = (): { id: ChatDisplayStyle; name: string }[] => [
+  { id: "internationalName", name: t("International name") },
+  { id: "internationalNameAndUsername", name: t("International name (Username)") },
+  { id: "username", name: t("Username") },
+];
 
 export const pickerItems = (values: number[], name: (value: number) => string = String) =>
   values.map((value) => ({ id: String(value), name: name(value) }));

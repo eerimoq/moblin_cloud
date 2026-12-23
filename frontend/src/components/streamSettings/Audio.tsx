@@ -1,8 +1,7 @@
-import { MenuRow, Section } from "../sceneEditor/Form";
-import { CommitSlider, liveDisabled, Lines } from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
+import { MenuRow, Section, FooterLines } from "../sceneEditor/Form";
 import { formatBits } from "../../data/moblin";
 import type { StreamAudioCodec } from "../../data/moblinStreamSettings";
+import { type StreamFormProps, liveDisabled, CommitSlider } from "./shared";
 import { t } from "../../i18n";
 
 const bitrateOf = (kbps: number) => Math.ceil(kbps * 1000);
@@ -29,7 +28,7 @@ export function AudioSettings(props: StreamFormProps) {
       <Section
         header={t("Bitrate")}
         footer={
-          <Lines
+          <FooterLines
             lines={[
               t("128 Kbps or higher is recommended."),
               "",

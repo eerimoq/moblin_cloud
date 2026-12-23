@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
   defaultMacroAction,
   macroActionIfBars,
-  macroNameError,
   newMacro,
   normalizeMacros,
   type SettingsMacroAction,
@@ -93,18 +92,5 @@ describe("macros", () => {
       "My macro 1",
       "My macro 2",
     ]);
-  });
-
-  test("names must be set and unique", () => {
-    const macros = normalizeMacros([
-      { id: "M1", name: "Intro" },
-      { id: "M2", name: "Loop" },
-    ]);
-    expect([
-      macroNameError("", macros[0]!, macros),
-      macroNameError("Loop", macros[0]!, macros),
-      macroNameError("Intro", macros[0]!, macros),
-      macroNameError("Outro", macros[0]!, macros),
-    ]).toEqual(["Empty names are not allowed.", "The name 'Loop' is already in use.", null, null]);
   });
 });

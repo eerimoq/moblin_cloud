@@ -1,4 +1,4 @@
-import { Show, type Component, type StoreSetter } from "solid-js";
+import { Show, type Component } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { rowClass } from "../../MoblinParts";
 import { ButtonRow, ErrorText, Footer, Section } from "../../sceneEditor/Form";
@@ -8,7 +8,7 @@ import { t } from "../../../i18n";
 
 export type Wizard = {
   state: CreateStreamWizard;
-  set: StoreSetter<CreateStreamWizard>;
+  update: (change: Partial<CreateStreamWizard>) => void;
   stack: Stack;
   uniqueName: (name: string) => string;
   create: () => void;

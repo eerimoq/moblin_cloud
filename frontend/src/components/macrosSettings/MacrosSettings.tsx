@@ -1,27 +1,22 @@
-import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
-import { Empty, Loading, PanelView, type Remote } from "../MoblinParts";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { Loading, type Remote } from "../MoblinParts";
 import {
   ButtonRow,
   ErrorText,
   LinkRow,
   MenuRow,
   NumberRow,
-  ReadOnly,
   ReorderableList,
   Section,
-  TextRow,
   ToggleRow,
 } from "../sceneEditor/Form";
-import { createStack, type Stack } from "../sceneEditor/Stack";
-import { StackPanel } from "../streamSettings/StreamsSettings";
-import { moved } from "../chatSettings/ChatSettings";
+import type { Stack } from "../sceneEditor/Stack";
 import { ActionPage, actionSummary, functionName } from "./Action";
 import { createMacros, type Macros } from "./store";
-import type { AlertsMediaGallery, EditorOptions } from "../../data/moblinSettings";
+import { type AlertsMediaGallery, type EditorOptions, editById } from "../../data/moblinSettings";
 import { sameId } from "../../data/moblinSettings";
 import {
   macroActionIfBars,
-  macroNameError,
   macroRepeatModes,
   newMacro,
   newMacroAction,
@@ -29,6 +24,9 @@ import {
   type MacroRepeatMode,
   type SettingsMacro,
 } from "../../data/moblinMacros";
+import { SettingsPanel } from "../SettingsPanel";
+import { moved, removeWhere } from "../../store";
+import { NameRow } from "../sceneEditor/settings/SceneSettings";
 import { t } from "../../i18n";
 
 export type MacrosFormProps = {
@@ -101,11 +99,10 @@ function MacroSettings(
   return (
     <>
       <Section footer={<ErrorText text={props.store.state.error} />}>
-        <TextRow
+        <NameRow
           stack={props.stack}
-          label={t("Name")}
-          value={macro().name}
-          validate={(name) => macroNameError(name, macro(), props.macros)}
+          name={macro().name}
+          existing={props.macros.map((candidate) => candidate.name)}
           onSubmit={(name) =>
             props.editMacro((draft) => {
               draft.name = name;
@@ -142,10 +139,7 @@ function MacroSettings(
           }
           onDelete={(action) =>
             props.editMacro((draft) => {
-              draft.actions.splice(
-                draft.actions.findIndex((candidate) => sameId(candidate.id, action.id)),
-                1,
-              );
+              removeWhere(draft.actions, (candidate) => sameId(candidate.id, action.id));
             })
           }
         />
@@ -215,21 +209,14 @@ function MacroSettings(
 }
 
 function MacroPage(props: MacrosFormProps & { id: string }) {
-  const find = (macros: SettingsMacro[]) => macros.find((macro) => sameId(macro.id, props.id));
+  const macro = () => props.macros.find((macro) => sameId(macro.id, props.id));
   return (
-    <Show when={find(props.macros)}>
+    <Show when={macro()}>
       {(macro) => (
         <MacroSettings
           {...props}
           macro={macro()}
-          editMacro={(change) =>
-            props.edit((draft) => {
-              const found = find(draft);
-              if (found) {
-                change(found);
-              }
-            })
-          }
+          editMacro={(change) => props.edit((draft) => editById(draft, props.id, change))}
         />
       )}
     </Show>
@@ -267,10 +254,7 @@ function MacrosRoot(props: MacrosFormProps) {
           }
           onDelete={(macro) =>
             props.edit((draft) => {
-              draft.splice(
-                draft.findIndex((candidate) => sameId(candidate.id, macro.id)),
-                1,
-              );
+              removeWhere(draft, (candidate) => sameId(candidate.id, macro.id));
             })
           }
         />
@@ -332,29 +316,13 @@ function MacrosPage(props: { store: Macros; remote: Remote; stack: Stack }) {
 }
 
 export default function MacrosSettings(props: { remote: Remote; onBack: () => void }) {
-  const stack = createStack();
-  const request = props.remote.request;
-  if (!request) {
-    return (
-      <PanelView title={t("Macros")} back={{ label: t("Settings"), onBack: props.onBack }}>
-        <Empty text={t("This Moblin can't be configured remotely.")} />
-      </PanelView>
-    );
-  }
-  const store = createMacros(request, () => props.remote.readOnly);
-  onCleanup(() => {
-    void store.flush().finally(() => store.dispose());
-  });
   return (
-    <ReadOnly value={() => props.remote.readOnly}>
-      <StackPanel
-        stack={stack}
-        root={{
-          title: t("Macros"),
-          render: () => <MacrosPage store={store} remote={props.remote} stack={stack} />,
-        }}
-        back={{ label: t("Settings"), onBack: props.onBack }}
-      />
-    </ReadOnly>
+    <SettingsPanel
+      title={t("Macros")}
+      remote={props.remote}
+      onBack={props.onBack}
+      create={(request) => createMacros(request, () => props.remote.readOnly)}
+      render={(store, stack) => <MacrosPage store={store} remote={props.remote} stack={stack} />}
+    />
   );
 }

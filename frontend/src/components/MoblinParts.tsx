@@ -1,8 +1,8 @@
 import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon, { type IconName } from "./Icon";
-import { type Control, type DeviceSettings, type DeviceState, type Named } from "../data/account";
+import type { Control, DeviceSettings, DeviceState, Named } from "../data/account";
 import { t } from "../i18n";
+import Icon, { type IconName } from "./Icon";
 
 export const panelWidth = 350;
 
@@ -194,13 +194,14 @@ export function PhoneSwitch(props: {
   on: boolean;
   disabled: boolean;
   onToggle: (on: boolean) => void;
+  children?: JSX.Element;
 }) {
   return (
     <div class={[rowClass, "justify-between"]}>
       <Show when={props.icon}>
         {(icon) => <Icon name={icon()} class="size-[18px] shrink-0 text-phone-tint" />}
       </Show>
-      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+      {props.children ?? <span class="min-w-0 flex-1 truncate">{props.label}</span>}
       <Toggle
         label={props.label}
         on={props.on}

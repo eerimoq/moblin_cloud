@@ -8,14 +8,15 @@ import {
   TextRow,
   ToggleRow,
 } from "../sceneEditor/Form";
-import { moved, type ChatFormProps } from "./ChatSettings";
-import { sameId } from "../../data/moblinSettings";
+import type { ChatFormProps } from "./ChatSettings";
+import { sameId, editById } from "../../data/moblinSettings";
 import {
   chatFilterMessage,
   chatFilterWords,
   newChatFilter,
   type ChatFilter,
 } from "../../data/moblinChatSettings";
+import { moved, removeWhere } from "../../store";
 import { t } from "../../i18n";
 
 const any = (value: string) => (value === "" ? t("-- Any --") : value);
@@ -32,12 +33,7 @@ type FilterToggle =
 function FilterPage(props: ChatFormProps & { id: string }) {
   const filter = () => props.chat.usernamesToIgnore.find((filter) => sameId(filter.id, props.id));
   const edit = (change: (filter: ChatFilter) => void) =>
-    props.edit((draft) => {
-      const filter = draft.usernamesToIgnore.find((filter) => sameId(filter.id, props.id));
-      if (filter) {
-        change(filter);
-      }
-    });
+    props.edit((draft) => editById(draft.usernamesToIgnore, props.id, change));
   const toggle = (label: string, field: FilterToggle) => (
     <ToggleRow
       label={label}
@@ -129,9 +125,7 @@ export function FiltersSettings(props: ChatFormProps) {
         }
         onDelete={(filter) =>
           props.edit((draft) => {
-            draft.usernamesToIgnore = draft.usernamesToIgnore.filter(
-              (candidate) => !sameId(candidate.id, filter.id),
-            );
+            removeWhere(draft.usernamesToIgnore, (candidate) => sameId(candidate.id, filter.id));
           })
         }
       />

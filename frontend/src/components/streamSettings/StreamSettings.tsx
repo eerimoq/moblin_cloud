@@ -1,18 +1,8 @@
-import { createSignal, Show } from "solid-js";
+import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon, { type IconName } from "../Icon";
-import { rowClass, Toggle } from "../MoblinParts";
-import {
-  LinkRow,
-  Secret,
-  Section,
-  TextEditPage,
-  ToggleRow,
-  useReadOnly,
-} from "../sceneEditor/Form";
+import type { IconName } from "../Icon";
+import { LinkRow, Secret, Section, TextRow } from "../sceneEditor/Form";
 import { NameRow } from "../sceneEditor/settings/SceneSettings";
-import type { Stack } from "../sceneEditor/Stack";
-import { inUse, isLive, liveOrRecording, type StreamFormProps } from "./StreamsSettings";
 import { StreamUrlSettings } from "./Url";
 import { SrtSettings } from "./Srt";
 import { RtmpSettings } from "./Rtmp";
@@ -36,170 +26,16 @@ import { TwitchSettings } from "./Twitch";
 import { KickSettings } from "./Kick";
 import { YouTubeSettings } from "./YouTube";
 import { streamProtocol } from "../../data/moblinStreamSettings";
+import {
+  type StreamFormProps,
+  sensitive,
+  parseFloat32,
+  showAllSettings,
+  liveOrRecordingDisabled,
+  StreamToggle,
+  ToggleLinkRow,
+} from "./shared";
 import { t } from "../../i18n";
-
-export function sensitive(value: string) {
-  return value === "" ? "" : "••••••";
-}
-
-export function parseInt32(text: string) {
-  if (!/^[+-]?\d+$/.test(text)) {
-    return null;
-  }
-  const value = Number(text);
-  return value >= -2147483648 && value <= 2147483647 ? value : null;
-}
-
-export function parseFloat32(text: string) {
-  if (text === "") {
-    return null;
-  }
-  const value = Number(text);
-  return Number.isNaN(value) ? null : value;
-}
-
-export function showAllSettings(props: StreamFormProps) {
-  return props.streams.state.options?.showAllSettings ?? false;
-}
-
-export function liveDisabled(props: StreamFormProps) {
-  return inUse(props) && isLive(props.remote);
-}
-
-export function liveOrRecordingDisabled(props: StreamFormProps) {
-  return inUse(props) && liveOrRecording(props.remote);
-}
-
-export function Lines(props: { lines: string[] }) {
-  return (
-    <span class="flex flex-col">
-      {props.lines.map((line) => (line === "" ? <br /> : <span>{line}</span>))}
-    </span>
-  );
-}
-
-export function TextBlock(props: { children: JSX.Element }) {
-  return <div class="px-4 py-2 text-[17px]">{props.children}</div>;
-}
-
-export function ToggleLinkRow(props: {
-  label: string;
-  on: boolean;
-  disabled?: boolean;
-  onToggle: (on: boolean) => void;
-  onClick: () => void;
-}) {
-  const readOnly = useReadOnly();
-  return (
-    <div class={rowClass}>
-      <button
-        type="button"
-        class="min-w-0 flex-1 truncate text-left"
-        onClick={() => props.onClick()}
-      >
-        {props.label}
-      </button>
-      <Toggle
-        label={props.label}
-        on={props.on}
-        disabled={(props.disabled ?? false) || readOnly()}
-        onToggle={props.onToggle}
-      />
-      <button
-        type="button"
-        aria-label={props.label}
-        class="shrink-0"
-        onClick={() => props.onClick()}
-      >
-        <Icon name="chevron-right" class="size-[16px] text-phone-border" />
-      </button>
-    </div>
-  );
-}
-
-export function EditRow(props: {
-  stack: Stack;
-  label: string;
-  value: string;
-  display?: string;
-  masked?: boolean;
-  placeholder?: string;
-  footers?: string[];
-  disabled?: boolean;
-  validate?: (value: string) => string | null;
-  onSubmit: (value: string) => void;
-}) {
-  return (
-    <LinkRow
-      label={props.label}
-      value={props.masked ? sensitive(props.value) : (props.display ?? props.value)}
-      disabled={props.disabled}
-      onClick={() =>
-        props.stack.push({
-          title: props.label,
-          render: () => (
-            <TextEditPage
-              value={props.value}
-              placeholder={props.placeholder}
-              footers={props.footers}
-              validate={props.validate}
-              onSubmit={props.onSubmit}
-              onDone={() => props.stack.pop()}
-            />
-          ),
-        })
-      }
-    />
-  );
-}
-
-export function CommitSlider(props: {
-  label?: string;
-  value: number;
-  minimum: number;
-  maximum: number;
-  step: number;
-  disabled?: boolean;
-  format?: (value: number) => string;
-  onChange?: (value: number) => void;
-  onSubmit: (value: number) => void;
-}) {
-  const [dragging, setDragging] = createSignal<number | null>(null);
-  const value = () => dragging() ?? props.value;
-  const readOnly = useReadOnly();
-  return (
-    <div class={[rowClass, "gap-3"]}>
-      <Show when={props.label}>
-        <span class="shrink-0">{props.label}</span>
-      </Show>
-      <input
-        type="range"
-        class="min-w-0 flex-1 accent-white disabled:opacity-50"
-        min={props.minimum}
-        max={props.maximum}
-        step={props.step}
-        value={value()}
-        disabled={props.disabled || readOnly()}
-        onInput={(event) => {
-          const next = Number(event.currentTarget.value);
-          setDragging(next);
-          props.onChange?.(next);
-        }}
-        onChange={(event) => {
-          props.onSubmit(Number(event.currentTarget.value));
-          setDragging(null);
-        }}
-      />
-      <Show when={props.format}>
-        {(format) => (
-          <span class="min-w-[56px] shrink-0 text-right text-phone-border">
-            {format()(value())}
-          </span>
-        )}
-      </Show>
-    </div>
-  );
-}
 
 function BackgroundStreaming(props: StreamFormProps) {
   return (
@@ -217,15 +53,7 @@ function BackgroundStreaming(props: StreamFormProps) {
             title: t("Background streaming"),
             render: () => (
               <Section footer={t("Make built-in and USB cameras not freeze in background mode.")}>
-                <ToggleRow
-                  label={t("Show PiP")}
-                  on={props.stream.backgroundStreamingPiP}
-                  onToggle={(on) =>
-                    props.edit((draft) => {
-                      draft.backgroundStreamingPiP = on;
-                    })
-                  }
-                />
+                <StreamToggle form={props} label={t("Show PiP")} field="backgroundStreamingPiP" />
               </Section>
             ),
           })
@@ -331,15 +159,11 @@ export function StreamSettings(props: StreamFormProps) {
             "video-circle",
           )}
         </Show>
-        <ToggleRow
+        <StreamToggle
+          form={props}
           label={t("Portrait")}
-          on={props.stream.portrait}
+          field="portrait"
           disabled={liveOrRecordingDisabled(props)}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.portrait = on;
-            })
-          }
         />
       </Section>
       <Section header={t("Streaming platforms")}>
@@ -382,15 +206,7 @@ export function StreamSettings(props: StreamFormProps) {
       <BackgroundStreaming {...props} />
       <Show when={protocol() === "Mobcam"}>
         <Section footer={t("Automatically go live when the app enters foreground.")}>
-          <ToggleRow
-            label={t("Auto go live")}
-            on={props.stream.autoGoLive}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.autoGoLive = on;
-              })
-            }
-          />
+          <StreamToggle form={props} label={t("Auto go live")} field="autoGoLive" />
         </Section>
       </Show>
       <Section>
@@ -431,7 +247,7 @@ export function StreamSettings(props: StreamFormProps) {
             "Estimated viewer delay, for example used to make it easier to take snapshots using the chat bot. It does not delay the stream.",
           )}
         >
-          <EditRow
+          <TextRow
             stack={props.stack}
             label={t("Estimated viewer delay")}
             value={props.stream.estimatedViewerDelay.toFixed(1)}

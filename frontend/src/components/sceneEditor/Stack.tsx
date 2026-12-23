@@ -24,21 +24,21 @@ export function createStack(): Stack {
   };
 }
 
+export const topPage = (stack: Stack, root: Page) => stack.pages().at(-1) ?? root;
+
+export const previousPage = (stack: Stack, root: Page) => {
+  const pages = stack.pages();
+  return pages.length > 1 ? pages.at(-2) : pages.length === 1 ? root : undefined;
+};
+
 export function NavigationView(props: {
   stack: Stack;
   root: Page;
   trailing?: JSX.Element;
   children?: JSX.Element;
 }) {
-  const top = () => props.stack.pages().at(-1) ?? props.root;
-  const previous = () => {
-    const pages = props.stack.pages();
-    return pages.length === 0
-      ? undefined
-      : pages.length === 1
-        ? props.root
-        : pages[pages.length - 2];
-  };
+  const top = () => topPage(props.stack, props.root);
+  const previous = () => previousPage(props.stack, props.root);
   return (
     <div class="flex h-full w-full flex-col bg-phone-screen">
       <div class="relative flex h-[44px] shrink-0 items-center justify-center px-[110px]">

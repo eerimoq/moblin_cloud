@@ -1,22 +1,18 @@
 import { createSignal, Show } from "solid-js";
 import { ButtonRow, LinkRow, ReorderableList, Section, TextRow } from "../sceneEditor/Form";
 import { CreatePage } from "../sceneEditor/wizards/Sheet";
-import { moved, type ChatFormProps } from "./ChatSettings";
-import { sameId } from "../../data/moblinSettings";
+import type { ChatFormProps } from "./ChatSettings";
+import { sameId, editById } from "../../data/moblinSettings";
 import { newChatNickname, type ChatNickname } from "../../data/moblinChatSettings";
 import { isValidNonEmpty } from "../../data/streamUrls";
+import { moved, removeWhere } from "../../store";
 import { t } from "../../i18n";
 
 function NicknamePage(props: ChatFormProps & { id: string }) {
   const nickname = () =>
     props.chat.nicknames.nicknames.find((nickname) => sameId(nickname.id, props.id));
   const edit = (change: (nickname: ChatNickname) => void) =>
-    props.edit((draft) => {
-      const nickname = draft.nicknames.nicknames.find((nickname) => sameId(nickname.id, props.id));
-      if (nickname) {
-        change(nickname);
-      }
-    });
+    props.edit((draft) => editById(draft.nicknames.nicknames, props.id, change));
   return (
     <Show when={nickname()}>
       {(nickname) => (
@@ -99,8 +95,8 @@ export function NicknamesSettings(props: ChatFormProps) {
         }
         onDelete={(nickname) =>
           props.edit((draft) => {
-            draft.nicknames.nicknames = draft.nicknames.nicknames.filter(
-              (candidate) => !sameId(candidate.id, nickname.id),
+            removeWhere(draft.nicknames.nicknames, (candidate) =>
+              sameId(candidate.id, nickname.id),
             );
           })
         }

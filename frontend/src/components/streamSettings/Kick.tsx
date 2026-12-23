@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { LinkRow, PlainRow, Section, TextRow, ToggleRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
 import type { SettingsKickAlerts } from "../../data/moblinStreamSettings";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 type AlertsKey = "kickChatAlerts" | "kickToastAlerts";

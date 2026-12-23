@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
-import { rowClass, Toggle } from "../../MoblinParts";
 import { ButtonRow, Section, ToggleRow } from "../../sceneEditor/Form";
 import { ExternalLink, Field, type WizardPageProps } from "./shared";
+import { links } from "../../../data/links";
 import { t, tRich } from "../../../i18n";
 
 export function General(props: WizardPageProps) {
@@ -12,11 +12,7 @@ export function General(props: WizardPageProps) {
         header={t("Stream name")}
         value={wizard.state.name}
         placeholder={t("Name")}
-        onInput={(name) =>
-          wizard.set((state) => {
-            state.name = name;
-          })
-        }
+        onInput={(name) => wizard.update({ name })}
       />
       <Show
         when={wizard.state.platform === "mobcam"}
@@ -25,11 +21,7 @@ export function General(props: WizardPageProps) {
             <ToggleRow
               label={t("Background streaming")}
               on={wizard.state.backgroundStreaming}
-              onToggle={(on) =>
-                wizard.set((state) => {
-                  state.backgroundStreaming = on;
-                })
-              }
+              onToggle={(on) => wizard.update({ backgroundStreaming: on })}
             />
           </Section>
         }
@@ -38,36 +30,26 @@ export function General(props: WizardPageProps) {
           <ToggleRow
             label={t("Auto go live")}
             on={wizard.state.autoGoLive}
-            onToggle={(on) =>
-              wizard.set((state) => {
-                state.autoGoLive = on;
-              })
-            }
+            onToggle={(on) => wizard.update({ autoGoLive: on })}
           />
         </Section>
       </Show>
       <Section>
-        <div class={[rowClass, "justify-between"]}>
+        <ToggleRow
+          label={t("Send Go live notification to Moblin website")}
+          on={wizard.state.goLiveNotificationMoblinWebsite}
+          onToggle={(on) => wizard.update({ goLiveNotificationMoblinWebsite: on })}
+        >
           <span class="min-w-0 flex-1">
             {tRich("Send Go live notification to {link}", {
               link: (
-                <ExternalLink href="https://moblin.app/#streamers">
+                <ExternalLink href={`${links.website}/#streamers`}>
                   {t("Moblin website")}
                 </ExternalLink>
               ),
             })}
           </span>
-          <Toggle
-            label={t("Send Go live notification to Moblin website")}
-            on={wizard.state.goLiveNotificationMoblinWebsite}
-            disabled={false}
-            onToggle={(on) =>
-              wizard.set((state) => {
-                state.goLiveNotificationMoblinWebsite = on;
-              })
-            }
-          />
-        </div>
+        </ToggleRow>
       </Section>
       <Section>
         <ButtonRow

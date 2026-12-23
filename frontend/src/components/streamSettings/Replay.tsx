@@ -9,11 +9,11 @@ import {
 } from "../sceneEditor/Form";
 import { CopyPasteLayoutAndAlignment } from "../sceneEditor/settings/SceneWidgetSettings";
 import { secondsItems } from "../sceneEditor/settings/widgets/shared";
-import type { StreamFormProps } from "./StreamsSettings";
 import { mirrorPositionHorizontally, mirrorPositionVertically } from "../../data/moblinSettings";
 import { sceneEditorAlignedLayout } from "../../data/sceneEditorGeometry";
 import type { Size } from "../../data/widgetOutlines";
 import type { ReplayTransitionType, SettingsStreamReplay } from "../../data/moblinStreamSettings";
+import { type StreamFormProps, showAllSettings } from "./shared";
 import { t } from "../../i18n";
 
 const transitionTypes = (): { id: ReplayTransitionType; name: string }[] => [
@@ -114,7 +114,7 @@ export function ReplaySettings(props: StreamFormProps) {
           }
         />
       </Section>
-      <Show when={props.streams.state.options?.showAllSettings}>
+      <Show when={showAllSettings(props)}>
         <LayoutSection {...props} />
         <Section
           footer={

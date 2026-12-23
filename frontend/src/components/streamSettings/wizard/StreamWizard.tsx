@@ -1,41 +1,37 @@
-import { untrack } from "solid-js";
 import { createStore } from "solid-js";
 import { LinkRow, Section } from "../../sceneEditor/Form";
-import type { Page, Stack } from "../../sceneEditor/Stack";
+import type { Stack } from "../../sceneEditor/Stack";
 import { Custom } from "./Custom";
 import { Mobcam } from "./Mobcam";
 import { Kick, Obs, Soop, Twitch, YouTube } from "./Platforms";
-import { pushPage, type Wizard } from "./shared";
+import { pushPage, type Wizard, type WizardPageProps } from "./shared";
 import type { Streams } from "../store";
 import { makeUniqueName } from "../../../data/moblinSettings";
 import type { SettingsStream } from "../../../data/moblinStreamSettings";
 import { createStreamFromWizard, defaultWizard } from "../../../data/streamWizard";
 import { t } from "../../../i18n";
 
-const wizards = new WeakMap<Page, Wizard>();
-
-export function StreamWizard(props: {
-  streams: Streams;
-  stack: Stack;
-  highestBitrate?: number;
-  onCreated: (stream: SettingsStream) => void;
-}) {
-  const page = untrack(() => props.stack.pages().at(-1));
-  const makeWizard = (): Wizard => {
-    const [state, setState] = createStore(defaultWizard());
-    return {
-      state,
-      set: setState,
-      stack: props.stack,
-      uniqueName: (name) => makeUniqueName(name, props.streams.names()),
-      create: () => props.onCreated(createStreamFromWizard(state, props.highestBitrate)),
-    };
+export const createWizard = (
+  streams: Streams,
+  stack: Stack,
+  highestBitrate: () => number | undefined,
+  onCreated: (stream: SettingsStream) => void,
+): Wizard => {
+  const [state, setState] = createStore(defaultWizard());
+  return {
+    state,
+    update: (change) =>
+      setState((draft) => {
+        Object.assign(draft, change);
+      }),
+    stack,
+    uniqueName: (name) => makeUniqueName(name, streams.names()),
+    create: () => onCreated(createStreamFromWizard(state, highestBitrate())),
   };
-  const existing = page ? wizards.get(page) : undefined;
-  const wizard = existing ?? makeWizard();
-  if (page && !existing) {
-    wizards.set(page, wizard);
-  }
+};
+
+export function StreamWizard(props: WizardPageProps) {
+  const wizard = props.wizard;
   return (
     <>
       <Section header={t("Platform to stream to")}>

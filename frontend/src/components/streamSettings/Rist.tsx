@@ -1,6 +1,5 @@
 import { Section, ToggleRow } from "../sceneEditor/Form";
-import { liveDisabled } from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
+import { type StreamFormProps, liveDisabled } from "./shared";
 import { t } from "../../i18n";
 
 export function RistSettings(props: StreamFormProps) {

@@ -1,6 +1,6 @@
 import {
+  type ChatDisplayStyle,
   idOf,
-  isPlainObject,
   merged,
   mergedList,
   newUuid,
@@ -10,7 +10,6 @@ import {
 } from "./moblinSettings";
 import { t } from "../i18n";
 
-export type ChatDisplayStyle = "internationalName" | "internationalNameAndUsername" | "username";
 export type ChatBotSnapshotSource = "This device" | "Web remote control";
 export type ChatBotSnapshotMode = "fallbackWhenNotLive" | "always";
 
@@ -252,8 +251,7 @@ export const normalizeChat = (raw: Record<string, unknown>): SettingsChat => {
   chat.usernamesToIgnore = mergedList(raw.usernamesToIgnore, (item, index) =>
     defaultChatFilter(idOf(item, `chat:filter:${index}`), true),
   );
-  const nicknames = isPlainObject(raw.nicknames) ? raw.nicknames : {};
-  chat.nicknames.nicknames = mergedList(nicknames.nicknames, (item, index) => ({
+  chat.nicknames.nicknames = mergedList(chat.nicknames.nicknames, (item, index) => ({
     id: idOf(item, `chat:nickname:${index}`),
     user: "",
     nickname: "",

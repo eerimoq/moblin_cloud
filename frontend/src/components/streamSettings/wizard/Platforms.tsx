@@ -7,12 +7,10 @@ import { t } from "../../../i18n";
 export function Twitch(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, {
-        platform: "twitch",
-        name: wizard.uniqueName(t("Twitch")),
-        directIngest: "rtmp://ingest.global-contribute.live-video.net/app",
-      });
+    wizard.update({
+      platform: "twitch",
+      name: wizard.uniqueName(t("Twitch")),
+      directIngest: "rtmp://ingest.global-contribute.live-video.net/app",
     }),
   );
   return (
@@ -22,21 +20,13 @@ export function Twitch(props: WizardPageProps) {
         header={t("Channel name")}
         value={wizard.state.twitchChannelName}
         placeholder={t("MyChannel")}
-        onInput={(name) =>
-          wizard.set((state) => {
-            state.twitchChannelName = name;
-          })
-        }
+        onInput={(name) => wizard.update({ twitchChannelName: name })}
       />
       <Field
         header={t("Channel id")}
         value={wizard.state.twitchChannelId}
         placeholder="908123903"
-        onInput={(id) =>
-          wizard.set((state) => {
-            state.twitchChannelId = id;
-          })
-        }
+        onInput={(id) => wizard.update({ twitchChannelId: id })}
       />
       <NextRow
         disabled={wizard.state.twitchChannelName.trim() === ""}
@@ -49,12 +39,10 @@ export function Twitch(props: WizardPageProps) {
 export function Kick(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, {
-        platform: "kick",
-        name: wizard.uniqueName(t("Kick")),
-        directIngest: "",
-      });
+    wizard.update({
+      platform: "kick",
+      name: wizard.uniqueName(t("Kick")),
+      directIngest: "",
     }),
   );
   return (
@@ -64,11 +52,7 @@ export function Kick(props: WizardPageProps) {
         header={t("Channel name")}
         value={wizard.state.kickChannelName}
         placeholder={t("MyChannel")}
-        onInput={(name) =>
-          wizard.set((state) => {
-            state.kickChannelName = name;
-          })
-        }
+        onInput={(name) => wizard.update({ kickChannelName: name })}
       />
       <NextRow
         disabled={wizard.state.kickChannelName.trim() === ""}
@@ -81,12 +65,10 @@ export function Kick(props: WizardPageProps) {
 export function YouTube(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, {
-        platform: "youTube",
-        name: wizard.uniqueName(t("YouTube")),
-        directIngest: "rtmp://a.rtmp.youtube.com/live2",
-      });
+    wizard.update({
+      platform: "youTube",
+      name: wizard.uniqueName(t("YouTube")),
+      directIngest: "rtmp://a.rtmp.youtube.com/live2",
     }),
   );
   return (
@@ -97,11 +79,7 @@ export function YouTube(props: WizardPageProps) {
         value={wizard.state.youTubeHandle}
         placeholder="@erimo144"
         footer={t("Only needed for chat.")}
-        onInput={(handle) =>
-          wizard.set((state) => {
-            state.youTubeHandle = handle;
-          })
-        }
+        onInput={(handle) => wizard.update({ youTubeHandle: handle })}
       />
       <NextRow onClick={() => pushNetworkSetup(wizard, t("YouTube"))} />
     </>
@@ -111,12 +89,10 @@ export function YouTube(props: WizardPageProps) {
 export function Soop(props: WizardPageProps) {
   const wizard = props.wizard;
   onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, {
-        platform: "soop",
-        name: wizard.uniqueName(t("SOOP")),
-        directIngest: "",
-      });
+    wizard.update({
+      platform: "soop",
+      name: wizard.uniqueName(t("SOOP")),
+      directIngest: "",
     }),
   );
   return (
@@ -125,21 +101,13 @@ export function Soop(props: WizardPageProps) {
         header={t("Channel name")}
         value={wizard.state.soopChannelName}
         placeholder={t("MyChannel")}
-        onInput={(name) =>
-          wizard.set((state) => {
-            state.soopChannelName = name;
-          })
-        }
+        onInput={(name) => wizard.update({ soopChannelName: name })}
       />
       <Field
         header={t("Video id")}
         value={wizard.state.soopStreamId}
         placeholder="908123903"
-        onInput={(id) =>
-          wizard.set((state) => {
-            state.soopStreamId = id;
-          })
-        }
+        onInput={(id) => wizard.update({ soopStreamId: id })}
       />
       <NextRow onClick={() => pushNetworkSetup(wizard, t("SOOP"))} />
     </>
@@ -148,10 +116,6 @@ export function Soop(props: WizardPageProps) {
 
 export function Obs(props: WizardPageProps) {
   const wizard = props.wizard;
-  onSettled(() =>
-    wizard.set((state) => {
-      Object.assign(state, { platform: "obs", name: wizard.uniqueName(t("OBS")) });
-    }),
-  );
+  onSettled(() => wizard.update({ platform: "obs", name: wizard.uniqueName(t("OBS")) }));
   return <NetworkSetupObs wizard={wizard} />;
 }

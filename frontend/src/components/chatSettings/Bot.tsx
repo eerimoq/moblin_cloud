@@ -9,20 +9,21 @@ import {
   Section,
   TextRow,
   ToggleRow,
+  FooterLines,
 } from "../sceneEditor/Form";
-import { validUrl } from "../sceneEditor/settings/widgets/shared";
+import { validUrl, pickerItems } from "../sceneEditor/settings/widgets/shared";
 import { TextFormatPage } from "../sceneEditor/settings/widgets/Text";
 import { CreatePage } from "../sceneEditor/wizards/Sheet";
-import { ChatToggle, moved, type ChatFormProps } from "./ChatSettings";
-import { sameId } from "../../data/moblinSettings";
+import { ChatToggle, type ChatFormProps } from "./ChatSettings";
+import { sameId, editById } from "../../data/moblinSettings";
 import { cleanUrl } from "../../data/streamUrls";
 import {
+  newChatBotAlias,
+  newChatBotCustomCommand,
   chatBotAliasError,
   chatBotCommands,
   chatBotCooldowns,
   chatBotReplacementError,
-  newChatBotAlias,
-  newChatBotCustomCommand,
   type ChatBotAlias,
   type ChatBotCommand,
   type ChatBotCustomCommand,
@@ -30,6 +31,7 @@ import {
   type ChatBotSnapshotMode,
   type ChatBotSnapshotSource,
 } from "../../data/moblinChatSettings";
+import { moved, removeWhere } from "../../store";
 import { t } from "../../i18n";
 
 type PermissionToggle =
@@ -37,14 +39,6 @@ type PermissionToggle =
   | "subscribersEnabled"
   | "othersEnabled"
   | "sendChatMessages";
-
-function FooterLines(props: { lines: string[] }) {
-  return (
-    <span class="flex flex-col">
-      <For each={props.lines}>{(line) => <span>{line === "" ? " " : line}</span>}</For>
-    </span>
-  );
-}
 
 function PermissionsSections(
   props: ChatFormProps & {
@@ -71,7 +65,7 @@ function PermissionsSections(
         <PickerRow
           stack={props.stack}
           label={t("Minimum subscriber tier")}
-          items={[3, 2, 1].map((tier) => ({ id: String(tier), name: String(tier) }))}
+          items={pickerItems([3, 2, 1])}
           selected={String(props.permissions.minimumSubscriberTier)}
           onPick={(id) =>
             props.editPermissions((draft) => {
@@ -87,10 +81,7 @@ function PermissionsSections(
           label={t("Cooldown")}
           items={[
             { id: "", name: t("-- None --") },
-            ...chatBotCooldowns.map((cooldown) => ({
-              id: String(cooldown),
-              name: t("{seconds}s", { seconds: cooldown }),
-            })),
+            ...pickerItems(chatBotCooldowns, (seconds) => t("{seconds}s", { seconds })),
           ]}
           selected={props.permissions.cooldown === null ? "" : String(props.permissions.cooldown)}
           onPick={(id) =>
@@ -268,12 +259,7 @@ function CommandsPage(props: ChatFormProps) {
 function CustomCommandPage(props: ChatFormProps & { id: string }) {
   const command = () => props.chat.customCommands.find((command) => sameId(command.id, props.id));
   const edit = (change: (command: ChatBotCustomCommand) => void) =>
-    props.edit((draft) => {
-      const command = draft.customCommands.find((command) => sameId(command.id, props.id));
-      if (command) {
-        change(command);
-      }
-    });
+    props.edit((draft) => editById(draft.customCommands, props.id, change));
   return (
     <Show when={command()}>
       {(command) => (
@@ -432,9 +418,7 @@ function CustomCommandsPage(props: ChatFormProps) {
         }
         onDelete={(command) =>
           props.edit((draft) => {
-            draft.customCommands = draft.customCommands.filter(
-              (candidate) => !sameId(candidate.id, command.id),
-            );
+            removeWhere(draft.customCommands, (candidate) => sameId(candidate.id, command.id));
           })
         }
       />
@@ -446,12 +430,7 @@ function CustomCommandsPage(props: ChatFormProps) {
 function AliasPage(props: ChatFormProps & { id: string }) {
   const alias = () => props.chat.aliases.find((alias) => sameId(alias.id, props.id));
   const edit = (change: (alias: ChatBotAlias) => void) =>
-    props.edit((draft) => {
-      const alias = draft.aliases.find((alias) => sameId(alias.id, props.id));
-      if (alias) {
-        change(alias);
-      }
-    });
+    props.edit((draft) => editById(draft.aliases, props.id, change));
   return (
     <Show when={alias()}>
       {(alias) => (
@@ -550,7 +529,7 @@ function AliasesPage(props: ChatFormProps) {
         }
         onDelete={(alias) =>
           props.edit((draft) => {
-            draft.aliases = draft.aliases.filter((candidate) => !sameId(candidate.id, alias.id));
+            removeWhere(draft.aliases, (candidate) => sameId(candidate.id, alias.id));
           })
         }
       />

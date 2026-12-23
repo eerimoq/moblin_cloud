@@ -3,12 +3,12 @@ import {
   createSignal,
   Errored,
   For,
+  lazy,
   Loading as LoadingBoundary,
   Match,
   Show,
   Switch,
 } from "solid-js";
-import Icon from "./Icon";
 import {
   Choices,
   Empty,
@@ -21,10 +21,6 @@ import {
   rowClass,
 } from "./MoblinParts";
 import { FeatureVideosGrid, FeatureVideosSection } from "./sceneEditor/Form";
-import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
-import StreamsSettings from "./streamSettings/StreamsSettings";
-import ChatSettings from "./chatSettings/ChatSettings";
-import MacrosSettings from "./macrosSettings/MacrosSettings";
 import type { Editor } from "./sceneEditor/store";
 import type { Control, MoblinReaction, Named } from "../data/account";
 import { allFeatureVideos, featureVideos } from "../data/featureVideos";
@@ -33,6 +29,12 @@ import { formatBits } from "../data/moblin";
 import { effectImage, effectName, soundBoardEffects } from "../data/effects";
 import { appleReactions, macroReactions, reactionImage } from "../data/moblinMacros";
 import { t } from "../i18n";
+import Icon from "./Icon";
+import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
+
+const StreamsSettings = lazy(() => import("./streamSettings/StreamsSettings"));
+const ChatSettings = lazy(() => import("./chatSettings/ChatSettings"));
+const MacrosSettings = lazy(() => import("./macrosSettings/MacrosSettings"));
 
 export type Panel =
   | "mic"
@@ -472,16 +474,30 @@ function Settings(props: { remote: Remote }) {
     },
     { lazy: true },
   );
+  const loadingPage = () => (
+    <PanelView
+      title={titles()[page()]}
+      back={{ label: titles().root, onBack: () => setPage("root") }}
+    >
+      <Loading />
+    </PanelView>
+  );
   return (
     <Switch>
       <Match when={page() === "streams"}>
-        <StreamsSettings remote={props.remote} onBack={() => setPage("root")} />
+        <LoadingBoundary fallback={loadingPage()}>
+          <StreamsSettings remote={props.remote} onBack={() => setPage("root")} />
+        </LoadingBoundary>
       </Match>
       <Match when={page() === "chat"}>
-        <ChatSettings remote={props.remote} onBack={() => setPage("root")} />
+        <LoadingBoundary fallback={loadingPage()}>
+          <ChatSettings remote={props.remote} onBack={() => setPage("root")} />
+        </LoadingBoundary>
       </Match>
       <Match when={page() === "macros"}>
-        <MacrosSettings remote={props.remote} onBack={() => setPage("root")} />
+        <LoadingBoundary fallback={loadingPage()}>
+          <MacrosSettings remote={props.remote} onBack={() => setPage("root")} />
+        </LoadingBoundary>
       </Match>
       <Match when={true}>
         <PanelView

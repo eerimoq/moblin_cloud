@@ -1,8 +1,9 @@
 import { MenuRow, PlainRow, Secret, Section, TextRow } from "../sceneEditor/Form";
-import { formatBytesPerSecond } from "./Recording";
-import type { StreamFormProps } from "./StreamsSettings";
 import { streamResolutions, type StreamResolution } from "../../data/moblinStreamSettings";
 import { cleanUrl, isValidUrl } from "../../data/streamUrls";
+import type { StreamFormProps } from "./shared";
+import { pickerItems } from "../sceneEditor/settings/widgets/shared";
+import { formatBytesPerSecond } from "../../data/moblin";
 import { t } from "../../i18n";
 
 const resolutions: StreamResolution[] = ["854x480", "640x360", "426x240"];
@@ -49,10 +50,7 @@ export function PreviewStreamSettings(props: StreamFormProps) {
         />
         <MenuRow
           label={t("Video bitrate")}
-          items={videoBitrates.map((bitrate) => ({
-            id: String(bitrate),
-            name: formatBytesPerSecond(bitrate),
-          }))}
+          items={pickerItems(videoBitrates, formatBytesPerSecond)}
           selected={String(previewStream().bitrate)}
           onPick={(id) =>
             props.edit((draft) => {

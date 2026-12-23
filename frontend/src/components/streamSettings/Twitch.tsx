@@ -7,9 +7,10 @@ import {
   TextRow,
   ToggleRow,
 } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
 import { featureVideos } from "../../data/featureVideos";
 import type { SettingsTwitchAlerts } from "../../data/moblinStreamSettings";
+import type { StreamFormProps } from "./shared";
+import { pickerItems } from "../sceneEditor/settings/widgets/shared";
 import { t } from "../../i18n";
 
 type AlertsKey = "twitchChatAlerts" | "twitchToastAlerts";
@@ -54,10 +55,7 @@ function TwitchAlertsSettings(props: StreamFormProps & { alertsKey: AlertsKey })
         {toggle(t("Watch streaks"), "watchStreaks")}
         <MenuRow
           label={t("Minimum watch streak")}
-          items={minimumWatchStreaks.map((streak) => ({
-            id: String(streak),
-            name: String(streak),
-          }))}
+          items={pickerItems(minimumWatchStreaks)}
           selected={String(alerts().minimumWatchStreak)}
           onPick={(id) =>
             edit((draft) => {

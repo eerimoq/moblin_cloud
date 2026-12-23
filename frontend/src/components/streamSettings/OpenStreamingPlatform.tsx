@@ -1,6 +1,6 @@
 import { Section, TextRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
 import { isValidWebSocketUrl } from "../../data/streamUrls";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 export function OpenStreamingPlatformSettings(props: StreamFormProps) {

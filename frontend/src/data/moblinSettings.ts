@@ -767,6 +767,17 @@ export const sameId = (first: string | null | undefined, second: string | null |
   second !== undefined &&
   first.toUpperCase() === second.toUpperCase();
 
+export const editById = <T extends { id: string }>(
+  items: T[],
+  id: string,
+  change: (item: T) => void,
+) => {
+  const item = items.find((candidate) => sameId(candidate.id, id));
+  if (item) {
+    change(item);
+  }
+};
+
 export const newUuid = () => crypto.randomUUID().toUpperCase();
 
 const hash = (text: string, seed: number) => {

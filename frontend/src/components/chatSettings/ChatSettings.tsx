@@ -1,19 +1,17 @@
-import { onCleanup, onSettled, Show } from "solid-js";
+import { onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { Empty, Loading, PanelView, type Remote } from "../MoblinParts";
+import { Loading, type Remote } from "../MoblinParts";
 import {
   ColorRow,
   ErrorText,
   LinkRow,
   NumberRow,
-  ReadOnly,
   Section,
   SliderRow,
   ToggleLink,
   ToggleRow,
 } from "../sceneEditor/Form";
-import { createStack, type Stack } from "../sceneEditor/Stack";
-import { StackPanel } from "../streamSettings/StreamsSettings";
+import type { Stack } from "../sceneEditor/Stack";
 import { AppearanceSettings } from "./Appearance";
 import { BotSettings } from "./Bot";
 import { FiltersSettings } from "./Filters";
@@ -23,6 +21,7 @@ import { TextToSpeechSettings } from "./TextToSpeech";
 import { createChat, type Chat } from "./store";
 import type { EditorOptions, RgbColor } from "../../data/moblinSettings";
 import type { SettingsChat } from "../../data/moblinChatSettings";
+import { SettingsPanel } from "../SettingsPanel";
 import { t } from "../../i18n";
 
 export type ChatFormProps = {
@@ -39,11 +38,6 @@ type FieldsOf<T> = {
 }[keyof SettingsChat];
 
 export const showAllSettings = (props: ChatFormProps) => props.options?.showAllSettings ?? false;
-
-export const moved = <T,>(items: T[], from: number, to: number) => {
-  const [item] = items.splice(from, 1);
-  items.splice(to, 0, item!);
-};
 
 export function ChatToggle(props: {
   form: ChatFormProps;
@@ -243,29 +237,13 @@ function ChatPage(props: { store: Chat; remote: Remote; stack: Stack }) {
 }
 
 export default function ChatSettings(props: { remote: Remote; onBack: () => void }) {
-  const stack = createStack();
-  const request = props.remote.request;
-  if (!request) {
-    return (
-      <PanelView title={t("Chat")} back={{ label: t("Settings"), onBack: props.onBack }}>
-        <Empty text={t("This Moblin can't be configured remotely.")} />
-      </PanelView>
-    );
-  }
-  const store = createChat(request, () => props.remote.readOnly);
-  onCleanup(() => {
-    void store.flush().finally(() => store.dispose());
-  });
   return (
-    <ReadOnly value={() => props.remote.readOnly}>
-      <StackPanel
-        stack={stack}
-        root={{
-          title: t("Chat"),
-          render: () => <ChatPage store={store} remote={props.remote} stack={stack} />,
-        }}
-        back={{ label: t("Settings"), onBack: props.onBack }}
-      />
-    </ReadOnly>
+    <SettingsPanel
+      title={t("Chat")}
+      remote={props.remote}
+      onBack={props.onBack}
+      create={(request) => createChat(request, () => props.remote.readOnly)}
+      render={(store, stack) => <ChatPage store={store} remote={props.remote} stack={stack} />}
+    />
   );
 }

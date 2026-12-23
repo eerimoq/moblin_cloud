@@ -1,11 +1,10 @@
 import { Show } from "solid-js";
-import { Secret, Section, TextRow, ToggleRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
+import { Secret, Section, TextRow } from "../sceneEditor/Form";
 import { cleanUrl, isValidWebSocketUrl } from "../../data/streamUrls";
+import { type StreamFormProps, showAllSettings, StreamToggle } from "./shared";
 import { t } from "../../i18n";
 
 export function ObsRemoteControlSettings(props: StreamFormProps) {
-  const showAllSettings = () => props.streams.state.options?.showAllSettings === true;
   return (
     <>
       <Section header={t("WebSocket")}>
@@ -62,31 +61,23 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
             })
           }
         />
-        <ToggleRow
+        <StreamToggle
+          form={props}
           label={t("Streaming directly to OBS")}
-          on={props.stream.streamingDirectlyToObs}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.streamingDirectlyToObs = on;
-            })
-          }
+          field="streamingDirectlyToObs"
         />
       </Section>
-      <Show when={showAllSettings()}>
+      <Show when={showAllSettings(props)}>
         <Section
           footer={t(
             "Moblin will switch to the BRB scene configured above when the current scene's SRT(LA) or RTMP video source is disconnected. Typically enable when using Moblin as SRT(LA) server at home, streaming to OBS on the same computer.",
           )}
         >
-          <ToggleRow
+          <StreamToggle
+            form={props}
             label={t("BRB scene when video source is broken")}
-            on={props.stream.obsBrbSceneVideoSourceBroken}
+            field="obsBrbSceneVideoSourceBroken"
             disabled={props.stream.obsBrbScene === ""}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.obsBrbSceneVideoSourceBroken = on;
-              })
-            }
           />
         </Section>
       </Show>
@@ -102,45 +93,29 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
           }
         />
       </Section>
-      <Show when={showAllSettings()}>
+      <Show when={showAllSettings(props)}>
         <Section>
-          <ToggleRow
+          <StreamToggle
+            form={props}
             label={t("Auto start streaming when going live")}
-            on={props.stream.obsAutoStartStream}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.obsAutoStartStream = on;
-              })
-            }
+            field="obsAutoStartStream"
           />
-          <ToggleRow
+          <StreamToggle
+            form={props}
             label={t("Auto stop streaming when ending stream")}
-            on={props.stream.obsAutoStopStream}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.obsAutoStopStream = on;
-              })
-            }
+            field="obsAutoStopStream"
           />
         </Section>
         <Section>
-          <ToggleRow
+          <StreamToggle
+            form={props}
             label={t("Auto start recording when going live")}
-            on={props.stream.obsAutoStartRecording}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.obsAutoStartRecording = on;
-              })
-            }
+            field="obsAutoStartRecording"
           />
-          <ToggleRow
+          <StreamToggle
+            form={props}
             label={t("Auto stop recording when ending stream")}
-            on={props.stream.obsAutoStopRecording}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.obsAutoStopRecording = on;
-              })
-            }
+            field="obsAutoStopRecording"
           />
         </Section>
       </Show>

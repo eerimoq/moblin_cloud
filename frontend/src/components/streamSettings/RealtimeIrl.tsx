@@ -1,6 +1,6 @@
 import { PlainRow, Secret, Section, TextRow } from "../sceneEditor/Form";
-import type { StreamFormProps } from "./StreamsSettings";
 import { isValidHttpUrl } from "../../data/streamUrls";
+import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 export function RealtimeIrlSettings(props: StreamFormProps) {

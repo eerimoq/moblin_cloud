@@ -1,16 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { MenuRow, Section, ToggleRow } from "../sceneEditor/Form";
-import {
-  CommitSlider,
-  EditRow,
-  liveDisabled,
-  liveOrRecordingDisabled,
-  Lines,
-  parseInt32,
-  showAllSettings,
-  ToggleLinkRow,
-} from "./StreamSettings";
-import type { StreamFormProps } from "./StreamsSettings";
+import { MenuRow, Section, FooterLines, TextRow } from "../sceneEditor/Form";
 import { formatBits } from "../../data/moblin";
 import {
   streamFpss,
@@ -22,6 +11,17 @@ import {
   type StreamRateControl,
   type StreamResolution,
 } from "../../data/moblinStreamSettings";
+import {
+  type StreamFormProps,
+  parseInt32,
+  showAllSettings,
+  liveDisabled,
+  liveOrRecordingDisabled,
+  StreamToggle,
+  ToggleLinkRow,
+  CommitSlider,
+} from "./shared";
+import { pickerItems } from "../sceneEditor/settings/widgets/shared";
 import { t } from "../../i18n";
 
 function AdaptiveResolutionSettings(props: StreamFormProps) {
@@ -33,7 +33,7 @@ function AdaptiveResolutionSettings(props: StreamFormProps) {
     <Section
       header={t("Thresholds")}
       footer={
-        <Lines
+        <FooterLines
           lines={[
             threshold(100_000, "160p"),
             threshold(250_000, "360p"),
@@ -65,7 +65,7 @@ function AdaptiveResolutionSettings(props: StreamFormProps) {
 function TimecodesSettings(props: StreamFormProps) {
   return (
     <Section>
-      <EditRow
+      <TextRow
         stack={props.stack}
         label={t("NTP pool address")}
         value={props.stream.ntpPoolAddress}
@@ -112,7 +112,7 @@ export function VideoSettings(props: StreamFormProps) {
       <Section footer={t("Lower FPS generally gives brighter image in low light conditions.")}>
         <MenuRow
           label={t("FPS")}
-          items={streamFpss.map((fps) => ({ id: String(fps), name: String(fps) }))}
+          items={pickerItems(streamFpss)}
           selected={String(props.stream.fps)}
           disabled={liveOrRecordingDisabled(props)}
           onPick={(id) =>
@@ -127,15 +127,7 @@ export function VideoSettings(props: StreamFormProps) {
           "Enable low light boost to make builtin cameras automatically lower the selected FPS for brighter image when dark (if supported).",
         )}
       >
-        <ToggleRow
-          label={t("Low light boost (LLB)")}
-          on={props.stream.autoFps}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.autoFps = on;
-            })
-          }
-        />
+        <StreamToggle form={props} label={t("Low light boost (LLB)")} field="autoFps" />
       </Section>
       <Section
         footer={t(
@@ -205,7 +197,7 @@ export function VideoSettings(props: StreamFormProps) {
           />
         </Section>
         <Section>
-          <EditRow
+          <TextRow
             stack={props.stack}
             label={t("Key frame interval")}
             value={String(props.stream.maxKeyFrameInterval)}
@@ -228,15 +220,11 @@ export function VideoSettings(props: StreamFormProps) {
           />
         </Section>
         <Section>
-          <ToggleRow
+          <StreamToggle
+            form={props}
             label={t("B-frames")}
-            on={props.stream.bFrames}
+            field="bFrames"
             disabled={liveDisabled(props)}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.bFrames = on;
-              })
-            }
           />
         </Section>
         <Section
@@ -261,7 +249,7 @@ export function VideoSettings(props: StreamFormProps) {
         </Section>
         <Section
           footer={
-            <Lines
+            <FooterLines
               lines={[
                 t(
                   "Automatically lower resolution when the available bandwidth is low. Generally gives better image quality at low (< 750 Kbps) bitrates.",
