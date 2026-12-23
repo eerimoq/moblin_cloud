@@ -28,6 +28,7 @@ import { ask } from "./Modal";
 import { buttonClass, cardClass, ghostButtonClass, inputClass, Notice, Spinner } from "./PageParts";
 import PlaceEditor, {
   ownerPin,
+  type PlaceOwner,
   placeFailure,
   PublishedChip,
   publishedChipClass,
@@ -73,7 +74,7 @@ export default function TravelsSettings(props: {
   autoClips: boolean;
   twitch: boolean;
   streamer: string | null;
-  owner: { name: string; avatar: string | null; accent: string | null };
+  owner: PlaceOwner;
   address: string;
   onSignOut: () => void;
 }) {

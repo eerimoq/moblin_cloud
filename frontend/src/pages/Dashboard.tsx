@@ -2495,6 +2495,7 @@ function Admin(props: {
                 name: account().name,
                 avatar: account().avatar,
                 accent: settings().accent,
+                verified: account().verified,
               }}
               address={namedPaths(account().handle).travels}
               onSignOut={props.onSignOut}

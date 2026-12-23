@@ -145,6 +145,15 @@ const faceOf = (name: string, avatar: string | undefined) => {
   return picture;
 };
 
+const streamerLine = (name: string, place: Pin) => {
+  const line = document.createElement("span");
+  line.append(faceOf(name, place.avatar), name);
+  if (place.verified) {
+    line.append(verifiedMark());
+  }
+  return line;
+};
+
 const badgeSize = (selected: boolean, latest: boolean) => (selected ? 44 : latest ? 38 : 28);
 
 const badgeStem = (selected: boolean, latest: boolean, spread: number) => {
@@ -286,6 +295,14 @@ const placePreview = (map: L.Map, marker: L.Marker, top: number, below: number, 
   );
 };
 
+const bindPreview = (marker: L.Marker, content: () => HTMLElement, position: () => void) => {
+  if (!matchMedia("(hover: hover)").matches) {
+    return;
+  }
+  marker.on("mouseover", position);
+  marker.bindTooltip(content, { direction: "top", className: "place-preview", opacity: 1 });
+};
+
 export function liveGroupMarker(
   map: L.Map,
   place: Pin,
@@ -312,25 +329,15 @@ export function liveGroupMarker(
     zIndexOffset: 500,
   });
   marker.on("click", () => zoomInto(map, marker, place, onAim));
-  if (!matchMedia("(hover: hover)").matches) {
-    return marker;
-  }
   const listed = members.length > 6 ? members.slice(0, 5) : members;
   const lines = 1 + listed.length + (listed.length < members.length ? 1 : 0) + (place.rest ? 1 : 0);
-  marker.on("mouseover", () => placePreview(map, marker, size / 2, size, 16 + 26 * lines));
   const content = () => {
     const preview = document.createElement("div");
     const now = document.createElement("span");
     now.append(liveLabel(), t("{count} streaming now", { count: String(members.length) }));
     preview.append(now);
     for (const member of listed) {
-      const line = document.createElement("span");
-      line.textContent = member.detail ?? member.name;
-      line.prepend(faceOf(member.detail ?? member.name, member.avatar));
-      if (member.verified) {
-        line.append(verifiedMark());
-      }
-      preview.append(line);
+      preview.append(streamerLine(member.owner ?? member.name, member));
     }
     if (listed.length < members.length) {
       const more = document.createElement("span");
@@ -342,7 +349,7 @@ export function liveGroupMarker(
     }
     return preview;
   };
-  marker.bindTooltip(content, { direction: "top", className: "place-preview", opacity: 1 });
+  bindPreview(marker, content, () => placePreview(map, marker, size / 2, size, 16 + 26 * lines));
   return marker;
 }
 
@@ -447,14 +454,8 @@ export function placeMarker(
     const name = document.createElement("span");
     name.textContent = place.name;
     preview.append(name);
-    if (place.detail) {
-      const detail = document.createElement("span");
-      detail.textContent = place.detail;
-      detail.prepend(faceOf(place.detail, place.avatar));
-      if (place.verified) {
-        detail.append(verifiedMark());
-      }
-      preview.append(detail);
+    if (owner !== undefined) {
+      preview.append(streamerLine(owner, place));
     }
     if (live) {
       const now = document.createElement("span");
@@ -468,10 +469,8 @@ export function placeMarker(
     }
     return preview;
   };
-  const options: L.TooltipOptions = { direction: "top", className: "place-preview", opacity: 1 };
+  bindPreview(marker, content, position);
   if (matchMedia("(hover: hover)").matches) {
-    marker.on("mouseover", position);
-    marker.bindTooltip(content, options);
     marker.on("click", (event) => {
       if (event.originalEvent.type === "click") {
         marker.getElement()?.blur();

@@ -29,6 +29,7 @@ import {
   type LiveLayer,
   type LiveStream,
   type Place,
+  streamerPin,
 } from "../data/places";
 import {
   accentAttributes,
@@ -294,8 +295,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                             small: !current().has(place.id),
                             accent: profile()?.accent ?? "green",
                             live: place.id === live()?.place,
-                            owner: streamer()?.name,
-                            avatar: streamer()?.avatar ?? undefined,
+                            ...streamerPin(streamer()),
                           }))}
                           selected={null}
                           onSelect={(id) => {

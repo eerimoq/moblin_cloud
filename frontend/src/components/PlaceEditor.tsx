@@ -26,6 +26,7 @@ import {
   type PlaceDetails,
   type Spot,
   movedSpot,
+  streamerPin,
   withoutSpot,
 } from "../data/places";
 import { pages } from "../data/links";
@@ -171,7 +172,12 @@ export function PublishedChip(props: { published: boolean; compact?: boolean }) 
   );
 }
 
-export type PlaceOwner = { name: string; avatar: string | null; accent: string | null };
+export type PlaceOwner = {
+  name: string;
+  avatar: string | null;
+  accent: string | null;
+  verified?: boolean;
+};
 
 export const ownerPin = (owner: PlaceOwner, place: Spot & { id: string; name: string }): Pin => ({
   id: place.id,
@@ -179,8 +185,7 @@ export const ownerPin = (owner: PlaceOwner, place: Spot & { id: string; name: st
   longitude: place.longitude,
   name: place.name,
   spot: false,
-  owner: owner.name,
-  avatar: owner.avatar ?? undefined,
+  ...streamerPin(owner),
   accent: owner.accent ?? undefined,
 });
 

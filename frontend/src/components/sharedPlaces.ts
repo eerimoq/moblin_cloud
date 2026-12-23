@@ -21,6 +21,7 @@ import {
   type TileFilters,
   type Traveler,
   type View,
+  streamerPin,
   updatedLately,
 } from "../data/places";
 import { shownStreamer } from "../data/remoteControl";
@@ -104,10 +105,7 @@ export function sharedPlaces(options: {
           const streamer = owner && shownStreamer(owner, null);
           return {
             ...entry,
-            detail: streamer?.name,
-            avatar: streamer?.avatar ?? undefined,
-            owner: streamer?.name,
-            verified: streamer?.verified,
+            ...streamerPin(streamer),
             accent: owner?.accent ?? undefined,
             recent: updatedLately(entry.updatedAt),
           };

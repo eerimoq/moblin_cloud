@@ -1641,7 +1641,7 @@ describe("withLiveGroups", () => {
     latitude,
     longitude,
     name: `Place ${id}`,
-    detail: `Streamer ${id}`,
+    owner: `Streamer ${id}`,
     live: true,
   });
   const gothenburg = live("a", 57.7, 11.97);
@@ -1735,7 +1735,7 @@ describe("withNearGroups", () => {
   const pin = (id: string, latitude: number, longitude: number, live?: boolean): Pin => ({
     id,
     name: `Place ${id}`,
-    detail: `Streamer ${id}`,
+    owner: `Streamer ${id}`,
     latitude,
     longitude,
     ...(live && { live }),

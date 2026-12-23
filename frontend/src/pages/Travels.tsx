@@ -96,6 +96,7 @@ import {
   type Place,
   type SharedPlace,
   type Spot,
+  streamerPin,
   type Streamers,
   type Traveler,
   type View,
@@ -301,10 +302,8 @@ export default function Travels() {
     page === undefined ? null : (maps()[page]?.profile ?? null);
   const faceOf = (page: string | undefined) => {
     const profile = profileOf(page);
-    const found = profile && shownStreamer(profile, null);
     return {
-      owner: found?.name,
-      avatar: found?.avatar ?? undefined,
+      ...streamerPin(profile && shownStreamer(profile, null)),
       accent: profile?.accent ?? "green",
     };
   };
@@ -533,8 +532,7 @@ export default function Travels() {
         ]),
   );
   const face = () => ({
-    owner: streamer()?.name,
-    avatar: streamer()?.avatar ?? undefined,
+    ...streamerPin(streamer()),
     accent: shownMap()?.profile?.accent ?? "green",
   });
   const ownPins = createMemo(() => {
@@ -1722,6 +1720,7 @@ export default function Travels() {
                     name: account().name,
                     avatar: account().avatar,
                     accent: account().settings.accent,
+                    verified: account().verified,
                   }}
                   places={ownList()}
                   refresh={async () => {

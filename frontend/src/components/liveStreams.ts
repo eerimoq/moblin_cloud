@@ -1,5 +1,6 @@
 import {
   liveStreams,
+  streamerPin,
   withLiveGroups,
   withNearGroups,
   withoutApart,
@@ -74,10 +75,7 @@ export function withLive(
               longitude: stream.longitude,
               name: stream.name,
               picture: stream.thumbnail ?? stream.picture,
-              detail: streamer.name,
-              avatar: streamer.avatar ?? undefined,
-              owner: streamer.name,
-              verified: streamer.verified,
+              ...streamerPin(streamer),
               accent: owner.accent ?? undefined,
               live: true,
             },

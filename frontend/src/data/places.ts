@@ -34,7 +34,6 @@ export type Pin = {
   fixed?: boolean;
   box?: [number, number, number, number];
   picture?: string;
-  detail?: string;
   avatar?: string;
   owner?: string;
   verified?: boolean;
@@ -49,6 +48,14 @@ export type Pin = {
 };
 
 export type Face = { name: string; avatar?: string };
+
+export const streamerPin = (
+  streamer: { name: string; avatar: string | null; verified?: boolean } | null | undefined,
+): Pick<Pin, "owner" | "avatar" | "verified"> => ({
+  owner: streamer?.name,
+  avatar: streamer?.avatar ?? undefined,
+  verified: streamer?.verified,
+});
 
 export type PlaceSpot = Spot & { name?: string; picture?: string };
 
@@ -664,7 +671,7 @@ export function withNearGroups(pins: Pin[], level: number, opened: string | null
       longitude: mean("longitude"),
       name:
         members.length > 0
-          ? members.map((member) => member.detail ?? member.name).join(", ")
+          ? members.map((member) => member.owner ?? member.name).join(", ")
           : groupName(count),
       count,
       level,
@@ -751,7 +758,7 @@ export function withLiveGroups(pins: Pin[], level: number, opened: string | null
         id: `live:${level}/${cell}`,
         latitude: mean("latitude"),
         longitude: mean("longitude"),
-        name: streams.map((stream) => stream.detail ?? stream.name).join(", "),
+        name: streams.map((stream) => stream.owner ?? stream.name).join(", "),
         count: streams.length + rest,
         box,
         live: true,
