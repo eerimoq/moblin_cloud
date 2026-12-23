@@ -108,6 +108,7 @@ import {
   shownStreamer,
   idOfAddress,
   loadFonts,
+  pageImageUrl,
   streamerProfile,
   type Platform,
   type Profile,
@@ -1203,8 +1204,23 @@ export default function Travels() {
     return place && (place.spots[focused()?.spot ?? -1] ?? place);
   };
 
+  const banner = () => {
+    const page = route() ? only() : opened()?.page;
+    const image = shownMap()?.profile?.image;
+    return page && image ? pageImageUrl(page, image) : null;
+  };
+
   const bar = (children: JSX.Element) => (
     <div class="sticky top-0 z-1 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-page pr-[71px] pl-3 sm:pr-[75px] sm:pl-4">
+      <Show when={banner()}>
+        {(src) => (
+          <img
+            src={src()}
+            alt=""
+            class="absolute inset-y-0 right-0 -z-1 h-full w-3/5 mask-l-from-30% object-cover"
+          />
+        )}
+      </Show>
       {children}
     </div>
   );
@@ -1229,7 +1245,7 @@ export default function Travels() {
         </div>
         <Show when={own()?.profile}>
           {(profile) => (
-            <div class="flex shrink-0">
+            <div class="flex shrink-0 gap-1.5 sm:gap-2">
               <For each={identitiesOf(profile(), route()?.platform ?? null)} keyed={false}>
                 {(channel) => (
                   <a
@@ -1238,7 +1254,7 @@ export default function Travels() {
                     rel="noopener"
                     title={channelText(channel().platform, channel().login)}
                     aria-label={channelText(channel().platform, channel().login)}
-                    class="flex h-[39px] w-8 items-center justify-center rounded-full transition-colors hover:bg-ghost sm:w-[39px]"
+                    class="flex size-8 items-center justify-center rounded-full bg-page transition-colors hover:bg-card sm:size-[39px]"
                   >
                     <Icon
                       name={channel().platform}
@@ -1294,7 +1310,7 @@ export default function Travels() {
             type="button"
             title={t("Edit")}
             aria-label={t("Edit")}
-            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors hover:bg-ghost hover:text-ink disabled:opacity-60"
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line bg-page text-muted transition-colors hover:bg-ghost hover:text-ink disabled:opacity-60"
             disabled={opening()}
             onClick={() => {
               const place = current();
