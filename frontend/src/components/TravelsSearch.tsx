@@ -20,7 +20,8 @@ import { VerifiedBadge } from "./VerifiedBadge";
 const [unfolded, setUnfolded] = createSignal(false);
 
 export default function TravelsSearch(props: {
-  shared: boolean;
+  local: boolean;
+  current?: { page: string; name: string };
   known: string[];
   picked: string[];
   search: string;
@@ -56,16 +57,15 @@ export default function TravelsSearch(props: {
   const tags = createMemo(() => {
     const start = typed();
     if (start !== "") {
-      return props.shared
-        ? tagsStarting(matches(), start)
-        : tagsStarting(props.known, start).slice(0, shownTagsLimit);
+      return props.local
+        ? tagsStarting(props.known, start).slice(0, shownTagsLimit)
+        : tagsStarting(matches(), start);
     }
     return unfolded() ? row().tags : row().tags.filter((tag) => props.picked.includes(tag));
   });
-  const searchable = () => query() !== "" || props.shared || props.known.length > 0;
   const found = createMemo(() => {
     const start = typed();
-    if (start === "" || !props.shared) {
+    if (start === "") {
       return [];
     }
     return people().flatMap((person) => {
@@ -77,7 +77,7 @@ export default function TravelsSearch(props: {
         person.twitch?.login,
         person.kick?.login,
       ].some((name) => name?.startsWith(start));
-      return streamer && paths && starts
+      return streamer && paths && starts && person.page !== props.current?.page
         ? [
             {
               page: person.page,
@@ -97,7 +97,12 @@ export default function TravelsSearch(props: {
       ? t("Remove {name}", { name: person.streamer.name })
       : full()
         ? t("At most {count} streamers can be picked", { count: pickedStreamersLimit })
-        : t("Show {name} with the picked streamers", { name: person.streamer.name });
+        : props.current
+          ? t("Show {name} together with {other}", {
+              name: person.streamer.name,
+              other: props.current.name,
+            })
+          : t("Show {name} with the picked streamers", { name: person.streamer.name });
   const results = createMemo(() =>
     typed() === ""
       ? []
@@ -146,8 +151,8 @@ export default function TravelsSearch(props: {
   });
 
   createEffect(
-    () => (props.shared ? typed() : ""),
-    (start) => {
+    () => ({ start: typed(), local: props.local }),
+    ({ start, local }) => {
       if (start === "") {
         return;
       }
@@ -155,7 +160,7 @@ export default function TravelsSearch(props: {
       const timer = setTimeout(
         () =>
           void Promise.all([
-            findTags(start).catch(() => []),
+            local ? [] : findTags(start).catch(() => []),
             findStreamers(start).catch(() => []),
           ]).then(([tags, streamers]) => {
             if (current) {
@@ -175,38 +180,36 @@ export default function TravelsSearch(props: {
 
   return (
     <>
-      <Show when={searchable()}>
-        <div ref={(element) => (field = element)} class="flex gap-2">
-          <label class="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-well px-3 text-muted focus-within:border-leaf">
-            <Icon name="search" class="size-4 shrink-0" />
-            <input
-              type="search"
-              value={query()}
-              onInput={(event) => {
-                setQuery(event.currentTarget.value);
-                setMarked(null);
-              }}
-              onKeyDown={step}
-              placeholder={props.shared ? t("Search streamers and tags") : t("Search tags")}
-              aria-label={props.shared ? t("Search streamers and tags") : t("Search tags")}
-              autocomplete="off"
-              maxlength={tagLength}
-              class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
-            />
-          </label>
-          <Show when={row().tags.length > 0}>
-            <button
-              type="button"
-              aria-expanded={unfolded() ? "true" : "false"}
-              class="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink aria-expanded:bg-ghost aria-expanded:text-ink"
-              onClick={() => setUnfolded(!unfolded())}
-            >
-              {t("Tags")}
-              <Icon name="chevron-down" class={unfolded() ? "size-4 rotate-180" : "size-4"} />
-            </button>
-          </Show>
-        </div>
-      </Show>
+      <div ref={(element) => (field = element)} class="flex gap-2">
+        <label class="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-well px-3 text-muted focus-within:border-leaf">
+          <Icon name="search" class="size-4 shrink-0" />
+          <input
+            type="search"
+            value={query()}
+            onInput={(event) => {
+              setQuery(event.currentTarget.value);
+              setMarked(null);
+            }}
+            onKeyDown={step}
+            placeholder={t("Search streamers and tags")}
+            aria-label={t("Search streamers and tags")}
+            autocomplete="off"
+            maxlength={tagLength}
+            class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
+          />
+        </label>
+        <Show when={row().tags.length > 0}>
+          <button
+            type="button"
+            aria-expanded={unfolded() ? "true" : "false"}
+            class="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink aria-expanded:bg-ghost aria-expanded:text-ink"
+            onClick={() => setUnfolded(!unfolded())}
+          >
+            {t("Tags")}
+            <Icon name="chevron-down" class={unfolded() ? "size-4 rotate-180" : "size-4"} />
+          </button>
+        </Show>
+      </div>
       <Show when={found().length > 0}>
         <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
           <For each={found()} keyed={(person) => person.page}>
@@ -253,14 +256,8 @@ export default function TravelsSearch(props: {
       <Show
         when={tags().length > 0}
         fallback={
-          <Show
-            when={
-              typed() !== "" && found().length === 0 && (!props.shared || searched() === typed())
-            }
-          >
-            <p class="text-[15px] text-muted">
-              {props.shared ? t("Nothing found.") : t("No tags found.")}
-            </p>
+          <Show when={typed() !== "" && found().length === 0 && searched() === typed()}>
+            <p class="text-[15px] text-muted">{t("Nothing found.")}</p>
           </Show>
         }
       >

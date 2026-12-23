@@ -814,16 +814,22 @@ export default function Travels() {
     },
   );
 
-  const search = (shared: boolean) => (
+  const currentStreamer = () => {
+    const page = only();
+    return page ? { page, name: name() } : undefined;
+  };
+
+  const search = () => (
     <TravelsSearch
-      shared={shared}
-      known={shared && !grouped() ? used() : every()}
+      local={route() !== null || grouped()}
+      current={currentStreamer()}
+      known={route() || grouped() ? every() : used()}
       picked={picked()}
       search={query()}
       streamers={group()}
       onPick={pick}
       onTag={toggle}
-      onVisit={visit}
+      onVisit={visitFound}
     />
   );
 
@@ -1095,7 +1101,25 @@ export default function Travels() {
 
   const tiled = () => whereOf() === null && pickedStreamers(location.search).length === 0;
 
+  const visitFound = (event: MouseEvent & { currentTarget: HTMLAnchorElement }, page: string) => {
+    const between = whereOf() !== null;
+    const visited = visit(event, page);
+    fitting ||= visited && between;
+    return visited;
+  };
+
   const pick = (page: string) => {
+    if (whereOf() !== null) {
+      const streamers = [only(), page].filter((shown) => typeof shown === "string");
+      history.pushState(
+        null,
+        "",
+        `${asset(pages.travels)}${filterSearch({ ...filtersOf(), streamers })}`,
+      );
+      fitting = true;
+      follow();
+      return;
+    }
     const before = filtersOf().streamers;
     const streamers = toggledStreamer(before, page);
     fitting = streamers.length > before.length;
@@ -1277,7 +1301,7 @@ export default function Travels() {
   const ownSide = () => (
     <>
       {ownBar()}
-      <div class="flex flex-col gap-2 px-5 empty:hidden sm:px-6">{search(false)}</div>
+      <div class="flex flex-col gap-2 px-5 sm:px-6">{search()}</div>
       {places()}
     </>
   );
@@ -1447,7 +1471,7 @@ export default function Travels() {
       )}
       <header class="flex flex-col gap-2 px-5 sm:px-6">
         <Show when={grouped()}>{chips()}</Show>
-        {search(true)}
+        {search()}
       </header>
       <Show when={!grouped()} fallback={places()}>
         <Show
