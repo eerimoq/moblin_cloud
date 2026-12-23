@@ -154,13 +154,7 @@ export default function MapTimeline(props: {
             }
           }
         }}
-        onPointerUp={(event) => {
-          if (drag && !drag.moved) {
-            const box = event.currentTarget.getBoundingClientRect();
-            props.onMove(props.at + (event.clientX - box.left - box.width / 2) / perDay());
-          }
-          drag = null;
-        }}
+        onPointerUp={() => (drag = null)}
         onPointerCancel={() => (drag = null)}
         onKeyDown={(event) => {
           const wanted =
