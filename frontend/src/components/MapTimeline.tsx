@@ -6,9 +6,7 @@ import {
   dayAt,
   dayBefore,
   dayShares,
-  narrowestSpan,
   timelineTicks,
-  widestSpan,
   type Tick,
 } from "../data/timeline";
 import { accentAttributes } from "../data/remoteControl";
@@ -27,6 +25,7 @@ function TimelineButton(props: {
   name: string;
   icon: IconName;
   disabled?: boolean;
+  on?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -34,8 +33,9 @@ function TimelineButton(props: {
       type="button"
       title={props.name}
       aria-label={props.name}
+      aria-pressed={props.on === undefined ? undefined : props.on ? "true" : "false"}
       disabled={props.disabled}
-      class="flex h-full w-[30px] shrink-0 items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+      class="flex h-full w-[30px] shrink-0 items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink aria-pressed:bg-ghost-hover aria-pressed:text-ink disabled:pointer-events-none disabled:opacity-40"
       onClick={() => props.onPress()}
     >
       <Icon name={props.icon} class="size-4" />
@@ -50,6 +50,8 @@ export default function MapTimeline(props: {
   last: number;
   at: number;
   playing: boolean;
+  all: boolean;
+  onAll: () => void;
   onPlay: () => void;
   onPause: () => void;
   onMove: (at: number) => void;
@@ -226,16 +228,10 @@ export default function MapTimeline(props: {
         </span>
       </div>
       <TimelineButton
-        name={t("Zoom the timeline out")}
-        icon="zoom-out"
-        disabled={span() >= widestSpan(range())}
-        onPress={() => scale(1.6)}
-      />
-      <TimelineButton
-        name={t("Zoom the timeline in")}
-        icon="zoom-in"
-        disabled={span() <= narrowestSpan}
-        onPress={() => scale(1 / 1.6)}
+        name={t("All places")}
+        icon="eye"
+        on={props.all}
+        onPress={() => props.onAll()}
       />
     </div>
   );

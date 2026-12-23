@@ -29,7 +29,12 @@ import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, PlaceList } from "../components/PlaceTiles";
-import MapToggles, { fogShown, timelineShown } from "../components/MapToggles";
+import MapToggles, {
+  allPlacesShown,
+  flipAllPlaces,
+  fogShown,
+  timelineShown,
+} from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar as StreamerAvatar } from "../components/HeaderPickers";
@@ -346,6 +351,7 @@ export default function Travels() {
     const day = reached();
     return day === null ? timed() : untilDay(timed(), day);
   });
+  const mapped = () => (allPlacesShown() ? timed() : tagged());
   const timelined = () => beside() && timeline().length > 1;
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
@@ -525,7 +531,7 @@ export default function Travels() {
   const [sharedVisited, setSharedVisited] = createSignal<string[]>([]);
   const visited = createMemo(() =>
     route() || grouped()
-      ? visitedCountries(tagged())
+      ? visitedCountries(mapped())
       : pickedCountries([
           ...(layerShows(liveLayer(), false) ? sharedVisited() : []),
           ...(layerShows(liveLayer(), true) ? shownLive().flatMap((stream) => stream.tags) : []),
@@ -539,7 +545,7 @@ export default function Travels() {
     const owners = pageOf();
     const now = currentPlaces(tagged(), (place) => owners.get(place.id));
     const worn = face();
-    return tagged().map((place): Pin => ({
+    return mapped().map((place): Pin => ({
       ...pinOf(place),
       ...(grouped() ? faceOf(owners.get(place.id)) : worn),
       small: !now.has(place.id),
@@ -1669,6 +1675,8 @@ export default function Travels() {
                 last={lastStop()}
                 at={until() ?? lastStop()}
                 playing={playing()}
+                all={allPlacesShown()}
+                onAll={flipAllPlaces}
                 onPlay={play}
                 onPause={pause}
                 onMove={move}

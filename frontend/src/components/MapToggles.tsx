@@ -8,7 +8,15 @@ const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
 
 const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") === "1");
 
-export { fogShown, timelineShown };
+const [allPlacesShown, setAllPlacesShown] = createSignal(readStored("placeTimelineAll") === "1");
+
+export { allPlacesShown, fogShown, timelineShown };
+
+export function flipAllPlaces() {
+  const shown = !allPlacesShown();
+  setAllPlacesShown(shown);
+  store("placeTimelineAll", shown ? "1" : null);
+}
 
 function MapToggle(props: {
   name: string;
