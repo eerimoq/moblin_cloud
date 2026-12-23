@@ -407,6 +407,7 @@ export function placeMarker(
           ),
     alt: place.name,
     draggable,
+    opacity: place.dim && !dot && !picked && !live ? 0.5 : 1,
     zIndexOffset: dot ? -500 : picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
   });
   if (place.accent) {

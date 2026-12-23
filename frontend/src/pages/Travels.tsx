@@ -177,6 +177,7 @@ export default function Travels() {
     equals: sameData,
   });
   const grouped = () => group().length > 0;
+  const several = () => group().length > 1;
   const verified = createMemo(() => filters().verified && !grouped());
   const updated = createMemo(() => filters().updated);
   const [used, setUsed] = createSignal<string[]>([]);
@@ -543,7 +544,7 @@ export default function Travels() {
   });
   const ownPins = createMemo(() => {
     const owners = pageOf();
-    const now = currentPlaces(tagged(), (place) => owners.get(place.id));
+    const now = currentPlaces(tagged(), (place) => owners.get(place.id), Date.now(), several());
     const worn = face();
     return mapped().map((place): Pin => ({
       ...pinOf(place),
@@ -575,9 +576,27 @@ export default function Travels() {
       accent,
     }));
     if (route() || grouped()) {
+      const owners = pageOf();
       const last = new Set(reachedLast().map((place) => place.id));
+      const at = timelined() && timelineShown() ? (reached() ?? dayAt(lastStop())) : null;
+      const past = new Set(
+        at === null
+          ? []
+          : mapped()
+              .filter((place) => !last.has(place.id) && !inDays(place, { from: at, to: at }))
+              .map((place) => place.id),
+      );
       return [
-        ...ownPins().map((pin) => (last.has(pin.id) ? { ...pin, latest: true } : pin)),
+        ...ownPins().map((own) => {
+          const pin = !own.small && past.has(own.id) ? { ...own, dim: true } : own;
+          return last.has(pin.id) || (several() && !pin.small)
+            ? {
+                ...pin,
+                latest: last.has(pin.id),
+                track: owners.get(pin.id) ?? only() ?? "",
+              }
+            : pin;
+        }),
         ...spots,
       ];
     }
@@ -1630,6 +1649,7 @@ export default function Travels() {
         map={
           <PlaceMap
             places={shown()}
+            day={timelined() && timelineShown() ? (reached() ?? "") : undefined}
             selected={current()?.id ?? null}
             onSelect={(id) => {
               const spot = spotIndex(id);

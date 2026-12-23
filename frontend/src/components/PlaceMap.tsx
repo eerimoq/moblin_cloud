@@ -30,6 +30,7 @@ export type MapControls = {
 
 export default function PlaceMap(props: {
   places: Pin[];
+  day?: string;
   selected: string | null;
   onSelect: (id: string) => void;
   onPick?: (latitude: number, longitude: number) => void;
@@ -69,7 +70,18 @@ export default function PlaceMap(props: {
   const embedded = props.embedded === true;
   const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
+  const tracks = new Map<string, Pin[]>();
+  const glides = new Map<
+    string,
+    { from: L.Point; to: L.Point; started: number; duration: number }
+  >();
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const standing = new Map<string, L.Marker>();
+  let gliding = 0;
+  let trackedDay: string | undefined;
+  let glidedAt = 0;
   let dots: ReturnType<typeof placeDots> | undefined;
+  let under = new Set<string>();
   let hovered: string | null = null;
   let planned: {
     place: Pin;
@@ -77,9 +89,11 @@ export default function PlaceMap(props: {
     kept: boolean;
     dot: boolean;
     create: () => L.Marker;
+    stand: () => L.Marker;
   }[] = [];
   const read = () => ({
     places: props.places,
+    day: props.day,
     selected: props.selected,
     movable: props.movable === true,
     onView: props.onView,
@@ -255,13 +269,17 @@ export default function PlaceMap(props: {
       place.live !== true &&
       place.latest !== true;
     const tilts = pinTilts(places.filter((place) => !isDot(place)));
-    const spacings = dotSpacings(places.filter(isDot));
+    const isUnder = (place: Pin) =>
+      dotted && !isDot(place) && (place.small === false || place.latest === true);
+    under = new Set(places.filter(isUnder).map((place) => place.id));
+    const spacings = dotSpacings(places.filter((place) => isDot(place) || under.has(place.id)));
     const aim = (bounds: L.LatLngBounds, zoom: number) => props.onAim?.(seenIn(bounds), zoom);
-    planned = places.map((place) => {
+    planned = places.map((given) => {
+      const place = given.dim && !dotted ? { ...given, dim: false } : given;
       const picked = place.id === selected;
       const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
       const dragged = movable && !place.fixed && (picked || place.spot === true);
-      const dot = spacings.has(place.id);
+      const dot = isDot(place);
       return {
         place,
         drawn: JSON.stringify([place, picked, dragged, tilt, spread, dot]),
@@ -277,6 +295,12 @@ export default function PlaceMap(props: {
           const marker = placeMarker(map, place, picked, dragged, tilt, spread, dot);
           marker.on("click", () => props.onSelect(place.id));
           marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
+          return marker;
+        },
+        stand: () => {
+          const plain = { ...place, latest: false };
+          const marker = placeMarker(map, plain, false, false, tilt, spread, false);
+          marker.on("click", () => props.onSelect(place.id));
           return marker;
         },
       };
@@ -296,6 +320,94 @@ export default function PlaceMap(props: {
     }
   };
 
+  const flat = L.CRS.EPSG3857;
+
+  const spotOf = (place: Pin) => {
+    const glide = glides.get(place.id);
+    if (!glide) {
+      return flat.latLngToPoint(L.latLng(place.latitude, place.longitude), 0);
+    }
+    const share = Math.min(1, (performance.now() - glide.started) / glide.duration);
+    const eased = share * share * (3 - 2 * share);
+    return glide.from.add(glide.to.subtract(glide.from).multiplyBy(eased));
+  };
+
+  const sweepStanding = () => {
+    for (const [id, marker] of standing) {
+      if (dotted || !glides.has(id)) {
+        pins?.removeLayer(marker);
+        standing.delete(id);
+      }
+    }
+  };
+
+  const stepGlides = () => {
+    gliding = 0;
+    const now = performance.now();
+    for (const place of latest.places) {
+      const glide = glides.get(place.id);
+      if (glide) {
+        const { lat, lng } = flat.pointToLatLng(spotOf(place), 0);
+        markers.get(place.id)?.marker.setLatLng([lat, near(lng)]);
+        if (now - glide.started >= glide.duration) {
+          glides.delete(place.id);
+        }
+      }
+    }
+    sweepStanding();
+    if (glides.size > 0) {
+      gliding = requestAnimationFrame(stepGlides);
+    }
+  };
+
+  const followTracks = () => {
+    const { places, day } = latest;
+    const travelled = day !== undefined && trackedDay !== undefined && day !== trackedDay;
+    trackedDay = day;
+    if (day === undefined) {
+      tracks.clear();
+    }
+    const tracked = new Map<string, Pin[]>();
+    for (const place of places) {
+      if (place.track !== undefined) {
+        tracked.set(place.track, [...(tracked.get(place.track) ?? []), place]);
+      }
+    }
+    const now = performance.now();
+    const duration = Math.max(1, Math.min(500, now - glidedAt));
+    const started: [string, L.Point, L.Point][] = [];
+    for (const [track, pins] of tracked) {
+      const known = tracks.get(track) ?? [];
+      const left = known.map(spotOf);
+      for (const place of pins) {
+        if (!travelled || still.matches || known.some(({ id }) => id === place.id)) {
+          continue;
+        }
+        const to = flat.latLngToPoint(L.latLng(place.latitude, place.longitude), 0);
+        const [from] = left
+          .map((point) => L.point(point.x + Math.round((to.x - point.x) / 256) * 256, point.y))
+          .sort((first, second) => first.distanceTo(to) - second.distanceTo(to));
+        if (from && !from.equals(to)) {
+          started.push([place.id, from, to]);
+        }
+      }
+      tracks.set(track, pins);
+    }
+    const kept = new Set([...tracked.values()].flat().map(({ id }) => id));
+    for (const id of glides.keys()) {
+      if (!kept.has(id)) {
+        glides.delete(id);
+      }
+    }
+    for (const [id, from, to] of started) {
+      glides.set(id, { from, to, started: now, duration });
+      glidedAt = now;
+    }
+    if (glides.size > 0 && gliding === 0) {
+      gliding = requestAnimationFrame(stepGlides);
+    }
+  };
+
   const placeVisible = () => {
     if (!map || !pins) {
       return;
@@ -304,15 +416,27 @@ export default function PlaceMap(props: {
     const centre = map.getCenter().lng;
     const entered = view.pad(0.2);
     const left = view.pad(0.5);
-    for (const { place, drawn, kept, dot, create } of planned) {
+    sweepStanding();
+    for (const { place, drawn, kept, dot, create, stand } of planned) {
       const known = markers.get(place.id);
       const spot = L.latLng(place.latitude, nearTo(centre, place.longitude));
-      const visible = dot ? place.id === hovered : kept || (known ? left : entered).contains(spot);
+      if (!dotted && glides.has(place.id) && !standing.has(place.id)) {
+        const marker = stand().setLatLng(spot);
+        pins.addLayer(marker);
+        standing.set(place.id, marker);
+      }
+      const visible = dot
+        ? place.id === hovered
+        : kept || glides.has(place.id) || (known ? left : entered).contains(spot);
       if (known && !visible) {
         pins.removeLayer(known.marker);
         markers.delete(place.id);
       } else if (!known && visible) {
         const marker = create().setLatLng(spot);
+        if (glides.has(place.id)) {
+          const { lat, lng } = flat.pointToLatLng(spotOf(place), 0);
+          marker.setLatLng([lat, nearTo(centre, lng)]);
+        }
         pins.addLayer(marker);
         markers.set(place.id, { marker, drawn });
       }
@@ -325,6 +449,7 @@ export default function PlaceMap(props: {
       return;
     }
     plan(map);
+    followTracks();
     placeVisible();
     dots?.paint();
     const target = places.find((place) => place.id === selected);
@@ -472,7 +597,8 @@ export default function PlaceMap(props: {
       const target = event.target as Element;
       const over = target.closest(".leaflet-marker-icon, .leaflet-control");
       const own = hovered !== null && markers.get(hovered)?.marker.getElement() === over;
-      hover(over && !own ? null : (dots?.at(created.mouseEventToContainerPoint(event)) ?? null));
+      const dot = dots?.at(created.mouseEventToContainerPoint(event)) ?? null;
+      hover((over && !own) || (dot !== null && under.has(dot)) ? null : dot);
     };
     container.addEventListener("pointermove", point);
     container.addEventListener("pointerleave", () => hover(null));
@@ -572,7 +698,9 @@ export default function PlaceMap(props: {
     return () => {
       stopZoom();
       stopActive();
+      cancelAnimationFrame(gliding);
       markers.clear();
+      standing.clear();
       dots?.remove();
       dots = undefined;
       observer.disconnect();

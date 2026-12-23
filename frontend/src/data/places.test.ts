@@ -1935,6 +1935,26 @@ describe("currentPlaces", () => {
     ).toEqual([]);
   });
 
+  it("is the place that started last when it lasts and the streamer is not travelling", () => {
+    expect([
+      ...currentPlaces(
+        [
+          { id: "undated", page: "one" },
+          { id: "old", date: "2025-03-01", page: "one" },
+          { id: "last", date: "2025-08-13", page: "one" },
+          { id: "planned", date: "2026-06-01", page: "one" },
+          { id: "before", date: "2026-03-01", page: "two" },
+          { id: "today", date: "2026-03-10", page: "two" },
+          { id: "next", date: "2026-06-01", page: "three" },
+          { id: "later", date: "2026-07-01", page: "three" },
+        ],
+        (place) => place.page,
+        now,
+        true,
+      ),
+    ]).toEqual(["last", "today"]);
+  });
+
   it("is the only place whatever its days", () => {
     expect(ids([{ id: "old", date: "2025-03-01" }])).toEqual(["old"]);
     expect(ids([{ id: "planned", date: "2026-06-01" }])).toEqual(["planned"]);

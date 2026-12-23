@@ -40,6 +40,8 @@ export type Pin = {
   accent?: string;
   recent?: boolean;
   latest?: boolean;
+  track?: string;
+  dim?: boolean;
   small?: boolean;
   live?: boolean;
   rest?: number;
@@ -514,6 +516,7 @@ export function currentPlaces<T extends { id: string; date?: string; endDate?: s
   places: T[],
   owner: (place: T) => string | undefined = () => undefined,
   now = Date.now(),
+  lasting = false,
 ): Set<string> {
   const dayIn = (hours: number) => new Date(now + hours * 3_600_000).toISOString().slice(0, 10);
   const [early, day, late] = [dayIn(-12), dayIn(0), dayIn(12)];
@@ -537,7 +540,7 @@ export function currentPlaces<T extends { id: string; date?: string; endDate?: s
   }
   return new Set(
     [...found]
-      .filter(([page, place]) => rank(place) >= 2 || counts.get(page) === 1)
+      .filter(([page, place]) => rank(place) >= (lasting ? 1 : 2) || counts.get(page) === 1)
       .map(([, place]) => place.id),
   );
 }
