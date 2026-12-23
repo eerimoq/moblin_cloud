@@ -305,7 +305,7 @@ export default function Travels() {
     return {
       owner: found?.name,
       avatar: found?.avatar ?? undefined,
-      accent: profile?.accent ?? undefined,
+      accent: profile?.accent ?? "green",
     };
   };
   const dated = createMemo(() => byDays(localPlaces(), days()));
@@ -532,7 +532,11 @@ export default function Travels() {
           ...(layerShows(liveLayer(), true) ? shownLive().flatMap((stream) => stream.tags) : []),
         ]),
   );
-  const face = () => ({ owner: streamer()?.name, avatar: streamer()?.avatar ?? undefined });
+  const face = () => ({
+    owner: streamer()?.name,
+    avatar: streamer()?.avatar ?? undefined,
+    accent: shownMap()?.profile?.accent ?? "green",
+  });
   const ownPins = createMemo(() => {
     const owners = pageOf();
     const now = currentPlaces(tagged(), (place) => owners.get(place.id));

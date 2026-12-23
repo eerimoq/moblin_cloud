@@ -119,6 +119,12 @@
   }
 }
 
+[data-accent="green"] {
+  --color-moss: #1b962f;
+  --color-moss-bright: #20a637;
+  --color-leaf: #43c059;
+  --color-leaf-bright: #6fd482;
+}
 [data-accent="purple"] {
   --color-moss: #8e4ef0;
   --color-moss-bright: #9d66f5;
@@ -162,6 +168,12 @@
     --color-moss-bright: color-mix(in oklab, var(--accent), black 12%);
     --color-leaf: color-mix(in oklab, var(--accent), black 20%);
     --color-leaf-bright: color-mix(in oklab, var(--accent), black 35%);
+  }
+  [data-accent="green"] {
+    --color-moss: #0d8a19;
+    --color-moss-bright: #0b7616;
+    --color-leaf: #0a7a1c;
+    --color-leaf-bright: #08601a;
   }
   [data-accent="purple"] {
     --color-moss: #7a3be0;
