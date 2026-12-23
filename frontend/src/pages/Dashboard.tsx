@@ -1250,7 +1250,7 @@ function AccessPicker(props: {
   ];
   return (
     <span
-      class="group flex items-center lg:relative"
+      class="group flex max-w-full min-w-0 items-center lg:relative"
       onPointerEnter={() => keepInWindow(tooltip)}
       onFocusIn={() => keepInWindow(tooltip)}
     >
@@ -1270,7 +1270,7 @@ function AccessPicker(props: {
             setPending(false);
           }
         }}
-        class="h-9 rounded-xl border border-line bg-well px-4 text-base text-ink focus:border-leaf focus:outline-none disabled:opacity-50"
+        class="h-9 max-w-full min-w-0 rounded-xl border border-line bg-well px-4 text-base text-ink focus:border-leaf focus:outline-none disabled:opacity-50"
       >
         <For each={options}>{(option) => <option value={option.value}>{option.text}</option>}</For>
       </select>
@@ -1334,7 +1334,7 @@ function PermissionRow(props: { title: string; children: JSX.Element }) {
       aria-label={props.title}
       class="relative flex flex-wrap items-start gap-x-5 gap-y-2"
     >
-      <span class="flex h-9 w-36 shrink-0 items-center text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
+      <span class="flex w-full shrink-0 items-center text-[12px] sm:h-9 sm:w-36 font-semibold tracking-[0.06em] text-muted uppercase">
         {props.title}
       </span>
       <div class="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">
