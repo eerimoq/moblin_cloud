@@ -216,28 +216,12 @@ function LivePlayer(props: { stream: LiveStream }) {
   );
 }
 
-export function BackButton(props: { onBack: () => void }) {
-  return (
-    <button
-      type="button"
-      class="inline-flex w-fit items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink"
-      onClick={() => props.onBack()}
-    >
-      <Icon name="arrow-left" class="size-4" />
-      {t("All places")}
-    </button>
-  );
-}
-
 export default function PlaceCard(props: {
   place: PlaceDetails;
-  onBack: () => void;
   onTag: (tag: string) => void;
   onSpot: (index: number, spot: PlaceSpot) => void;
   focused: { spot: number; scroll: boolean } | null;
   live?: LiveStream;
-  onEdit?: () => void;
-  opening?: boolean;
 }) {
   const holders: HTMLElement[] = [];
   let article: HTMLElement | undefined;
@@ -265,7 +249,7 @@ export default function PlaceCard(props: {
       const room = pane?.clientHeight ?? 0;
       const align = (behavior: ScrollBehavior) => {
         const top = holder.getBoundingClientRect().top - card.getBoundingClientRect().top;
-        card.style.minHeight = `${top + room}px`;
+        card.style.minHeight = `${top + room - 64}px`;
         holder.scrollIntoView({ behavior, block: "start" });
       };
       const events = ["wheel", "touchstart", "pointerdown"];
@@ -295,20 +279,6 @@ export default function PlaceCard(props: {
 
   return (
     <article ref={(element) => (article = element)} class="flex flex-col gap-4 px-5 pb-8 sm:px-6">
-      <div class="flex items-center justify-between gap-3">
-        <BackButton onBack={() => props.onBack()} />
-        <Show when={props.onEdit}>
-          <button
-            type="button"
-            class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink disabled:opacity-60"
-            disabled={props.opening}
-            onClick={() => props.onEdit?.()}
-          >
-            <Icon name="pencil" class="size-4" />
-            {t("Edit")}
-          </button>
-        </Show>
-      </div>
       <div>
         <h2 class="font-title text-[28px] leading-tight font-bold text-balance">
           {props.place.name}

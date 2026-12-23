@@ -2,7 +2,8 @@ import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 
-const paneClass = "flex min-h-0 flex-col gap-5 overflow-y-auto [scrollbar-gutter:stable]";
+const paneClass =
+  "flex min-h-0 flex-col gap-5 overflow-y-auto scroll-pt-16 [scrollbar-gutter:stable]";
 
 export default function MapSplit(props: {
   map: JSX.Element;

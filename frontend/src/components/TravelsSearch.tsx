@@ -17,6 +17,8 @@ import PlaceTags from "./PlaceTags";
 import { Avatar } from "./StreamerParts";
 import { VerifiedBadge } from "./VerifiedBadge";
 
+const [unfolded, setUnfolded] = createSignal(false);
+
 export default function TravelsSearch(props: {
   shared: boolean;
   known: string[];
@@ -32,7 +34,7 @@ export default function TravelsSearch(props: {
   const [people, setPeople] = createSignal<FoundStreamer[]>([]);
   const [searched, setSearched] = createSignal("");
   const [marked, setMarked] = createSignal<string | null>(null);
-  let field: HTMLLabelElement | undefined;
+  let field: HTMLDivElement | undefined;
 
   const typed = createMemo(() => tagKey(query()));
   const row = createMemo<{ known: string[]; picked: string[]; kept: boolean; tags: string[] }>(
@@ -58,7 +60,7 @@ export default function TravelsSearch(props: {
         ? tagsStarting(matches(), start)
         : tagsStarting(props.known, start).slice(0, shownTagsLimit);
     }
-    return row().tags;
+    return unfolded() ? row().tags : row().tags.filter((tag) => props.picked.includes(tag));
   });
   const searchable = () => query() !== "" || props.shared || props.known.length > 0;
   const found = createMemo(() => {
@@ -174,26 +176,36 @@ export default function TravelsSearch(props: {
   return (
     <>
       <Show when={searchable()}>
-        <label
-          ref={(element) => (field = element)}
-          class="flex h-10 items-center gap-2 rounded-xl border border-line bg-well px-3 text-muted focus-within:border-leaf"
-        >
-          <Icon name="search" class="size-4 shrink-0" />
-          <input
-            type="search"
-            value={query()}
-            onInput={(event) => {
-              setQuery(event.currentTarget.value);
-              setMarked(null);
-            }}
-            onKeyDown={step}
-            placeholder={props.shared ? t("Search streamers and tags") : t("Search tags")}
-            aria-label={props.shared ? t("Search streamers and tags") : t("Search tags")}
-            autocomplete="off"
-            maxlength={tagLength}
-            class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
-          />
-        </label>
+        <div ref={(element) => (field = element)} class="flex gap-2">
+          <label class="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-well px-3 text-muted focus-within:border-leaf">
+            <Icon name="search" class="size-4 shrink-0" />
+            <input
+              type="search"
+              value={query()}
+              onInput={(event) => {
+                setQuery(event.currentTarget.value);
+                setMarked(null);
+              }}
+              onKeyDown={step}
+              placeholder={props.shared ? t("Search streamers and tags") : t("Search tags")}
+              aria-label={props.shared ? t("Search streamers and tags") : t("Search tags")}
+              autocomplete="off"
+              maxlength={tagLength}
+              class="min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
+            />
+          </label>
+          <Show when={row().tags.length > 0}>
+            <button
+              type="button"
+              aria-expanded={unfolded() ? "true" : "false"}
+              class="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 text-[15px] font-semibold text-ink-2 transition-colors hover:text-ink aria-expanded:bg-ghost aria-expanded:text-ink"
+              onClick={() => setUnfolded(!unfolded())}
+            >
+              {t("Tags")}
+              <Icon name="chevron-down" class={unfolded() ? "size-4 rotate-180" : "size-4"} />
+            </button>
+          </Show>
+        </div>
       </Show>
       <Show when={found().length > 0}>
         <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
@@ -256,8 +268,6 @@ export default function TravelsSearch(props: {
           tags={tags()}
           selected={props.picked}
           active={activeTag()}
-          row
-          all={typed() !== ""}
           onPick={(tag) => {
             setQuery("");
             props.onTag(tag);

@@ -16,7 +16,7 @@ import { asset } from "../asset";
 import Icon from "../components/Icon";
 import MapSplit from "../components/MapSplit";
 import { ghostButtonClass, Spinner } from "../components/PageParts";
-import PlaceCard, { BackButton } from "../components/PlaceCard";
+import PlaceCard from "../components/PlaceCard";
 import type { PlaceEditorControls } from "../components/PlaceEditor";
 import PlaceMap, { type MapControls } from "../components/PlaceMap";
 import ShareButton from "../components/ShareButton";
@@ -32,7 +32,8 @@ import { IconSwitch, PlaceList } from "../components/PlaceTiles";
 import MapToggles, { fogShown, timelineShown } from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
 import { VerifiedBadge } from "../components/VerifiedBadge";
-import { Avatar, ChannelLinks, pathsOf } from "../components/StreamerParts";
+import { Avatar as StreamerAvatar } from "../components/HeaderPickers";
+import { Avatar, pathsOf } from "../components/StreamerParts";
 import { fetchAccount, readSession, type Account } from "../data/account";
 import { backendUrl, isSignedOut } from "../data/backend";
 import { cloudName, pages } from "../data/links";
@@ -101,10 +102,12 @@ import {
 } from "../data/places";
 import {
   accentAttributes,
+  channelText,
+  channelUrl,
+  identitiesOf,
   shownStreamer,
   idOfAddress,
   loadFonts,
-  pageImageUrl,
   streamerProfile,
   type Platform,
   type Profile,
@@ -116,7 +119,7 @@ const PlaceEditor = lazy(() => import("../components/PlaceEditor"));
 
 type Opened = { page: string; id: string };
 
-type StreamerMap = { places: Place[]; profile: Profile | null; banner: string | null };
+type StreamerMap = { places: Place[]; profile: Profile | null };
 
 const whereOf = () =>
   location.pathname
@@ -604,7 +607,6 @@ export default function Travels() {
           [page]: {
             places,
             profile,
-            banner: profile?.image ? pageImageUrl(page, profile.image) : null,
           },
         }));
       })
@@ -1201,66 +1203,111 @@ export default function Travels() {
     return place && (place.spots[focused()?.spot ?? -1] ?? place);
   };
 
-  const links = () => (
-    <Show when={shownMap()?.profile}>
-      {(profile) => <ChannelLinks profile={profile()} platform={route()?.platform ?? null} />}
-    </Show>
+  const bar = (children: JSX.Element) => (
+    <div class="sticky top-0 z-1 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-page pr-[71px] pl-3 sm:pr-[75px] sm:pl-4">
+      {children}
+    </div>
   );
 
-  const head = (titled: boolean) => (
-    <header class="flex flex-col gap-3 px-5 pt-4 sm:px-6 lg:gap-4 lg:pt-5">
-      <Show
-        when={shownMap()?.banner}
-        fallback={
-          <div class="flex items-center gap-4 pr-12">
-            <Show when={streamer()}>
-              {(found) => (
-                <Avatar streamer={found()} class="m-1.5 size-14 text-2xl" href={overview()} />
-              )}
-            </Show>
-            <div class="flex min-w-0 flex-col gap-1">{links()}</div>
-          </div>
-        }
-      >
-        {(src) => (
-          <div class="relative flex flex-col">
-            <img src={src()} alt="" class="aspect-[3/1] w-full rounded-xl bg-ghost object-cover" />
-            <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 lg:static lg:items-start lg:px-6">
-              <Show when={streamer()}>
-                {(found) => (
-                  <>
-                    <div class="absolute bottom-0 left-0 size-7 bg-page lg:hidden" />
-                    <Avatar
-                      streamer={found()}
-                      cutout
-                      href={overview()}
-                      class="relative size-14 shrink-0 text-2xl lg:-mt-12 lg:size-24 lg:text-4xl"
+  const ownBar = () =>
+    bar(
+      <>
+        <div class="flex min-w-0 flex-1 items-center gap-2 pl-2">
+          <Show when={streamer()}>
+            {(found) => (
+              <a href={overview() ?? undefined} aria-label={found().name} class="shrink-0">
+                <StreamerAvatar picked={found()} class="size-9 text-base" />
+              </a>
+            )}
+          </Show>
+          <h1 class="truncate font-title text-base font-bold sm:text-xl">
+            {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
+          </h1>
+          <Show when={streamer()?.verified}>
+            <VerifiedBadge class="size-4" />
+          </Show>
+        </div>
+        <Show when={own()?.profile}>
+          {(profile) => (
+            <div class="flex shrink-0">
+              <For each={identitiesOf(profile(), route()?.platform ?? null)} keyed={false}>
+                {(channel) => (
+                  <a
+                    href={channelUrl(channel().platform, channel().login)}
+                    target="_blank"
+                    rel="noopener"
+                    title={channelText(channel().platform, channel().login)}
+                    aria-label={channelText(channel().platform, channel().login)}
+                    class="flex h-[39px] w-8 items-center justify-center rounded-full transition-colors hover:bg-ghost sm:w-[39px]"
+                  >
+                    <Icon
+                      name={channel().platform}
+                      class={`size-5 ${channel().platform === "twitch" ? "text-twitch" : "scale-85 text-kick"}`}
                     />
-                  </>
+                  </a>
                 )}
-              </Show>
-              <div class="flex min-w-0 flex-col rounded-lg bg-page px-1.5 empty:hidden lg:mt-3 lg:items-end lg:gap-1 lg:rounded-none lg:bg-transparent lg:p-0">
-                {links()}
-              </div>
+              </For>
             </div>
-          </div>
-        )}
-      </Show>
-      <Show when={titled}>
-        <h1 class="font-title text-2xl leading-tight font-bold text-balance lg:text-[28px]">
-          {unknown() ? t("Page not found.") : t("{name}'s travels", { name: name() })}
-        </h1>
-        {search(false)}
-      </Show>
-    </header>
-  );
+          )}
+        </Show>
+      </>,
+    );
 
   const ownSide = () => (
     <>
-      {head(true)}
+      {ownBar()}
+      <div class="flex flex-col gap-2 px-5 empty:hidden sm:px-6">{search(false)}</div>
       {places()}
     </>
   );
+
+  const placeBar = () =>
+    bar(
+      <>
+        <button
+          type="button"
+          title={t("All places")}
+          aria-label={t("All places")}
+          class="flex size-[39px] shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-ghost hover:text-ink"
+          onClick={() => select(null)}
+        >
+          <Icon name="arrow-left" class="size-5" />
+        </button>
+        <div class="flex min-w-0 flex-1">
+          <Show when={streamer()}>
+            {(found) => (
+              <a
+                href={overview() ?? undefined}
+                class="flex min-w-0 items-center gap-2 font-semibold text-ink"
+              >
+                <StreamerAvatar picked={found()} class="size-8 shrink-0 text-sm" />
+                <span class="truncate">{found().name}</span>
+                <Show when={found().verified}>
+                  <VerifiedBadge class="size-4 shrink-0" />
+                </Show>
+              </a>
+            )}
+          </Show>
+        </div>
+        <Show when={current() && editable()}>
+          <button
+            type="button"
+            title={t("Edit")}
+            aria-label={t("Edit")}
+            class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors hover:bg-ghost hover:text-ink disabled:opacity-60"
+            disabled={opening()}
+            onClick={() => {
+              const place = current();
+              if (place) {
+                void edit(place.id);
+              }
+            }}
+          >
+            <Icon name="pencil" class="size-4" />
+          </button>
+        </Show>
+      </>,
+    );
 
   const placeSide = () => (
     <div
@@ -1268,16 +1315,13 @@ export default function Travels() {
       data-font={shownMap()?.profile?.font ?? undefined}
       class="contents"
     >
-      {head(false)}
+      {placeBar()}
       <Show when={current()} fallback={missing()}>
         {(place) => (
           <PlaceCard
             place={place()}
-            onBack={() => select(null)}
             focused={focused()}
             live={livePlaces().get(place().id)}
-            onEdit={editable() ? () => void edit(place().id) : undefined}
-            opening={opening()}
             onSpot={(index, spot) => {
               focus(index, false);
               controls?.panTo([spot]);
@@ -1356,32 +1400,31 @@ export default function Travels() {
 
   const missing = () => (
     <Show when={openedMap() !== undefined} fallback={<Spinner />}>
-      <div class="flex flex-col gap-4 px-5 sm:px-6">
-        <BackButton onBack={() => select(null)} />
-        <p class="text-ink-2">
-          {openedMap() === null
-            ? t("The places are unavailable right now. Try again later.")
-            : t("This place is no longer on the map.")}
-        </p>
-      </div>
+      <p class="px-5 text-ink-2 sm:px-6">
+        {openedMap() === null
+          ? t("The places are unavailable right now. Try again later.")
+          : t("This place is no longer on the map.")}
+      </p>
     </Show>
   );
 
   const latestSide = () => (
     <>
-      <header class="flex flex-col gap-2 px-5 pt-5 sm:px-6">
-        <div class="flex items-center gap-4 pr-12">
+      {bar(
+        <div class="flex min-w-0 items-center gap-2 pl-2">
           <a
             href={asset(pages.dashboard)}
             class="shrink-0 transition-opacity hover:opacity-80"
             aria-label={cloudName()}
           >
-            <img src={asset("logos/logo-cloud.png")} alt="" class="h-14 w-auto" />
+            <img src={asset("logos/logo-cloud.png")} alt="" class="h-9 w-auto" />
           </a>
-          <h1 class="min-w-0 font-title text-[28px] leading-tight font-bold text-balance">
+          <h1 class="truncate font-title text-base font-bold sm:text-xl">
             {grouped() ? t("Picked streamers' travels") : t("All streamers' travels")}
           </h1>
-        </div>
+        </div>,
+      )}
+      <header class="flex flex-col gap-2 px-5 sm:px-6">
         <Show when={grouped()}>{chips()}</Show>
         {search(true)}
       </header>
@@ -1531,7 +1574,7 @@ export default function Travels() {
         covered={(route() ? current() : opened()) !== null}
         over={placeSide()}
         corner={
-          <div class="absolute top-4 right-5 z-10 sm:right-6 lg:top-5">
+          <div class="absolute top-3 right-5 z-10 sm:right-6">
             <ShareButton
               text={shareText()}
               link={() => sharedLink(location.href, import.meta.env.BASE_URL, backendUrl)}
