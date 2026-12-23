@@ -253,10 +253,16 @@ function zoomInto(
     L.latLngBounds([place.box[0], place.box[1] + worlds], [place.box[2], place.box[3] + worlds]);
   const zoom = Math.min(
     map.getMaxZoom(),
-    Math.max(
-      map.getZoom() + 2,
-      box ? map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)) : 0,
-    ),
+    box
+      ? Math.max(
+          map.getZoom(),
+          map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)),
+          Math.min(
+            map.getZoom() + 0.5,
+            map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.2)),
+          ),
+        )
+      : map.getZoom() + 2,
   );
   const centre = box?.getCenter() ?? marker.getLatLng();
   const middle = map.project(centre, zoom);
