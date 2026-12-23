@@ -6,7 +6,10 @@ export function smoothZoom(created: L.Map, area: HTMLElement, keyed: () => boole
     _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
     _move: (center: L.LatLng, zoom: number, data: { pinch: boolean }) => void;
     _moveEnd: (zoomChanged: boolean) => void;
+    _animateZoom: (center: L.LatLng, zoom: number) => void;
   };
+  internals._animateZoom = (center, zoom) =>
+    created.flyTo(center, zoom, { duration: 0.25, noMoveStart: true });
   let pinching = false;
   let pinchEnd: ReturnType<typeof setTimeout> | undefined;
   const endPinch = () => {

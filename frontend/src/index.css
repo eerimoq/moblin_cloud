@@ -438,47 +438,13 @@
 .place-map .place-pin svg > .place-pin-shadow {
   pointer-events: none;
 }
-.place-map .place-dot {
-  display: grid;
-  place-items: center;
-  color: var(--color-moss);
-}
-.place-dot > div {
-  --size: clamp(0.5, var(--spacing) * var(--place-dot-zoom) / 12, 1);
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
-  border: 1.5px solid white;
-  border-radius: 9999px;
-  background: currentColor;
-  box-shadow:
-    0 0 0 calc(1px / var(--size)) rgb(0 0 0 / 0.55),
-    0 0 4px 1px rgb(0 0 0 / 0.4);
-  transform: scale(var(--size));
-}
-.place-dot > div::before {
-  --reach: clamp(
-    12px,
-    var(--spacing) * var(--place-dot-zoom) * 1px / var(--size),
-    20px / var(--size)
-  );
-  content: "";
+.place-map .place-dots {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--reach);
-  height: var(--reach);
-  border-radius: 9999px;
-  transform: translate(-50%, -50%);
-}
-.place-map .leaflet-marker-icon.place-dot {
   pointer-events: none;
 }
-.place-map .place-dot > div {
-  pointer-events: auto;
-}
-.leaflet-zoom-anim .place-dot > div {
-  transition: transform 0.25s cubic-bezier(0, 0, 0.25, 1);
+.place-map .place-dots-color {
+  display: none;
+  color: var(--color-moss);
 }
 .place-badge > div {
   display: flex;

@@ -1,4 +1,4 @@
-import { createSignal, createStore, For, Show } from "solid-js";
+import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
 import { Avatar } from "./HeaderPickers";
@@ -57,9 +57,59 @@ export function PlaceList<T extends ListedPlace>(props: {
   onSelect: (place: T) => void;
   wide?: boolean;
 }) {
+  let list!: HTMLUListElement;
+  const [first, setFirst] = createSignal(0);
+  const [last, setLast] = createSignal(30);
+  const [height, setHeight] = createSignal(0);
+  const columns = () => (props.wide ? 1 : 2);
+  const rows = () => Math.ceil(props.places.length / columns());
+  const whole = () => props.places.length <= 60;
+  const start = () => (whole() ? 0 : Math.min(first(), Math.max(0, rows() - 5)));
+  const end = () => (whole() ? rows() : Math.min(last(), rows()));
+
+  const update = () => {
+    if (whole()) {
+      return;
+    }
+    const across = columns();
+    const built = Math.ceil(list.children.length / across);
+    if (built < 2 || list.offsetWidth === 0) {
+      return;
+    }
+    const top = list.children[0].getBoundingClientRect().top;
+    const row =
+      (list.children[(built - 1) * across].getBoundingClientRect().top - top) / (built - 1);
+    const above = -list.getBoundingClientRect().top;
+    setHeight(row);
+    setFirst(Math.max(0, Math.floor((above - 1000) / row / 5) * 5));
+    setLast(Math.max(5, Math.ceil((above + innerHeight + 1000) / row / 5) * 5));
+  };
+
+  onSettled(() => {
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    document.addEventListener("scroll", update, { capture: true, passive: true });
+    addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("scroll", update, { capture: true });
+      removeEventListener("resize", update);
+    };
+  });
+
   return (
-    <ul class={["grid gap-x-1 gap-y-2.5 px-1 pb-3", props.wide ? "grid-cols-1" : "grid-cols-2"]}>
-      <For each={props.places} keyed={(place) => place.id}>
+    <ul
+      ref={(element) => (list = element)}
+      class={["grid gap-x-1 gap-y-2.5 px-1", props.wide ? "grid-cols-1" : "grid-cols-2"]}
+      style={{
+        "padding-top": `${start() * height()}px`,
+        "padding-bottom": `${(rows() - end()) * height() + 12}px`,
+      }}
+    >
+      <For
+        each={props.places.slice(start() * columns(), end() * columns())}
+        keyed={(place) => place.id}
+      >
         {(place) => (
           <PlaceTile
             name={place().name}

@@ -90,16 +90,8 @@ const clusterIcon = (place: Pin, count: number) => {
   });
 };
 
-const dotIcon = (spacing: number) => {
-  const dot = document.createElement("div");
-  dot.style.setProperty("--spacing", String(spacing));
-  return L.divIcon({
-    className: "place-dot",
-    html: dot,
-    iconSize: [20, 20],
-    tooltipAnchor: [0, -8],
-  });
-};
+const dotIcon = () =>
+  L.divIcon({ className: "place-dot", iconSize: [20, 20], tooltipAnchor: [0, -8] });
 
 const pinHeight = (selected: boolean, spot: boolean, latest: boolean) =>
   spot ? (selected ? 36 : 24) : selected ? 48 : latest ? 42 : 32;
@@ -376,7 +368,7 @@ export function placeMarker(
   draggable: boolean,
   tilt: number,
   spread: number,
-  dot: number | undefined,
+  dot: boolean,
 ) {
   const spot = place.spot === true;
   const owner = spot ? undefined : place.owner;
@@ -384,43 +376,31 @@ export function placeMarker(
   const live = !spot && place.live === true;
   const latest = !spot && place.latest === true;
   const marker = steadyMarker([place.latitude, place.longitude], {
-    icon:
-      dot !== undefined
-        ? dotIcon(dot)
-        : owner !== undefined
-          ? badgeIcon(
-              selected,
-              owner,
-              place.avatar,
-              tilt,
-              spread,
-              place.recent === true,
-              live,
-              latest,
-            )
-          : pinIcon(
-              selected,
-              Boolean(place.picture),
-              tilt,
-              spot,
-              place.recent === true,
-              live,
-              latest,
-            ),
+    icon: dot
+      ? dotIcon()
+      : owner !== undefined
+        ? badgeIcon(
+            selected,
+            owner,
+            place.avatar,
+            tilt,
+            spread,
+            place.recent === true,
+            live,
+            latest,
+          )
+        : pinIcon(
+            selected,
+            Boolean(place.picture),
+            tilt,
+            spot,
+            place.recent === true,
+            live,
+            latest,
+          ),
     alt: place.name,
     draggable,
-    zIndexOffset:
-      dot !== undefined
-        ? -500
-        : picked
-          ? 1000
-          : place.marked
-            ? 2000
-            : latest
-              ? 750
-              : live
-                ? 500
-                : 0,
+    zIndexOffset: dot ? -500 : picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
   });
   if (place.accent) {
     const accent = place.accent;
@@ -434,14 +414,13 @@ export function placeMarker(
       }
     });
   }
-  const pin =
-    dot !== undefined
-      ? 8
-      : owner !== undefined
-        ? badgeHeight(selected, latest, spread)
-        : pinHeight(selected, spot, latest);
+  const pin = dot
+    ? 8
+    : owner !== undefined
+      ? badgeHeight(selected, latest, spread)
+      : pinHeight(selected, spot, latest);
   let needed = place.picture ? 220 : 70;
-  const position = () => placePreview(map, marker, pin, dot !== undefined ? 16 : pin, needed);
+  const position = () => placePreview(map, marker, pin, dot ? 16 : pin, needed);
   let built: HTMLElement | undefined;
   const content = () => {
     if (built) {
