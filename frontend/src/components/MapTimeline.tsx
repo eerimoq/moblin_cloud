@@ -96,6 +96,33 @@ export default function MapTimeline(props: {
     }
   };
 
+  const keyDown = (event: KeyboardEvent) => {
+    if (event.key === " " && event.target === strip) {
+      event.preventDefault();
+      if (props.playing) {
+        props.onPause();
+      } else {
+        props.onPlay();
+      }
+      return;
+    }
+    const wanted =
+      event.key === "ArrowLeft"
+        ? before()
+        : event.key === "ArrowRight"
+          ? after()
+          : event.key === "Home"
+            ? first()
+            : event.key === "End"
+              ? last()
+              : undefined;
+    if (wanted !== undefined) {
+      event.preventDefault();
+      strip.focus();
+      props.onMove(wanted);
+    }
+  };
+
   onSettled(() => {
     const observer = new ResizeObserver(() => setWidth(strip.clientWidth));
     observer.observe(strip);
@@ -110,6 +137,12 @@ export default function MapTimeline(props: {
       role="group"
       aria-label={t("Timeline")}
       class="absolute right-[54px] bottom-[25.4px] left-[54px] mx-auto hidden h-[58px] max-w-2xl divide-x divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card lg:flex"
+      onKeyDown={keyDown}
+      onClick={(event) => {
+        if (event.detail > 0) {
+          strip.focus();
+        }
+      }}
     >
       <TimelineButton
         name={t("Previous place")}
@@ -156,22 +189,6 @@ export default function MapTimeline(props: {
         }}
         onPointerUp={() => (drag = null)}
         onPointerCancel={() => (drag = null)}
-        onKeyDown={(event) => {
-          const wanted =
-            event.key === "ArrowLeft"
-              ? before()
-              : event.key === "ArrowRight"
-                ? after()
-                : event.key === "Home"
-                  ? first()
-                  : event.key === "End"
-                    ? last()
-                    : undefined;
-          if (wanted !== undefined) {
-            event.preventDefault();
-            props.onMove(wanted);
-          }
-        }}
       >
         <svg width={width()} height="54" class="block" aria-hidden="true">
           <rect x="0" y="0" width={Math.max(0, x(first()))} height="54" class="fill-muted/15" />
