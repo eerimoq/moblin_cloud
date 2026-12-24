@@ -149,9 +149,12 @@ const pinOf = (place: Place): Pin => ({
 const note = (text: string) => <p class="px-5 text-ink-2 sm:px-6">{text}</p>;
 
 const linkClass =
-  "absolute top-1 left-1 inline-flex max-w-[calc(100%-0.5rem)] items-center gap-1.5 rounded-lg border border-line bg-card px-2 py-1 text-[13px] lg:top-3 lg:left-3 lg:max-w-[calc(100%-1.5rem)] lg:px-3 lg:py-1.5 lg:text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
+  "absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-[15px] font-semibold text-ink shadow-md transition-colors hover:bg-ghost-hover";
+
+const besideQuery = matchMedia("(min-width: 64rem)");
 
 export default function Travels() {
+  const [beside, setBeside] = createSignal(besideQuery.matches);
   const [where, setWhere] = createSignal(whereOf());
   const [mark, setMark] = createSignal(location.hash.slice(1));
   const linked = pickedView(location.search);
@@ -350,7 +353,7 @@ export default function Travels() {
     return day === null ? timed() : untilDay(timed(), day);
   });
   const mapped = () => (allPlacesShown() ? timed() : tagged());
-  const timelined = () => timeline().length > 1;
+  const timelined = () => beside() && timeline().length > 1;
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
   const plans = createMemo(() => localPlaces().some((place) => planned(place, day)));
@@ -826,6 +829,10 @@ export default function Travels() {
   };
 
   onCleanup(pause);
+
+  const followWidth = () => setBeside(besideQuery.matches);
+  besideQuery.addEventListener("change", followWidth);
+  onCleanup(() => besideQuery.removeEventListener("change", followWidth));
 
   createEffect(
     () => `${where()} ${filterSearch(filters())}`,
@@ -1640,78 +1647,48 @@ export default function Travels() {
         covered={(route() ? current() : opened()) !== null}
         over={placeSide()}
         map={
-          <>
-            <PlaceMap
-              places={shown()}
-              day={timelined() && timelineShown() ? (reached() ?? "") : undefined}
-              selected={current()?.id ?? null}
-              onSelect={(id) => {
-                const spot = spotIndex(id);
-                if (spot !== null) {
-                  focus(spot, true);
-                  return;
-                }
-                const page =
-                  where() !== null
-                    ? only()
-                    : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
-                if (page) {
-                  select({ page, id });
-                }
-              }}
-              onPick={() => select(null)}
-              onView={view}
-              onAim={(seen, zoom) => {
-                if (tiled()) {
-                  shared.prefetch(seen, zoom, tileFilters());
-                }
-              }}
-              view={linked ?? undefined}
-              onControls={(given) => (controls = given)}
-              showable={showable()}
-              fit={route() !== null || grouped()}
-              follow={landing()}
-              countries={pickedCountries(picked())}
-              visited={fogShown() ? visited() : []}
-              label={t("Map")}
-              class="h-[35dvh] min-h-48 w-full lg:h-auto lg:flex-1"
-            >
-              <MapToggles
-                live={liveLayer()}
-                onPick={(live) => filter({ live })}
-                timeline={timelined()}
-                onTimeline={() => move(Infinity)}
-              />
-              <Show
-                when={route()}
-                fallback={
-                  <Show when={current() && home()}>
-                    {(found) => (
-                      <a
-                        href={`${found().path}${viewSearch(query(), centred())}`}
-                        class={linkClass}
-                        onClick={go}
-                      >
-                        <Icon name="map" class="size-4 shrink-0 text-leaf" />
-                        <span class="truncate">
-                          {t("Show only {name}", { name: found().name })}
-                        </span>
-                      </a>
-                    )}
-                  </Show>
-                }
-              >
-                <a
-                  href={`${asset(pages.travels)}${viewSearch(query(), centred())}`}
-                  class={linkClass}
-                  onClick={go}
-                >
-                  <Icon name="globe" class="size-4 shrink-0 text-leaf" />
-                  {t("Show all streamers")}
-                </a>
-              </Show>
-            </PlaceMap>
-            <Show when={timelined() && timelineShown()}>
+          <PlaceMap
+            places={shown()}
+            day={timelined() && timelineShown() ? (reached() ?? "") : undefined}
+            selected={current()?.id ?? null}
+            onSelect={(id) => {
+              const spot = spotIndex(id);
+              if (spot !== null) {
+                focus(spot, true);
+                return;
+              }
+              const page =
+                where() !== null
+                  ? only()
+                  : (pageOf().get(id) ?? owners.get(id) ?? livePlaces().get(id)?.page);
+              if (page) {
+                select({ page, id });
+              }
+            }}
+            onPick={() => select(null)}
+            onView={view}
+            onAim={(seen, zoom) => {
+              if (tiled()) {
+                shared.prefetch(seen, zoom, tileFilters());
+              }
+            }}
+            view={linked ?? undefined}
+            onControls={(given) => (controls = given)}
+            showable={showable()}
+            fit={route() !== null || grouped()}
+            follow={landing()}
+            countries={pickedCountries(picked())}
+            visited={fogShown() ? visited() : []}
+            label={t("Map")}
+            class="size-full"
+          >
+            <MapToggles
+              live={liveLayer()}
+              onPick={(live) => filter({ live })}
+              timeline={timelined()}
+              onTimeline={() => move(Infinity)}
+            />
+            <Show when={timeline().length > 1 && timelineShown()}>
               <MapTimeline
                 days={seenStops()}
                 marks={stopMarks()}
@@ -1726,7 +1703,33 @@ export default function Travels() {
                 onMove={move}
               />
             </Show>
-          </>
+            <Show
+              when={route()}
+              fallback={
+                <Show when={current() && home()}>
+                  {(found) => (
+                    <a
+                      href={`${found().path}${viewSearch(query(), centred())}`}
+                      class={linkClass}
+                      onClick={go}
+                    >
+                      <Icon name="map" class="size-4 shrink-0 text-leaf" />
+                      <span class="truncate">{t("Show only {name}", { name: found().name })}</span>
+                    </a>
+                  )}
+                </Show>
+              }
+            >
+              <a
+                href={`${asset(pages.travels)}${viewSearch(query(), centred())}`}
+                class={linkClass}
+                onClick={go}
+              >
+                <Icon name="globe" class="size-4 shrink-0 text-leaf" />
+                {t("Show all streamers")}
+              </a>
+            </Show>
+          </PlaceMap>
         }
       >
         <Show when={route()} fallback={latestSide()}>
