@@ -824,6 +824,7 @@ export default function Travels() {
 
   const settle = () => {
     clearTimeout(resting);
+    resting = undefined;
     setSliding(false);
   };
 
@@ -838,8 +839,7 @@ export default function Travels() {
   };
 
   const slide = (at: number) => {
-    clearTimeout(resting);
-    resting = window.setTimeout(settle, 200);
+    resting ??= window.setTimeout(settle, 200);
     setSliding(true);
     reach(at);
   };

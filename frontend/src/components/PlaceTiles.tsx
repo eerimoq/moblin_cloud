@@ -1,4 +1,13 @@
-import { createSignal, createStore, For, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  createStore,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 import { t } from "../i18n";
 import { Avatar } from "./HeaderPickers";
@@ -6,7 +15,7 @@ import Icon, { type IconName } from "./Icon";
 
 const [shapes, setShapes] = createStore<Record<string, number>>({});
 
-const learnShape = (link: string, image: HTMLImageElement) => {
+const learnPicture = (link: string, image: HTMLImageElement) => {
   const loaded = image.naturalWidth / image.naturalHeight;
   setShapes((known) => {
     known[link] = loaded;
@@ -20,11 +29,14 @@ const readyPicture = (link: string) => {
   if (!known) {
     const image = new Image();
     image.referrerPolicy = "no-referrer";
+    const ready = new Promise<void>((resolve) => {
+      image.onload = () => {
+        learnPicture(link, image);
+        resolve();
+      };
+      image.onerror = () => resolve();
+    });
     image.src = link;
-    const ready = image.decode().then(
-      () => learnShape(link, image),
-      () => {},
-    );
     known = { image, ready };
   }
   readied.delete(link);
@@ -135,6 +147,21 @@ export function PlaceList<T extends ListedPlace>(props: {
     };
   });
 
+  const built = () => props.places.slice(start() * columns(), end() * columns());
+
+  const tile = (place: () => T, readied = false) => (
+    <PlaceTile
+      name={place().name}
+      detail={place().detail}
+      streamer={place().streamer}
+      picture={place().picture}
+      accent={place().accent}
+      live={place().live}
+      readied={readied}
+      onSelect={() => props.onSelect(place())}
+    />
+  );
+
   return (
     <ul
       ref={(element) => (list = element)}
@@ -144,24 +171,73 @@ export function PlaceList<T extends ListedPlace>(props: {
         "padding-bottom": `${(rows() - end()) * height() + 12}px`,
       }}
     >
-      <For
-        each={props.places.slice(start() * columns(), end() * columns())}
-        keyed={(place) => place.id}
+      <Show
+        when={props.readied}
+        fallback={
+          <For each={built()} keyed={(place) => place.id}>
+            {(place) => tile(place)}
+          </For>
+        }
       >
-        {(place) => (
-          <PlaceTile
-            name={place().name}
-            detail={place().detail}
-            streamer={place().streamer}
-            picture={place().picture}
-            accent={place().accent}
-            live={place().live}
-            readied={props.readied && props.places.indexOf(place()) < 6}
-            onSelect={() => props.onSelect(place())}
-          />
-        )}
-      </For>
+        <For each={built()} keyed={false}>
+          {(place, index) => tile(place, index < 6)}
+        </For>
+      </Show>
     </ul>
+  );
+}
+
+function TilePicture(props: {
+  link: string | null;
+  readied?: boolean;
+  onBroken: (link: string) => void;
+}) {
+  const shape = () => Math.max(1, Math.min(16 / 9, (props.link && shapes[props.link]) || 16 / 9));
+
+  return (
+    <Show
+      when={props.link}
+      fallback={
+        <span class="flex size-full items-center justify-center bg-well">
+          <Icon name="location" class="size-6 text-leaf" />
+        </span>
+      }
+    >
+      {(link) => (
+        <>
+          <Show when={shape() < 16 / 9}>
+            <>
+              <img
+                decoding="async"
+                src={link()}
+                alt=""
+                referrerpolicy="no-referrer"
+                class="absolute inset-0 size-full object-cover"
+              />
+              <img
+                decoding="async"
+                src={link()}
+                alt=""
+                referrerpolicy="no-referrer"
+                class="absolute top-[45%] left-[45%] size-[10%] scale-[13] object-cover blur-[2px] will-change-transform"
+              />
+            </>
+          </Show>
+          <span class="relative h-full" style={{ "aspect-ratio": shape() }}>
+            <img
+              decoding="async"
+              src={link()}
+              alt=""
+              loading={props.readied ? "eager" : "lazy"}
+              referrerpolicy="no-referrer"
+              class="absolute inset-0 size-full object-cover"
+              onLoad={(event) => learnPicture(link(), event.currentTarget)}
+              onError={() => props.onBroken(link())}
+            />
+          </span>
+        </>
+      )}
+    </Show>
   );
 }
 
@@ -177,10 +253,22 @@ function PlaceTile(props: {
 }) {
   const [broken, setBroken] = createSignal<string | null>(null);
   const picture = () => (props.picture === broken() ? null : props.picture);
-  const shape = () => {
-    const link = picture();
-    return Math.max(1, Math.min(16 / 9, (link && shapes[link]) || 16 / 9));
-  };
+  let layered = 0;
+  let clearing: number | undefined;
+  const [layers, setLayers] = createSignal([{ id: 0, link: untrack(picture) }]);
+
+  createEffect(picture, (link) => {
+    clearTimeout(clearing);
+    setLayers((known) => {
+      if (known[known.length - 1].link === link) {
+        return known;
+      }
+      return [...(props.readied ? known.slice(-2) : []), { id: ++layered, link }];
+    });
+    clearing = window.setTimeout(() => setLayers((known) => known.slice(-1)), 500);
+  });
+
+  onCleanup(() => clearTimeout(clearing));
 
   return (
     <li class="min-w-0">
@@ -192,33 +280,21 @@ function PlaceTile(props: {
         onClick={() => props.onSelect()}
       >
         <span class="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-line bg-well transition-colors group-hover:border-leaf/50">
-          <Show when={picture()} fallback={<Icon name="location" class="size-6 text-leaf" />}>
-            {(link) => (
-              <>
-                <Show when={shape() < 16 / 9}>
-                  <img
-                    decoding={props.readied ? "sync" : "async"}
-                    src={link()}
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    class="absolute inset-0 size-full scale-110 object-cover opacity-70 blur-xl"
-                  />
-                </Show>
-                <span class="relative h-full" style={{ "aspect-ratio": shape() }}>
-                  <img
-                    decoding={props.readied ? "sync" : "async"}
-                    src={link()}
-                    alt=""
-                    loading={props.readied ? "eager" : "lazy"}
-                    referrerpolicy="no-referrer"
-                    class="absolute inset-0 size-full object-cover"
-                    onLoad={(event) => learnShape(link(), event.currentTarget)}
-                    onError={() => setBroken(link())}
-                  />
-                </span>
-              </>
+          <For each={layers()} keyed={(layer) => layer.id}>
+            {(layer) => (
+              <span
+                class={[
+                  "absolute inset-0 flex items-center justify-center",
+                  {
+                    "opacity-0 transition-opacity delay-300 duration-200":
+                      layer().id !== layers()[layers().length - 1].id,
+                  },
+                ]}
+              >
+                <TilePicture link={layer().link} readied={props.readied} onBroken={setBroken} />
+              </span>
             )}
-          </Show>
+          </For>
           <Show when={props.live}>
             <span class="absolute top-2 left-2 flex">
               <LiveBadge />
