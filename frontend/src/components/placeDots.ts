@@ -120,16 +120,19 @@ export function placeDots(map: L.Map, container: HTMLElement) {
   const at = (point: L.Point): string | null => {
     const zoom = map.getZoom();
     const project = projection();
-    let nearest = Infinity;
+    let nearest = 10;
     let found: string | null = null;
     for (const dot of dots) {
       const { x, y } = project(dot);
       const distance = Math.hypot(x - point.x, y - point.y);
+      if (distance > nearest) {
+        continue;
+      }
       const reach = Math.max(
         12 * dotSize(dot.spacing, zoom),
         Math.min(20, dot.spacing * 2 ** (zoom - 8)),
       );
-      if (distance <= reach / 2 && distance <= nearest) {
+      if (distance <= reach / 2) {
         nearest = distance;
         found = dot.id;
       }

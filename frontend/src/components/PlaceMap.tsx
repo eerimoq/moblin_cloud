@@ -87,7 +87,7 @@ export default function PlaceMap(props: {
   let hovered: string | null = null;
   let planned: {
     place: Pin;
-    drawn: string;
+    drawn: () => string;
     kept: boolean;
     dot: boolean;
     create: () => L.Marker;
@@ -290,7 +290,7 @@ export default function PlaceMap(props: {
       const dot = isDot(place);
       return {
         place,
-        drawn: JSON.stringify([place, picked, dragged, tilt, spread, dot]),
+        drawn: () => JSON.stringify([place, picked, dragged, tilt, spread, dot]),
         kept: picked || dragged,
         dot,
         create: () => {
@@ -319,9 +319,9 @@ export default function PlaceMap(props: {
         return spacing === undefined ? [] : [{ ...place, spacing }];
       }),
     );
-    const drawn = new Map(planned.map((pin) => [pin.place.id, pin.drawn]));
+    const wanted = new Map(planned.map((pin) => [pin.place.id, pin]));
     for (const [id, known] of markers) {
-      if (drawn.get(id) !== known.drawn) {
+      if (wanted.get(id)?.drawn() !== known.drawn) {
         pins?.removeLayer(known.marker);
         markers.delete(id);
       }
@@ -431,6 +431,9 @@ export default function PlaceMap(props: {
     sweepStanding();
     for (const { place, drawn, kept, dot, create, stand } of planned) {
       const known = markers.get(place.id);
+      if (dot && !known && place.id !== hovered) {
+        continue;
+      }
       const spot = L.latLng(place.latitude, nearTo(centre, place.longitude));
       if (!dotted && glides.has(place.id) && !standing.has(place.id)) {
         const marker = stand().setLatLng(spot);
@@ -450,7 +453,7 @@ export default function PlaceMap(props: {
           marker.setLatLng([lat, nearTo(centre, lng)]);
         }
         pins.addLayer(marker);
-        markers.set(place.id, { marker, drawn });
+        markers.set(place.id, { marker, drawn: drawn() });
       }
     }
   };
@@ -548,31 +551,27 @@ export default function PlaceMap(props: {
       zoomControl: false,
     });
     const zoomBar = L.control.zoom({ position: "bottomright" }).addTo(created).getContainer();
-    const shower = L.DomUtil.create("a", "place-zoom-button", zoomBar);
-    shower.href = "#";
-    shower.role = "button";
-    shower.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" /></svg>';
-    L.DomEvent.disableClickPropagation(shower);
-    L.DomEvent.on(shower, "click", (event) => {
-      L.DomEvent.preventDefault(event);
-      fitShown();
-    });
-    showButton = shower;
+    const zoomButton = (shapes: string, press: () => void) => {
+      const button = L.DomUtil.create("a", "place-zoom-button", zoomBar);
+      button.href = "#";
+      button.role = "button";
+      button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
+      L.DomEvent.disableClickPropagation(button);
+      L.DomEvent.on(button, "click", (event) => {
+        L.DomEvent.preventDefault(event);
+        press();
+      });
+      return button;
+    };
+    showButton = zoomButton('<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" />', fitShown);
     offer();
-    const zoomOutFully = L.DomUtil.create("a", "place-zoom-button", zoomBar);
-    zoomOutFully.href = "#";
-    zoomOutFully.title = t("Zoom out fully");
-    zoomOutFully.role = "button";
-    zoomOutFully.ariaLabel = zoomOutFully.title;
-    zoomOutFully.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>';
-    L.DomEvent.disableClickPropagation(zoomOutFully);
     const zoomOut = () => created.zoomOut(created.getZoom() - created.getMinZoom());
-    L.DomEvent.on(zoomOutFully, "click", (event) => {
-      L.DomEvent.preventDefault(event);
-      zoomOut();
-    });
+    const zoomOutFully = zoomButton(
+      '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />',
+      zoomOut,
+    );
+    zoomOutFully.title = t("Zoom out fully");
+    zoomOutFully.ariaLabel = zoomOutFully.title;
     const isOut = () => created.getZoom() - created.getMinZoom() < 0.001;
     const zoomedOut = () => {
       const out = isOut();
@@ -609,8 +608,12 @@ export default function PlaceMap(props: {
       const target = event.target as Element;
       const over = target.closest(".leaflet-marker-icon, .leaflet-control");
       const own = hovered !== null && markers.get(hovered)?.marker.getElement() === over;
+      if (over && !own) {
+        hover(null);
+        return;
+      }
       const dot = dots?.at(created.mouseEventToContainerPoint(event)) ?? null;
-      hover((over && !own) || (dot !== null && under.has(dot)) ? null : dot);
+      hover(dot !== null && under.has(dot) ? null : dot);
     };
     container.addEventListener("pointermove", point);
     container.addEventListener("pointerleave", () => hover(null));
@@ -648,11 +651,8 @@ export default function PlaceMap(props: {
       refog();
     });
 
-    let active = !embedded;
-    const stopZoom = smoothZoom(created, area, () => !active);
-    const stopActive = embedded
-      ? activeOnClick(created, container, area, (on) => (active = on))
-      : () => {};
+    const stopZoom = smoothZoom(created, area);
+    const stopActive = embedded ? activeOnClick(created, container, area) : undefined;
 
     let sized = false;
     const fit = () => {
@@ -709,7 +709,7 @@ export default function PlaceMap(props: {
 
     return () => {
       stopZoom();
-      stopActive();
+      stopActive?.();
       cancelAnimationFrame(gliding);
       markers.clear();
       standing.clear();

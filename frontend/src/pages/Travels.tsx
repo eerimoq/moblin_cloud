@@ -323,21 +323,20 @@ export default function Travels() {
     createMemo((before?: T): T => (sliding() && before !== undefined ? before : current()));
   const stops = createMemo(() => timeline().map(dayNumber));
   const lastStop = () => stops()[stops().length - 1];
-  const seenStops = createMemo(
-    () => {
-      const view = bounds();
-      return timelineDays(view ? placesIn(view, timed()) : timed()).map(dayNumber);
-    },
-    { equals: sameData },
-  );
+  const timedSeen = createMemo(() => {
+    const view = bounds();
+    return view ? placesIn(view, timed()) : timed();
+  });
+  const seenStops = createMemo(() => timelineDays(timedSeen()).map(dayNumber), {
+    equals: sameData,
+  });
   const stopMarks = createMemo(
     () => {
       if (!grouped()) {
         return [{ days: seenStops() }];
       }
-      const view = bounds();
       const owners = pageOf();
-      const places = view ? placesIn(view, timed()) : timed();
+      const places = timedSeen();
       return group().map((page) => ({
         accent: profileOf(page)?.accent ?? undefined,
         days: timelineDays(places.filter((place) => owners.get(place.id) === page)).map(dayNumber),
@@ -811,14 +810,11 @@ export default function Travels() {
 
   const toggle = (tag: string) => filter({ tags: toggledTag(filtersOf().tags, tag) });
 
-  let ticking: number | undefined;
+  let ticking = 0;
   let resting: number | undefined;
 
   const pause = () => {
-    if (ticking !== undefined) {
-      cancelAnimationFrame(ticking);
-      ticking = undefined;
-    }
+    cancelAnimationFrame(ticking);
     setPlaying(false);
   };
 
@@ -861,9 +857,8 @@ export default function Travels() {
     let ticked = performance.now();
     const readyNext = () => {
       const next = dayAt(to);
-      const view = bounds();
       void readyPictures(
-        (view ? placesIn(view, timed()) : timed())
+        timedSeen()
           .filter((place) => place.date === next)
           .flatMap((place) => rows().get(place) ?? []),
       );
@@ -1796,8 +1791,7 @@ export default function Travels() {
                 playing={playing()}
                 all={allPlacesShown()}
                 onAll={flipAllPlaces}
-                onPlay={play}
-                onPause={pause}
+                onPlayPause={() => (playing() ? pause() : play())}
                 onMove={move}
                 onSlide={slide}
               />

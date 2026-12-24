@@ -22,15 +22,12 @@ export function tapButtons(area: HTMLElement) {
     }
   };
   const cancel = () => (tapped = null);
-  area.addEventListener("touchstart", start, { passive: true, capture: true });
-  area.addEventListener("touchmove", move, { passive: true });
-  area.addEventListener("touchend", end, { passive: false });
-  area.addEventListener("touchcancel", cancel);
+  const listening = new AbortController();
+  const { signal } = listening;
+  area.addEventListener("touchstart", start, { passive: true, capture: true, signal });
+  area.addEventListener("touchmove", move, { passive: true, signal });
+  area.addEventListener("touchend", end, { passive: false, signal });
+  area.addEventListener("touchcancel", cancel, { signal });
 
-  return () => {
-    area.removeEventListener("touchstart", start, true);
-    area.removeEventListener("touchmove", move);
-    area.removeEventListener("touchend", end);
-    area.removeEventListener("touchcancel", cancel);
-  };
+  return () => listening.abort();
 }

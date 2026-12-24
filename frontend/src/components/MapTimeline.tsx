@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onCleanup, onSettled } from "solid-js";
+import { createMemo, createSignal, For, onSettled } from "solid-js";
 import { dateText } from "../data/places";
 import {
   clampedSpan,
@@ -54,8 +54,7 @@ export default function MapTimeline(props: {
   playing: boolean;
   all: boolean;
   onAll: () => void;
-  onPlay: () => void;
-  onPause: () => void;
+  onPlayPause: () => void;
   onMove: (at: number) => void;
   onSlide: (at: number) => void;
 }) {
@@ -64,32 +63,35 @@ export default function MapTimeline(props: {
   let pinch: { distance: number; span: number } | null = null;
   const touches = new Map<number, number>();
   const [width, setWidth] = createSignal(0);
-  const [zoom, setZoom] = createSignal<number | null>(null);
-  const first = () => props.first;
-  const last = () => props.last;
-  const range = () => last() - first();
-  const span = createMemo(() => clampedSpan(zoom() ?? Infinity, range()));
+  const [zoom, setZoom] = createSignal(Infinity);
+  const range = () => props.last - props.first;
+  const span = createMemo(() => clampedSpan(zoom(), range()));
   const perDay = () => width() / span();
   const x = (day: number) => width() / 2 + (day - props.at) * perDay();
   const before = () => placeBefore(props.days, props.at);
-  const after = () => dayAfter(props.days, props.at) ?? (props.at < last() ? last() : undefined);
+  const after = () =>
+    dayAfter(props.days, props.at) ?? (props.at < props.last ? props.last : undefined);
   const ticks = createMemo(() =>
     width() > 0
       ? timelineTicks(props.at - span() / 2, props.at + span() / 2, 64 / perDay()).map((tick) => ({
+          day: tick.day,
           x: x(tick.day),
           text: tickText(tick),
         }))
       : [],
   );
   const shares = createMemo(() => dayShares(props.marks));
-  const marks = (index: number, passed: boolean) =>
-    (shares()[index] ?? [])
-      .filter(({ day }) => day <= props.at === passed && Math.abs(day - props.at) <= span() / 2)
+  const marks = (index: number, passed: boolean) => {
+    const at = props.at;
+    const reach = span() / 2;
+    return (shares()[index] ?? [])
+      .filter(({ day }) => day <= at === passed && Math.abs(day - at) <= reach)
       .map(
         ({ day, from, to }) =>
           `M${x(day).toFixed(1)} ${(19 + from * 16).toFixed(1)}V${(19 + to * 16).toFixed(1)}`,
       )
       .join("");
+  };
   const scale = (factor: number) => setZoom(clampedSpan(span() * factor, range()));
 
   const distance = () => {
@@ -111,7 +113,6 @@ export default function MapTimeline(props: {
 
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
-    event.stopPropagation();
     const pixels = event.deltaMode === 0 ? 1 : 20;
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && !event.ctrlKey) {
       props.onSlide(props.at + (event.deltaX * pixels) / perDay());
@@ -120,26 +121,20 @@ export default function MapTimeline(props: {
     }
   };
 
+  const keys: Record<string, (() => number | undefined) | undefined> = {
+    ArrowLeft: before,
+    ArrowRight: after,
+    Home: () => props.first,
+    End: () => props.last,
+  };
+
   const keyDown = (event: KeyboardEvent) => {
     if (event.key === " " && event.target === strip) {
       event.preventDefault();
-      if (props.playing) {
-        props.onPause();
-      } else {
-        props.onPlay();
-      }
+      props.onPlayPause();
       return;
     }
-    const wanted =
-      event.key === "ArrowLeft"
-        ? before()
-        : event.key === "ArrowRight"
-          ? after()
-          : event.key === "Home"
-            ? first()
-            : event.key === "End"
-              ? last()
-              : undefined;
+    const wanted = keys[event.key]?.();
     if (wanted !== undefined) {
       event.preventDefault();
       strip.focus();
@@ -151,10 +146,11 @@ export default function MapTimeline(props: {
     const observer = new ResizeObserver(() => setWidth(strip.clientWidth));
     observer.observe(strip);
     strip.addEventListener("wheel", wheel, { passive: false });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      strip.removeEventListener("wheel", wheel);
+    };
   });
-
-  onCleanup(() => strip?.removeEventListener("wheel", wheel));
 
   return (
     <div
@@ -173,7 +169,7 @@ export default function MapTimeline(props: {
           <TimelineButton
             name={props.playing ? t("Pause") : t("Play")}
             icon={props.playing ? "pause" : "play"}
-            onPress={() => (props.playing ? props.onPause() : props.onPlay())}
+            onPress={() => props.onPlayPause()}
           />
           <TimelineButton
             name={t("All places")}
@@ -203,8 +199,8 @@ export default function MapTimeline(props: {
         tabindex="0"
         aria-label={t("Timeline")}
         aria-orientation="horizontal"
-        aria-valuemin={first()}
-        aria-valuemax={last()}
+        aria-valuemin={props.first}
+        aria-valuemax={props.last}
         aria-valuenow={Math.floor(props.at)}
         aria-valuetext={dateText(dayAt(props.at), language)}
         class="relative min-w-0 flex-1 cursor-grab touch-none outline-none select-none focus-visible:bg-ghost active:cursor-grabbing"
@@ -240,11 +236,11 @@ export default function MapTimeline(props: {
         onPointerCancel={release}
       >
         <svg width={width()} height="54" class="pointer-events-none block" aria-hidden="true">
-          <rect x="0" y="0" width={Math.max(0, x(first()))} height="54" class="fill-muted/15" />
+          <rect x="0" y="0" width={Math.max(0, x(props.first))} height="54" class="fill-muted/15" />
           <rect
-            x={Math.min(width(), x(last()))}
+            x={Math.min(width(), x(props.last))}
             y="0"
-            width={Math.max(0, width() - x(last()))}
+            width={Math.max(0, width() - x(props.last))}
             height="54"
             class="fill-muted/15"
           />
@@ -254,11 +250,13 @@ export default function MapTimeline(props: {
               .join("")}
             class="stroke-muted"
           />
-          {ticks().map((tick) => (
-            <text x={tick.x} y="51" text-anchor="middle" class="fill-muted text-[10px]">
-              {tick.text}
-            </text>
-          ))}
+          <For each={ticks()} keyed={(tick) => tick.day}>
+            {(tick) => (
+              <text x={tick().x} y="51" text-anchor="middle" class="fill-muted text-[10px]">
+                {tick().text}
+              </text>
+            )}
+          </For>
           {props.marks.map(({ accent }, index) => (
             <g {...accentAttributes(accent)} stroke-width="2">
               <path
