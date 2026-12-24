@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import type { LiveLayer } from "../data/places";
+import { storedSpeed } from "../data/timeline";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
 import Icon, { type IconName } from "./Icon";
@@ -10,7 +11,14 @@ const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline
 
 const [allPlacesShown, setAllPlacesShown] = createSignal(readStored("placeTimelineAll") === "1");
 
-export { allPlacesShown, fogShown, timelineShown };
+const [playSpeed, setPlaySpeed] = createSignal(storedSpeed(readStored("placeTimelineSpeed")));
+
+export { allPlacesShown, fogShown, playSpeed, timelineShown };
+
+export function pickPlaySpeed(speed: number) {
+  setPlaySpeed(speed);
+  store("placeTimelineSpeed", speed === 1 ? null : String(speed));
+}
 
 export function flipAllPlaces() {
   const shown = !allPlacesShown();

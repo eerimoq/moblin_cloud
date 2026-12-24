@@ -9,6 +9,7 @@ import {
   dayShares,
   placeBefore,
   releaseSpeed,
+  storedSpeed,
   widestSpan,
   type Tick,
 } from "./timeline";
@@ -24,6 +25,14 @@ describe("dayNumber and dayAt", () => {
 
   it("is the day a time is in", () => {
     expect(dayAt(dayNumber("2026-12-21") + 0.99)).toBe("2026-12-21");
+  });
+});
+
+describe("storedSpeed", () => {
+  it("is the stored speed, or normal speed without a known one", () => {
+    expect(storedSpeed("0.5")).toBe(0.5);
+    expect(storedSpeed(null)).toBe(1);
+    expect(storedSpeed("3")).toBe(1);
   });
 });
 

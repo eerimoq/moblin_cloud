@@ -34,6 +34,8 @@ import MapToggles, {
   allPlacesShown,
   flipAllPlaces,
   fogShown,
+  pickPlaySpeed,
+  playSpeed,
   timelineShown,
 } from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
@@ -872,16 +874,19 @@ export default function Travels() {
     setUntil(from);
     setPlaying(true);
     const tick = (now: number) => {
-      passed += Math.max(0, Math.min(50, now - ticked));
+      passed += (Math.max(0, Math.min(50, now - ticked)) * playSpeed()) / leg;
       ticked = now;
-      if (passed < leg) {
-        setUntil(from + ((to - from) * passed) / leg);
-      } else if (to < last) {
+      const heading = to;
+      while (passed >= 1 && to < last) {
         from = to;
         to = dayAfter(days, from) ?? last;
-        passed = 0;
+        passed -= 1;
+      }
+      if (to !== heading) {
         readyNext();
-        setUntil(from);
+      }
+      if (passed < 1) {
+        setUntil(from + (to - from) * passed);
       } else {
         pause();
         setUntil(null);
@@ -1797,6 +1802,8 @@ export default function Travels() {
                 last={lastStop()}
                 at={until() ?? lastStop()}
                 playing={playing()}
+                speed={playSpeed()}
+                onSpeed={pickPlaySpeed}
                 all={allPlacesShown()}
                 onAll={flipAllPlaces}
                 onPlayPause={() => (playing() ? pause() : play())}

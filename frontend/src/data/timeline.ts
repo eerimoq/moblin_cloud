@@ -76,6 +76,11 @@ export function releaseSpeed(moves: { x: number; time: number }[], now: number) 
     : 0;
 }
 
+export const playSpeeds = [0.25, 0.5, 1, 2, 4];
+
+export const storedSpeed = (stored: string | null) =>
+  playSpeeds.find((speed) => String(speed) === stored) ?? 1;
+
 export const narrowestSpan = 14;
 
 export const widestSpan = (range: number) => Math.max(narrowestSpan, range * 2.2);
