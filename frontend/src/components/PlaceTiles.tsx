@@ -202,7 +202,7 @@ export function PlaceStrip<T extends ListedPlace>(props: {
   );
 
   return (
-    <div class="h-[min(56.25vw,28svh)] shrink-0 bg-well">
+    <div class="h-(--strip) shrink-0 bg-well">
       <ul
         ref={(element) => (strip = element)}
         class="grid size-full snap-x snap-mandatory auto-cols-[100%] grid-flow-col overflow-x-auto overscroll-x-contain [scrollbar-width:none] *:snap-start *:snap-always"

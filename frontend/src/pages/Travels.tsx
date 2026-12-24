@@ -1709,6 +1709,7 @@ export default function Travels() {
         accent={route() ? own()?.profile?.accent : undefined}
         font={route() ? own()?.profile?.font : undefined}
         covered={covered()}
+        stripped={stripped() && !covered()}
         over={placeSide()}
         map={
           <>
@@ -1747,7 +1748,7 @@ export default function Travels() {
               label={t("Map")}
               class={[
                 "min-h-48 w-full lg:h-auto lg:flex-1",
-                stripped() ? "h-[30svh]" : "h-[35svh]",
+                stripped() ? "sticky top-0 z-1 h-[30svh]" : "h-[35svh]",
               ]}
             >
               <MapToggles

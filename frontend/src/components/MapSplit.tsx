@@ -11,6 +11,7 @@ export default function MapSplit(props: {
   accent?: string | null;
   font?: string | null;
   covered?: boolean;
+  stripped?: boolean;
   over?: JSX.Element;
   children: JSX.Element;
 }) {
@@ -29,8 +30,9 @@ export default function MapSplit(props: {
   onSettled(() => {
     const root = document.documentElement;
     const observer = new ResizeObserver(() => {
+      const { position, top } = getComputedStyle(head);
       root.style.scrollPaddingTop =
-        getComputedStyle(head).position === "sticky" ? `${head.offsetHeight}px` : "";
+        position === "sticky" ? `${head.offsetHeight + parseFloat(top)}px` : "";
     });
     observer.observe(head);
     const stopTaps = tapButtons(head);
@@ -52,11 +54,17 @@ export default function MapSplit(props: {
     <div
       {...accentAttributes(props.accent)}
       data-font={props.font ?? undefined}
-      class="flex min-h-dvh flex-col lg:h-dvh lg:flex-row"
+      class={[
+        "flex flex-col [--strip:min(56.25vw,28svh)] lg:h-dvh lg:flex-row",
+        props.stripped ? "min-h-[calc(100lvh+var(--strip))]" : "min-h-dvh",
+      ]}
     >
       <div
         ref={(element) => (head = element)}
-        class="sticky top-0 z-10 flex shrink-0 flex-col border-b border-line lg:relative lg:border-b-0 lg:z-auto lg:flex-1"
+        class={[
+          "sticky z-10 flex shrink-0 flex-col border-b border-line lg:relative lg:border-b-0 lg:z-auto lg:flex-1",
+          props.stripped ? "top-[calc(var(--strip)*-1)]" : "top-0",
+        ]}
       >
         {props.map}
       </div>

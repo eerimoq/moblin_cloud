@@ -165,7 +165,7 @@ export default function MapTimeline(props: {
     const wanted = keys[event.key]?.();
     if (wanted !== undefined) {
       event.preventDefault();
-      strip.focus();
+      strip.focus({ preventScroll: true });
       props.onMove(wanted);
     }
   };
@@ -189,7 +189,7 @@ export default function MapTimeline(props: {
       onKeyDown={keyDown}
       onClick={(event) => {
         if (event.detail > 0) {
-          strip.focus();
+          strip.focus({ preventScroll: true });
         }
       }}
     >
