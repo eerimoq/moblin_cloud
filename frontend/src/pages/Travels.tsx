@@ -1752,8 +1752,8 @@ export default function Travels() {
               visited={fogShown() ? visited() : []}
               label={t("Map")}
               class={[
-                "min-h-48 w-full lg:h-auto lg:flex-1",
-                stripped() ? "sticky top-0 z-1 h-[30svh]" : "h-[35svh]",
+                "h-[35svh] min-h-48 w-full lg:h-auto lg:flex-1",
+                { "sticky top-0 z-1": stripped() },
               ]}
             >
               <MapToggles
