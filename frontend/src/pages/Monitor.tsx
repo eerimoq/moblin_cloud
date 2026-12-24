@@ -29,7 +29,7 @@ import {
   type StatusItem,
   type TrafficDirection,
 } from "../data/account";
-import { BackendError, isSignedOut } from "../data/backend";
+import { backendErrorText, isSignedOut } from "../data/backend";
 import { effectImage, effectName, effects } from "../data/effects";
 import { cssColor, shownPreset, type Tally, tallyPresets } from "../data/tally";
 import { formatBytes } from "../format";
@@ -879,11 +879,7 @@ function ToyboxPanel(props: { session: string; page: string; onSignOut: () => vo
         props.onSignOut();
         return false;
       }
-      setError(
-        error instanceof BackendError && error.status < 500 && error.message
-          ? error.message
-          : t("Something went wrong. Try again."),
-      );
+      setError(backendErrorText(error));
       return false;
     }
   };

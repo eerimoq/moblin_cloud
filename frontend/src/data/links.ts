@@ -70,6 +70,8 @@ export const deviceUrl = (page: string, device: string) =>
 export const pagePath = (platform: string | null, name: string) =>
   asset(`/${platform ? `${platform}/` : ""}${encodeURIComponent(name)}`);
 
+export const pageUrl = (path: string) => new URL(path, location.origin).href;
+
 export const travelsPath = (platform: string | null, name: string) =>
   `${pagePath(platform, name)}/travels`;
 

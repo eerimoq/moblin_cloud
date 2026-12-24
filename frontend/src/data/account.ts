@@ -151,7 +151,7 @@ export type DeviceSettings = {
   zoomPresets?: { front: ZoomPreset[]; back: ZoomPreset[] };
 };
 
-export type ZoomPreset = Named & { x: number };
+type ZoomPreset = Named & { x: number };
 
 export type DeviceState = {
   scene?: string;
@@ -234,7 +234,7 @@ export type Control =
   | { hideTally: object }
   | EditorControl;
 
-export type EditorControl =
+type EditorControl =
   | { getScenes: object }
   | { getWidgets: object }
   | { getVideoSources: object }
@@ -430,9 +430,15 @@ const sessionKey = "session";
 
 export const readSession = () => readStored(sessionKey);
 
-const saveSession = (session: string | null) => store(sessionKey, session || null);
+const saveSession = (session: string | null) => store(sessionKey, session);
 
 export type SignInFailure = "failed" | "refused" | "banned";
+
+const signInFailures = new Map<string, SignInFailure>([
+  ["signInFailed", "failed"],
+  ["signInRefused", "refused"],
+  ["signInBanned", "banned"],
+]);
 
 const signInSectionKey = "signInSection";
 
@@ -452,32 +458,23 @@ function takeSignInSection() {
   }
 }
 
-function takeSignInResult(): {
-  session: string | null;
-  failed: SignInFailure | null;
-  link: string | null;
-  linkFailed: boolean;
-} {
+const replaceHash = (hash: string) =>
+  history.replaceState(null, "", `${location.pathname}${location.search}${hash}`);
+
+function takeSignInResult() {
   const hash = location.hash.slice(1);
   const params = new URLSearchParams(hash);
   const session = params.get("session");
   const link = params.get("link");
-  const failed =
-    hash === "signInFailed"
-      ? "failed"
-      : hash === "signInRefused"
-        ? "refused"
-        : hash === "signInBanned"
-          ? "banned"
-          : null;
+  const failed = signInFailures.get(hash) ?? null;
   const linkFailed = hash === "linkFailed";
   const section = takeSignInSection();
-  if (session || failed || link || linkFailed) {
-    history.replaceState(
-      null,
-      "",
-      `${location.pathname}${location.search}${link || linkFailed ? "#linked" : session ? section : ""}`,
-    );
+  if (link || linkFailed) {
+    replaceHash("#linked");
+  } else if (session) {
+    replaceHash(section);
+  } else if (failed) {
+    replaceHash("");
   }
   return { session, failed, link, linkFailed };
 }
@@ -529,9 +526,7 @@ export async function startLink(platform: Platform) {
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
   );
   sessionStorage.setItem(linkVerifierKey, verifier);
-  location.assign(
-    `${backendUrl}/auth/${platform}/login?${new URLSearchParams({ link: challenge })}`,
-  );
+  location.assign(`${signInUrl(platform)}?${new URLSearchParams({ link: challenge })}`);
 }
 
 function takeLinkVerifier() {
@@ -633,25 +628,16 @@ export const dismissSignIn = (session: string, person: SignInPerson) =>
 export const searchAccounts = (session: string, search: string) =>
   call<AccountSummary[]>(`/admin/accounts?${new URLSearchParams({ search })}`, session);
 
-export const setPremium = (session: string, id: string, premium: boolean) =>
+export const setAccountFlag = (
+  session: string,
+  id: string,
+  flag: "premium" | "banned" | "verified",
+  on: boolean,
+) =>
   call<AccountSummary[]>(
-    `/admin/accounts/${encodeURIComponent(id)}/premium`,
+    `/admin/accounts/${encodeURIComponent(id)}/${flag}`,
     session,
-    post({ premium }),
-  );
-
-export const setBanned = (session: string, id: string, banned: boolean) =>
-  call<AccountSummary[]>(
-    `/admin/accounts/${encodeURIComponent(id)}/banned`,
-    session,
-    post({ banned }),
-  );
-
-export const setVerified = (session: string, id: string, verified: boolean) =>
-  call<AccountSummary[]>(
-    `/admin/accounts/${encodeURIComponent(id)}/verified`,
-    session,
-    post({ verified }),
+    post({ [flag]: on }),
   );
 
 export const pageEventsUrl = (page: string) => `${backendUrl}${accountPath(page)}/events`;
@@ -715,33 +701,13 @@ const assistantCall = (
 export const removeAssistant = (session: string, platform: Platform, assistant: string) =>
   assistantCall(session, platform, assistant, "remove");
 
-export const setAssistantPreview = (
+export const setAssistantPermission = (
   session: string,
   platform: Platform,
   assistant: string,
+  permission: "preview" | "go-live" | "edit-settings" | "secrets",
   on: boolean,
-) => assistantCall(session, platform, assistant, "preview", { on });
-
-export const setAssistantGoLive = (
-  session: string,
-  platform: Platform,
-  assistant: string,
-  on: boolean,
-) => assistantCall(session, platform, assistant, "go-live", { on });
-
-export const setAssistantEditSettings = (
-  session: string,
-  platform: Platform,
-  assistant: string,
-  on: boolean,
-) => assistantCall(session, platform, assistant, "edit-settings", { on });
-
-export const setAssistantSecrets = (
-  session: string,
-  platform: Platform,
-  assistant: string,
-  on: boolean,
-) => assistantCall(session, platform, assistant, "secrets", { on });
+) => assistantCall(session, platform, assistant, permission, { on });
 
 export const setAssistantRemoteControl = (
   session: string,
@@ -780,11 +746,12 @@ export const deviceEventsUrl = (page: string, device: string) =>
 export const devicePreviewUrl = (page: string, device: string) =>
   `${backendUrl}${devicePath(page, device)}/preview`;
 
-export const controlDevice = (session: string, page: string, device: string, control: Control) =>
-  call<object>(`${devicePath(page, device)}/control`, session, post(control));
-
-export const queryDevice = <T>(session: string, page: string, device: string, control: Control) =>
-  call<T>(`${devicePath(page, device)}/control`, session, post(control));
+export const controlDevice = <T = object>(
+  session: string,
+  page: string,
+  device: string,
+  control: Control,
+) => call<T>(`${devicePath(page, device)}/control`, session, post(control));
 
 export const connectPayPal = async (session: string) =>
   (await call<{ url: string }>("/account/paypal/connect", session, post())).url;

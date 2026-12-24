@@ -3,7 +3,6 @@ import {
   controlDevice,
   deviceEventsUrl,
   devicePreviewUrl,
-  queryDevice,
   sendTest,
   type Control,
   type DeviceSettings,
@@ -176,7 +175,7 @@ function openDeviceFeed(
 
   const request = async <T>(control: Control) => {
     try {
-      return await queryDevice<T>(session, page, device, control);
+      return await controlDevice<T>(session, page, device, control);
     } catch (error) {
       if (isSignedOut(error)) {
         onSignOut();

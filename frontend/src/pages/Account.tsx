@@ -4,10 +4,12 @@ import { ask } from "../components/Modal";
 import {
   buttonClass,
   cardClass,
+  dangerButtonClass,
   ghostButtonClass,
   inputClass,
   Notice,
   leaveOnEnter,
+  smallButtonClass,
 } from "../components/PageParts";
 import {
   deleteAccount,
@@ -19,18 +21,10 @@ import {
   unlinkAccount,
   type Account,
 } from "../data/account";
-import { BackendError, isSignedOut } from "../data/backend";
-import { pagePath } from "../data/links";
+import { backendErrorText, isSignedOut } from "../data/backend";
+import { pagePath, pageUrl } from "../data/links";
 import { channelText, type Platform, platformNames, platforms } from "../data/remoteControl";
 import { t } from "../i18n";
-
-const smallButtonClass =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-ghost-line bg-ghost px-4 font-display text-[15px] font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
-
-const errorText = (error: unknown) =>
-  error instanceof BackendError && error.status < 500 && error.message
-    ? error.message
-    : t("Something went wrong. Try again.");
 
 const linkResultText = (result: LinkResult) =>
   result.linked ? t("Linked.") : (result.error ?? t("Linking did not work. Try again."));
@@ -45,20 +39,19 @@ function LinkedAccounts(props: {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [resultDismissed, setResultDismissed] = createSignal(false);
-  const linked = () => platforms.filter((platform) => props.account[platform] !== null);
   const shown = () =>
     platforms.filter(
       (platform) => props.account[platform] !== null || signInPlatforms().includes(platform),
     );
   const lastSignIn = (platform: Platform) =>
-    !linked().some((other) => other !== platform && signInPlatforms().includes(other));
+    !signInPlatforms().some((other) => other !== platform && props.account[other] !== null);
   const link = async (platform: Platform) => {
     setBusy(true);
     setError(null);
     try {
       await startLink(platform);
     } catch (error) {
-      setError(errorText(error));
+      setError(backendErrorText(error));
       setBusy(false);
     }
   };
@@ -71,7 +64,7 @@ function LinkedAccounts(props: {
       if (isSignedOut(error)) {
         props.onSignOut();
       }
-      setError(errorText(error));
+      setError(backendErrorText(error));
     } finally {
       setBusy(false);
     }
@@ -164,7 +157,7 @@ function Names(props: {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const typed = () => handle().trim().toLowerCase();
-  const url = () => new URL(pagePath(null, props.account.handle), location.origin).href;
+  const url = () => pageUrl(pagePath(null, props.account.handle));
   const changed = () => typed() !== props.account.handle || displayName().trim() !== shown();
   const save = async () => {
     setBusy(true);
@@ -178,7 +171,7 @@ function Names(props: {
       if (isSignedOut(error)) {
         props.onSignOut();
       }
-      setError(errorText(error));
+      setError(backendErrorText(error));
     } finally {
       setBusy(false);
     }
@@ -311,15 +304,7 @@ function DeleteAccount(props: { session: string; onSignOut: () => void }) {
         {t("Signing in again starts over with a new account.")}
       </p>
       <div class="flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          class={[
-            ghostButtonClass,
-            "border-danger-line! bg-danger-bg! text-danger! hover:bg-danger-line!",
-          ]}
-          disabled={working()}
-          onClick={remove}
-        >
+        <button type="button" class={dangerButtonClass} disabled={working()} onClick={remove}>
           {t("Delete account")}
         </button>
         <Show when={error()}>
@@ -342,28 +327,27 @@ export default function AccountView(props: {
   onSignOut: () => void;
   onSignOutEverywhere: () => Promise<void>;
 }) {
-  const [account, setAccount] = createSignal<Account | null>(null);
+  const [updated, setUpdated] = createSignal<Account | null>(null);
+  const account = () => updated() ?? props.account;
+  const update = (account: Account) => {
+    setUpdated(account);
+    props.onAccount(account);
+  };
 
   return (
     <div class="flex flex-col gap-8">
       <h1 class="font-display text-3xl font-bold">{t("Account")}</h1>
       <Names
         session={props.session}
-        account={account() ?? props.account}
-        onAccount={(account) => {
-          setAccount(account);
-          props.onAccount(account);
-        }}
+        account={account()}
+        onAccount={update}
         onSignOut={props.onSignOut}
       />
       <LinkedAccounts
         session={props.session}
-        account={account() ?? props.account}
+        account={account()}
         result={props.linkResult}
-        onAccount={(account) => {
-          setAccount(account);
-          props.onAccount(account);
-        }}
+        onAccount={update}
         onSignOut={props.onSignOut}
       />
       <SignOutEverywhere onSignOutEverywhere={props.onSignOutEverywhere} />

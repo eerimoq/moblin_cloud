@@ -21,9 +21,7 @@ import {
   removeSignIn,
   restrictSignIn,
   searchAccounts,
-  setBanned,
-  setPremium,
-  setVerified,
+  setAccountFlag,
   type AccountSummary,
   type AdminStats,
   type SignInAccess,
@@ -1131,18 +1129,18 @@ function Accounts(props: {
   };
 
   const change = (account: AccountSummary, premium: boolean) => async () => {
-    props.onPremium(await setPremium(props.session, account.id, premium));
+    props.onPremium(await setAccountFlag(props.session, account.id, "premium", premium));
     await again();
   };
 
   const verify = (account: AccountSummary, verified: boolean) => async () => {
-    props.onVerified(await setVerified(props.session, account.id, verified));
+    props.onVerified(await setAccountFlag(props.session, account.id, "verified", verified));
     await again();
   };
 
   const ban = (account: AccountSummary, banned: boolean) => async () => {
     setBanning(null);
-    props.onBanned(await setBanned(props.session, account.id, banned));
+    props.onBanned(await setAccountFlag(props.session, account.id, "banned", banned));
     await again();
   };
 

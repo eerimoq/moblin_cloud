@@ -20,6 +20,11 @@ export const buttonClass =
 export const ghostButtonClass =
   "inline-flex h-12 items-center justify-center gap-2.5 rounded-xl border border-ghost-line bg-ghost px-5 font-display text-base font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
 
+export const smallButtonClass =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-ghost-line bg-ghost px-4 font-display text-[15px] font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
+
+export const dangerButtonClass = `${ghostButtonClass} border-danger-line! bg-danger-bg! text-danger! hover:bg-danger-line!`;
+
 export function leaveOnEnter(event: KeyboardEvent) {
   if (
     event.key === "Enter" &&

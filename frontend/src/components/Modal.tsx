@@ -4,7 +4,7 @@ import { Portal, render } from "@solidjs/web";
 import { postRickRoll, readSession } from "../data/account";
 import { links } from "../data/links";
 import { t } from "../i18n";
-import { ghostButtonClass } from "./PageParts";
+import { dangerButtonClass, ghostButtonClass } from "./PageParts";
 
 export default function Modal(props: {
   ref: (dialog: HTMLDialogElement) => void;
@@ -74,10 +74,7 @@ export function ask(text: string, action: string): Promise<boolean> {
               </button>
               <button
                 type="button"
-                class={[
-                  ghostButtonClass,
-                  "border-danger-line! bg-danger-bg! text-danger! hover:bg-danger-line!",
-                ]}
+                class={dangerButtonClass}
                 onClick={() => {
                   confirmed = true;
                   dialog?.close();
@@ -121,10 +118,7 @@ export function choose(title: string, actions: string[]): Promise<number | null>
                 {(action, index) => (
                   <button
                     type="button"
-                    class={[
-                      ghostButtonClass,
-                      "border-danger-line! bg-danger-bg! text-danger! hover:bg-danger-line!",
-                    ]}
+                    class={dangerButtonClass}
                     onClick={() => {
                       chosen = index();
                       dialog?.close();

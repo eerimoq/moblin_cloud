@@ -62,6 +62,7 @@ import {
   TermsLink,
   Value,
   leaveOnEnter,
+  smallButtonClass,
 } from "../components/PageParts";
 import {
   addAssistant,
@@ -69,10 +70,7 @@ import {
   type Assistant,
   removeAssistant,
   signInPlatforms,
-  setAssistantEditSettings,
-  setAssistantSecrets,
-  setAssistantGoLive,
-  setAssistantPreview,
+  setAssistantPermission,
   setAssistantRemoteControl,
   type Assisting,
   checkPayPal,
@@ -104,8 +102,8 @@ import {
   type RecentKind,
   type SettingsChanges,
 } from "../data/account";
-import { BackendError, isForbidden, isSignedOut } from "../data/backend";
-import { deviceUrl, links, monitorUrl, namedPaths, pages } from "../data/links";
+import { BackendError, backendErrorText, isForbidden, isSignedOut } from "../data/backend";
+import { deviceUrl, links, monitorUrl, namedPaths, pages, pageUrl } from "../data/links";
 import {
   accentAttributes,
   accents,
@@ -173,8 +171,6 @@ const fontNames: Record<string, string> = {
   handwritten: t("Handwritten"),
   pixel: t("Pixel"),
 };
-
-const pageUrl = (path: string) => new URL(path, location.origin).href;
 
 function paymentErrorText(error: unknown, invalid: string) {
   if (error instanceof BackendError) {
@@ -1370,7 +1366,7 @@ function AssistantList(props: {
       if (isSignedOut(error)) {
         props.onSignOut();
       }
-      setError(assistantErrorText(error));
+      setError(backendErrorText(error));
       return false;
     }
   };
@@ -1449,10 +1445,11 @@ function AssistantList(props: {
                       )}
                       onChange={(on) =>
                         call(() =>
-                          setAssistantEditSettings(
+                          setAssistantPermission(
                             props.session,
                             props.platform,
                             assistant().id,
+                            "edit-settings",
                             on,
                           ),
                         )
@@ -1485,7 +1482,13 @@ function AssistantList(props: {
                         help={t("See the stream preview.")}
                         onChange={(on) =>
                           call(() =>
-                            setAssistantPreview(props.session, props.platform, assistant().id, on),
+                            setAssistantPermission(
+                              props.session,
+                              props.platform,
+                              assistant().id,
+                              "preview",
+                              on,
+                            ),
                           )
                         }
                       />
@@ -1497,7 +1500,13 @@ function AssistantList(props: {
                         help={t("Start the stream. Ending it is always allowed.")}
                         onChange={(on) =>
                           call(() =>
-                            setAssistantGoLive(props.session, props.platform, assistant().id, on),
+                            setAssistantPermission(
+                              props.session,
+                              props.platform,
+                              assistant().id,
+                              "go-live",
+                              on,
+                            ),
                           )
                         }
                       />
@@ -1511,7 +1520,13 @@ function AssistantList(props: {
                         )}
                         onChange={(on) =>
                           call(() =>
-                            setAssistantSecrets(props.session, props.platform, assistant().id, on),
+                            setAssistantPermission(
+                              props.session,
+                              props.platform,
+                              assistant().id,
+                              "secrets",
+                              on,
+                            ),
                           )
                         }
                       />
@@ -1564,11 +1579,6 @@ function AssistantList(props: {
     </>
   );
 }
-
-const assistantErrorText = (error: unknown) =>
-  error instanceof BackendError && error.status < 500 && error.message
-    ? error.message
-    : t("Something went wrong. Try again.");
 
 function MoneyInput(props: {
   value: string;
@@ -1973,7 +1983,7 @@ function SendForm(props: {
       if (isSignedOut(error)) {
         props.onSignOut();
       }
-      setError(assistantErrorText(error));
+      setError(backendErrorText(error));
     } finally {
       setSending(false);
     }
@@ -3133,9 +3143,6 @@ function GetVerified(props: { ref: (dialog: HTMLDialogElement) => void }) {
     />
   );
 }
-
-const smallButtonClass =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-ghost-line bg-ghost px-4 font-display text-[15px] font-bold whitespace-nowrap text-ink transition-colors hover:bg-ghost-hover disabled:opacity-60";
 
 function SignedIn(props: {
   session: string;
