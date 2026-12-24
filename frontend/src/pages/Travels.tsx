@@ -856,7 +856,7 @@ export default function Travels() {
       return;
     }
     const last = days[days.length - 1];
-    const leg = Math.min(700, 30000 / (days.length - 1));
+    const leg = Math.min(1400, 60000 / (days.length - 1));
     let from = until() ?? lastStop();
     from = from < last ? from : days[0];
     let to = dayAfter(days, from) ?? last;
