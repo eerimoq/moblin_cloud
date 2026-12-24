@@ -415,10 +415,13 @@ async fn main() -> Result<()> {
     tokio::spawn(api::settle_orders(api.clone()));
     tokio::spawn(api::watch_live(api.clone()));
     tokio::spawn(api::watch_clips(api.clone()));
-    tokio::spawn(api::add_kick_thumbnails(
-        api.clone(),
-        Duration::from_secs(1),
-    ));
+    tokio::spawn({
+        let api = api.clone();
+        async move {
+            api::add_kick_thumbnails(api.clone(), Duration::from_secs(1)).await;
+            api::add_pictures(api, Duration::from_secs(1)).await;
+        }
+    });
     tokio::spawn({
         let api = api.clone();
         async move { api.cpu.run().await }

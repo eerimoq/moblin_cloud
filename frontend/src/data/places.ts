@@ -13,6 +13,8 @@ export type PlaceDetails = {
   endDate?: string;
   text?: string;
   picture?: string | null;
+  autoPicture?: string | null;
+  passedLinks?: string[];
   links: PlaceLink[];
   spots: PlaceSpot[];
   tags: string[];
@@ -59,7 +61,12 @@ export const streamerPin = (
   verified: streamer?.verified,
 });
 
-export type PlaceSpot = Spot & { name?: string; picture?: string };
+export type PlaceSpot = Spot & {
+  name?: string;
+  picture?: string;
+  autoPicture?: string | null;
+  passedLinks?: string[];
+};
 
 export const placeSpotsLimit = 10;
 
@@ -1271,6 +1278,82 @@ export function linkedPictures(links: PlaceLink[]): PlacePicture[] {
     }
   }
   return pictures;
+}
+
+type Pictured = {
+  picture?: string | null;
+  autoPicture?: string | null;
+  passedLinks?: string[];
+};
+
+export type PicturedPlace = Pictured & { links: PlaceLink[]; spots: PlaceSpot[] };
+
+const linkUrls = (links: PlaceLink[]) => links.map((link) => link.url.trim());
+
+export const chosenPicture = (picture: string, links: PlaceLink[]) =>
+  picture === ""
+    ? { picture, autoPicture: undefined, passedLinks: linkUrls(links) }
+    : { picture, autoPicture: null };
+
+export function withPassedLinks(place: PlaceDetails): PlaceDetails {
+  const passedLinks = linkUrls(place.links);
+  return {
+    ...place,
+    passedLinks,
+    spots: place.spots.map((spot) => ({ ...spot, passedLinks })),
+  };
+}
+
+export function changedLinks(place: PlaceDetails, links: PlaceLink[]) {
+  const urls = linkUrls(links);
+  const kept = (passed: string[] | undefined) => passed?.filter((url) => urls.includes(url));
+  return {
+    links,
+    passedLinks: kept(place.passedLinks),
+    spots: place.spots.map((spot) => ({ ...spot, passedLinks: kept(spot.passedLinks) })),
+  };
+}
+
+export function linkPicture(
+  link: PlaceLink,
+  twitchThumbnail: (slug: string) => string | null | undefined,
+): string | null {
+  const found = attachment(link.url);
+  if (found?.kind === "youtube") {
+    return youTubeThumbnail(found.id);
+  }
+  return (found?.kind === "twitch" ? twitchThumbnail(found.id) : link.thumbnail) ?? null;
+}
+
+export function autoPictures(
+  place: PicturedPlace,
+  pictureOf: (link: PlaceLink) => string | null,
+): Pick<PicturedPlace, "picture" | "autoPicture" | "spots"> | null {
+  const picked = (current: Pictured, links: PlaceLink[]): string | null => {
+    const shown = current.picture?.trim() ?? "";
+    if (current.autoPicture === null || (shown !== "" && shown !== current.autoPicture)) {
+      return null;
+    }
+    const pictures = links
+      .filter((link) => !current.passedLinks?.includes(link.url.trim()))
+      .flatMap((link) => pictureOf(link) ?? []);
+    const next = pictures.includes(shown) ? shown : (pictures[0] ?? "");
+    return next === shown ? null : next;
+  };
+  const groups = spotGroups(place.links, place.spots);
+  const picture = picked(place, [...groups.loose, ...groups.spots.flatMap((group) => group.links)]);
+  const spots = groups.spots.map((group) => picked(group.spot, group.links));
+  if (picture === null && spots.every((spot) => spot === null)) {
+    return null;
+  }
+  return {
+    picture: picture ?? place.picture,
+    autoPicture: picture ?? place.autoPicture,
+    spots: place.spots.map((spot, index) => {
+      const picture = spots[index];
+      return picture === null ? spot : { ...spot, picture, autoPicture: picture };
+    }),
+  };
 }
 
 export function newPictures(pictures: PlacePicture[], links: PlaceLink[]): PlacePicture[] {

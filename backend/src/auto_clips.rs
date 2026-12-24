@@ -208,8 +208,8 @@ impl AutoClips {
                 .any(|clip| clip.thumbnail.as_ref() == Some(picture))
         });
         let mut changed = !dropped.is_empty() || !added.is_empty();
-        if (ours_picture || (picture.is_none() && remembered.is_empty()))
-            && let Some(thumbnail) = wanted.first().and_then(|clip| clip.thumbnail.clone())
+        if (ours_picture || (picture.is_none() && !added.is_empty()))
+            && let Some(thumbnail) = wanted.iter().find_map(|clip| clip.thumbnail.clone())
             && picture.as_ref() != Some(&thumbnail)
         {
             picture = Some(thumbnail);

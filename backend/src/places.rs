@@ -11,9 +11,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::auto_clips::hand_over;
-use crate::clips::{is_https, is_kick_thumbnail, kick_clip};
+use crate::clips::{is_https, is_kick_thumbnail, kick_clip, twitch_slug};
 use crate::database::{Database, query_all};
 use crate::deliveries::now;
+use crate::youtube;
 
 pub const LINK_DESCRIPTION: usize = 100;
 
@@ -65,6 +66,15 @@ pub struct Link {
     pub spot: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
+}
+
+fn link_picture(link: &Link, clips: &HashMap<String, String>) -> Option<String> {
+    if let Some(slug) = twitch_slug(&link.url) {
+        return clips.get(&slug).cloned();
+    }
+    youtube::video_id(&link.url)
+        .map(|video| format!("https://i.ytimg.com/vi/{video}/mqdefault.jpg"))
+        .or_else(|| link.thumbnail.clone())
 }
 
 pub const CURRENT: &str = "places.public AND places.date <= date(?1 + 43200, 'unixepoch')
@@ -1283,6 +1293,64 @@ impl Places {
         transaction.commit()
     }
 
+    pub fn unpictured(&self) -> Vec<(String, Vec<String>)> {
+        let places: Vec<(String, String)> = query_all(
+            &self.database.read(),
+            "SELECT id, links FROM places WHERE id IN (SELECT place FROM unpictured_places)
+             ORDER BY rowid",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read the places to add pictures to",
+        );
+        places
+            .into_iter()
+            .map(|(id, links)| {
+                let mut slugs: Vec<String> = serde_json::from_str::<Vec<Link>>(&links)
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(|link| twitch_slug(&link.url))
+                    .collect();
+                slugs.sort();
+                slugs.dedup();
+                (id, slugs)
+            })
+            .collect()
+    }
+
+    pub fn add_pictures(&self, id: &str, clips: &HashMap<String, String>) -> rusqlite::Result<()> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction()?;
+        let place: Option<(String, Option<String>, String)> = transaction
+            .query_row(
+                "SELECT links, picture, spots FROM places
+                 WHERE id = ?1 AND id IN (SELECT place FROM unpictured_places)",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?;
+        let Some((links, picture, spots)) = place else {
+            return Ok(());
+        };
+        let mut links: Vec<Link> = serde_json::from_str(&links).unwrap_or_default();
+        let mut spots: Vec<Spot> = serde_json::from_str(&spots).unwrap_or_default();
+        links.sort_by_key(|link| link.spot);
+        let picture = picture.or_else(|| links.iter().find_map(|link| link_picture(link, clips)));
+        for (index, spot) in spots.iter_mut().enumerate() {
+            if spot.picture.is_none() {
+                spot.picture = links
+                    .iter()
+                    .filter(|link| link.spot == Some(index))
+                    .find_map(|link| link_picture(link, clips));
+            }
+        }
+        transaction.execute(
+            "UPDATE places SET picture = ?2, spots = ?3 WHERE id = ?1",
+            params![id, picture, serde_json::to_string(&spots).unwrap()],
+        )?;
+        transaction.execute("DELETE FROM unpictured_places WHERE place = ?1", [id])?;
+        transaction.commit()
+    }
+
     pub fn any(&self, page: &str) -> bool {
         self.database
             .read()
@@ -1545,6 +1613,9 @@ impl Places {
             .map_err(not_saved)?;
         set_tags(&transaction, id, &details.tags, cell).map_err(not_saved)?;
         hand_over(&transaction, id, &details.links).map_err(not_saved)?;
+        transaction
+            .execute("DELETE FROM unpictured_places WHERE place = ?1", [id])
+            .map_err(not_saved)?;
         transaction.commit().map_err(not_saved)?;
         Ok(Place {
             id: id.to_string(),

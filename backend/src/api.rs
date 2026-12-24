@@ -75,7 +75,7 @@ pub use orders::settle_orders;
 use orders::*;
 use pictures::*;
 use places::*;
-pub use places::{add_kick_thumbnails, watch_clips, watch_live};
+pub use places::{add_kick_thumbnails, add_pictures, watch_clips, watch_live};
 use providers::*;
 use public::*;
 use recent::*;

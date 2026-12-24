@@ -1,5 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import {
+  chosenPicture,
   placeLinksLimit,
   placeSpotsLimit,
   spotGroups,
@@ -130,7 +131,9 @@ export default function PlaceSpotsField(props: {
                 () => spot().picture ?? "",
                 (picture) =>
                   props.onChange(
-                    props.spots.map((other, at) => (at === index ? { ...other, picture } : other)),
+                    props.spots.map((other, at) =>
+                      at === index ? { ...other, ...chosenPicture(picture, props.links) } : other,
+                    ),
                   ),
                 true,
               )}

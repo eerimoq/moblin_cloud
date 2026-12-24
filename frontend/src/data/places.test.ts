@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   attachment,
+  autoPictures,
+  changedLinks,
+  chosenPicture,
   byDays,
   cleanTags,
   clipLink,
@@ -64,8 +67,10 @@ import {
   undatedCount,
   withSpotLinks,
   linkedPictures,
+  linkPicture,
   kickClipsWithoutThumbnail,
   withKickThumbnails,
+  withPassedLinks,
   newPictures,
   groupBox,
   pickedTags,
@@ -385,6 +390,89 @@ describe("withKickThumbnails", () => {
       { url: "https://kick.com/erik/clips/clip_01D" },
     ];
     expect(withKickThumbnails(links, thumbnails)).toBe(links);
+  });
+});
+
+describe("autoPictures", () => {
+  const first = { url: "https://clips.twitch.tv/First" };
+  const second = { url: "https://clips.twitch.tv/Second" };
+  const pictures = new Map([
+    ["First", "https://example.com/first.jpg"],
+    ["Second", "https://example.com/second.jpg"],
+  ]);
+  const pictureOf = (link: { url: string }) => linkPicture(link, (slug) => pictures.get(slug));
+  const spot = { latitude: 0, longitude: 0 };
+  const picked = (picture: string) => ({ picture, autoPicture: picture, spots: [] });
+
+  it("takes the first new link with a picture", () => {
+    const links = [{ url: "https://example.com" }, { url: "https://clips.twitch.tv/Unknown" }];
+    expect(autoPictures({ links, spots: [] }, pictureOf)).toBeNull();
+    expect(autoPictures({ links: [...links, second, first], spots: [] }, pictureOf)).toEqual(
+      picked("https://example.com/second.jpg"),
+    );
+    expect(
+      autoPictures({ links: [{ url: "https://youtu.be/dQw4w9WgXcQ" }], spots: [] }, pictureOf),
+    ).toEqual(picked("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"));
+  });
+
+  it("ignores the links that were already there until they are added again", () => {
+    const place = { ...spot, name: "", spots: [spot], tags: [] };
+    const opened = withPassedLinks({ ...place, links: [first] });
+    expect(autoPictures(opened, pictureOf)).toBeNull();
+    const added = { ...opened, ...changedLinks(opened, [first, second]) };
+    expect(autoPictures(added, pictureOf)?.picture).toBe("https://example.com/second.jpg");
+    const without = { ...opened, ...changedLinks(opened, []) };
+    const again = { ...without, ...changedLinks(without, [{ ...first, spot: 0 }]) };
+    const filled = autoPictures(again, pictureOf);
+    expect(filled?.picture).toBe("https://example.com/first.jpg");
+    expect(filled?.spots[0].picture).toBe("https://example.com/first.jpg");
+  });
+
+  it("leaves a picture that was there, chosen or removed", () => {
+    const links = [first];
+    const chosen = "https://example.com/first.jpg";
+    expect(autoPictures({ links, spots: [], picture: chosen }, pictureOf)).toBeNull();
+    expect(
+      autoPictures({ links: [], spots: [], picture: chosen, autoPicture: null }, pictureOf),
+    ).toBeNull();
+    const removed = chosenPicture("", links);
+    expect(autoPictures({ ...removed, links, spots: [] }, pictureOf)).toBeNull();
+  });
+
+  it("takes the picture of a link added after the picture was removed", () => {
+    const removed = chosenPicture("", [first]);
+    const links = [first, second].map((link) => ({ ...link, spot: 0 }));
+    const filled = autoPictures({ ...removed, links, spots: [{ ...spot, ...removed }] }, pictureOf);
+    expect(filled?.picture).toBe("https://example.com/second.jpg");
+    expect(filled?.spots[0].picture).toBe("https://example.com/second.jpg");
+  });
+
+  it("follows the links it took the picture from", () => {
+    const taken = picked("https://example.com/first.jpg");
+    expect(autoPictures({ ...taken, links: [second, first] }, pictureOf)).toBeNull();
+    expect(autoPictures({ ...taken, links: [second] }, pictureOf)).toEqual(
+      picked("https://example.com/second.jpg"),
+    );
+    expect(autoPictures({ ...taken, links: [] }, pictureOf)).toEqual(picked(""));
+    expect(autoPictures({ ...picked(""), links: [first] }, pictureOf)).toEqual(taken);
+  });
+
+  it("gives a spot its own links' picture, and the place a spot's when it has no other", () => {
+    const inSpot = { ...second, spot: 1 };
+    const spots = [spot, spot];
+    const pictured = {
+      ...spot,
+      picture: "https://example.com/second.jpg",
+      autoPicture: "https://example.com/second.jpg",
+    };
+    expect(autoPictures({ links: [inSpot], spots }, pictureOf)).toEqual({
+      ...picked("https://example.com/second.jpg"),
+      spots: [spot, pictured],
+    });
+    expect(autoPictures({ links: [inSpot, first], spots }, pictureOf)).toEqual({
+      ...picked("https://example.com/first.jpg"),
+      spots: [spot, pictured],
+    });
   });
 });
 

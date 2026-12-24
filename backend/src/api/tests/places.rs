@@ -1775,3 +1775,113 @@ async fn undated_places_are_not_published() {
     assert_eq!(listed.as_array().unwrap().len(), 1);
     assert_eq!(listed[0]["name"], "Stockholm");
 }
+
+#[tokio::test]
+async fn places_from_before_automatic_pictures_get_their_clips_pictures_once() {
+    let (address, api) = start_clips().await;
+    let (session, _, page_id) = streamer(&api);
+    let clip = "https://static-cdn.jtvnw.net/clip.jpg";
+    let video = "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg";
+    let own_picture = "https://example.com/own.jpg";
+    let add = |name: &str, picture: Value, links: Value, spots: Value| {
+        let place = json!({
+            "latitude": 59.33,
+            "longitude": 18.07,
+            "name": name,
+            "picture": picture,
+            "links": links,
+            "spots": spots
+        });
+        api.places
+            .add(&page_id, serde_json::from_value(place).unwrap())
+            .unwrap()
+            .id
+    };
+    let twitch = |slug: &str| json!({"url": format!("https://clips.twitch.tv/{slug}")});
+    let spot = json!({"latitude": 59.33, "longitude": 18.07});
+    add("Clip", Value::Null, json!([twitch("Abc")]), json!([]));
+    add("Gone", Value::Null, json!([twitch("Missing")]), json!([]));
+    add(
+        "Own",
+        json!(own_picture),
+        json!([{"url": "https://clips.twitch.tv/Abc", "spot": 0}]),
+        json!([spot]),
+    );
+    add(
+        "Spot",
+        Value::Null,
+        json!([
+            {"url": "https://clips.twitch.tv/Abc", "spot": 0},
+            {"url": "https://youtu.be/dQw4w9WgXcQ"}
+        ]),
+        json!([spot, spot]),
+    );
+    let down = add("Down", Value::Null, json!([twitch("Broken")]), json!([]));
+    let last = add("Last", Value::Null, json!([twitch("Abc")]), json!([]));
+    add("New", Value::Null, json!([twitch("Abc")]), json!([]));
+    api.database
+        .lock()
+        .execute(
+            "INSERT INTO unpictured_places SELECT id FROM places WHERE name != 'New'",
+            [],
+        )
+        .unwrap();
+    let pictures = async || {
+        let (_, places) = own(&address, Some(&session), &page_id).await;
+        let mut pictures: Vec<(String, Value, Vec<Value>)> = places
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|place| {
+                (
+                    place["name"].as_str().unwrap().to_string(),
+                    place["picture"].clone(),
+                    place["spots"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|spot| spot["picture"].clone())
+                        .collect(),
+                )
+            })
+            .collect();
+        pictures.sort_by(|a, b| a.0.cmp(&b.0));
+        pictures
+    };
+    let expected = |last: Value| {
+        [
+            ("Clip".to_string(), json!(clip), vec![]),
+            ("Down".to_string(), Value::Null, vec![]),
+            ("Gone".to_string(), Value::Null, vec![]),
+            ("Last".to_string(), last, vec![]),
+            ("New".to_string(), Value::Null, vec![]),
+            ("Own".to_string(), json!(own_picture), vec![json!(clip)]),
+            (
+                "Spot".to_string(),
+                json!(video),
+                vec![json!(clip), Value::Null],
+            ),
+        ]
+    };
+    crate::api::add_pictures(api.clone(), std::time::Duration::ZERO).await;
+    assert_eq!(pictures().await, expected(Value::Null));
+    let queued: Vec<String> = api
+        .places
+        .unpictured()
+        .into_iter()
+        .map(|(place, _)| place)
+        .collect();
+    assert_eq!(queued, [down.clone(), last.clone()]);
+    let saved = json!({
+        "latitude": 59.33,
+        "longitude": 18.07,
+        "name": "Down",
+        "links": [twitch("Broken")]
+    });
+    api.places
+        .update(&page_id, &down, serde_json::from_value(saved).unwrap())
+        .unwrap();
+    crate::api::add_pictures(api.clone(), std::time::Duration::ZERO).await;
+    assert_eq!(pictures().await, expected(json!(clip)));
+    assert!(api.places.unpictured().is_empty());
+}

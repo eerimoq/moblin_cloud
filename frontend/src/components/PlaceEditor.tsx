@@ -3,6 +3,8 @@ import { asset } from "../asset";
 import { BackendError, isSignedOut } from "../data/backend";
 import {
   addPlace,
+  changedLinks,
+  chosenPicture,
   cleanTags,
   countryCode,
   countryFlag,
@@ -23,6 +25,7 @@ import {
   type MapView,
   type Pin,
   type Place,
+  withPassedLinks,
   type PlaceDetails,
   type Spot,
   movedSpot,
@@ -302,7 +305,7 @@ export default function PlaceEditor(props: {
   const edit = ({ id, ...form }: Place) => {
     forgetCountry();
     setEditing((current) => ({
-      ...editingOf(id, form, null),
+      ...editingOf(id, withPassedLinks(form), null),
       view: current?.view ?? null,
     }));
   };
@@ -757,16 +760,19 @@ export default function PlaceEditor(props: {
                       endDate={current().form.endDate}
                       links={current().form.links}
                       picture={current().form.picture ?? ""}
+                      autoPicture={current().form.autoPicture}
+                      passedLinks={current().form.passedLinks}
                       spots={current().form.spots}
-                      onLinks={(links) => change({ links })}
-                      onPicture={(picture) => change({ picture })}
+                      onLinks={(links) => change(changedLinks(current().form, links))}
+                      onPicture={(picture) => change(chosenPicture(picture, current().form.links))}
+                      onAutoPictures={change}
                     >
                       {(clips, picture) => (
                         <>
                           <PlaceSpotsField
                             spots={current().form.spots}
                             links={current().form.links}
-                            onLinks={(links) => change({ links })}
+                            onLinks={(links) => change(changedLinks(current().form, links))}
                             clips={clips}
                             picture={picture}
                             onChange={(spots) => change({ spots })}

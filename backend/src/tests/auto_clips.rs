@@ -307,7 +307,7 @@ fn a_clip_the_streamer_removed_is_never_added_again() {
     assert!(setup.auto_clips.add(&page, &id, &clips(3)).unwrap());
     assert_eq!(
         setup.links(&page),
-        vec![(vec![link("Clip1"), link("Clip2")], None)]
+        vec![(vec![link("Clip1"), link("Clip2")], thumbnail("Clip2"))]
     );
 }
 
@@ -733,4 +733,46 @@ fn an_added_clips_title_is_cut_to_what_a_link_may_have_so_the_place_still_saves(
     ranked.push(long);
     assert!(setup.auto_clips.add(&page, &id, &ranked).unwrap());
     assert!(!added(&setup, &page).0.contains(&link("Long")));
+}
+
+#[test]
+fn a_new_clip_brings_a_picture_back_after_the_streamer_removed_it() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = setup
+        .places
+        .create(&page, place("Today", Some("2026-12-17"), None), true)
+        .unwrap()
+        .id;
+    let first = ranked(&[("A", 50)]);
+    assert!(setup.auto_clips.add(&page, &id, &first).unwrap());
+    let stored = setup.stored(&page);
+    setup.save(&page, &id, stored);
+    assert!(!setup.auto_clips.add(&page, &id, &first).unwrap());
+    assert_eq!(setup.links(&page), vec![(vec![link("A")], None)]);
+    let both = ranked(&[("B", 90), ("A", 50)]);
+    assert!(setup.auto_clips.add(&page, &id, &both).unwrap());
+    assert_eq!(
+        setup.links(&page),
+        vec![(vec![link("A"), link("B")], thumbnail("B"))]
+    );
+}
+
+#[test]
+fn a_top_clip_without_a_thumbnail_leaves_the_picture_to_the_next_one() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1");
+    let id = setup
+        .places
+        .create(&page, place("Today", Some("2026-12-17"), None), true)
+        .unwrap()
+        .id;
+    let mut clips = ranked(&[("A", 50), ("B", 40)]);
+    clips[0].thumbnail = None;
+    assert!(setup.auto_clips.add(&page, &id, &clips).unwrap());
+    assert_eq!(
+        setup.links(&page),
+        vec![(vec![link("A"), link("B")], thumbnail("B"))]
+    );
+    assert!(!setup.auto_clips.add(&page, &id, &clips).unwrap());
 }

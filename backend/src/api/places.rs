@@ -511,6 +511,28 @@ pub async fn add_kick_thumbnails(api: Arc<Api>, pause: Duration) {
     }
 }
 
+pub async fn add_pictures(api: Arc<Api>, pause: Duration) {
+    if !api.auth.has(Platform::Twitch) {
+        return;
+    }
+    for (place, slugs) in api.places.unpictured() {
+        let (clips, _, failed) = api.auth.twitch_place_clips(None, &slugs).await;
+        if failed {
+            return;
+        }
+        let clips = clips
+            .into_iter()
+            .filter_map(|clip| Some((clip.slug, clip.thumbnail?)))
+            .collect();
+        if let Err(error) = api.places.add_pictures(&place, &clips) {
+            warn!("failed to add pictures to place {place}: {error:#}");
+        }
+        if !slugs.is_empty() {
+            tokio::time::sleep(pause).await;
+        }
+    }
+}
+
 pub(super) async fn handle_place_add(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,

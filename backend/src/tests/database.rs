@@ -731,3 +731,45 @@ fn added_clips_get_the_link_they_were_added_as() {
     }
     remove(&path);
 }
+
+#[test]
+fn the_places_that_may_lack_pictures_are_queued_once() {
+    let path = temporary_path("unpictured-places");
+    {
+        let database = Database::open(&path).unwrap();
+        database
+            .lock()
+            .execute_batch(
+                r#"INSERT INTO places (id, page, latitude, longitude, name, links, picture, spots) VALUES
+                       ('clip', 'p', 0, 0, 'A', '[{"url":"https://clips.twitch.tv/A"}]', NULL, '[]'),
+                       ('spot', 'p', 0, 0, 'B', '[{"url":"https://clips.twitch.tv/A","spot":0}]', 'https://a.b/c.jpg', '[{"latitude":0,"longitude":0}]'),
+                       ('pictured', 'p', 0, 0, 'C', '[{"url":"https://clips.twitch.tv/A"}]', 'https://a.b/c.jpg', '[]'),
+                       ('unlinked', 'p', 0, 0, 'D', '[]', NULL, '[]'),
+                       ('removed', 'p', 0, 0, 'E', '[{"url":"https://clips.twitch.tv/A"}]', NULL, '[]');
+                   INSERT INTO place_auto_clips (place, slug) VALUES ('removed', 'A');
+                   DROP TABLE unpictured_places;"#,
+            )
+            .unwrap();
+    }
+    let queued = |database: &Database| -> Vec<String> {
+        query_all(
+            &database.lock(),
+            "SELECT place FROM unpictured_places ORDER BY place",
+            [],
+            |row| row.get(0),
+            "read the queue",
+        )
+    };
+    {
+        let database = Database::open(&path).unwrap();
+        assert_eq!(queued(&database), ["clip", "spot"]);
+        database
+            .lock()
+            .execute("DELETE FROM unpictured_places", [])
+            .unwrap();
+    }
+    let database = Database::open(&path).unwrap();
+    assert!(queued(&database).is_empty());
+    drop(database);
+    remove(&path);
+}

@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import {
+  autoPictures,
   clipLink,
   clipPictures,
   kickClipsWithoutThumbnail,
@@ -8,6 +9,7 @@ import {
   lastDay,
   linkedClips,
   linkedPictures,
+  linkPicture,
   newPictures,
   placeLinksLimit,
   placeClips,
@@ -17,6 +19,7 @@ import {
   type PlaceClip,
   type PlaceLink,
   type PlaceSpot,
+  type PicturedPlace,
 } from "../data/places";
 import { t } from "../i18n";
 import Icon from "./Icon";
@@ -45,9 +48,12 @@ export default function PlaceMediaFields(props: {
   endDate: string | undefined;
   links: PlaceLink[];
   picture: string;
+  autoPicture: string | null | undefined;
+  passedLinks: string[] | undefined;
   spots: PlaceSpot[];
   onLinks: (links: PlaceLink[]) => void;
   onPicture: (picture: string) => void;
+  onAutoPictures: (pictures: Pick<PicturedPlace, "picture" | "autoPicture" | "spots">) => void;
   children: (clips: ClipAdder, picture: PictureChooser) => JSX.Element;
 }) {
   const dated = new Map<string, PlaceClip[]>();
@@ -154,6 +160,34 @@ export default function PlaceMediaFields(props: {
         }
       }, 600);
       return () => clearTimeout(timer);
+    },
+  );
+
+  createEffect(
+    () => {
+      answers();
+      const unusable = broken();
+      if (!props.suggest) {
+        return null;
+      }
+      return autoPictures(
+        {
+          links: props.links,
+          spots: props.spots,
+          picture: props.picture,
+          autoPicture: props.autoPicture,
+          passedLinks: props.passedLinks,
+        },
+        (link) => {
+          const picture = linkPicture(link, (slug) => known.get(slug)?.thumbnail);
+          return picture !== null && unusable.includes(picture) ? null : picture;
+        },
+      );
+    },
+    (pictures) => {
+      if (pictures) {
+        props.onAutoPictures(pictures);
+      }
     },
   );
 
@@ -264,6 +298,7 @@ export default function PlaceMediaFields(props: {
                   src={shown()}
                   alt=""
                   referrerpolicy="no-referrer"
+                  onError={() => setBroken([...broken(), shown()])}
                   class="max-h-40 max-w-full"
                 />
               </button>

@@ -442,6 +442,23 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
              COMMIT;",
         )?;
     }
+    let queued = connection
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE name = 'unpictured_places'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if queued.is_none() {
+        connection.execute_batch(
+            "BEGIN;
+             CREATE TABLE unpictured_places (place TEXT PRIMARY KEY);
+             INSERT INTO unpictured_places
+             SELECT id FROM places WHERE links != '[]' AND (picture IS NULL OR spots != '[]')
+                 AND NOT EXISTS (SELECT 1 FROM place_auto_clips WHERE place = places.id);
+             COMMIT;",
+        )?;
+    }
     Ok(())
 }
 
