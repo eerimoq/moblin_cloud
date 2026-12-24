@@ -69,6 +69,13 @@ export const placeBefore = (days: number[], at: number) => {
   return shown === undefined ? undefined : dayBefore(days, shown);
 };
 
+export function releaseSpeed(moves: { x: number; time: number }[], now: number) {
+  const recent = moves.filter(({ time }) => now - time <= 100);
+  return recent.length > 1
+    ? (recent[recent.length - 1].x - recent[0].x) / Math.max(16, now - recent[0].time)
+    : 0;
+}
+
 export const narrowestSpan = 14;
 
 export const widestSpan = (range: number) => Math.max(narrowestSpan, range * 2.2);

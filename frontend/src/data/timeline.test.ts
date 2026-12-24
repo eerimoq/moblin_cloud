@@ -8,6 +8,7 @@ import {
   timelineTicks,
   dayShares,
   placeBefore,
+  releaseSpeed,
   widestSpan,
   type Tick,
 } from "./timeline";
@@ -124,6 +125,26 @@ describe("placeBefore", () => {
   it("finds nothing before the first", () => {
     expect(placeBefore([10, 20, 30], 15)).toBeUndefined();
     expect(placeBefore([10, 20, 30], 5)).toBeUndefined();
+  });
+});
+
+describe("releaseSpeed", () => {
+  it("is the speed of the last moves", () => {
+    const moves = [
+      { x: 500, time: 0 },
+      { x: 100, time: 950 },
+      { x: 140, time: 990 },
+    ];
+    expect(releaseSpeed(moves, 1000)).toBeCloseTo(0.8);
+  });
+
+  it("is nothing when held still before the release", () => {
+    const moves = [
+      { x: 100, time: 0 },
+      { x: 200, time: 50 },
+    ];
+    expect(releaseSpeed(moves, 300)).toBe(0);
+    expect(releaseSpeed([], 300)).toBe(0);
   });
 });
 

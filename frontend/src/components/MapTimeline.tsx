@@ -7,6 +7,7 @@ import {
   dayShares,
   narrowestSpan,
   placeBefore,
+  releaseSpeed,
   timelineTicks,
   widestSpan,
   type Tick,
@@ -62,6 +63,8 @@ export default function MapTimeline(props: {
   let drag: { x: number; at: number; moved: boolean } | null = null;
   let pinch: { distance: number; span: number } | null = null;
   const touches = new Map<number, number>();
+  let moves: { x: number; time: number }[] = [];
+  let gliding = 0;
   const [width, setWidth] = createSignal(0);
   const [zoom, setZoom] = createSignal(Infinity);
   const range = () => props.last - props.first;
@@ -99,7 +102,32 @@ export default function MapTimeline(props: {
     return Math.max(16, Math.abs(one - other));
   };
 
+  const stopGlide = () => {
+    cancelAnimationFrame(gliding);
+    gliding = 0;
+  };
+
+  const glide = (released: number) => {
+    let speed = released;
+    let at = props.at;
+    let ticked = performance.now();
+    const tick = (now: number) => {
+      if (props.playing || props.at !== at || Math.abs(speed) < 0.02) {
+        gliding = 0;
+        return;
+      }
+      const slowed = speed * Math.exp(-Math.max(0, Math.min(50, now - ticked)) / 325);
+      ticked = now;
+      at -= ((speed - slowed) * 325) / perDay();
+      speed = slowed;
+      props.onSlide(at);
+      gliding = requestAnimationFrame(tick);
+    };
+    gliding = requestAnimationFrame(tick);
+  };
+
   const hold = (moved: boolean) => {
+    moves = [];
     const [x] = touches.values();
     drag = touches.size === 1 ? { x, at: props.at, moved } : null;
     pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
@@ -147,6 +175,7 @@ export default function MapTimeline(props: {
     observer.observe(strip);
     strip.addEventListener("wheel", wheel, { passive: false });
     return () => {
+      stopGlide();
       observer.disconnect();
       strip.removeEventListener("wheel", wheel);
     };
@@ -208,7 +237,8 @@ export default function MapTimeline(props: {
           if (event.button === 0) {
             event.currentTarget.setPointerCapture(event.pointerId);
             touches.set(event.pointerId, event.clientX);
-            hold(false);
+            hold(gliding !== 0);
+            stopGlide();
           }
         }}
         onPointerMove={(event) => {
@@ -222,6 +252,8 @@ export default function MapTimeline(props: {
             const moved = event.clientX - drag.x;
             drag.moved ||= Math.abs(moved) > 3;
             if (drag.moved) {
+              moves = moves.filter(({ time }) => event.timeStamp - time <= 100);
+              moves.push({ x: event.clientX, time: event.timeStamp });
               props.onSlide(drag.at - moved / perDay());
             }
           }
@@ -231,7 +263,11 @@ export default function MapTimeline(props: {
             const box = event.currentTarget.getBoundingClientRect();
             props.onMove(props.at + (event.clientX - box.left - box.width / 2) / perDay());
           }
+          const speed = drag?.moved ? releaseSpeed(moves, event.timeStamp) : 0;
           release(event);
+          if (Math.abs(speed) > 0.1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            glide(speed);
+          }
         }}
         onPointerCancel={release}
       >
