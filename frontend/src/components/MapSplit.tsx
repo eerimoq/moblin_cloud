@@ -19,7 +19,7 @@ export default function MapSplit(props: {
       data-font={props.font ?? undefined}
       class="flex h-dvh flex-col lg:flex-row"
     >
-      <div class="h-[35dvh] shrink-0 lg:h-auto lg:flex-1">{props.map}</div>
+      <div class="relative flex shrink-0 flex-col lg:flex-1">{props.map}</div>
       <aside class="relative flex min-h-0 flex-1 flex-col border-t border-line bg-page lg:order-first lg:w-[480px] lg:flex-none lg:border-t-0 lg:border-r xl:w-[560px]">
         <div class={`${paneClass} flex-1`} inert={props.covered}>
           {props.children}

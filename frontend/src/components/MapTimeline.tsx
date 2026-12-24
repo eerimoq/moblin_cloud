@@ -35,7 +35,7 @@ function TimelineButton(props: {
       aria-label={props.name}
       aria-pressed={props.on === undefined ? undefined : props.on ? "true" : "false"}
       disabled={props.disabled}
-      class="flex h-full w-[30px] shrink-0 items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink aria-pressed:bg-ghost-hover aria-pressed:text-ink disabled:pointer-events-none disabled:opacity-40"
+      class="flex h-full w-10 shrink-0 lg:w-[30px] items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink aria-pressed:bg-ghost-hover aria-pressed:text-ink disabled:pointer-events-none disabled:opacity-40"
       onClick={() => props.onPress()}
     >
       <Icon name={props.icon} class="size-4" />
@@ -58,6 +58,8 @@ export default function MapTimeline(props: {
 }) {
   let strip!: HTMLDivElement;
   let drag: { x: number; at: number; moved: boolean } | null = null;
+  let pinch: { distance: number; span: number } | null = null;
+  const touches = new Map<number, number>();
   const [width, setWidth] = createSignal(0);
   const [zoom, setZoom] = createSignal<number | null>(null);
   const first = () => props.first;
@@ -86,6 +88,23 @@ export default function MapTimeline(props: {
       )
       .join("");
   const scale = (factor: number) => setZoom(clampedSpan(span() * factor, range()));
+
+  const distance = () => {
+    const [one, other] = [...touches.values()];
+    return Math.max(16, Math.abs(one - other));
+  };
+
+  const hold = () => {
+    const [x] = touches.values();
+    drag = touches.size === 1 ? { x, at: props.at, moved: false } : null;
+    pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
+  };
+
+  const release = (event: PointerEvent) => {
+    if (touches.delete(event.pointerId)) {
+      hold();
+    }
+  };
 
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
@@ -138,7 +157,7 @@ export default function MapTimeline(props: {
     <div
       role="group"
       aria-label={t("Timeline")}
-      class="absolute right-[54px] bottom-[25.4px] left-[54px] mx-auto hidden h-[58px] max-w-2xl divide-x divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card lg:flex"
+      class="flex h-[55px] shrink-0 divide-x divide-line border-t border-line bg-card lg:absolute lg:right-[54px] lg:bottom-[25.4px] lg:left-[54px] lg:mx-auto lg:h-[58px] lg:max-w-2xl lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
       onKeyDown={keyDown}
       onClick={(event) => {
         if (event.detail > 0) {
@@ -177,11 +196,18 @@ export default function MapTimeline(props: {
         onPointerDown={(event) => {
           if (event.button === 0) {
             event.currentTarget.setPointerCapture(event.pointerId);
-            drag = { x: event.clientX, at: props.at, moved: false };
+            touches.set(event.pointerId, event.clientX);
+            hold();
           }
         }}
         onPointerMove={(event) => {
-          if (drag) {
+          if (!touches.has(event.pointerId)) {
+            return;
+          }
+          touches.set(event.pointerId, event.clientX);
+          if (pinch) {
+            setZoom(clampedSpan((pinch.span * pinch.distance) / distance(), range()));
+          } else if (drag) {
             const moved = event.clientX - drag.x;
             drag.moved ||= Math.abs(moved) > 3;
             if (drag.moved) {
@@ -189,8 +215,8 @@ export default function MapTimeline(props: {
             }
           }
         }}
-        onPointerUp={() => (drag = null)}
-        onPointerCancel={() => (drag = null)}
+        onPointerUp={release}
+        onPointerCancel={release}
       >
         <svg width={width()} height="54" class="block" aria-hidden="true">
           <rect x="0" y="0" width={Math.max(0, x(first()))} height="54" class="fill-muted/15" />

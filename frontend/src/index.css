@@ -378,6 +378,12 @@
   width: 16px;
   height: 16px;
 }
+@media (width < 64rem) {
+  .place-map .leaflet-right .leaflet-control-zoom {
+    margin-right: 4px;
+    margin-bottom: 4px;
+  }
+}
 .place-map .leaflet-marker-draggable {
   touch-action: none;
 }

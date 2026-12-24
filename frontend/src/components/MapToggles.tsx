@@ -56,7 +56,7 @@ export default function MapToggles(props: {
   return (
     <div
       role="group"
-      class="absolute bottom-[25.4px] left-2.5 flex flex-col divide-y divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card"
+      class="absolute bottom-[19.4px] left-1 flex flex-col divide-y divide-line overflow-hidden rounded border-2 border-black/20 bg-clip-padding bg-card lg:bottom-[25.4px] lg:left-2.5"
     >
       <MapToggle
         name={t("Live places")}
