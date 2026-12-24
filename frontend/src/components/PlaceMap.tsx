@@ -73,13 +73,14 @@ export default function PlaceMap(props: {
   const tracks = new Map<string, Pin[]>();
   const glides = new Map<
     string,
-    { from: L.Point; to: L.Point; started: number; duration: number }
+    { from: L.Point; to: L.Point; passed: number; duration: number }
   >();
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const standing = new Map<string, L.Marker>();
   let gliding = 0;
   let trackedDay: string | undefined;
   let glidedAt = 0;
+  let steppedAt = 0;
   let dots: ReturnType<typeof placeDots> | undefined;
   let under = new Set<string>();
   let hovered: string | null = null;
@@ -327,7 +328,7 @@ export default function PlaceMap(props: {
     if (!glide) {
       return flat.latLngToPoint(L.latLng(place.latitude, place.longitude), 0);
     }
-    const share = Math.min(1, (performance.now() - glide.started) / glide.duration);
+    const share = Math.min(1, glide.passed / glide.duration);
     const eased = share * share * (3 - 2 * share);
     return glide.from.add(glide.to.subtract(glide.from).multiplyBy(eased));
   };
@@ -344,12 +345,15 @@ export default function PlaceMap(props: {
   const stepGlides = () => {
     gliding = 0;
     const now = performance.now();
+    const passed = Math.min(50, now - steppedAt);
+    steppedAt = now;
     for (const place of latest.places) {
       const glide = glides.get(place.id);
       if (glide) {
+        glide.passed += passed;
         const { lat, lng } = flat.pointToLatLng(spotOf(place), 0);
         markers.get(place.id)?.marker.setLatLng([lat, near(lng)]);
-        if (now - glide.started >= glide.duration) {
+        if (glide.passed >= glide.duration) {
           glides.delete(place.id);
         }
       }
@@ -400,10 +404,11 @@ export default function PlaceMap(props: {
       }
     }
     for (const [id, from, to] of started) {
-      glides.set(id, { from, to, started: now, duration });
+      glides.set(id, { from, to, passed: 0, duration });
       glidedAt = now;
     }
     if (glides.size > 0 && gliding === 0) {
+      steppedAt = now;
       gliding = requestAnimationFrame(stepGlides);
     }
   };

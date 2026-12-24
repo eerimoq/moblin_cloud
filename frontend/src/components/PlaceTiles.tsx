@@ -157,6 +157,7 @@ function PlaceTile(props: {
               <>
                 <Show when={shape() < 16 / 9}>
                   <img
+                    decoding="async"
                     src={link()}
                     alt=""
                     referrerpolicy="no-referrer"
@@ -165,6 +166,7 @@ function PlaceTile(props: {
                 </Show>
                 <span class="relative h-full" style={{ "aspect-ratio": shape() }}>
                   <img
+                    decoding="async"
                     src={link()}
                     alt=""
                     loading="lazy"
