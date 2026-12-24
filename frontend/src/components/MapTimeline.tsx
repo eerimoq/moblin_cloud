@@ -6,7 +6,9 @@ import {
   dayAt,
   dayBefore,
   dayShares,
+  narrowestSpan,
   timelineTicks,
+  widestSpan,
   type Tick,
 } from "../data/timeline";
 import { accentAttributes } from "../data/remoteControl";
@@ -35,7 +37,7 @@ function TimelineButton(props: {
       aria-label={props.name}
       aria-pressed={props.on === undefined ? undefined : props.on ? "true" : "false"}
       disabled={props.disabled}
-      class="flex h-full w-10 shrink-0 lg:w-[30px] items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink aria-pressed:bg-ghost-hover aria-pressed:text-ink disabled:pointer-events-none disabled:opacity-40"
+      class="flex min-h-0 min-w-0 flex-1 items-center justify-center text-muted transition-colors hover:bg-ghost-hover hover:text-ink aria-pressed:bg-ghost-hover aria-pressed:text-ink disabled:pointer-events-none disabled:opacity-40"
       onClick={() => props.onPress()}
     >
       <Icon name={props.icon} class="size-4" />
@@ -165,23 +167,35 @@ export default function MapTimeline(props: {
         }
       }}
     >
-      <TimelineButton
-        name={t("Previous place")}
-        icon="chevron-left"
-        disabled={before() === undefined}
-        onPress={() => props.onMove(before() ?? props.at)}
-      />
-      <TimelineButton
-        name={props.playing ? t("Pause") : t("Play")}
-        icon={props.playing ? "pause" : "play"}
-        onPress={() => (props.playing ? props.onPause() : props.onPlay())}
-      />
-      <TimelineButton
-        name={t("Next place")}
-        icon="chevron-right"
-        disabled={after() === undefined}
-        onPress={() => props.onMove(after() ?? props.at)}
-      />
+      <div class="flex w-20 shrink-0 flex-col divide-y divide-line lg:w-[60px]">
+        <div class="flex min-h-0 flex-1 divide-x divide-line">
+          <TimelineButton
+            name={props.playing ? t("Pause") : t("Play")}
+            icon={props.playing ? "pause" : "play"}
+            onPress={() => (props.playing ? props.onPause() : props.onPlay())}
+          />
+          <TimelineButton
+            name={t("All places")}
+            icon="eye"
+            on={props.all}
+            onPress={() => props.onAll()}
+          />
+        </div>
+        <div class="flex min-h-0 flex-1 divide-x divide-line">
+          <TimelineButton
+            name={t("Previous place")}
+            icon="chevron-left"
+            disabled={before() === undefined}
+            onPress={() => props.onMove(before() ?? props.at)}
+          />
+          <TimelineButton
+            name={t("Next place")}
+            icon="chevron-right"
+            disabled={after() === undefined}
+            onPress={() => props.onMove(after() ?? props.at)}
+          />
+        </div>
+      </div>
       <div
         ref={(element) => (strip = element)}
         role="slider"
@@ -253,12 +267,20 @@ export default function MapTimeline(props: {
           {dateText(dayAt(props.at), language)}
         </span>
       </div>
-      <TimelineButton
-        name={t("All places")}
-        icon="eye"
-        on={props.all}
-        onPress={() => props.onAll()}
-      />
+      <div class="flex w-10 shrink-0 flex-col divide-y divide-line lg:w-[30px]">
+        <TimelineButton
+          name={t("Zoom the timeline in")}
+          icon="zoom-in"
+          disabled={span() <= narrowestSpan}
+          onPress={() => scale(1 / 1.6)}
+        />
+        <TimelineButton
+          name={t("Zoom the timeline out")}
+          icon="zoom-out"
+          disabled={span() >= widestSpan(range())}
+          onPress={() => scale(1.6)}
+        />
+      </div>
     </div>
   );
 }
