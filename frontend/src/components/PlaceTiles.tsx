@@ -6,6 +6,43 @@ import Icon, { type IconName } from "./Icon";
 
 const [shapes, setShapes] = createStore<Record<string, number>>({});
 
+const learnShape = (link: string, image: HTMLImageElement) => {
+  const loaded = image.naturalWidth / image.naturalHeight;
+  setShapes((known) => {
+    known[link] = loaded;
+  });
+};
+
+const readied = new Map<string, { image: HTMLImageElement; ready: Promise<void> }>();
+
+const readyPicture = (link: string) => {
+  let known = readied.get(link);
+  if (!known) {
+    const image = new Image();
+    image.referrerPolicy = "no-referrer";
+    image.src = link;
+    const ready = image.decode().then(
+      () => learnShape(link, image),
+      () => {},
+    );
+    known = { image, ready };
+  }
+  readied.delete(link);
+  readied.set(link, known);
+  for (const old of [...readied.keys()].slice(0, -12)) {
+    readied.delete(old);
+  }
+  return known.ready;
+};
+
+export const readyPictures = (places: { picture: string | null }[]) =>
+  Promise.race([
+    Promise.all(
+      places.slice(0, 6).flatMap(({ picture }) => (picture ? readyPicture(picture) : [])),
+    ),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+
 export function IconSwitch<T extends string>(props: {
   options: { kind: T; name: string; icon: IconName }[];
   picked: T;
@@ -56,6 +93,7 @@ export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
   onSelect: (place: T) => void;
   wide?: boolean;
+  readied?: boolean;
 }) {
   let list!: HTMLUListElement;
   const [first, setFirst] = createSignal(0);
@@ -118,6 +156,7 @@ export function PlaceList<T extends ListedPlace>(props: {
             picture={place().picture}
             accent={place().accent}
             live={place().live}
+            readied={props.readied && props.places.indexOf(place()) < 6}
             onSelect={() => props.onSelect(place())}
           />
         )}
@@ -133,6 +172,7 @@ function PlaceTile(props: {
   picture: string | null;
   accent?: string | null;
   live?: boolean;
+  readied?: boolean;
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal<string | null>(null);
@@ -157,7 +197,7 @@ function PlaceTile(props: {
               <>
                 <Show when={shape() < 16 / 9}>
                   <img
-                    decoding="async"
+                    decoding={props.readied ? "sync" : "async"}
                     src={link()}
                     alt=""
                     referrerpolicy="no-referrer"
@@ -166,19 +206,13 @@ function PlaceTile(props: {
                 </Show>
                 <span class="relative h-full" style={{ "aspect-ratio": shape() }}>
                   <img
-                    decoding="async"
+                    decoding={props.readied ? "sync" : "async"}
                     src={link()}
                     alt=""
-                    loading="lazy"
+                    loading={props.readied ? "eager" : "lazy"}
                     referrerpolicy="no-referrer"
                     class="absolute inset-0 size-full object-cover"
-                    onLoad={(event) => {
-                      const loaded =
-                        event.currentTarget.naturalWidth / event.currentTarget.naturalHeight;
-                      setShapes((known) => {
-                        known[link()] = loaded;
-                      });
-                    }}
+                    onLoad={(event) => learnShape(link(), event.currentTarget)}
                     onError={() => setBroken(link())}
                   />
                 </span>

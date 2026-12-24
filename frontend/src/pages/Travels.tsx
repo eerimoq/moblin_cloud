@@ -10,6 +10,7 @@ import {
   onSettled,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
@@ -28,7 +29,7 @@ import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
-import { IconSwitch, PlaceList } from "../components/PlaceTiles";
+import { IconSwitch, PlaceList, readyPictures } from "../components/PlaceTiles";
 import MapToggles, {
   allPlacesShown,
   flipAllPlaces,
@@ -513,6 +514,34 @@ export default function Travels() {
       };
     });
   });
+  const listKey = () =>
+    timelined() && timelineShown() ? `${where()} ${filterSearch(filters())}` : null;
+  const wantedList = createMemo(() => ({
+    key: listKey(),
+    places: listed(),
+    wide: restedLast().length === 1,
+  }));
+  const [readyList, setReadyList] = createSignal<ReturnType<typeof wantedList> | null>(null);
+  const shownList = () => {
+    const ready = readyList();
+    return ready !== null && ready.key === listKey() ? ready : wantedList();
+  };
+  let listAsked = 0;
+  let listReady = 0;
+  createEffect(wantedList, (wanted) => {
+    const asked = ++listAsked;
+    const show = () => {
+      if (asked > listReady) {
+        listReady = asked;
+        setReadyList(wanted);
+      }
+    };
+    if (wanted.key === null || untrack(readyList)?.key !== wanted.key) {
+      show();
+    } else {
+      void readyPictures(wanted.places).then(show);
+    }
+  });
   const groupStreamers = createMemo((): Streamers =>
     Object.fromEntries(
       groupMaps().flatMap(({ page, map }) => (map?.profile ? [[page, map.profile]] : [])),
@@ -830,6 +859,16 @@ export default function Travels() {
     let to = dayAfter(days, from) ?? last;
     let passed = 0;
     let ticked = performance.now();
+    const readyNext = () => {
+      const next = dayAt(to);
+      const view = bounds();
+      void readyPictures(
+        (view ? placesIn(view, timed()) : timed())
+          .filter((place) => place.date === next)
+          .flatMap((place) => rows().get(place) ?? []),
+      );
+    };
+    readyNext();
     setUntil(from);
     setPlaying(true);
     const tick = (now: number) => {
@@ -841,6 +880,7 @@ export default function Travels() {
         from = to;
         to = dayAfter(days, from) ?? last;
         passed = 0;
+        readyNext();
         setUntil(from);
       } else {
         pause();
@@ -1443,8 +1483,9 @@ export default function Travels() {
             fallback={
               <div class="pt-2">
                 <PlaceList
-                  places={listed()}
-                  wide={restedLast().length === 1}
+                  places={shownList().places}
+                  wide={shownList().wide}
+                  readied={shownList().key !== null}
                   onSelect={(place) =>
                     select({
                       page: (route() ? only() : pageOf().get(place.id)) ?? "",
