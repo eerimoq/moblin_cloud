@@ -192,6 +192,7 @@ export function PlaceStrip<T extends ListedPlace>(props: {
   onSelect: (place: T) => void;
 }) {
   let strip!: HTMLUListElement;
+  const shown = () => props.places.slice(0, 30);
 
   createEffect(
     () => props.places.map((place) => place.id).join(" "),
@@ -204,14 +205,9 @@ export function PlaceStrip<T extends ListedPlace>(props: {
     <div class="h-[min(56.25vw,28svh)] shrink-0 bg-well">
       <ul
         ref={(element) => (strip = element)}
-        class={[
-          "grid size-full snap-x snap-mandatory grid-flow-col gap-0.5 overflow-x-auto overscroll-x-contain [justify-content:safe_center] [scrollbar-width:none] *:snap-start",
-          props.places.length > 1
-            ? "auto-cols-[min(88%,calc(28svh*16/9))]"
-            : "auto-cols-[min(100%,calc(28svh*16/9))]",
-        ]}
+        class="grid size-full snap-x snap-mandatory auto-cols-[100%] grid-flow-col overflow-x-auto overscroll-x-contain [scrollbar-width:none] *:snap-start *:snap-always"
       >
-        <For each={props.places.slice(0, 30)} keyed={false}>
+        <For each={shown()} keyed={false}>
           {(place, index) => (
             <PlaceTile
               name={place().name}
@@ -222,6 +218,7 @@ export function PlaceStrip<T extends ListedPlace>(props: {
               live={place().live}
               readied={index < 6}
               flush
+              position={shown().length > 1 ? `${index + 1}/${shown().length}` : undefined}
               onSelect={() => props.onSelect(place())}
             />
           )}
@@ -300,6 +297,7 @@ function PlaceTile(props: {
   live?: boolean;
   readied?: boolean;
   flush?: boolean;
+  position?: string;
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal<string | null>(null);
@@ -327,7 +325,10 @@ function PlaceTile(props: {
         {...accentAttributes(props.accent)}
         type="button"
         title={[props.name, props.streamer?.name, props.detail].filter(Boolean).join(" · ")}
-        class={["group flex w-full flex-col gap-0.5 text-left", { "h-full": props.flush === true }]}
+        class={[
+          "group flex w-full flex-col gap-0.5 text-left",
+          { "mx-auto h-full max-w-[calc(28svh*16/9)]": props.flush === true },
+        ]}
         onClick={() => props.onSelect()}
       >
         <span
@@ -380,6 +381,11 @@ function PlaceTile(props: {
                 class="absolute bottom-2 left-2 size-7 text-[12px] shadow-md ring-2 ring-white"
               />
             )}
+          </Show>
+          <Show when={props.position}>
+            <span class="absolute top-2 right-2 rounded-full bg-black/55 px-2.5 py-1 text-[12px] leading-none font-bold text-white tabular-nums">
+              {props.position}
+            </span>
           </Show>
           <Show when={!props.flush && props.detail}>
             <span class="absolute right-2 bottom-2 max-w-[calc(100%-3.5rem)] truncate rounded-full bg-black/55 px-2.5 py-1 text-[12px] leading-none font-bold text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
