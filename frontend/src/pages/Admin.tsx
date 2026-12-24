@@ -585,6 +585,7 @@ function CountTable(props: {
   columns: { label: string; hint?: string; width?: string }[];
   empty: boolean;
   emptyText: string;
+  footer?: JSX.Element;
   children: JSX.Element;
 }) {
   return (
@@ -623,7 +624,40 @@ function CountTable(props: {
           </Show>
         </tbody>
       </table>
+      {props.footer}
     </div>
+  );
+}
+
+function TopTable<T>(props: {
+  columns: { label: string; hint?: string; width?: string }[];
+  emptyText: string;
+  items: T[];
+  children: (item: () => T) => JSX.Element;
+}) {
+  const [all, setAll] = createSignal(false);
+  return (
+    <CountTable
+      columns={props.columns}
+      empty={props.items.length === 0}
+      emptyText={props.emptyText}
+      footer={
+        <Show when={props.items.length > 10}>
+          <button
+            type="button"
+            class="w-full border-t border-line px-4 py-2.5 text-left text-[14px] font-semibold text-leaf hover:underline sm:px-5"
+            aria-expanded={all() ? "true" : "false"}
+            onClick={() => setAll(!all())}
+          >
+            {all() ? "Show top 10" : `Show all ${format(props.items.length)}`}
+          </button>
+        </Show>
+      }
+    >
+      <For keyed={false} each={all() ? props.items : props.items.slice(0, 10)}>
+        {props.children}
+      </For>
+    </CountTable>
   );
 }
 
@@ -671,7 +705,7 @@ const statusesFrom = (statuses: Record<string, number>, from: number) =>
 
 function EndpointTable(props: { endpoints: AdminStats["server"]["requests"]["endpoints"] }) {
   return (
-    <CountTable
+    <TopTable
       columns={[
         {
           label: "Endpoint",
@@ -681,42 +715,40 @@ function EndpointTable(props: { endpoints: AdminStats["server"]["requests"]["end
         { label: "4xx", width: "w-14 sm:w-20" },
         { label: "5xx", width: "w-14 sm:w-20" },
       ]}
-      empty={props.endpoints.length === 0}
+      items={props.endpoints}
       emptyText="No requests yet."
     >
-      <For keyed={false} each={props.endpoints}>
-        {(endpoint) => {
-          const clientErrors = () => statusesFrom(endpoint().statuses, 400);
-          const serverErrors = () => statusesFrom(endpoint().statuses, 500);
-          return (
-            <tr>
-              <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">
-                <span class="text-ink-2">{endpoint().method}</span> {endpoint().path}
-              </td>
-              <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-                {format(endpoint().total)}
-              </td>
-              <td
-                class={[
-                  "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
-                  { "text-muted/40": clientErrors() === 0 },
-                ]}
-              >
-                {format(clientErrors())}
-              </td>
-              <td
-                class={[
-                  "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
-                  serverErrors() === 0 ? "text-muted/40" : "font-bold text-amber",
-                ]}
-              >
-                {format(serverErrors())}
-              </td>
-            </tr>
-          );
-        }}
-      </For>
-    </CountTable>
+      {(endpoint) => {
+        const clientErrors = () => statusesFrom(endpoint().statuses, 400);
+        const serverErrors = () => statusesFrom(endpoint().statuses, 500);
+        return (
+          <tr>
+            <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">
+              <span class="text-ink-2">{endpoint().method}</span> {endpoint().path}
+            </td>
+            <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+              {format(endpoint().total)}
+            </td>
+            <td
+              class={[
+                "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
+                { "text-muted/40": clientErrors() === 0 },
+              ]}
+            >
+              {format(clientErrors())}
+            </td>
+            <td
+              class={[
+                "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
+                serverErrors() === 0 ? "text-muted/40" : "font-bold text-amber",
+              ]}
+            >
+              {format(serverErrors())}
+            </td>
+          </tr>
+        );
+      }}
+    </TopTable>
   );
 }
 
@@ -766,33 +798,31 @@ function MessageTable(props: {
   kinds: AdminStats["moblin"]["messages"]["sent"];
 }) {
   return (
-    <CountTable
+    <TopTable
       columns={[
         { label: props.title, hint: props.hint },
         { label: "Messages", width: "w-24" },
         { label: "Bytes", width: "w-24" },
       ]}
-      empty={props.kinds.length === 0}
+      items={props.kinds}
       emptyText="No messages yet."
     >
-      <For keyed={false} each={props.kinds}>
-        {(kind) => (
-          <tr
-            class={
-              kind().kind === "invalid" || kind().kind === "response:error" ? "text-amber-ink" : ""
-            }
-          >
-            <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{kind().kind}</td>
-            <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-              {format(kind().messages)}
-            </td>
-            <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
-              {formatBytes(kind().bytes)}
-            </td>
-          </tr>
-        )}
-      </For>
-    </CountTable>
+      {(kind) => (
+        <tr
+          class={
+            kind().kind === "invalid" || kind().kind === "response:error" ? "text-amber-ink" : ""
+          }
+        >
+          <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{kind().kind}</td>
+          <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+            {format(kind().messages)}
+          </td>
+          <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
+            {formatBytes(kind().bytes)}
+          </td>
+        </tr>
+      )}
+    </TopTable>
   );
 }
 
