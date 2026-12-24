@@ -628,12 +628,9 @@ export const dismissSignIn = (session: string, person: SignInPerson) =>
 export const searchAccounts = (session: string, search: string) =>
   call<AccountSummary[]>(`/admin/accounts?${new URLSearchParams({ search })}`, session);
 
-export const setAccountFlag = (
-  session: string,
-  id: string,
-  flag: "premium" | "banned" | "verified",
-  on: boolean,
-) =>
+export type AccountFlag = "premium" | "banned" | "verified";
+
+export const setAccountFlag = (session: string, id: string, flag: AccountFlag, on: boolean) =>
   call<AccountSummary[]>(
     `/admin/accounts/${encodeURIComponent(id)}/${flag}`,
     session,

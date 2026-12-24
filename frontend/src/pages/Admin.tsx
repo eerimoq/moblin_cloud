@@ -1,4 +1,4 @@
-import { createSignal, For, Show, onSettled } from "solid-js";
+import { createMemo, createSignal, For, Show, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Icon, { type IconName } from "../components/Icon";
 import { Avatar } from "../components/HeaderPickers";
@@ -22,13 +22,14 @@ import {
   restrictSignIn,
   searchAccounts,
   setAccountFlag,
+  type AccountFlag,
   type AccountSummary,
   type AdminStats,
   type SignInAccess,
   type SignInPerson,
 } from "../data/account";
-import { BackendError } from "../data/backend";
-import { platformNames, type Provider } from "../data/remoteControl";
+import { BackendError, isForbidden, isSignedOut } from "../data/backend";
+import { type Platform, platformNames, providerName, providers } from "../data/remoteControl";
 import { formatBytes } from "../format";
 import { keepInWindow } from "../tooltip";
 
@@ -102,12 +103,9 @@ const problemReasons = [
 
 type Problem = { label: string; hint: string; matches: (name: string, reason: string) => boolean };
 
-type ProviderRow = { slug: Provider; label: string };
+const providerRows = providers.map((slug) => ({ slug, label: providerName(slug) }));
 
-const providerRows: ProviderRow[] = [
-  { slug: "paypal", label: "PayPal" },
-  { slug: "stripe", label: "Stripe" },
-];
+type ProviderRow = (typeof providerRows)[number];
 
 const servicesText = (offered: ProviderRow[]) =>
   [offered.map(({ label }) => label).join(", "), "Moblin"].filter(Boolean).join(" or ");
@@ -163,7 +161,6 @@ type Kind = {
   payments: string[];
   subscribers?: { event: string; reasons: string[] };
   tests: string[];
-  deliveries: string[];
 };
 
 const captureReasons = [
@@ -193,7 +190,6 @@ const kinds: Kind[] = [
     ],
     payments: ["expired", ...captureReasons],
     tests: ["account", "too-many-tests", "invalid-message", "crashed"],
-    deliveries: ["moblin-error"],
   },
   {
     kind: "spin",
@@ -226,7 +222,6 @@ const kinds: Kind[] = [
       ],
     },
     tests: ["account", "too-many-tests", "offline", "no-wheel", "invalid-message", "crashed"],
-    deliveries: ["moblin-error"],
   },
   {
     kind: "effect",
@@ -257,7 +252,6 @@ const kinds: Kind[] = [
       ],
     },
     tests: ["account", "too-many-tests", "no-such-effect", "invalid-message", "crashed"],
-    deliveries: ["moblin-error"],
   },
   {
     kind: "media",
@@ -314,7 +308,6 @@ const kinds: Kind[] = [
       "invalid-message",
       "crashed",
     ],
-    deliveries: ["moblin-error"],
   },
 ];
 
@@ -330,11 +323,22 @@ type Step = {
 
 const format = (value: number) => value.toLocaleString("en");
 
+const formatTime = (seconds: number) => new Date(seconds * 1000).toLocaleString("en");
+
+const orElse = (value: number | null, show: (value: number) => string, missing = "–") =>
+  value === null ? missing : show(value);
+
 const formatDuration = (seconds: number) => {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3_600);
   const minutes = Math.floor((seconds % 3_600) / 60);
-  return days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+  return `${minutes}m`;
 };
 
 const plural = (count: number, one: string, many: string) =>
@@ -577,52 +581,84 @@ const statusLabels: Record<number, string> = {
   504: "Moblin timed out",
 };
 
-function StatusTable(props: { statuses: (readonly [number, number])[]; total: number }) {
+function CountTable(props: {
+  columns: { label: string; hint?: string; width?: string }[];
+  empty: boolean;
+  emptyText: string;
+  children: JSX.Element;
+}) {
   return (
     <div class={[cardClass, "gap-0! p-0! sm:p-0!"]}>
       <table class="w-full">
         <thead>
           <tr class="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
-            <th class="px-4 pt-3 pb-2 text-left sm:px-5">Status</th>
-            <th class="w-24 px-2 pt-3 pb-2 text-right sm:px-4">Requests</th>
-            <th class="w-16 px-2 pt-3 pb-2 text-right sm:px-4">Share</th>
+            <For each={props.columns}>
+              {(column) => (
+                <th
+                  class={
+                    column.width
+                      ? [column.width, "px-2 pt-3 pb-2 text-right sm:px-4"]
+                      : "px-4 pt-3 pb-2 text-left sm:px-5"
+                  }
+                >
+                  {column.label}
+                  <Show when={column.hint}>{(hint) => <Info>{hint()}</Info>}</Show>
+                </th>
+              )}
+            </For>
           </tr>
         </thead>
         <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
           <Show
-            when={props.statuses.length > 0}
+            when={!props.empty}
             fallback={
               <tr>
-                <td class="px-4 py-3 text-[14px] text-muted sm:px-5" colspan={3}>
-                  No requests yet.
+                <td class="px-4 py-3 text-[14px] text-muted sm:px-5" colspan={props.columns.length}>
+                  {props.emptyText}
                 </td>
               </tr>
             }
           >
-            <For keyed={false} each={props.statuses}>
-              {(entry) => {
-                const status = () => entry()[0];
-                const count = () => entry()[1];
-                return (
-                  <tr class={status() >= 500 ? "text-amber-ink" : ""}>
-                    <td class="px-4 py-0.5 text-[14px] sm:px-5">
-                      <span class="font-mono">{status()}</span>
-                      <span class="ml-2 text-ink-2">{statusLabels[status()] ?? ""}</span>
-                    </td>
-                    <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-                      {format(count())}
-                    </td>
-                    <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
-                      {((count() / props.total) * 100).toFixed(1)}%
-                    </td>
-                  </tr>
-                );
-              }}
-            </For>
+            {props.children}
           </Show>
         </tbody>
       </table>
     </div>
+  );
+}
+
+function StatusTable(props: { statuses: (readonly [number, number])[]; total: number }) {
+  return (
+    <CountTable
+      columns={[
+        { label: "Status" },
+        { label: "Requests", width: "w-24" },
+        { label: "Share", width: "w-16" },
+      ]}
+      empty={props.statuses.length === 0}
+      emptyText="No requests yet."
+    >
+      <For keyed={false} each={props.statuses}>
+        {(entry) => {
+          const status = () => entry()[0];
+          const count = () => entry()[1];
+          return (
+            <tr class={status() >= 500 ? "text-amber-ink" : ""}>
+              <td class="px-4 py-0.5 text-[14px] sm:px-5">
+                <span class="font-mono">{status()}</span>
+                <span class="ml-2 text-ink-2">{statusLabels[status()] ?? ""}</span>
+              </td>
+              <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+                {format(count())}
+              </td>
+              <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
+                {((count() / props.total) * 100).toFixed(1)}%
+              </td>
+            </tr>
+          );
+        }}
+      </For>
+    </CountTable>
   );
 }
 
@@ -635,126 +671,92 @@ const statusesFrom = (statuses: Record<string, number>, from: number) =>
 
 function EndpointTable(props: { endpoints: AdminStats["server"]["requests"]["endpoints"] }) {
   return (
-    <div class={[cardClass, "gap-0! p-0! sm:p-0!"]}>
-      <table class="w-full">
-        <thead>
-          <tr class="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
-            <th class="px-4 pt-3 pb-2 text-left sm:px-5">
-              Endpoint
-              <Info>
-                The method and route each request matched, so every page id counts under the same
-                row. Requests that match no route are the * rows.
-              </Info>
-            </th>
-            <th class="w-20 px-2 pt-3 pb-2 text-right sm:w-24 sm:px-4">Requests</th>
-            <th class="w-14 px-2 pt-3 pb-2 text-right sm:w-20 sm:px-4">4xx</th>
-            <th class="w-14 px-2 pt-3 pb-2 text-right sm:w-20 sm:px-4">5xx</th>
-          </tr>
-        </thead>
-        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
-          <Show
-            when={props.endpoints.length > 0}
-            fallback={
-              <tr>
-                <td class="px-4 py-3 text-[14px] text-muted sm:px-5" colspan={4}>
-                  No requests yet.
-                </td>
-              </tr>
-            }
-          >
-            <For keyed={false} each={props.endpoints}>
-              {(endpoint) => {
-                const clientErrors = () => statusesFrom(endpoint().statuses, 400);
-                const serverErrors = () => statusesFrom(endpoint().statuses, 500);
-                return (
-                  <tr>
-                    <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">
-                      <span class="text-ink-2">{endpoint().method}</span> {endpoint().path}
-                    </td>
-                    <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-                      {format(endpoint().total)}
-                    </td>
-                    <td
-                      class={[
-                        "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
-                        { "text-muted/40": clientErrors() === 0 },
-                      ]}
-                    >
-                      {format(clientErrors())}
-                    </td>
-                    <td
-                      class={[
-                        "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
-                        serverErrors() === 0 ? "text-muted/40" : "font-bold text-amber",
-                      ]}
-                    >
-                      {format(serverErrors())}
-                    </td>
-                  </tr>
-                );
-              }}
-            </For>
-          </Show>
-        </tbody>
-      </table>
-    </div>
+    <CountTable
+      columns={[
+        {
+          label: "Endpoint",
+          hint: "The method and route each request matched, so every page id counts under the same row. Requests that match no route are the * rows.",
+        },
+        { label: "Requests", width: "w-20 sm:w-24" },
+        { label: "4xx", width: "w-14 sm:w-20" },
+        { label: "5xx", width: "w-14 sm:w-20" },
+      ]}
+      empty={props.endpoints.length === 0}
+      emptyText="No requests yet."
+    >
+      <For keyed={false} each={props.endpoints}>
+        {(endpoint) => {
+          const clientErrors = () => statusesFrom(endpoint().statuses, 400);
+          const serverErrors = () => statusesFrom(endpoint().statuses, 500);
+          return (
+            <tr>
+              <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">
+                <span class="text-ink-2">{endpoint().method}</span> {endpoint().path}
+              </td>
+              <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+                {format(endpoint().total)}
+              </td>
+              <td
+                class={[
+                  "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
+                  { "text-muted/40": clientErrors() === 0 },
+                ]}
+              >
+                {format(clientErrors())}
+              </td>
+              <td
+                class={[
+                  "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
+                  serverErrors() === 0 ? "text-muted/40" : "font-bold text-amber",
+                ]}
+              >
+                {format(serverErrors())}
+              </td>
+            </tr>
+          );
+        }}
+      </For>
+    </CountTable>
   );
 }
 
 function DatabaseTable(props: { database: AdminStats["database"] }) {
   return (
-    <div class={[cardClass, "gap-0! p-0! sm:p-0!"]}>
-      <table class="w-full">
-        <thead>
-          <tr class="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
-            <th class="px-4 pt-3 pb-2 text-left sm:px-5">
-              Database file
-              <Info>
-                The SQLite database and its write-ahead log and shared memory files, as they are on
-                disk right now.
-              </Info>
-            </th>
-            <th class="w-24 px-2 pt-3 pb-2 text-right sm:px-4">Size</th>
-            <th class="w-32 px-2 pt-3 pb-2 text-right sm:px-4">Bytes</th>
+    <CountTable
+      columns={[
+        {
+          label: "Database file",
+          hint: "The SQLite database and its write-ahead log and shared memory files, as they are on disk right now.",
+        },
+        { label: "Size", width: "w-24" },
+        { label: "Bytes", width: "w-32" },
+      ]}
+      empty={props.database.files.length === 0}
+      emptyText="In memory, no files on disk."
+    >
+      <For keyed={false} each={props.database.files}>
+        {(file) => (
+          <tr>
+            <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{file().name}</td>
+            <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+              {formatBytes(file().bytes)}
+            </td>
+            <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
+              {format(file().bytes)}
+            </td>
           </tr>
-        </thead>
-        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
-          <Show
-            when={props.database.files.length > 0}
-            fallback={
-              <tr>
-                <td class="px-4 py-3 text-[14px] text-muted sm:px-5" colspan={3}>
-                  In memory, no files on disk.
-                </td>
-              </tr>
-            }
-          >
-            <For keyed={false} each={props.database.files}>
-              {(file) => (
-                <tr>
-                  <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{file().name}</td>
-                  <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-                    {formatBytes(file().bytes)}
-                  </td>
-                  <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
-                    {format(file().bytes)}
-                  </td>
-                </tr>
-              )}
-            </For>
-            <tr class="font-semibold">
-              <td class="px-4 pt-1.5 text-[14px] sm:px-5">Total</td>
-              <td class="px-2 pt-1.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-                {formatBytes(props.database.bytes)}
-              </td>
-              <td class="px-2 pt-1.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
-                {format(props.database.bytes)}
-              </td>
-            </tr>
-          </Show>
-        </tbody>
-      </table>
-    </div>
+        )}
+      </For>
+      <tr class="font-semibold">
+        <td class="px-4 pt-1.5 text-[14px] sm:px-5">Total</td>
+        <td class="px-2 pt-1.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+          {formatBytes(props.database.bytes)}
+        </td>
+        <td class="px-2 pt-1.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
+          {format(props.database.bytes)}
+        </td>
+      </tr>
+    </CountTable>
   );
 }
 
@@ -764,52 +766,33 @@ function MessageTable(props: {
   kinds: AdminStats["moblin"]["messages"]["sent"];
 }) {
   return (
-    <div class={[cardClass, "gap-0! p-0! sm:p-0!"]}>
-      <table class="w-full">
-        <thead>
-          <tr class="text-[12px] font-semibold tracking-[0.06em] text-muted uppercase">
-            <th class="px-4 pt-3 pb-2 text-left sm:px-5">
-              {props.title}
-              <Info>{props.hint}</Info>
-            </th>
-            <th class="w-24 px-2 pt-3 pb-2 text-right sm:px-4">Messages</th>
-            <th class="w-24 px-2 pt-3 pb-2 text-right sm:px-4">Bytes</th>
-          </tr>
-        </thead>
-        <tbody class="border-t border-line [&>tr:first-child>td]:pt-3 [&>tr:last-child>td]:pb-3">
-          <Show
-            when={props.kinds.length > 0}
-            fallback={
-              <tr>
-                <td class="px-4 py-3 text-[14px] text-muted sm:px-5" colspan={3}>
-                  No messages yet.
-                </td>
-              </tr>
+    <CountTable
+      columns={[
+        { label: props.title, hint: props.hint },
+        { label: "Messages", width: "w-24" },
+        { label: "Bytes", width: "w-24" },
+      ]}
+      empty={props.kinds.length === 0}
+      emptyText="No messages yet."
+    >
+      <For keyed={false} each={props.kinds}>
+        {(kind) => (
+          <tr
+            class={
+              kind().kind === "invalid" || kind().kind === "response:error" ? "text-amber-ink" : ""
             }
           >
-            <For keyed={false} each={props.kinds}>
-              {(kind) => (
-                <tr
-                  class={
-                    kind().kind === "invalid" || kind().kind === "response:error"
-                      ? "text-amber-ink"
-                      : ""
-                  }
-                >
-                  <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{kind().kind}</td>
-                  <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-                    {format(kind().messages)}
-                  </td>
-                  <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
-                    {formatBytes(kind().bytes)}
-                  </td>
-                </tr>
-              )}
-            </For>
-          </Show>
-        </tbody>
-      </table>
-    </div>
+            <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{kind().kind}</td>
+            <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+              {format(kind().messages)}
+            </td>
+            <td class="px-2 py-0.5 text-right font-mono text-[14px] text-muted tabular-nums sm:px-4">
+              {formatBytes(kind().bytes)}
+            </td>
+          </tr>
+        )}
+      </For>
+    </CountTable>
   );
 }
 
@@ -856,21 +839,10 @@ function Tile(props: { label: string; value: string; hint: string; attention?: b
   );
 }
 
-function Status(props: { counters: Counters; problems: Problem[]; services: string }) {
-  const issues = () => {
-    const issues: string[] = [];
-    for (const problem of props.problems) {
-      const today = props.counters.sum(problem.matches).today;
-      if (today > 0) {
-        issues.push(`${problem.label}: ${plural(today, "time", "times")} today`);
-      }
-    }
-    return issues;
-  };
-
+function Status(props: { problems: Step[]; services: string }) {
   return (
     <Show
-      when={issues().length > 0}
+      when={props.problems.length > 0}
       fallback={
         <div class="flex items-center gap-4 rounded-2xl border border-moss/40 bg-moss/10 px-6 py-5">
           <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-moss text-white">
@@ -891,11 +863,15 @@ function Status(props: { counters: Counters; problems: Problem[]; services: stri
         </span>
         <div class="flex flex-col gap-1.5">
           <span class="font-display text-xl font-bold">
-            {plural(issues().length, "problem", "problems")} today
+            {plural(props.problems.length, "problem", "problems")} today
           </span>
           <ul class="flex flex-col gap-0.5 text-[15px]">
-            <For keyed={false} each={issues()}>
-              {(issue) => <li>{issue()}</li>}
+            <For keyed={false} each={props.problems}>
+              {(problem) => (
+                <li>
+                  {`${problem().label}: ${plural(problem().counts.today, "time", "times")} today`}
+                </li>
+              )}
             </For>
           </ul>
         </div>
@@ -908,7 +884,7 @@ function Row(props: {
   name: string;
   avatar: string | null;
   detail: string;
-  children: JSX.Element;
+  children?: JSX.Element;
 }) {
   return (
     <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
@@ -930,19 +906,18 @@ function Rows<T>(props: {
   children: (item: T) => JSX.Element;
 }) {
   return (
-    <div class="flex flex-col gap-2">
-      <h3 class="text-[17px] font-semibold text-ink-2">
-        {props.title}
-        <Show when={props.hint}>{(hint) => <Info>{hint()}</Info>}</Show>
-      </h3>
+    <Part title={props.title} hint={props.hint}>
       <Show when={props.items.length > 0} fallback={<p class="text-muted">{props.empty}</p>}>
         <ul class={[cardClass, "gap-0! divide-y divide-line p-0! sm:p-0!"]}>
           <For each={props.items}>{(item) => props.children(item)}</For>
         </ul>
       </Show>
-    </div>
+    </Part>
   );
 }
+
+const identityText = (identity: { platform: Platform; userId: string; login?: string }) =>
+  `${platformNames[identity.platform]} ${identity.login || identity.userId}`;
 
 function People(props: {
   title: string;
@@ -957,9 +932,7 @@ function People(props: {
         <Row
           name={person.name || person.login}
           avatar={person.avatar}
-          detail={`${[person, ...linked]
-            .map((person) => `${platformNames[person.platform]} ${person.login || person.userId}`)
-            .join(", ")}, ${new Date(person.at * 1000).toLocaleString("en")}`}
+          detail={`${[person, ...linked].map(identityText).join(", ")}, ${formatTime(person.at)}`}
         >
           {props.children(person)}
         </Row>
@@ -1083,12 +1056,10 @@ function SignIn(props: {
 const identitiesText = (account: AccountSummary) =>
   [
     ...(account.handle && account.handle !== account.name ? [`@${account.handle}`] : []),
-    ...account.identities.map(
-      (identity) => `${platformNames[identity.platform]} ${identity.login || identity.userId}`,
-    ),
+    ...account.identities.map(identityText),
   ].join(", ");
 
-function AccountRow(props: { account: AccountSummary; children: JSX.Element }) {
+function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) {
   return (
     <Row
       name={props.account.name || props.account.id}
@@ -1105,9 +1076,7 @@ function Accounts(props: {
   premium: AccountSummary[];
   banned: AccountSummary[];
   verified: AccountSummary[];
-  onPremium: (accounts: AccountSummary[]) => void;
-  onBanned: (accounts: AccountSummary[]) => void;
-  onVerified: (accounts: AccountSummary[]) => void;
+  onFlag: (flag: AccountFlag, accounts: AccountSummary[]) => void;
 }) {
   const [text, setText] = createSignal("");
   const [searched, setSearched] = createSignal<string | null>(null);
@@ -1128,19 +1097,11 @@ function Accounts(props: {
     }
   };
 
-  const change = (account: AccountSummary, premium: boolean) => async () => {
-    props.onPremium(await setAccountFlag(props.session, account.id, "premium", premium));
-    await again();
-  };
-
-  const verify = (account: AccountSummary, verified: boolean) => async () => {
-    props.onVerified(await setAccountFlag(props.session, account.id, "verified", verified));
-    await again();
-  };
-
-  const ban = (account: AccountSummary, banned: boolean) => async () => {
-    setBanning(null);
-    props.onBanned(await setAccountFlag(props.session, account.id, "banned", banned));
+  const setFlag = (account: AccountSummary, flag: AccountFlag, on: boolean) => async () => {
+    if (flag === "banned") {
+      setBanning(null);
+    }
+    props.onFlag(flag, await setAccountFlag(props.session, account.id, flag, on));
     await again();
   };
 
@@ -1183,13 +1144,13 @@ function Accounts(props: {
                   when={!account.premium}
                   fallback={<span class="text-[15px] font-semibold text-muted">Premium</span>}
                 >
-                  {action("Make premium", false, change(account, true))}
+                  {action("Make premium", false, setFlag(account, "premium", true))}
                 </Show>
                 <Show
                   when={!account.verified}
                   fallback={<span class="text-[15px] font-semibold text-verified">Verified</span>}
                 >
-                  {action("Verify", false, verify(account, true))}
+                  {action("Verify", false, setFlag(account, "verified", true))}
                 </Show>
                 <Show
                   when={!account.banned}
@@ -1201,7 +1162,7 @@ function Accounts(props: {
                       setBanning(account.id);
                     })}
                   >
-                    {action("Yes, ban", true, ban(account, true))}
+                    {action("Yes, ban", true, setFlag(account, "banned", true))}
                     {action("Cancel", false, async () => {
                       setBanning(null);
                     })}
@@ -1220,7 +1181,7 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {action("Remove", true, change(account, false))}
+            {action("Remove", true, setFlag(account, "premium", false))}
           </AccountRow>
         )}
       </Rows>
@@ -1232,7 +1193,7 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {action("Remove", true, verify(account, false))}
+            {action("Remove", true, setFlag(account, "verified", false))}
           </AccountRow>
         )}
       </Rows>
@@ -1244,7 +1205,7 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {action("Lift ban", false, ban(account, false))}
+            {action("Lift ban", false, setFlag(account, "banned", false))}
           </AccountRow>
         )}
       </Rows>
@@ -1256,13 +1217,20 @@ function Loaded(props: {
   stats: AdminStats;
   session: string;
   onSignIn: (access: SignInAccess) => void;
-  onPremium: (premium: AccountSummary[]) => void;
-  onBanned: (banned: AccountSummary[]) => void;
-  onVerified: (verified: AccountSummary[]) => void;
+  onFlag: (flag: AccountFlag, accounts: AccountSummary[]) => void;
 }) {
-  const counters = () => new Counters(props.stats.counters);
+  const counters = createMemo(() => new Counters(props.stats.counters));
+  const signIn = createMemo(() => props.stats.signIn);
   const offered = () => providerRows.filter(({ slug }) => props.stats.server.integrations[slug]);
-  const problems = () => problemsOf(offered());
+  const problems = createMemo((): Step[] =>
+    problemsOf(offered()).map(({ label, hint, matches }) => ({
+      label,
+      hint,
+      counts: counters().sum(matches),
+      failures: [],
+      problem: true,
+    })),
+  );
   const services = () => servicesText(offered());
 
   const flow = (kind: Kind): Step[] => {
@@ -1294,7 +1262,7 @@ function Loaded(props: {
       paid(
         "Deliveries",
         "Paid and subscriber requests Moblin accepted. A stuck request is retried every 10 seconds and counts each time.",
-        kind.deliveries,
+        ["moblin-error"],
       ),
       {
         label: "Given up",
@@ -1313,12 +1281,9 @@ function Loaded(props: {
       "Free test sends by streamers from their dashboard.",
       kind.tests,
     ),
-    counters().step(
-      `${kind.kind}TestDeliveries`,
-      "Deliveries",
-      "Test sends Moblin accepted.",
-      kind.deliveries,
-    ),
+    counters().step(`${kind.kind}TestDeliveries`, "Deliveries", "Test sends Moblin accepted.", [
+      "moblin-error",
+    ]),
     {
       label: "Given up",
       hint: "Test sends dropped after 7 days without reaching any device.",
@@ -1362,8 +1327,7 @@ function Loaded(props: {
     ];
   };
 
-  const problemsToday = () =>
-    problems().filter((problem) => counters().sum(problem.matches).today > 0).length;
+  const problemsToday = () => problems().filter((problem) => problem.counts.today > 0);
   const today = (name: string) => counters().get(name).today;
 
   const server = () => props.stats.server;
@@ -1374,8 +1338,7 @@ function Loaded(props: {
       .map(([status, count]) => [Number(status), count] as const)
       .sort((a, b) => a[0] - b[0]);
 
-  const serverErrors = () =>
-    statuses().reduce((sum, [status, count]) => (status >= 500 ? sum + count : sum), 0);
+  const serverErrors = () => statusesFrom(server().requests.statuses, 500);
 
   const twitch = () => server().twitchRateLimit;
   const twitchShare = (points: number) => {
@@ -1387,50 +1350,30 @@ function Loaded(props: {
     return bucket && twitchShare(bucket.limit - bucket.remaining);
   };
   const twitchPeak = () => twitchShare(twitch().peak);
-  const percent = (share: number | null) => (share === null ? "–" : `${Math.round(share)}%`);
+  const percent = (share: number | null) => orElse(share, (share) => `${Math.round(share)}%`);
 
-  const integrations = () =>
-    [
-      [
-        "Twitch",
-        "Twitch credentials, for profiles, the live status and sign in.",
-        server().integrations.twitch,
-      ],
-      ["Kick", "Kick credentials, for signing in with Kick.", server().integrations.kick],
-      ["PayPal", "PayPal partner credentials, for PayPal payments.", server().integrations.paypal],
-      ["Stripe", "Stripe platform keys, for card payments.", server().integrations.stripe],
-    ] as const;
-
-  const accounts = () =>
-    [
-      ["Accounts", "Twitch users who have signed in to Moblin Cloud.", props.stats.accounts.total],
-      ["Premium", "Signed in accounts with the premium features.", props.stats.accounts.premium],
-      ["Verified", "Accounts shown with a blue check.", props.stats.accounts.verified],
-      ...(props.stats.server.integrations.paypal
-        ? [
-            [
-              "PayPal connected",
-              "A PayPal merchant that can take payments.",
-              props.stats.accounts.paypal,
-            ],
-          ]
-        : []),
-      ...(props.stats.server.integrations.stripe
-        ? [
-            [
-              "Stripe connected",
-              "A Stripe account that takes card payments.",
-              props.stats.accounts.stripe,
-            ],
-          ]
-        : []),
-      [
-        "Most travel places",
-        "The travel places of the account with the most. An account takes at most 500, or 2000 when premium, and turns amber from 1800.",
-        props.stats.places.most,
-        props.stats.places.most >= 1800,
-      ],
-    ] as [string, string, number, boolean?][];
+  const integrations = () => [
+    {
+      label: "Twitch",
+      hint: "Twitch credentials, for profiles, the live status and sign in.",
+      on: server().integrations.twitch,
+    },
+    {
+      label: "Kick",
+      hint: "Kick credentials, for signing in with Kick.",
+      on: server().integrations.kick,
+    },
+    {
+      label: "PayPal",
+      hint: "PayPal partner credentials, for PayPal payments.",
+      on: server().integrations.paypal,
+    },
+    {
+      label: "Stripe",
+      hint: "Stripe platform keys, for card payments.",
+      on: server().integrations.stripe,
+    },
+  ];
 
   const sections: (MenuItem & { shown: () => boolean })[] = [
     {
@@ -1439,8 +1382,11 @@ function Loaded(props: {
       icon: "chart-bar",
       shown: () => true,
       status: () =>
-        problemsToday() > 0
-          ? { attention: true, text: `${plural(problemsToday(), "problem", "problems")} today` }
+        problemsToday().length > 0
+          ? {
+              attention: true,
+              text: `${plural(problemsToday().length, "problem", "problems")} today`,
+            }
           : { on: true, text: "No problems" },
     },
     {
@@ -1459,14 +1405,16 @@ function Loaded(props: {
       icon: "server",
       shown: () => true,
       status: () => {
-        const off = integrations().filter(([, , on]) => !on).length;
-        return serverErrors() > 0
-          ? { attention: true, text: plural(serverErrors(), "error", "errors") }
-          : twitch().throttled > 0
-            ? { attention: true, text: "Twitch rate limited" }
-            : off > 0
-              ? { attention: true, text: `${format(off)} off` }
-              : { text: server().version };
+        if (serverErrors() > 0) {
+          return { attention: true, text: plural(serverErrors(), "error", "errors") };
+        }
+        if (twitch().throttled > 0) {
+          return { attention: true, text: "Twitch rate limited" };
+        }
+        const off = integrations().filter(({ on }) => !on).length;
+        return off > 0
+          ? { attention: true, text: `${format(off)} off` }
+          : { text: server().version };
       },
     },
     {
@@ -1503,7 +1451,7 @@ function Loaded(props: {
       <SectionMenu label="Admin" sections={visible()} active={active()} onSelect={select} />
       <div class="min-w-0">
         <Section shown={active() === "overview"} title="Overview">
-          <Status counters={counters()} problems={problems()} services={services()} />
+          <Status problems={problemsToday()} services={services()} />
           <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Tile
               label="Connected devices"
@@ -1531,15 +1479,7 @@ function Loaded(props: {
             title="Problems"
             hint={`Failures on our side or at ${services()}, across all kinds of tips. Viewer mistakes and streamers being offline are not counted here.`}
           >
-            <StepTable
-              steps={problems().map((problem) => ({
-                label: problem.label,
-                hint: problem.hint,
-                counts: counters().sum(problem.matches),
-                failures: [],
-                problem: true,
-              }))}
-            />
+            <StepTable steps={problems()} />
           </Part>
         </Section>
         <Section
@@ -1548,22 +1488,47 @@ function Loaded(props: {
           hint="The counts are right now, not per day."
         >
           <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <For keyed={false} each={accounts()}>
-              {(account) => (
-                <Tile
-                  label={account()[0]}
-                  value={format(account()[2])}
-                  hint={account()[1]}
-                  attention={account()[3]}
-                />
-              )}
-            </For>
+            <Tile
+              label="Accounts"
+              value={format(props.stats.accounts.total)}
+              hint="Twitch users who have signed in to Moblin Cloud."
+            />
+            <Tile
+              label="Premium"
+              value={format(props.stats.accounts.premium)}
+              hint="Signed in accounts with the premium features."
+            />
+            <Tile
+              label="Verified"
+              value={format(props.stats.accounts.verified)}
+              hint="Accounts shown with a blue check."
+            />
+            <Show when={server().integrations.paypal}>
+              <Tile
+                label="PayPal connected"
+                value={format(props.stats.accounts.paypal)}
+                hint="A PayPal merchant that can take payments."
+              />
+            </Show>
+            <Show when={server().integrations.stripe}>
+              <Tile
+                label="Stripe connected"
+                value={format(props.stats.accounts.stripe)}
+                hint="A Stripe account that takes card payments."
+              />
+            </Show>
+            <Tile
+              label="Most travel places"
+              value={format(props.stats.places.most)}
+              hint="The travel places of the account with the most. An account takes at most 500, or 2000 when premium, and turns amber from 1800."
+              attention={props.stats.places.most >= 1800}
+            />
           </div>
           <Part
             title="Sign in"
             hint="Who may sign in to the dashboard. Viewers signing in on a page are not affected."
           >
-            <SignIn session={props.session} access={props.stats.signIn} onChange={props.onSignIn} />
+            <SignIn session={props.session} access={signIn()} onChange={props.onSignIn} />
           </Part>
           <Part
             title="Premium, verified and bans"
@@ -1574,9 +1539,7 @@ function Loaded(props: {
               premium={props.stats.premium}
               banned={props.stats.banned}
               verified={props.stats.verified}
-              onPremium={props.onPremium}
-              onBanned={props.onBanned}
-              onVerified={props.onVerified}
+              onFlag={props.onFlag}
             />
           </Part>
           <Rows
@@ -1589,16 +1552,10 @@ function Loaded(props: {
               <Show
                 when={admin.account}
                 fallback={
-                  <Row
-                    name={`${platformNames[admin.platform]} ${admin.userId}`}
-                    avatar={null}
-                    detail="Has not signed in."
-                  >
-                    {null}
-                  </Row>
+                  <Row name={identityText(admin)} avatar={null} detail="Has not signed in." />
                 }
               >
-                {(account) => <AccountRow account={account()}>{null}</AccountRow>}
+                {(account) => <AccountRow account={account()} />}
               </Show>
             )}
           </Rows>
@@ -1613,39 +1570,37 @@ function Loaded(props: {
             <Tile
               label="Uptime"
               value={formatDuration(Math.max(0, server().now - server().started))}
-              hint={`Running since ${new Date(server().started * 1000).toLocaleString("en")}, the last deploy or restart.`}
+              hint={`Running since ${formatTime(server().started)}, the last deploy or restart.`}
             />
             <Tile
               label="Memory"
-              value={server().memory === null ? "–" : formatBytes(server().memory ?? 0)}
+              value={orElse(server().memory, formatBytes)}
               hint="Resident memory of the backend process."
             />
             <Tile
               label="CPU"
-              value={server().cpu === null ? "–" : `${(server().cpu ?? 0).toFixed(1)}%`}
+              value={orElse(server().cpu, (cpu) => `${cpu.toFixed(1)}%`)}
               hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores.`}
             />
             <Tile
               label="Memory limit"
-              value={limits().memoryLimit === null ? "–" : formatBytes(limits().memoryLimit ?? 0)}
+              value={orElse(limits().memoryLimit, formatBytes)}
               hint="The most memory the backend may use before the operating system kills it: its container's limit, or all of the machine's memory when the container has none. Unknown outside Linux."
             />
             <Tile
               label="Open files"
-              value={limits().openFiles === null ? "–" : format(limits().openFiles ?? 0)}
+              value={orElse(limits().openFiles, format)}
               hint="Files the backend process has open right now. Every connection is one: each viewer's and dashboard's event stream, each Moblin and the requests in flight, besides the database's files. Amber from 80% of the limit."
               attention={(limits().openFiles ?? 0) >= 0.8 * (limits().openFilesLimit ?? Infinity)}
             />
             <Tile
               label="Open files limit"
-              value={
-                limits().openFilesLimit === null ? "No limit" : format(limits().openFilesLimit ?? 0)
-              }
-              hint={`The most files, and so connections, the operating system lets the backend process have open at once. A connection over it is refused. This is the soft limit, and the hard limit it can be raised to is ${limits().openFilesHardLimit === null ? "unlimited" : format(limits().openFilesHardLimit ?? 0)}.`}
+              value={orElse(limits().openFilesLimit, format, "No limit")}
+              hint={`The most files, and so connections, the operating system lets the backend process have open at once. A connection over it is refused. This is the soft limit, and the hard limit it can be raised to is ${orElse(limits().openFilesHardLimit, format, "unlimited")}.`}
             />
             <Tile
               label="Threads limit"
-              value={limits().tasksLimit === null ? "–" : format(limits().tasksLimit ?? 0)}
+              value={orElse(limits().tasksLimit, format)}
               hint={`The most threads and processes the backend's container may run, – when it has no limit or outside Linux. ${limits().tasks === null ? "How many it runs now is unknown." : `It runs ${format(limits().tasks ?? 0)} now.`}`}
             />
           </div>
@@ -1659,19 +1614,19 @@ function Loaded(props: {
               {(integration) => (
                 <span class="flex items-center gap-2 text-[15px] font-semibold text-ink-2">
                   <span
-                    class={["size-2 rounded-full", integration()[2] ? "bg-leaf" : "bg-amber"]}
+                    class={["size-2 rounded-full", integration().on ? "bg-leaf" : "bg-amber"]}
                     aria-hidden="true"
                   />
-                  {integration()[0]}
+                  {integration().label}
                   <span
                     class={[
                       "font-mono text-[13px]",
-                      integration()[2] ? "text-muted" : "text-amber-ink",
+                      integration().on ? "text-muted" : "text-amber-ink",
                     ]}
                   >
-                    {integration()[2] ? "On" : "Off"}
+                    {integration().on ? "On" : "Off"}
                   </span>
-                  <Info>{integration()[1]}</Info>
+                  <Info>{integration().hint}</Info>
                 </span>
               )}
             </For>
@@ -1688,7 +1643,7 @@ function Loaded(props: {
                   hint={(() => {
                     const bucket = twitch().bucket;
                     return bucket
-                      ? `${format(bucket.limit - bucket.remaining)} of the ${format(bucket.limit)} points Twitch allows, as of its last answer at ${new Date(bucket.seen * 1000).toLocaleString("en")}. The bucket is full again at ${new Date(bucket.reset * 1000).toLocaleString("en")}. Amber from 80%.`
+                      ? `${format(bucket.limit - bucket.remaining)} of the ${format(bucket.limit)} points Twitch allows, as of its last answer at ${formatTime(bucket.seen)}. The bucket is full again at ${formatTime(bucket.reset)}. Amber from 80%.`
                       : "Twitch has not answered a request since the backend started.";
                   })()}
                   attention={(twitchUsed() ?? 0) >= 80}
@@ -1746,7 +1701,7 @@ function Loaded(props: {
               {(moblin) => (
                 <AccountRow account={moblin.account}>
                   <span class="text-[13px] text-muted">
-                    {`${moblin.device}, since ${new Date(moblin.since * 1000).toLocaleString("en")}`}
+                    {`${moblin.device}, since ${formatTime(moblin.since)}`}
                   </span>
                 </AccountRow>
               )}
@@ -1819,7 +1774,7 @@ function Loaded(props: {
   );
 }
 
-function Stats(props: { session: string; onSignOut: () => void }) {
+export default function AdminView(props: { session: string; onSignOut: () => void }) {
   const [stats, setStats] = createSignal<AdminStats | null>(null);
   const [error, setError] = createSignal<string | null>(null);
 
@@ -1828,12 +1783,12 @@ function Stats(props: { session: string; onSignOut: () => void }) {
       try {
         setStats(await fetchAdminOverview(props.session));
       } catch (error) {
-        if (error instanceof BackendError && error.status === 401) {
+        if (isSignedOut(error)) {
           props.onSignOut();
           return;
         }
         setError(
-          error instanceof BackendError && error.status === 403
+          isForbidden(error)
             ? "This account is not an admin."
             : "The statistics could not be loaded.",
         );
@@ -1851,9 +1806,9 @@ function Stats(props: { session: string; onSignOut: () => void }) {
               stats={stats()}
               session={props.session}
               onSignIn={(signIn) => setStats((stats) => stats && { ...stats, signIn })}
-              onPremium={(premium) => setStats((stats) => stats && { ...stats, premium })}
-              onBanned={(banned) => setStats((stats) => stats && { ...stats, banned })}
-              onVerified={(verified) => setStats((stats) => stats && { ...stats, verified })}
+              onFlag={(flag, accounts) =>
+                setStats((stats) => stats && { ...stats, [flag]: accounts })
+              }
             />
           )}
         </Show>
@@ -1862,8 +1817,4 @@ function Stats(props: { session: string; onSignOut: () => void }) {
       {(error) => <Notice status>{error()}</Notice>}
     </Show>
   );
-}
-
-export default function AdminView(props: { session: string; onSignOut: () => void }) {
-  return <Stats session={props.session} onSignOut={props.onSignOut} />;
 }
