@@ -49,7 +49,7 @@ export default function PlaceMap(props: {
   countries?: string[];
   visited?: string[];
   label: string;
-  class?: string;
+  class?: JSX.ClassValue;
   children?: JSX.Element;
 }) {
   let container!: HTMLDivElement;

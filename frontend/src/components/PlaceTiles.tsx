@@ -187,9 +187,54 @@ export function PlaceList<T extends ListedPlace>(props: {
   );
 }
 
+export function PlaceStrip<T extends ListedPlace>(props: {
+  places: T[];
+  onSelect: (place: T) => void;
+}) {
+  let strip!: HTMLUListElement;
+
+  createEffect(
+    () => props.places.map((place) => place.id).join(" "),
+    () => {
+      strip.scrollLeft = 0;
+    },
+  );
+
+  return (
+    <div class="h-[min(56.25vw,28svh)] shrink-0 bg-well">
+      <ul
+        ref={(element) => (strip = element)}
+        class={[
+          "grid size-full snap-x snap-mandatory grid-flow-col gap-0.5 overflow-x-auto overscroll-x-contain [justify-content:safe_center] [scrollbar-width:none] *:snap-start",
+          props.places.length > 1
+            ? "auto-cols-[min(88%,calc(28svh*16/9))]"
+            : "auto-cols-[min(100%,calc(28svh*16/9))]",
+        ]}
+      >
+        <For each={props.places.slice(0, 30)} keyed={false}>
+          {(place, index) => (
+            <PlaceTile
+              name={place().name}
+              detail={place().detail}
+              streamer={place().streamer}
+              picture={place().picture}
+              accent={place().accent}
+              live={place().live}
+              readied={index < 6}
+              flush
+              onSelect={() => props.onSelect(place())}
+            />
+          )}
+        </For>
+      </ul>
+    </div>
+  );
+}
+
 function TilePicture(props: {
   link: string | null;
   readied?: boolean;
+  flush?: boolean;
   onBroken: (link: string) => void;
 }) {
   const shape = () => Math.max(1, Math.min(16 / 9, (props.link && shapes[props.link]) || 16 / 9));
@@ -223,7 +268,12 @@ function TilePicture(props: {
               />
             </>
           </Show>
-          <span class="relative h-full" style={{ "aspect-ratio": shape() }}>
+          <span
+            class="relative h-full"
+            style={
+              props.flush && shape() === 16 / 9 ? { width: "100%" } : { "aspect-ratio": shape() }
+            }
+          >
             <img
               decoding="async"
               src={link()}
@@ -249,6 +299,7 @@ function PlaceTile(props: {
   accent?: string | null;
   live?: boolean;
   readied?: boolean;
+  flush?: boolean;
   onSelect: () => void;
 }) {
   const [broken, setBroken] = createSignal<string | null>(null);
@@ -276,10 +327,17 @@ function PlaceTile(props: {
         {...accentAttributes(props.accent)}
         type="button"
         title={[props.name, props.streamer?.name, props.detail].filter(Boolean).join(" · ")}
-        class="group flex w-full flex-col gap-0.5 text-left"
+        class={["group flex w-full flex-col gap-0.5 text-left", { "h-full": props.flush === true }]}
         onClick={() => props.onSelect()}
       >
-        <span class="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl border border-line bg-well transition-colors group-hover:border-leaf/50">
+        <span
+          class={[
+            "relative flex w-full items-center justify-center overflow-hidden bg-well",
+            props.flush
+              ? "h-full"
+              : "aspect-video rounded-2xl border border-line transition-colors group-hover:border-leaf/50",
+          ]}
+        >
           <For each={layers()} keyed={(layer) => layer.id}>
             {(layer) => (
               <span
@@ -291,10 +349,25 @@ function PlaceTile(props: {
                   },
                 ]}
               >
-                <TilePicture link={layer().link} readied={props.readied} onBroken={setBroken} />
+                <TilePicture
+                  link={layer().link}
+                  readied={props.readied}
+                  flush={props.flush}
+                  onBroken={setBroken}
+                />
               </span>
             )}
           </For>
+          <Show when={props.flush}>
+            <span
+              class={[
+                "absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/75 to-transparent pt-8 pr-3 pb-3 text-[16px] leading-tight font-semibold text-white",
+                props.streamer ? "pl-12" : "pl-3",
+              ]}
+            >
+              {props.name}
+            </span>
+          </Show>
           <Show when={props.live}>
             <span class="absolute top-2 left-2 flex">
               <LiveBadge />
@@ -308,13 +381,15 @@ function PlaceTile(props: {
               />
             )}
           </Show>
-          <Show when={props.detail}>
+          <Show when={!props.flush && props.detail}>
             <span class="absolute right-2 bottom-2 max-w-[calc(100%-3.5rem)] truncate rounded-full bg-black/55 px-2.5 py-1 text-[12px] leading-none font-bold text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               {props.detail}
             </span>
           </Show>
         </span>
-        <span class="truncate px-1 text-[16px] leading-tight font-semibold">{props.name}</span>
+        <Show when={!props.flush}>
+          <span class="truncate px-1 text-[16px] leading-tight font-semibold">{props.name}</span>
+        </Show>
       </button>
     </li>
   );

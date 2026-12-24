@@ -39,6 +39,8 @@ const query = (media: string) => {
 export const wide = query("(min-width: 768px)");
 export const small = query("(max-width: 500px), (max-height: 500px)");
 
+export const stacked = query("(width < 64rem) and (height >= 500px)");
+
 export const fullscreenOffered = () => !small() || document.fullscreenEnabled;
 
 const [scrolledDown, setScrolledDown] = createSignal(false);

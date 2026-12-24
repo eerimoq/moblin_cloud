@@ -29,7 +29,7 @@ import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
 import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
-import { IconSwitch, PlaceList, readyPictures } from "../components/PlaceTiles";
+import { IconSwitch, PlaceList, PlaceStrip, readyPictures } from "../components/PlaceTiles";
 import MapToggles, {
   allPlacesShown,
   flipAllPlaces,
@@ -45,6 +45,7 @@ import { backendUrl, isSignedOut } from "../data/backend";
 import { cloudName, pages } from "../data/links";
 import { sharedLink } from "../data/share";
 import { dayAfter, dayAt, dayNumber } from "../data/timeline";
+import { stacked } from "../viewport";
 import {
   byDays,
   countriesIn,
@@ -515,6 +516,10 @@ export default function Travels() {
   });
   const listKey = () =>
     timelined() && timelineShown() ? `${where()} ${filterSearch(filters())}` : null;
+  const stripped = () => timelined() && timelineShown() && stacked();
+  const covered = () => (route() ? current() : opened()) !== null;
+  const selectListed = (place: { id: string }) =>
+    select({ page: (route() ? only() : pageOf().get(place.id)) ?? "", id: place.id });
   const wantedList = createMemo(() => ({
     key: listKey(),
     places: listed(),
@@ -1481,12 +1486,7 @@ export default function Travels() {
                   places={shownList().places}
                   wide={shownList().wide}
                   readied={shownList().key !== null}
-                  onSelect={(place) =>
-                    select({
-                      page: (route() ? only() : pageOf().get(place.id)) ?? "",
-                      id: place.id,
-                    })
-                  }
+                  onSelect={selectListed}
                 />
               </div>
             }
@@ -1494,6 +1494,7 @@ export default function Travels() {
             <Match when={restedSeen().length === 0 && restedLast().length === 0}>
               {ownEmpty()}
             </Match>
+            <Match when={stripped() && shownListing() === "places"}>{null}</Match>
             <Match when={shownListing() === "countries"}>
               <Show
                 when={countries().length > 0}
@@ -1707,7 +1708,7 @@ export default function Travels() {
       <MapSplit
         accent={route() ? own()?.profile?.accent : undefined}
         font={route() ? own()?.profile?.font : undefined}
-        covered={(route() ? current() : opened()) !== null}
+        covered={covered()}
         over={placeSide()}
         map={
           <>
@@ -1744,7 +1745,10 @@ export default function Travels() {
               countries={pickedCountries(picked())}
               visited={fogShown() ? visited() : []}
               label={t("Map")}
-              class="h-[35svh] min-h-48 w-full lg:h-auto lg:flex-1"
+              class={[
+                "min-h-48 w-full lg:h-auto lg:flex-1",
+                stripped() ? "h-[30svh]" : "h-[35svh]",
+              ]}
             >
               <MapToggles
                 live={liveLayer()}
@@ -1781,6 +1785,9 @@ export default function Travels() {
                 </a>
               </Show>
             </PlaceMap>
+            <Show when={stripped() && !covered()}>
+              <PlaceStrip places={shownList().places} onSelect={selectListed} />
+            </Show>
             <Show when={timelined() && timelineShown()}>
               <MapTimeline
                 days={seenStops()}
