@@ -820,7 +820,13 @@ function Part(props: { title: string; hint?: string; children: JSX.Element }) {
   );
 }
 
-function Tile(props: { label: string; value: string; hint: string; attention?: boolean }) {
+function Tile(props: {
+  label: string;
+  value: string;
+  limit?: string;
+  hint: string;
+  attention?: boolean;
+}) {
   return (
     <div class={[cardClass, "gap-1! p-5!"]}>
       <span
@@ -830,6 +836,9 @@ function Tile(props: { label: string; value: string; hint: string; attention?: b
         ]}
       >
         {props.value}
+        <Show when={props.limit}>
+          <span class="text-[17px] font-semibold whitespace-nowrap text-muted">{` of ${props.limit}`}</span>
+        </Show>
       </span>
       <span class="self-start text-[15px] font-semibold text-ink-2">
         {props.label}
@@ -1561,48 +1570,39 @@ function Loaded(props: {
           </Rows>
         </Section>
         <Section shown={active() === "server"} title="Server" hint="The backend, right now.">
-          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Tile
-              label="Version"
-              value={server().version}
-              hint="The release tag the backend image was built from, dev for local builds."
-            />
-            <Tile
-              label="Uptime"
-              value={formatDuration(Math.max(0, server().now - server().started))}
-              hint={`Running since ${formatTime(server().started)}, the last deploy or restart.`}
-            />
-            <Tile
-              label="Memory"
-              value={orElse(server().memory, formatBytes)}
-              hint="Resident memory of the backend process."
-            />
-            <Tile
-              label="CPU"
-              value={orElse(server().cpu, (cpu) => `${cpu.toFixed(1)}%`)}
-              hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores.`}
-            />
-            <Tile
-              label="Memory limit"
-              value={orElse(limits().memoryLimit, formatBytes)}
-              hint="The most memory the backend may use before the operating system kills it: its container's limit, or all of the machine's memory when the container has none. Unknown outside Linux."
-            />
-            <Tile
-              label="Open files"
-              value={orElse(limits().openFiles, format)}
-              hint="Files the backend process has open right now. Every connection is one: each viewer's and dashboard's event stream, each Moblin and the requests in flight, besides the database's files. Amber from 80% of the limit."
-              attention={(limits().openFiles ?? 0) >= 0.8 * (limits().openFilesLimit ?? Infinity)}
-            />
-            <Tile
-              label="Open files limit"
-              value={orElse(limits().openFilesLimit, format, "No limit")}
-              hint={`The most files, and so connections, the operating system lets the backend process have open at once. A connection over it is refused. This is the soft limit, and the hard limit it can be raised to is ${orElse(limits().openFilesHardLimit, format, "unlimited")}.`}
-            />
-            <Tile
-              label="Threads limit"
-              value={orElse(limits().tasksLimit, format)}
-              hint={`The most threads and processes the backend's container may run, – when it has no limit or outside Linux. ${limits().tasks === null ? "How many it runs now is unknown." : `It runs ${format(limits().tasks ?? 0)} now.`}`}
-            />
+          <div class="flex flex-col gap-4">
+            <div class="grid gap-4 sm:grid-cols-3">
+              <Tile
+                label="Version"
+                value={server().version}
+                hint="The release tag the backend image was built from, dev for local builds."
+              />
+              <Tile
+                label="Uptime"
+                value={formatDuration(Math.max(0, server().now - server().started))}
+                hint={`Running since ${formatTime(server().started)}, the last deploy or restart.`}
+              />
+              <Tile
+                label="CPU"
+                value={orElse(server().cpu, (cpu) => `${cpu.toFixed(1)}%`)}
+                hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores.`}
+              />
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <Tile
+                label="Memory"
+                value={orElse(server().memory, formatBytes)}
+                limit={orElse(limits().memoryLimit, formatBytes, "")}
+                hint="Resident memory of the backend process, of the most it may use before the operating system kills it: its container's limit, or all of the machine's memory when the container has none. The limit is unknown outside Linux."
+              />
+              <Tile
+                label="Open files"
+                value={orElse(limits().openFiles, format)}
+                limit={orElse(limits().openFilesLimit, format, "")}
+                hint={`Files the backend process has open right now, of the most the operating system lets it have. Every connection is one: each viewer's and dashboard's event stream, each Moblin and the requests in flight, besides the database's files. A connection over the limit is refused. This is the soft limit, and the hard limit it can be raised to is ${orElse(limits().openFilesHardLimit, format, "unlimited")}. Amber from 80%.`}
+                attention={(limits().openFiles ?? 0) >= 0.8 * (limits().openFilesLimit ?? Infinity)}
+              />
+            </div>
           </div>
           <div
             class={[

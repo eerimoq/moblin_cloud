@@ -11,8 +11,6 @@ pub struct Limits {
     open_files_limit: Option<u64>,
     open_files_hard_limit: Option<u64>,
     memory_limit: Option<u64>,
-    tasks: Option<u64>,
-    tasks_limit: Option<u64>,
 }
 
 impl Limits {
@@ -30,8 +28,6 @@ impl Limits {
                     .ok()
                     .and_then(|text| machine_memory(&text))
             }),
-            tasks: control_group("pids.current"),
-            tasks_limit: control_group("pids.max"),
         }
     }
 }

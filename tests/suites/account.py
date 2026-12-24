@@ -681,8 +681,6 @@ class AccountAdmin(AccountTestCase):
                 "openFiles",
                 "openFilesHardLimit",
                 "openFilesLimit",
-                "tasks",
-                "tasksLimit",
             ],
         )
         self.assert_true(0 < limits["openFiles"] <= limits["openFilesLimit"])

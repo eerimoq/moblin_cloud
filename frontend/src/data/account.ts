@@ -383,8 +383,6 @@ export type AdminStats = {
       openFilesLimit: number | null;
       openFilesHardLimit: number | null;
       memoryLimit: number | null;
-      tasks: number | null;
-      tasksLimit: number | null;
     };
     integrations: {
       twitch: boolean;
