@@ -1,9 +1,9 @@
 import type { JSX } from "@solidjs/web";
-import { Show } from "solid-js";
+import { createEffect, onSettled, Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
 
 const paneClass =
-  "isolate flex min-h-0 flex-col gap-5 overflow-y-auto lg:scroll-pt-16 [scrollbar-gutter:stable]";
+  "isolate flex flex-col gap-5 lg:min-h-0 lg:scroll-pt-16 lg:overflow-y-auto lg:[scrollbar-gutter:stable]";
 
 export default function MapSplit(props: {
   map: JSX.Element;
@@ -13,19 +13,59 @@ export default function MapSplit(props: {
   over?: JSX.Element;
   children: JSX.Element;
 }) {
+  let head!: HTMLDivElement;
+  let left = 0;
+
+  createEffect(
+    () => props.covered === true,
+    (covered, before) => {
+      if (before !== undefined && covered !== before) {
+        scrollTo({ top: covered ? 0 : left, behavior: "instant" });
+      }
+    },
+  );
+
+  onSettled(() => {
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.scrollPaddingTop =
+        getComputedStyle(head).position === "sticky" ? `${head.offsetHeight}px` : "";
+    });
+    observer.observe(head);
+    const remember = () => {
+      if (!props.covered) {
+        left = scrollY;
+      }
+    };
+    addEventListener("scroll", remember, { passive: true });
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingTop = "";
+      removeEventListener("scroll", remember);
+    };
+  });
+
   return (
     <div
       {...accentAttributes(props.accent)}
       data-font={props.font ?? undefined}
-      class="flex h-dvh flex-col lg:flex-row"
+      class="flex min-h-dvh flex-col lg:h-dvh lg:flex-row"
     >
-      <div class="relative flex shrink-0 flex-col lg:flex-1">{props.map}</div>
-      <aside class="relative flex min-h-0 flex-1 flex-col border-t border-line bg-page lg:order-first lg:w-[480px] lg:flex-none lg:border-t-0 lg:border-r xl:w-[560px]">
-        <div class={`${paneClass} flex-1`} inert={props.covered}>
+      <div
+        ref={(element) => (head = element)}
+        class="sticky top-0 z-10 flex shrink-0 flex-col border-b border-line lg:relative lg:border-b-0 lg:z-auto lg:flex-1"
+      >
+        {props.map}
+      </div>
+      <aside class="relative flex flex-1 flex-col border-line lg:min-h-0 bg-page lg:order-first lg:w-[480px] lg:flex-none lg:border-r xl:w-[560px]">
+        <div
+          class={[paneClass, "flex-1", { "max-lg:hidden": props.covered === true }]}
+          inert={props.covered}
+        >
           {props.children}
         </div>
         <Show when={props.covered}>
-          <div class={`${paneClass} absolute inset-0 bg-page`}>{props.over}</div>
+          <div class={`${paneClass} bg-page lg:absolute lg:inset-0`}>{props.over}</div>
         </Show>
       </aside>
     </div>

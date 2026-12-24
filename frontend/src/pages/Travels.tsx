@@ -1674,7 +1674,7 @@ export default function Travels() {
               countries={pickedCountries(picked())}
               visited={fogShown() ? visited() : []}
               label={t("Map")}
-              class="h-[35dvh] min-h-48 w-full lg:h-auto lg:flex-1"
+              class="h-[35svh] min-h-48 w-full lg:h-auto lg:flex-1"
             >
               <MapToggles
                 live={liveLayer()}
