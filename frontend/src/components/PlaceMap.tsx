@@ -142,7 +142,10 @@ export default function PlaceMap(props: {
 
   const offer = () => {
     if (showButton) {
-      showButton.style.display = latest.showable?.places.length ? "" : "none";
+      const disabled = !latest.showable?.places.length;
+      showButton.style.display = latest.showable ? "" : "none";
+      showButton.classList.toggle("leaflet-disabled", disabled);
+      showButton.ariaDisabled = String(disabled);
       showButton.title = latest.showable?.title ?? "";
       showButton.ariaLabel = showButton.title;
     }
