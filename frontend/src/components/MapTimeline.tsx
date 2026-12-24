@@ -96,15 +96,15 @@ export default function MapTimeline(props: {
     return Math.max(16, Math.abs(one - other));
   };
 
-  const hold = () => {
+  const hold = (moved: boolean) => {
     const [x] = touches.values();
-    drag = touches.size === 1 ? { x, at: props.at, moved: false } : null;
+    drag = touches.size === 1 ? { x, at: props.at, moved } : null;
     pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
   };
 
   const release = (event: PointerEvent) => {
     if (touches.delete(event.pointerId)) {
-      hold();
+      hold(true);
     }
   };
 
@@ -211,7 +211,7 @@ export default function MapTimeline(props: {
           if (event.button === 0) {
             event.currentTarget.setPointerCapture(event.pointerId);
             touches.set(event.pointerId, event.clientX);
-            hold();
+            hold(false);
           }
         }}
         onPointerMove={(event) => {
@@ -229,7 +229,13 @@ export default function MapTimeline(props: {
             }
           }
         }}
-        onPointerUp={release}
+        onPointerUp={(event) => {
+          if (drag && !drag.moved && touches.has(event.pointerId)) {
+            const box = event.currentTarget.getBoundingClientRect();
+            props.onMove(props.at + (event.clientX - box.left - box.width / 2) / perDay());
+          }
+          release(event);
+        }}
         onPointerCancel={release}
       >
         <svg width={width()} height="54" class="block" aria-hidden="true">
