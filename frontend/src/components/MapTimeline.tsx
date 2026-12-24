@@ -126,16 +126,16 @@ export default function MapTimeline(props: {
     gliding = requestAnimationFrame(tick);
   };
 
-  const hold = (moved: boolean) => {
+  const hold = () => {
     moves = [];
     const [x] = touches.values();
-    drag = touches.size === 1 ? { x, at: props.at, moved } : null;
+    drag = touches.size === 1 ? { x, at: props.at, moved: false } : null;
     pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
   };
 
   const release = (event: PointerEvent) => {
     if (touches.delete(event.pointerId)) {
-      hold(true);
+      hold();
     }
   };
 
@@ -237,7 +237,7 @@ export default function MapTimeline(props: {
           if (event.button === 0) {
             event.currentTarget.setPointerCapture(event.pointerId);
             touches.set(event.pointerId, event.clientX);
-            hold(gliding !== 0);
+            hold();
             stopGlide();
           }
         }}
@@ -259,10 +259,6 @@ export default function MapTimeline(props: {
           }
         }}
         onPointerUp={(event) => {
-          if (drag && !drag.moved && touches.has(event.pointerId)) {
-            const box = event.currentTarget.getBoundingClientRect();
-            props.onMove(props.at + (event.clientX - box.left - box.width / 2) / perDay());
-          }
           const speed = drag?.moved ? releaseSpeed(moves, event.timeStamp) : 0;
           release(event);
           if (Math.abs(speed) > 0.1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
