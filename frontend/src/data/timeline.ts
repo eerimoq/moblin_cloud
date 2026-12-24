@@ -64,6 +64,11 @@ export const dayAfter = (days: number[], at: number) => days.find((day) => day >
 
 export const dayBefore = (days: number[], at: number) => days.filter((day) => day < at).pop();
 
+export const placeBefore = (days: number[], at: number) => {
+  const shown = dayBefore(days, Math.floor(at) + 1);
+  return shown === undefined ? undefined : dayBefore(days, shown);
+};
+
 export const narrowestSpan = 14;
 
 export const widestSpan = (range: number) => Math.max(narrowestSpan, range * 2.2);

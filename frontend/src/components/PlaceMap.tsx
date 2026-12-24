@@ -67,6 +67,7 @@ export default function PlaceMap(props: {
   let placed = false;
   let fitted = "";
   let showButton: HTMLAnchorElement | undefined;
+  let offered = "";
   const embedded = props.embedded === true;
   const spots = new Map<string, string>();
   const markers = new Map<string, { marker: L.Marker; drawn: string }>();
@@ -141,12 +142,15 @@ export default function PlaceMap(props: {
   };
 
   const offer = () => {
-    if (showButton) {
-      const disabled = !latest.showable?.places.length;
+    const disabled = !latest.showable?.places.length;
+    const title = latest.showable?.title ?? "";
+    const state = `${latest.showable !== undefined} ${disabled} ${title}`;
+    if (showButton && state !== offered) {
+      offered = state;
       showButton.style.display = latest.showable ? "" : "none";
       showButton.classList.toggle("leaflet-disabled", disabled);
       showButton.ariaDisabled = String(disabled);
-      showButton.title = latest.showable?.title ?? "";
+      showButton.title = title;
       showButton.ariaLabel = showButton.title;
     }
   };

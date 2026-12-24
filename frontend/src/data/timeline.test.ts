@@ -7,6 +7,7 @@ import {
   dayNumber,
   timelineTicks,
   dayShares,
+  placeBefore,
   widestSpan,
   type Tick,
 } from "./timeline";
@@ -110,6 +111,19 @@ describe("dayAfter and dayBefore", () => {
   it("find nothing past the ends", () => {
     expect(dayAfter(days, 30)).toBeUndefined();
     expect(dayBefore(days, 10)).toBeUndefined();
+  });
+});
+
+describe("placeBefore", () => {
+  it("finds the day before the one that is shown", () => {
+    expect(placeBefore([10, 20, 30], 30)).toBe(20);
+    expect(placeBefore([10, 20, 30], 25.5)).toBe(10);
+    expect(placeBefore([10, 20, 30], 20)).toBe(10);
+  });
+
+  it("finds nothing before the first", () => {
+    expect(placeBefore([10, 20, 30], 15)).toBeUndefined();
+    expect(placeBefore([10, 20, 30], 5)).toBeUndefined();
   });
 });
 

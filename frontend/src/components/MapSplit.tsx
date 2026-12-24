@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, onSettled, Show } from "solid-js";
 import { accentAttributes } from "../data/remoteControl";
+import { tapButtons } from "./tapButtons";
 
 const paneClass =
   "isolate flex flex-col gap-5 lg:min-h-0 lg:scroll-pt-16 lg:overflow-y-auto lg:[scrollbar-gutter:stable]";
@@ -32,6 +33,7 @@ export default function MapSplit(props: {
         getComputedStyle(head).position === "sticky" ? `${head.offsetHeight}px` : "";
     });
     observer.observe(head);
+    const stopTaps = tapButtons(head);
     const remember = () => {
       if (!props.covered) {
         left = scrollY;
@@ -40,6 +42,7 @@ export default function MapSplit(props: {
     addEventListener("scroll", remember, { passive: true });
     return () => {
       observer.disconnect();
+      stopTaps();
       root.style.scrollPaddingTop = "";
       removeEventListener("scroll", remember);
     };

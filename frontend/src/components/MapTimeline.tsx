@@ -4,9 +4,9 @@ import {
   clampedSpan,
   dayAfter,
   dayAt,
-  dayBefore,
   dayShares,
   narrowestSpan,
+  placeBefore,
   timelineTicks,
   widestSpan,
   type Tick,
@@ -71,7 +71,7 @@ export default function MapTimeline(props: {
   const span = createMemo(() => clampedSpan(zoom() ?? Infinity, range()));
   const perDay = () => width() / span();
   const x = (day: number) => width() / 2 + (day - props.at) * perDay();
-  const before = () => dayBefore(props.days, props.at);
+  const before = () => placeBefore(props.days, props.at);
   const after = () => dayAfter(props.days, props.at) ?? (props.at < last() ? last() : undefined);
   const ticks = createMemo(() =>
     width() > 0
