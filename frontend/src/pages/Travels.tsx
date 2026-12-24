@@ -317,6 +317,9 @@ export default function Travels() {
   const timeline = createMemo(() => timelineDays(timed()), { equals: sameData });
   const [until, setUntil] = createSignal<number | null>(null);
   const [playing, setPlaying] = createSignal(false);
+  const [sliding, setSliding] = createSignal(false);
+  const rested = <T,>(current: () => T) =>
+    createMemo((before?: T): T => (sliding() && before !== undefined ? before : current()));
   const stops = createMemo(() => timeline().map(dayNumber));
   const lastStop = () => stops()[stops().length - 1];
   const seenStops = createMemo(
@@ -490,11 +493,14 @@ export default function Travels() {
   const reachedLast = createMemo(() =>
     timelined() && timelineShown() ? latestStarted(seen()) : [],
   );
+  const restedTagged = rested(tagged);
+  const restedSeen = rested(seen);
+  const restedLast = rested(reachedLast);
   const listed = createMemo(() => {
     const owners = pageOf();
-    const last = reachedLast();
+    const last = restedLast();
     return liveFirst(
-      (last.length > 0 ? last : seen()).flatMap((place) => rows().get(place) ?? []),
+      (last.length > 0 ? last : restedSeen()).flatMap((place) => rows().get(place) ?? []),
       isLive,
     ).map((place) => {
       const profile = profileOf(owners.get(place.id));
@@ -518,14 +524,14 @@ export default function Travels() {
       .flatMap((page) => {
         const traveler = travelerOf(
           page,
-          seen().filter((place) => owners.get(place.id) === page),
+          restedSeen().filter((place) => owners.get(place.id) === page),
           days(),
         );
         return traveler ? [traveler] : [];
       })
       .sort(shownOrder(days(), updated()));
   });
-  const countries = createMemo(() => countriesIn(seen(), days(), updated()));
+  const countries = createMemo(() => countriesIn(restedSeen(), days(), updated()));
   const [sharedVisited, setSharedVisited] = createSignal<string[]>([]);
   const visited = createMemo(() =>
     route() || grouped()
@@ -777,6 +783,7 @@ export default function Travels() {
   const toggle = (tag: string) => filter({ tags: toggledTag(filtersOf().tags, tag) });
 
   let ticking: number | undefined;
+  let resting: number | undefined;
 
   const pause = () => {
     if (ticking !== undefined) {
@@ -786,13 +793,31 @@ export default function Travels() {
     setPlaying(false);
   };
 
-  const move = (at: number) => {
+  const settle = () => {
+    clearTimeout(resting);
+    setSliding(false);
+  };
+
+  const reach = (at: number) => {
     pause();
     setUntil(at < lastStop() ? Math.max(stops()[0], at) : null);
   };
 
+  const move = (at: number) => {
+    settle();
+    reach(at);
+  };
+
+  const slide = (at: number) => {
+    clearTimeout(resting);
+    resting = window.setTimeout(settle, 200);
+    setSliding(true);
+    reach(at);
+  };
+
   const play = () => {
     pause();
+    settle();
     const days = seenStops();
     if (days.length === 0) {
       setUntil(null);
@@ -825,12 +850,16 @@ export default function Travels() {
     ticking = requestAnimationFrame(tick);
   };
 
-  onCleanup(pause);
+  onCleanup(() => {
+    pause();
+    clearTimeout(resting);
+  });
 
   createEffect(
     () => `${where()} ${filterSearch(filters())}`,
     () => {
       pause();
+      settle();
       setUntil(null);
     },
   );
@@ -935,7 +964,8 @@ export default function Travels() {
           title={t("Zoom out fully")}
           aria-label={t("Zoom out fully")}
           disabled={
-            zoomedOut() || ((route() !== null || grouped()) && seen().length >= tagged().length)
+            zoomedOut() ||
+            ((route() !== null || grouped()) && restedSeen().length >= restedTagged().length)
           }
           class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors enabled:hover:text-ink disabled:opacity-40 @max-[25rem]:hidden"
           onClick={() => controls?.zoomOutFully()}
@@ -1018,9 +1048,9 @@ export default function Travels() {
 
   const showAll = () =>
     action(
-      tagged().length === 1
+      restedTagged().length === 1
         ? t("Show the place")
-        : t("Show all {count} places", { count: tagged().length }),
+        : t("Show all {count} places", { count: restedTagged().length }),
       "maximize",
       () => controls?.fit(),
     );
@@ -1028,7 +1058,7 @@ export default function Travels() {
   const ownEmpty = () => (
     <Switch fallback={placesEmpty()}>
       <Match when={liveNone()}>{noneShown()}</Match>
-      <Match when={liveOnly() && tagged().length === 0}>
+      <Match when={liveOnly() && restedTagged().length === 0}>
         <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
           <p class="text-ink-2">{t("No one is live here.")}</p>
           {action(t("Turn both on"), "location", () => filter({ live: "all" }))}
@@ -1040,7 +1070,7 @@ export default function Travels() {
   const placesEmpty = () => (
     <div class="flex flex-col items-start gap-3 px-5 pt-2 sm:px-6">
       <Show
-        when={tagged().length > 0}
+        when={restedTagged().length > 0}
         fallback={
           <>
             <p class="text-ink-2">{t("No places match the filters.")}</p>
@@ -1412,7 +1442,7 @@ export default function Travels() {
               <div class="pt-2">
                 <PlaceList
                   places={listed()}
-                  wide={reachedLast().length === 1}
+                  wide={restedLast().length === 1}
                   onSelect={(place) =>
                     select({
                       page: (route() ? only() : pageOf().get(place.id)) ?? "",
@@ -1423,7 +1453,9 @@ export default function Travels() {
               </div>
             }
           >
-            <Match when={seen().length === 0 && reachedLast().length === 0}>{ownEmpty()}</Match>
+            <Match when={restedSeen().length === 0 && restedLast().length === 0}>
+              {ownEmpty()}
+            </Match>
             <Match when={shownListing() === "countries"}>
               <Show
                 when={countries().length > 0}
@@ -1447,7 +1479,7 @@ export default function Travels() {
               />
             </Match>
           </Switch>
-          <Show when={seen().length > 0 && seen().length < tagged().length}>
+          <Show when={restedSeen().length > 0 && restedSeen().length < restedTagged().length}>
             {below(showAll())}
           </Show>
         </section>
@@ -1724,6 +1756,7 @@ export default function Travels() {
                 onPlay={play}
                 onPause={pause}
                 onMove={move}
+                onSlide={slide}
               />
             </Show>
           </>

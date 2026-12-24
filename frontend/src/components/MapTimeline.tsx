@@ -57,6 +57,7 @@ export default function MapTimeline(props: {
   onPlay: () => void;
   onPause: () => void;
   onMove: (at: number) => void;
+  onSlide: (at: number) => void;
 }) {
   let strip!: HTMLDivElement;
   let drag: { x: number; at: number; moved: boolean } | null = null;
@@ -113,7 +114,7 @@ export default function MapTimeline(props: {
     event.stopPropagation();
     const pixels = event.deltaMode === 0 ? 1 : 20;
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && !event.ctrlKey) {
-      props.onMove(props.at + (event.deltaX * pixels) / perDay());
+      props.onSlide(props.at + (event.deltaX * pixels) / perDay());
     } else {
       scale(Math.exp(event.deltaY * pixels * (event.ctrlKey ? 0.01 : 0.002)));
     }
@@ -225,7 +226,7 @@ export default function MapTimeline(props: {
             const moved = event.clientX - drag.x;
             drag.moved ||= Math.abs(moved) > 3;
             if (drag.moved) {
-              props.onMove(drag.at - moved / perDay());
+              props.onSlide(drag.at - moved / perDay());
             }
           }
         }}
@@ -238,7 +239,7 @@ export default function MapTimeline(props: {
         }}
         onPointerCancel={release}
       >
-        <svg width={width()} height="54" class="block" aria-hidden="true">
+        <svg width={width()} height="54" class="pointer-events-none block" aria-hidden="true">
           <rect x="0" y="0" width={Math.max(0, x(first()))} height="54" class="fill-muted/15" />
           <rect
             x={Math.min(width(), x(last()))}
