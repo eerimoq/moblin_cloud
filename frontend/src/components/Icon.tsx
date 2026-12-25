@@ -121,6 +121,8 @@ export type IconName =
   | "plus-circle"
   | "zoom-out"
   | "zoom-in"
+  | "map-zoom-out"
+  | "map-zoom-in"
   | "arrow-left-circle"
   | "arrow-right-circle"
   | "arrow-up-circle"
@@ -900,6 +902,16 @@ const drawings: Record<IconName, () => JSX.Element> = {
     <>
       <circle cx="11" cy="11" r="6" />
       <path d="m20 20-4.5-4.5M8 11h6m-3-3v6" />
+    </>
+  ),
+  "map-zoom-out": () => (
+    <>
+      <path d="M4 12h16" />
+    </>
+  ),
+  "map-zoom-in": () => (
+    <>
+      <path d="M12 4v16M4 12h16" />
     </>
   ),
   "arrow-left-circle": () => (
