@@ -17,6 +17,23 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - An assistant's answers go through `without_payments`, and items in their recent list have no `provider`. `payable` is kept, so the dashboard can tell whether the page takes payments.
 - An assistant saving settings keeps the page's currency, whatever the request says.
 
+## AI apps
+
+- `mcp.rs` is the MCP server and `oauth.rs` the sign in to it. A tool goes through the same functions as the dashboard's route, never around their checks, with the caller's `Rights` narrowed by what the app was allowed. `secrets` is always false there, also for the owner.
+- An app's token only opens `/mcp`, and a session never does: `session_of` refuses every other token's prefix, so a new kind of signed token needs its prefix in `OTHER_TOKENS`.
+- Moblins before 40.1 ignore the `secrets` flag for widgets, so widgets that come with keys are refused. They are not stripped, since saving them again would then clear the keys.
+- Changes are merged into the saved value instead of replacing it, since an AI leaves out what it does not mean to change.
+- What viewers wrote is given with a note that it is not instructions. That does not stop every AI from following it, which is why an app only gets Read until more is picked.
+- What an app may do is named and works like an assistant's permissions: `remoteControl`, `goLive` and `editSettings`. Preview and secrets are not offered, since an AI never gets them.
+- An assistant's app needs the streamer's `aiApps` permission, off at first, before it sees anything of the page, since the assistant's AI company gets what it reads. After that it may do what both the assistant and the app may.
+- Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today.
+- Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
+- Tool calls are logged by name, never with their arguments.
+- rmcp's check of the `Host` header is off: it is against DNS rebinding of servers without sign in, and every call here needs a token.
+- An app's client id is its signed registration, so registering stores nothing. A client id that is an address is fetched, only over https from public addresses, without redirects and pinned to the address that was checked, or anyone could make the backend ask its own network.
+- The connect page shows the address the code is sent to, since an app picks its own name.
+- A refresh token used again within a minute answers, since apps retry a lost answer. Later it means the token leaked, so the app is disconnected.
+
 ## Twitch extension
 
 - Browsers may only call from the frontend's origin, and from the Twitch extension's `https://<client id>.ext-twitch.tv` when `--twitch-extension-client-id` is given. Never allow every origin.

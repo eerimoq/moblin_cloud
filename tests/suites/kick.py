@@ -245,6 +245,7 @@ class KickAssistants(KickTestCase):
                     "editSettings": False,
                     "remoteControl": "none",
                     "secrets": False,
+                    "aiApps": False,
                     "lastActive": None,
                     "lastRemoteControl": None,
                 }

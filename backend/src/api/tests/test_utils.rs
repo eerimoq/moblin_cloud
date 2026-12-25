@@ -12,6 +12,7 @@ use tokio_tungstenite::tungstenite::Message;
 use super::*;
 use crate::access::SignInAccess;
 use crate::accounts::{Account, Accounts, Assistant, Identity};
+use crate::apps::Apps;
 use crate::auth::{Auth, KickApp, OAuthApp};
 use crate::auto_clips::AutoClips;
 use crate::counters::Counters;
@@ -103,6 +104,7 @@ pub(crate) fn build_api(
         )
         .unwrap(),
         accounts: Accounts::new(database.clone()),
+        apps: Apps::new(database.clone()),
         access: SignInAccess::new(database.clone()),
         counters: Counters::new(database.clone()),
         database,
@@ -111,6 +113,7 @@ pub(crate) fn build_api(
         started: 0,
         tests: Mutex::default(),
         lookups: Mutex::default(),
+        tool_calls: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),

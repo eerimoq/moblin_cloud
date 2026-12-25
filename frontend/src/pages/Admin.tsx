@@ -87,6 +87,14 @@ const reasonLabels: Record<string, string> = {
   "clip-too-long": "Clip longer than the page's longest video",
   "tier-excluded": "Viewer's tier gets nothing on the page",
   "not-assistant": "Not the streamer or an assistant they turned on",
+  "invalid-arguments": "The AI gave arguments that are not valid",
+  "no-permission": "The app was not given the permission",
+  "no-ai-apps": "The streamer has not let the assistant use AI apps",
+  "no-go-live": "The app was not allowed to go live",
+  "old-moblin": "Moblin too old to leave out the keys in its widgets",
+  "too-many-calls": "Over 60 calls in a minute",
+  "not-found": "Nothing with that id",
+  refused: "Moblin refused the change",
 };
 
 const problemReasons = [
@@ -1748,6 +1756,31 @@ function Loaded(props: {
                 kinds={props.stats.moblin.messages.received}
               />
             </div>
+          </Part>
+          <Part title="AI apps">
+            <StepTable
+              steps={[
+                counters().step(
+                  "toolCalls",
+                  "Tool calls",
+                  "What AI apps did or read through the MCP server.",
+                  [
+                    "invalid-arguments",
+                    "no-permission",
+                    "no-go-live",
+                    "no-ai-apps",
+                    "too-many-calls",
+                    "old-moblin",
+                    "not-found",
+                    "offline",
+                    "refused",
+                    "moblin-timeout",
+                    "moblin-error",
+                    "not-saved",
+                  ],
+                ),
+              ]}
+            />
           </Part>
           <Part title="Rick Roll">
             <StepTable

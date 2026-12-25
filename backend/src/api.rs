@@ -7,7 +7,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use axum::{Json, Router, middleware};
 use log::warn;
 use serde_json::Value;
@@ -16,6 +16,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::access::SignInAccess;
 use crate::accounts::{Access, Account, Accounts, Permission, Platform, Rights};
+use crate::apps::{Apps, Permissions};
 use crate::auth::Auth;
 use crate::auto_clips::AutoClips;
 use crate::changes::Change;
@@ -36,14 +37,17 @@ use crate::youtube::YouTube;
 
 mod account;
 mod admin;
+mod apps;
 mod assistants;
 mod banner;
 mod devices;
 mod effects;
 mod events;
+mod mcp;
 mod media;
 mod moblin;
 mod monitor;
+mod oauth;
 mod orders;
 mod pictures;
 mod places;
@@ -63,14 +67,17 @@ mod tips;
 
 use account::*;
 use admin::*;
+use apps::*;
 use assistants::*;
 use banner::*;
 use devices::*;
 use effects::*;
 use events::*;
+use mcp::*;
 use media::*;
 use moblin::*;
 use monitor::*;
+use oauth::*;
 pub use orders::settle_orders;
 use orders::*;
 use pictures::*;
@@ -124,6 +131,7 @@ pub struct Api {
     pub deliveries: Deliveries,
     pub auth: Auth,
     pub accounts: Accounts,
+    pub apps: Apps,
     pub access: SignInAccess,
     pub counters: Counters,
     pub database: Arc<Database>,
@@ -132,6 +140,7 @@ pub struct Api {
     pub started: u64,
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
+    pub tool_calls: Mutex<HashMap<String, Vec<Instant>>>,
     pub kick_thumbnails: Mutex<HashMap<String, String>>,
     pub requests: Requests,
     pub cpu: Cpu,
@@ -207,6 +216,32 @@ pub fn router(api: Arc<Api>) -> Router {
             post(handle_account_stripe_disconnect),
         )
         .route("/account/sign-out", post(handle_account_sign_out))
+        .route("/account/apps", get(handle_apps))
+        .route("/account/apps/request", post(handle_app_request))
+        .route("/account/apps/connect", post(handle_app_connect))
+        .route("/account/apps/tokens", post(handle_app_token))
+        .route(
+            "/account/apps/{id}/permissions",
+            post(handle_app_permissions),
+        )
+        .route("/account/apps/{id}/remove", post(handle_app_remove))
+        .route("/mcp", any(handle_mcp))
+        .route("/oauth/authorize", get(handle_oauth_authorize))
+        .route("/oauth/register", post(handle_oauth_register))
+        .route("/oauth/token", post(handle_oauth_token))
+        .route("/oauth/revoke", post(handle_oauth_revoke))
+        .route(
+            "/.well-known/oauth-protected-resource",
+            get(handle_protected_resource),
+        )
+        .route(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(handle_protected_resource),
+        )
+        .route(
+            "/.well-known/oauth-authorization-server",
+            get(handle_authorization_server),
+        )
         .route("/account/delete", post(handle_account_delete))
         .route(
             "/account/assistants/{platform}",
@@ -231,6 +266,10 @@ pub fn router(api: Arc<Api>) -> Router {
         .route(
             "/account/assistants/{platform}/{assistant}/secrets",
             assistant_permission(Permission::Secrets),
+        )
+        .route(
+            "/account/assistants/{platform}/{assistant}/ai-apps",
+            assistant_permission(Permission::AiApps),
         )
         .route(
             "/account/assistants/{platform}/{assistant}/remote-control",
@@ -539,7 +578,10 @@ impl PageUser {
 }
 
 fn page_user(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUser, Failure> {
-    let signed_in = signed_in(api, headers)?;
+    page_user_of(api, signed_in(api, headers)?, id)
+}
+
+pub(super) fn page_user_of(api: &Api, signed_in: SignedIn, id: &str) -> Result<PageUser, Failure> {
     let not_assistant = || {
         failure(
             "not-assistant",
@@ -591,7 +633,10 @@ pub(super) fn assistant(api: &Api, headers: &HeaderMap, id: &str) -> Result<Page
 }
 
 pub(super) fn watcher(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUser, Failure> {
-    let user = page_user(api, headers, id)?;
+    watching(api, page_user(api, headers, id)?)
+}
+
+pub(super) fn watching(api: &Api, user: PageUser) -> Result<PageUser, Failure> {
     if user.rights.remote_control < Access::View {
         active(api, &user, false);
         return Err(failure(
@@ -621,7 +666,11 @@ fn no_preview() -> Failure {
 }
 
 pub(super) fn editor(api: &Api, headers: &HeaderMap, id: &str) -> Result<PageUser, Failure> {
-    let user = assistant(api, headers, id)?;
+    editing(api, page_user(api, headers, id)?)
+}
+
+pub(super) fn editing(api: &Api, user: PageUser) -> Result<PageUser, Failure> {
+    active(api, &user, false);
     if !user.rights.permits(Permission::EditSettings) {
         return Err(failure(
             "no-edit-settings",

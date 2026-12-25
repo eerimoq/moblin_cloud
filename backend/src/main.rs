@@ -1,6 +1,7 @@
 mod access;
 mod accounts;
 mod api;
+mod apps;
 mod auth;
 mod auto_clips;
 mod changes;
@@ -43,6 +44,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::access::SignInAccess;
 use crate::accounts::Accounts;
 use crate::api::{Api, Timing};
+use crate::apps::Apps;
 use crate::auth::{Auth, KickApp, OAuthApp};
 use crate::auto_clips::AutoClips;
 use crate::counters::Counters;
@@ -383,6 +385,7 @@ async fn main() -> Result<()> {
         deliveries,
         auth,
         accounts,
+        apps: Apps::new(database.clone()),
         access,
         counters,
         database,
@@ -391,6 +394,7 @@ async fn main() -> Result<()> {
         started: crate::deliveries::now(),
         tests: Mutex::default(),
         lookups: Mutex::default(),
+        tool_calls: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),

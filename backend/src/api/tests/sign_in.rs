@@ -680,6 +680,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         )
         .unwrap(),
         accounts: Accounts::new(database.clone()),
+        apps: crate::apps::Apps::new(database.clone()),
         access: SignInAccess::new(database.clone()),
         counters: Counters::new(database.clone()),
         database,
@@ -688,6 +689,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         started: 0,
         tests: Mutex::default(),
         lookups: Mutex::default(),
+        tool_calls: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),

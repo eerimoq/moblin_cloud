@@ -26,7 +26,11 @@ struct SnapshotResponse {
     snapshot: Snapshot,
 }
 
-fn known_device(api: &Api, page_id: &str, device: &str) -> Result<DeviceResponse, Failure> {
+pub(super) fn known_device(
+    api: &Api,
+    page_id: &str,
+    device: &str,
+) -> Result<DeviceResponse, Failure> {
     devices(api, page_id, false)
         .into_iter()
         .find(|known| known.id == device)
@@ -167,9 +171,23 @@ pub(super) async fn handle_device_control(
     control: Result<Json<Control>, JsonRejection>,
 ) -> Result<(StatusCode, Json<Value>), Failure> {
     let user = watcher(&api, &headers, &page_id)?;
+    let control = control.ok().map(|Json(control)| control);
+    Ok(match send_control(&api, &user, &device, control).await? {
+        Some((key, answer)) => (StatusCode::OK, Json(json!({ key: answer }))),
+        None => accepted(),
+    })
+}
+
+pub(super) async fn send_control(
+    api: &Api,
+    user: &PageUser,
+    device: &str,
+    control: Option<Control>,
+) -> Result<Option<(&'static str, Value)>, Failure> {
+    let page_id = user.streamer.page_id.as_str();
     let needed = match &control {
-        Ok(Json(control)) if control.reads_only() => Access::View,
-        Ok(Json(Control::SendMessage { .. })) => Access::View,
+        Some(control) if control.reads_only() => Access::View,
+        Some(Control::SendMessage { .. }) => Access::View,
         _ => Access::Control,
     };
     if user.rights.remote_control < needed {
@@ -179,7 +197,7 @@ pub(super) async fn handle_device_control(
             "The streamer has not let you control Moblin.",
         ));
     }
-    let Some(Json(mut control)) = control.ok().filter(|Json(control)| control.valid()) else {
+    let Some(mut control) = control.filter(Control::valid) else {
         return Err(failure(
             "invalid-control",
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -202,16 +220,12 @@ pub(super) async fn handle_device_control(
     if let Control::SendMessage { name, .. } = &mut control {
         *name = Some(user.signed_in.account.name().to_string()).filter(|name| !name.is_empty());
     }
-    known_device(&api, &page_id, &device)?;
-    secrets_flag(&user, &mut control);
+    known_device(api, page_id, device)?;
+    secrets_flag(user, &mut control);
     let name = control.name();
     let data = api
         .remote_control
-        .control(
-            (&page_id, &device),
-            control.clone(),
-            api.timing.moblin_answer,
-        )
+        .control((page_id, device), control.clone(), api.timing.moblin_answer)
         .await
         .map_err(|error| control_failure(&control, error))?;
     info!(
@@ -219,15 +233,12 @@ pub(super) async fn handle_device_control(
         user.signed_in.account.id
     );
     let Some(key) = control.answers() else {
-        return Ok(accepted());
+        return Ok(None);
     };
     let Some(answer) = data.as_ref().and_then(|data| data.get(name)) else {
         return Err(request_failure(RequestError::Failed));
     };
-    Ok((
-        StatusCode::OK,
-        Json(json!({ key: answer.get(key).cloned().unwrap_or(Value::Null) })),
-    ))
+    Ok(Some((key, answer.get(key).cloned().unwrap_or(Value::Null))))
 }
 
 #[cfg(test)]

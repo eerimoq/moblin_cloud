@@ -1,5 +1,11 @@
 :80 {
 	encode zstd gzip
+	@mcp path /.well-known/oauth-protected-resource/api/mcp /.well-known/oauth-authorization-server/api
+	handle @mcp {
+		uri strip_suffix /api
+		uri replace /api/mcp /mcp
+		reverse_proxy {$BACKEND_HOST}
+	}
 	handle_path /api/* {
 		reverse_proxy {$BACKEND_HOST}
 	}

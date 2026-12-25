@@ -183,6 +183,7 @@ fn assistants_are_kept_per_platform() {
         edit_settings: false,
         remote_control: Access::None,
         secrets: false,
+        ai_apps: false,
         last_active: None,
         last_remote_control: None,
     };
@@ -229,6 +230,7 @@ fn assistants_are_an_allow_list() {
         edit_settings: false,
         remote_control: Access::None,
         secrets: false,
+        ai_apps: false,
         last_active: None,
         last_remote_control: None,
     };
@@ -300,6 +302,7 @@ fn assistants_have_permissions_only_when_allowed() {
         edit_settings: false,
         remote_control: Access::None,
         secrets: false,
+        ai_apps: false,
         last_active: None,
         last_remote_control: None,
     };
@@ -371,6 +374,7 @@ fn assistants_get_remote_control_access_only_when_allowed() {
         edit_settings: false,
         remote_control: Access::None,
         secrets: false,
+        ai_apps: false,
         last_active: None,
         last_remote_control: None,
     };
@@ -433,6 +437,7 @@ fn kick_assistants_keep_access_when_renamed_and_follow_the_kick_identity() {
                 edit_settings: false,
                 remote_control: Access::None,
                 secrets: false,
+                ai_apps: false,
                 last_active: None,
                 last_remote_control: None,
             },
@@ -462,6 +467,7 @@ fn kick_assistants_keep_access_when_renamed_and_follow_the_kick_identity() {
             edit_settings: false,
             remote_control: Access::None,
             secrets: false,
+            ai_apps: false,
             last_active: None,
             last_remote_control: None,
         }]
@@ -493,6 +499,7 @@ fn kick_assistants_keep_access_when_renamed_and_follow_the_kick_identity() {
                 edit_settings: false,
                 remote_control: Access::None,
                 secrets: false,
+                ai_apps: false,
                 last_active: None,
                 last_remote_control: None,
             },

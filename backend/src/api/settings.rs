@@ -99,13 +99,17 @@ pub(super) fn settings_for(
     if user.owner() {
         return response;
     }
+    without_payments(&mut response);
+    response
+}
+
+pub(super) fn without_payments(response: &mut SettingsResponse) {
     response.paypal = false;
     response.merchant_id = None;
     response.paypal_pending = false;
     response.stripe = false;
     response.stripe_account_id = None;
     response.stripe_pending = false;
-    response
 }
 
 #[derive(Deserialize)]
@@ -253,6 +257,14 @@ pub(super) async fn handle_settings(
     Json(request): Json<SettingsRequest>,
 ) -> Result<Json<SettingsResponse>, Failure> {
     let user = editor(&api, &headers, &page_id)?;
+    save_settings(&api, &user, request).await
+}
+
+pub(super) async fn save_settings(
+    api: &Api,
+    user: &PageUser,
+    request: SettingsRequest,
+) -> Result<Json<SettingsResponse>, Failure> {
     let request = if user.owner() {
         request
     } else {
@@ -262,8 +274,8 @@ pub(super) async fn handle_settings(
         }
     };
     let premium = user.streamer.premium;
-    let response = update_settings(&api, &user.streamer, premium, request).await?;
-    Ok(settings_for(&user, response))
+    let response = update_settings(api, &user.streamer, premium, request).await?;
+    Ok(settings_for(user, response))
 }
 
 fn enabled_change<T: PartialEq>(new: &Option<Feature<T>>, current: &Option<Feature<T>>) -> bool {

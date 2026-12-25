@@ -1,0 +1,141 @@
+"""AI apps using Moblin Cloud through its MCP server, against the fake Moblin."""
+
+from collections.abc import Callable
+
+from ..utils.context import Context
+from ..utils.mcp import McpClient
+from ..utils.mcp import ToolError
+from .scene_editor import SceneEditorTestCase
+
+
+class AppsTestCase(SceneEditorTestCase):
+    login = "apps"
+
+    def client(self) -> McpClient:
+        return McpClient(f"{self.backend.url}/mcp")
+
+    def connected_client(self, **permissions: bool | str) -> McpClient:
+        client = self.client()
+        answer = client.connect(self.dashboard, permissions)
+        self.assert_equal(answer["state"], "the-state")
+        self.assert_equal(answer["iss"], self.backend.url)
+        return client
+
+    def assert_tool_error(self, call: Callable[[], object], text: str):
+        try:
+            call()
+        except ToolError as error:
+            self.assert_equal(str(error), text)
+            return
+        raise Exception("Expected the tool to fail.")
+
+    def teardown(self):
+        for app in self.dashboard.get("/account/apps")["apps"]:
+            self.dashboard.post(f"/account/apps/{app['id']}/remove")
+
+
+class AppsConnect(AppsTestCase):
+    """Connect an app from the MCP address alone, refresh its token, and disconnect it."""
+
+    def run(self):
+        cancelled = self.client()
+        self.assert_equal(cancelled.connect(self.dashboard, None)["error"], "access_denied")
+        self.assert_equal(self.dashboard.get("/account/apps")["apps"], [])
+        client = self.connected_client()
+        self.assert_in("get_page_settings", client.tools())
+        self.assert_not_in("get_status", client.tools())
+        self.assert_true(client.refresh().ok)
+        pages = client.call("list_pages")["pages"]
+        self.assert_equal(pages[0]["id"], self.page_id)
+        app = self.dashboard.get("/account/apps")["apps"][0]
+        self.assert_equal(app["name"], "Test AI")
+        permissions = f"/account/apps/{app['id']}/permissions"
+        self.dashboard.post(permissions, {"remoteControl": "control"})
+        self.assert_in("set_mute", client.tools())
+        self.dashboard.post(permissions, {})
+        self.assert_not_in("set_mute", client.tools())
+        self.dashboard.post(f"/account/apps/{app['id']}/remove")
+        self.assert_equal(client.post("tools/list").status_code, 401)
+        refused = client.refresh()
+        self.assert_equal([refused.status_code, refused.json()["error"]], [400, "invalid_grant"])
+
+
+class AppsControl(AppsTestCase):
+    """Control Moblin and change its settings with the tools the streamer allowed."""
+
+    def run(self):
+        client = self.connected_client(remoteControl="control")
+        scenes = client.call("list_items", {"kind": "scene"})["items"]
+        self.assert_equal([scene["name"] for scene in scenes], ["Main", "BRB", "Night"])
+        events = self.dashboard.device_events(self.page_id, self.device)
+        try:
+            events.wait_for("snapshot")
+            client.call("switch_scene", {"id": scenes[1]["id"]})
+            self.wait_until(
+                lambda: client.call("get_status")["state"].get("scene") == scenes[1]["id"],
+                "the scene to be switched",
+            )
+        finally:
+            events.close()
+            client.call("switch_scene", {"id": scenes[0]["id"]})
+        self.assert_tool_error(
+            lambda: client.call("set_live", {"on": True}),
+            "This app may not go live. The streamer can allow it on Moblin Cloud's Account page.",
+        )
+        stream = client.call("list_items", {"kind": "stream"})["items"][0]
+        before = self.control({"getStream": {"id": stream["id"], "secrets": True}})["stream"]
+        client.call(
+            "update_item", {"kind": "stream", "id": stream["id"], "changes": {"name": "Changed by AI"}}
+        )
+        after = self.control({"getStream": {"id": stream["id"], "secrets": True}})["stream"]
+        self.assert_equal(after, {**before, "name": "Changed by AI"})
+        client.call(
+            "update_item", {"kind": "stream", "id": stream["id"], "changes": {"name": before["name"]}}
+        )
+
+
+class AppsToken(AppsTestCase):
+    """Use an app token, for an AI app that can't sign in."""
+
+    def run(self):
+        created = self.dashboard.post(
+            "/account/apps/tokens", {"name": "LM Studio", "permissions": {"remoteControl": "view"}}
+        )
+        client = McpClient(created["url"])
+        client.token = created["token"]
+        self.assert_equal(client.call("get_status")["connected"], True)
+        settings = client.call("get_page_settings")
+        self.assert_not_in("merchantId", settings)
+        self.assert_not_in("moblinCloudKey", str(settings))
+        self.assert_refused(lambda: type(self.dashboard)(self.backend.url, created["token"]).account())
+
+
+class AppsAssistant(AppsTestCase):
+    """Keep an assistant's app away from the streamer's page until the streamer allows AI apps."""
+
+    def run(self):
+        assistant = self.sign_in("appsassistant")
+        account = self.dashboard.add_assistant("twitch", "appsassistant")
+        assistant_id = account["twitchAssistants"][0]["id"]
+        created = assistant.post(
+            "/account/apps/tokens", {"name": "LM Studio", "permissions": {"remoteControl": "control"}}
+        )
+        client = McpClient(created["url"])
+        client.token = created["token"]
+        try:
+            self.dashboard.set_assistant_remote_control("twitch", assistant_id, "view")
+            self.assert_equal(len(client.call("list_pages")["pages"]), 1)
+            self.dashboard.set_assistant_ai_apps("twitch", assistant_id, True)
+            self.assert_equal(client.call("list_pages")["pages"][1]["remoteControl"], "view")
+            self.assert_equal(client.call("get_status", {"page": self.page_id})["connected"], True)
+            self.assert_tool_error(
+                lambda: client.call("set_mute", {"page": self.page_id, "on": True}),
+                "The streamer has not let you control Moblin.",
+            )
+        finally:
+            self.dashboard.remove_assistant("twitch", assistant_id)
+            assistant.post(f"/account/apps/{created['apps'][0]['id']}/remove")
+
+
+def tests(context: Context):
+    return [AppsConnect(context), AppsControl(context), AppsToken(context), AppsAssistant(context)]

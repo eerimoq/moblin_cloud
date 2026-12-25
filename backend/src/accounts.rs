@@ -406,6 +406,7 @@ pub struct Assistant {
     pub edit_settings: bool,
     pub remote_control: Access,
     pub secrets: bool,
+    pub ai_apps: bool,
     pub last_active: Option<u64>,
     pub last_remote_control: Option<u64>,
 }
@@ -422,6 +423,7 @@ impl Assistant {
             edit_settings: false,
             remote_control: Access::None,
             secrets: false,
+            ai_apps: false,
             last_active: None,
             last_remote_control: None,
         }
@@ -434,6 +436,7 @@ pub enum Permission {
     GoLive,
     EditSettings,
     Secrets,
+    AiApps,
 }
 
 impl Permission {
@@ -443,6 +446,7 @@ impl Permission {
             Self::GoLive => "go_live",
             Self::EditSettings => "edit_settings",
             Self::Secrets => "secrets",
+            Self::AiApps => "ai_apps",
         }
     }
 }
@@ -457,7 +461,7 @@ pub enum Access {
 }
 
 impl Access {
-    fn of(level: u8) -> Self {
+    pub fn of(level: u8) -> Self {
         match level {
             0 => Self::None,
             1 => Self::View,
@@ -473,6 +477,7 @@ pub struct Rights {
     pub edit_settings: bool,
     pub remote_control: Access,
     pub secrets: bool,
+    pub ai_apps: bool,
 }
 
 impl Rights {
@@ -483,6 +488,7 @@ impl Rights {
             edit_settings: true,
             remote_control: Access::Control,
             secrets: true,
+            ai_apps: true,
         }
     }
 
@@ -492,6 +498,7 @@ impl Rights {
             Permission::GoLive => self.go_live,
             Permission::EditSettings => self.edit_settings,
             Permission::Secrets => self.secrets,
+            Permission::AiApps => self.ai_apps,
         }
     }
 
@@ -502,6 +509,7 @@ impl Rights {
             edit_settings: self.edit_settings || other.edit_settings,
             remote_control: self.remote_control.max(other.remote_control),
             secrets: self.secrets || other.secrets,
+            ai_apps: self.ai_apps || other.ai_apps,
         }
     }
 }
@@ -1451,7 +1459,7 @@ impl Accounts {
             let table = assistants_table(platform);
             let name = platform.name();
             format!(
-                "SELECT '{name}' AS platform, assistant, coalesce(identities.login, {table}.login), coalesce(identities.name, {table}.name) AS name, identities.avatar, preview, go_live, edit_settings, remote_control, secrets, assistant_activity.at, assistant_activity.remote_control_at
+                "SELECT '{name}' AS platform, assistant, coalesce(identities.login, {table}.login), coalesce(identities.name, {table}.name) AS name, identities.avatar, preview, go_live, edit_settings, remote_control, secrets, ai_apps, assistant_activity.at, assistant_activity.remote_control_at
                  FROM {table}
                  LEFT JOIN identities ON identities.platform = '{name}' AND identities.user_id = assistant
                  LEFT JOIN assistant_activity ON assistant_activity.account = identities.account
@@ -1484,8 +1492,9 @@ impl Accounts {
                         edit_settings: row.get(7)?,
                         remote_control: Access::of(row.get(8)?),
                         secrets: row.get(9)?,
-                        last_active: row.get(10)?,
-                        last_remote_control: row.get(11)?,
+                        ai_apps: row.get(10)?,
+                        last_active: row.get(11)?,
+                        last_remote_control: row.get(12)?,
                     },
                 ))
             },
@@ -1509,7 +1518,7 @@ impl Accounts {
             .read()
             .query_row(
                 &format!(
-                    "SELECT preview, go_live, edit_settings, remote_control, secrets FROM {table} WHERE assistant = ?1 AND broadcaster = ?2"
+                    "SELECT preview, go_live, edit_settings, remote_control, secrets, ai_apps FROM {table} WHERE assistant = ?1 AND broadcaster = ?2"
                 ),
                 [assistant, broadcaster],
                 |row| {
@@ -1519,6 +1528,7 @@ impl Accounts {
                         edit_settings: row.get(2)?,
                         remote_control: Access::of(row.get(3)?),
                         secrets: row.get(4)?,
+                        ai_apps: row.get(5)?,
                     })
                 },
             )
@@ -1635,6 +1645,7 @@ impl Accounts {
             ("DELETE FROM accounts WHERE id = ?1", id),
             ("DELETE FROM identities WHERE account = ?1", id),
             ("DELETE FROM devices WHERE account = ?1", id),
+            ("DELETE FROM app_grants WHERE account = ?1", id),
             ("DELETE FROM monitor_layouts WHERE account = ?1", id),
             ("DELETE FROM monitor_layouts WHERE page = ?1", page_id),
             ("DELETE FROM assistant_activity WHERE account = ?1", id),

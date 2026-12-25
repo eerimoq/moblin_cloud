@@ -538,13 +538,21 @@ pub(super) async fn handle_place_add(
     State(api): State<Arc<Api>>,
     Path(page_id): Path<String>,
     headers: HeaderMap,
-    Json(mut request): Json<NewPlace>,
+    Json(request): Json<NewPlace>,
 ) -> Result<Json<Place>, Failure> {
     editor(&api, &headers, &page_id)?;
-    add_thumbnails(&api, &page_id, None, &mut request.links).await;
-    let place = api.places.add(&page_id, request).map_err(place_error)?;
-    api.remote_control.changes.notify(&page_id, Change::Page);
-    Ok(Json(place))
+    add_place(&api, &page_id, request).await.map(Json)
+}
+
+pub(super) async fn add_place(
+    api: &Api,
+    page_id: &str,
+    mut request: NewPlace,
+) -> Result<Place, Failure> {
+    add_thumbnails(api, page_id, None, &mut request.links).await;
+    let place = api.places.add(page_id, request).map_err(place_error)?;
+    api.remote_control.changes.notify(page_id, Change::Page);
+    Ok(place)
 }
 
 #[derive(Deserialize)]
@@ -575,16 +583,27 @@ pub(super) async fn handle_place_update(
     State(api): State<Arc<Api>>,
     Path((page_id, place_id)): Path<(String, String)>,
     headers: HeaderMap,
-    Json(mut request): Json<NewPlace>,
+    Json(request): Json<NewPlace>,
 ) -> Result<Json<Place>, Failure> {
     editor(&api, &headers, &page_id)?;
-    add_thumbnails(&api, &page_id, Some(&place_id), &mut request.links).await;
+    update_place(&api, &page_id, &place_id, request)
+        .await
+        .map(Json)
+}
+
+pub(super) async fn update_place(
+    api: &Api,
+    page_id: &str,
+    place_id: &str,
+    mut request: NewPlace,
+) -> Result<Place, Failure> {
+    add_thumbnails(api, page_id, Some(place_id), &mut request.links).await;
     let place = api
         .places
-        .update(&page_id, &place_id, request)
+        .update(page_id, place_id, request)
         .map_err(place_error)?;
-    api.remote_control.changes.notify(&page_id, Change::Page);
-    Ok(Json(place))
+    api.remote_control.changes.notify(page_id, Change::Page);
+    Ok(place)
 }
 
 pub(super) async fn handle_place_remove(
@@ -593,11 +612,14 @@ pub(super) async fn handle_place_remove(
     headers: HeaderMap,
 ) -> Result<StatusCode, Failure> {
     editor(&api, &headers, &page_id)?;
-    api.places
-        .remove(&page_id, &place_id)
-        .map_err(place_error)?;
-    api.remote_control.changes.notify(&page_id, Change::Page);
+    remove_place(&api, &page_id, &place_id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub(super) fn remove_place(api: &Api, page_id: &str, place_id: &str) -> Result<(), Failure> {
+    api.places.remove(page_id, place_id).map_err(place_error)?;
+    api.remote_control.changes.notify(page_id, Change::Page);
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -649,9 +671,19 @@ pub(super) async fn handle_places_publish(
             "At most 2000 places can be published at once.",
         ));
     }
+    let undated = publish_places(&api, &page_id, &request.places, request.public)?;
+    Ok(Json(json!({ "undated": undated })))
+}
+
+pub(super) fn publish_places(
+    api: &Api,
+    page_id: &str,
+    places: &[String],
+    public: bool,
+) -> Result<usize, Failure> {
     let published = api
         .places
-        .publish(&page_id, &request.places, request.public)
+        .publish(page_id, places, public)
         .map_err(place_error)?;
     if published.changed == 0 && published.undated > 0 {
         return Err(if published.undated == 1 {
@@ -669,9 +701,9 @@ pub(super) async fn handle_places_publish(
         });
     }
     if published.changed > 0 {
-        api.remote_control.changes.notify(&page_id, Change::Page);
+        api.remote_control.changes.notify(page_id, Change::Page);
     }
-    Ok(Json(json!({ "undated": published.undated })))
+    Ok(published.undated)
 }
 
 #[cfg(test)]

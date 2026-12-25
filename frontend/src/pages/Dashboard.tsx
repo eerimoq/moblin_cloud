@@ -1532,6 +1532,27 @@ function AssistantList(props: {
                       />
                     </div>
                   </PermissionRow>
+                  <PermissionRow title={t("AI apps")}>
+                    <PermissionBox
+                      checked={assistant().aiApps ?? false}
+                      text={t("Use AI apps")}
+                      label={t("Let {name} use AI apps on your page", { name: assistant().name })}
+                      help={t(
+                        "Let the AI apps they connect do what they may do here. What an AI reads, like your tips, is sent to whoever runs it.",
+                      )}
+                      onChange={(on) =>
+                        call(() =>
+                          setAssistantPermission(
+                            props.session,
+                            props.platform,
+                            assistant().id,
+                            "ai-apps",
+                            on,
+                          ),
+                        )
+                      }
+                    />
+                  </PermissionRow>
                 </div>
                 <button
                   type="button"

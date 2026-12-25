@@ -18,6 +18,7 @@ memory-stats = "1.2.0"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "gzip", "query", "form"] }
 ring = "0.17"
 rlimit = "0.12.0"
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-streamable-http-server"] }
 rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

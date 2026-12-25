@@ -615,7 +615,7 @@ fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
 }
 
 #[test]
-fn assistants_get_the_secrets_column() {
+fn assistants_get_the_secrets_and_ai_apps_columns() {
     let path = temporary_path("secrets");
     Connection::open(&path)
         .unwrap()
@@ -629,15 +629,15 @@ fn assistants_get_the_secrets_column() {
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         for table in ["twitch_assistants", "kick_assistants"] {
-            let secrets: bool = database
+            let rights: (bool, bool) = database
                 .lock()
                 .query_row(
-                    &format!("SELECT secrets FROM {table} WHERE assistant = '2'"),
+                    &format!("SELECT secrets, ai_apps FROM {table} WHERE assistant = '2'"),
                     [],
-                    |row| row.get(0),
+                    |row| Ok((row.get(0)?, row.get(1)?)),
                 )
                 .unwrap();
-            assert!(!secrets);
+            assert_eq!(rights, (false, false));
         }
     }
     remove(&path);

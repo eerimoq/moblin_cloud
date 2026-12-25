@@ -219,6 +219,19 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
                 [],
             )?;
         }
+        let ai_apps = connection
+            .query_row(
+                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'ai_apps'"),
+                [],
+                |_| Ok(()),
+            )
+            .optional()?;
+        if ai_apps.is_none() {
+            connection.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN ai_apps INTEGER NOT NULL DEFAULT 0"),
+                [],
+            )?;
+        }
     }
     connection.execute(
         "UPDATE places SET links = (
@@ -523,6 +536,7 @@ impl Database {
                      edit_settings INTEGER NOT NULL DEFAULT 0,
                      remote_control INTEGER NOT NULL DEFAULT 0,
                      secrets INTEGER NOT NULL DEFAULT 0,
+                     ai_apps INTEGER NOT NULL DEFAULT 0,
                      PRIMARY KEY (broadcaster, assistant)
                  );
                  CREATE INDEX IF NOT EXISTS twitch_assistants_assistant ON twitch_assistants (assistant);
@@ -650,9 +664,30 @@ impl Database {
                      edit_settings INTEGER NOT NULL DEFAULT 0,
                      remote_control INTEGER NOT NULL DEFAULT 0,
                      secrets INTEGER NOT NULL DEFAULT 0,
+                     ai_apps INTEGER NOT NULL DEFAULT 0,
                      PRIMARY KEY (broadcaster, assistant)
                  );
                  CREATE INDEX IF NOT EXISTS kick_assistants_assistant ON kick_assistants (assistant);
+                 CREATE TABLE IF NOT EXISTS app_grants (
+                     id TEXT PRIMARY KEY,
+                     account TEXT NOT NULL,
+                     sessions INTEGER NOT NULL,
+                     name TEXT NOT NULL,
+                     address TEXT,
+                     control INTEGER NOT NULL,
+                     edit INTEGER NOT NULL,
+                     go_live INTEGER NOT NULL,
+                     token INTEGER NOT NULL,
+                     created_at INTEGER NOT NULL,
+                     last_used INTEGER,
+                     client TEXT,
+                     secret TEXT NOT NULL,
+                     previous TEXT,
+                     rotated_at INTEGER NOT NULL DEFAULT 0
+                 );
+                 CREATE INDEX IF NOT EXISTS app_grants_account ON app_grants (account);
+                 CREATE UNIQUE INDEX IF NOT EXISTS app_grants_secret ON app_grants (secret);
+                 CREATE INDEX IF NOT EXISTS app_grants_previous ON app_grants (previous);
                  CREATE TABLE IF NOT EXISTS server_settings (
                      name TEXT PRIMARY KEY,
                      value TEXT NOT NULL

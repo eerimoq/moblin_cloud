@@ -21,6 +21,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - Dashboard, Monitor, Admin, Account, Connect and the devices are one page (`SignedIn` in `pages/Dashboard.tsx`) switched in place with `history.pushState`. Sentinels like `monitorPage` and `adminPage` are values no `streamerId` can be.
 - The Account page starts a link with the challenge of a verifier it keeps in `sessionStorage`, and only posts a link token together with that verifier, never one from the address. So a `#link=` address someone else made and sent is never linked to the account signed in on this browser, which would let them sign in to it.
 - The backend sends a sign in back to the dashboard with only the session after the `#`, so the sign in buttons keep the section the address named in `sessionStorage` and it is put back when the session arrives. The Moblin website's Add me button links to `/#travels`, which this is for. A sign in that ends in another tab loses the section and shows the first one.
+- `/connect/` is where an AI app sends the streamer to be allowed. The request is in the `#`, and is kept in `sessionStorage` over a sign in, since the backend always sends that back to the dashboard, which then returns to it. It shows no request inside a frame, or another site could trick the streamer into clicking Allow. It is apart from the dashboard's Connect section, which is about Moblin.
 
 ## Rules
 

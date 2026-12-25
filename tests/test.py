@@ -1,5 +1,6 @@
 from .suites import access
 from .suites import account
+from .suites import apps
 from .suites import assistants
 from .suites import chat_settings
 from .suites import deliveries
@@ -39,6 +40,7 @@ def create_suites(context):
         stream_settings.tests(context),
         chat_settings.tests(context),
         macros_settings.tests(context),
+        apps.tests(context),
         paypal.tests(context),
         stripe.tests(context),
         payments.tests(context),

@@ -98,6 +98,26 @@ const sections = (): { title: string; body: JSX.Element[] }[] => [
     ],
   },
   {
+    title: "AI apps",
+    body: [
+      <>
+        You can connect AI apps to your account and choose what each may do. What such an app reads
+        is sent to the app and to whoever runs its AI, under their terms, not Moblin's. That can
+        include what viewers wrote with their tips, and the pages you assist when the streamer lets
+        you use AI apps there.
+      </>,
+      <>
+        You are responsible for what the apps you connect do, as if you did it yourself. So are you
+        for the apps of assistants you let use AI apps on your page. An AI can make mistakes or be
+        misled by what viewers write. You can disconnect an app on the Account page at any time.
+      </>,
+      <>
+        An AI app may help you control your stream and your settings, but the rule against AI
+        generated content below still holds: texts and pictures on your pages have to be your own.
+      </>,
+    ],
+  },
+  {
     title: "What you share",
     body: [
       <>
@@ -165,7 +185,7 @@ export default function Terms() {
             </a>
             , and for the tips viewers send streamers there.
           </p>
-          <p class="text-[15px] text-muted">Last updated December 12, 2026.</p>
+          <p class="text-[15px] text-muted">Last updated December 25, 2026.</p>
         </Hero>
         <Band>
           <For each={sections()}>

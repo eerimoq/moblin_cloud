@@ -62,6 +62,8 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - There is no fake logic in the backend: the fakes are in `tests/utils/`, and the options pointing the backend at them and shortening its timers are for local development and the system tests only.
 - Viewer-facing backend errors are full sentences the page shows as they are, and stay English like the Terms and admin pages.
 - An assistant must never get a streamer's Moblin Cloud key or payment details.
+- An AI app must never get them either, nor secrets, a stream's whereabouts, or a way to pay, refund, or change the account, its assistants or its apps, whoever connected it. What it may do is in `backend/src/api/AGENTS.md`.
+- `/mcp`, `/oauth/*` and `/.well-known/oauth-*` are known to every connected AI app and must not be renamed.
 - The `mediaShare` tip kind, the `mediaShare` event and the `setTipsMediaShareWidget` and `skipMediaShare` requests need a Moblin that has them. An older Moblin never sends the `mediaShare` event, so its page takes no videos.
 - The `getChat` and `updateChat` requests need a Moblin that has them. An older Moblin does not know them, so its chat settings can't be opened.
 - The `getMacros` and `updateMacros` requests and the editor options' `djiDevices` need a Moblin that has them. An older Moblin does not know them, so its macros settings can't be opened, and its macros can only be run and stopped.

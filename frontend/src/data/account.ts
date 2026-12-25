@@ -1,5 +1,8 @@
 import { createSignal, onSettled } from "solid-js";
+import { asset } from "../asset";
+import { takeAppRequest } from "./apps";
 import { BackendError, backendUrl, call, isSignedOut, post } from "./backend";
+import { pages } from "./links";
 import {
   type Identity,
   type Page,
@@ -62,6 +65,7 @@ export type Assistant = {
   editSettings: boolean;
   remoteControl: Access;
   secrets: boolean;
+  aiApps?: boolean;
   lastActive: number | null;
   lastRemoteControl: number | null;
 };
@@ -547,6 +551,11 @@ export function createAccountSession() {
       const result = takeSignInResult();
       if (result.session) {
         saveSession(result.session);
+        const request = takeAppRequest();
+        if (request) {
+          location.replace(`${asset(pages.connect)}#request=${request}`);
+          return;
+        }
       }
       setSignInFailed(result.failed);
       const verifier = result.link || result.linkFailed ? takeLinkVerifier() : null;
@@ -700,7 +709,7 @@ export const setAssistantPermission = (
   session: string,
   platform: Platform,
   assistant: string,
-  permission: "preview" | "go-live" | "edit-settings" | "secrets",
+  permission: "preview" | "go-live" | "edit-settings" | "secrets" | "ai-apps",
   on: boolean,
 ) => assistantCall(session, platform, assistant, permission, { on });
 

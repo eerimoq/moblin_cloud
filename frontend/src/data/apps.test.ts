@@ -1,0 +1,15 @@
+import { expect, test } from "vitest";
+import { appRequestOf, readOnly, withRemoteControl } from "./apps";
+
+test("going live needs control", () => {
+  const live = { ...withRemoteControl(readOnly, "control"), goLive: true };
+  expect(withRemoteControl(live, "control")).toEqual(live);
+  expect(withRemoteControl(live, "view")).toEqual({ ...readOnly, remoteControl: "view" });
+});
+
+test("only a request is read from the address", () => {
+  expect(appRequestOf("#request=abc_-1.De")).toBe("abc_-1.De");
+  expect(appRequestOf("#request=")).toBeNull();
+  expect(appRequestOf("#request=a&session=b")).toBeNull();
+  expect(appRequestOf("#session=a")).toBeNull();
+});

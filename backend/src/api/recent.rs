@@ -16,9 +16,9 @@ use super::*;
 
 #[derive(Deserialize)]
 pub(super) struct RecentQuery {
-    kind: Option<String>,
-    before: Option<String>,
-    limit: Option<usize>,
+    pub(super) kind: Option<String>,
+    pub(super) before: Option<String>,
+    pub(super) limit: Option<usize>,
 }
 
 #[derive(Serialize)]

@@ -27,6 +27,16 @@ const VIEWER_LIFETIME: u64 = 24 * 60 * 60;
 const LINK_LIFETIME: u64 = 600;
 const VIEWER_PREFIX: &str = "viewer:";
 const LINK_PREFIX: &str = "link:";
+const APP_PREFIX: &str = "app:";
+pub const CLIENT_PREFIX: &str = "client:";
+pub const REQUEST_PREFIX: &str = "authorize:";
+const OTHER_TOKENS: [&str; 5] = [
+    VIEWER_PREFIX,
+    LINK_PREFIX,
+    APP_PREFIX,
+    CLIENT_PREFIX,
+    REQUEST_PREFIX,
+];
 pub const STATE_COOKIE: &str = "moblin_sign_in_state";
 
 pub struct OAuthApp {
@@ -361,7 +371,7 @@ impl Auth {
         self.state_cookie("").replace("Max-Age=600", "Max-Age=0")
     }
 
-    fn random_token(&self) -> Option<String> {
+    pub fn random_token(&self) -> Option<String> {
         let mut bytes = [0; 32];
         self.random.fill(&mut bytes).ok()?;
         Some(BASE64_URL_SAFE_NO_PAD.encode(bytes))
@@ -984,7 +994,10 @@ impl Auth {
 
     pub fn session_of(&self, session: &str) -> Option<Session> {
         let payload = self.verified(session)?;
-        if payload.starts_with(VIEWER_PREFIX) || payload.starts_with(LINK_PREFIX) {
+        if OTHER_TOKENS
+            .iter()
+            .any(|prefix| payload.starts_with(prefix))
+        {
             return None;
         }
         let (rest, issued) = payload.rsplit_once(':')?;
@@ -1043,6 +1056,31 @@ impl Auth {
         let link: Link = serde_json::from_str(payload.strip_prefix(LINK_PREFIX)?).ok()?;
         (link.issued + LINK_LIFETIME > now() && challenge_of(verifier) == link.challenge)
             .then_some(link.identity)
+    }
+
+    pub fn token_of_app(&self, app: &str) -> String {
+        self.token_of_app_at(app, now())
+    }
+
+    pub fn token_of_app_at(&self, app: &str, issued: u64) -> String {
+        self.sign(&format!("{APP_PREFIX}{app}:{issued}"))
+    }
+
+    pub fn app_of(&self, token: &str, lifetime: u64) -> Option<String> {
+        let payload = self.verified(token)?;
+        let (app, issued) = payload.strip_prefix(APP_PREFIX)?.rsplit_once(':')?;
+        (issued.parse::<u64>().ok()? + lifetime > now()).then(|| app.to_string())
+    }
+
+    pub fn signed(&self, prefix: &str, value: &impl Serialize) -> String {
+        self.sign(&format!(
+            "{prefix}{}",
+            serde_json::to_string(value).unwrap()
+        ))
+    }
+
+    pub fn opened<T: DeserializeOwned>(&self, prefix: &str, token: &str) -> Option<T> {
+        serde_json::from_str(self.verified(token)?.strip_prefix(prefix)?).ok()
     }
 
     fn sign(&self, payload: &str) -> String {

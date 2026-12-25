@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import BrandIcon from "../components/BrandIcon";
+import ConnectedApps from "../components/ConnectedApps";
 import { ask } from "../components/Modal";
 import {
   buttonClass,
@@ -246,7 +247,9 @@ function SignOutEverywhere(props: { onSignOutEverywhere: () => Promise<void> }) 
   return (
     <div class={cardClass}>
       <h2 class="text-xl font-bold">{t("Sign out everywhere")}</h2>
-      <p class="text-ink-2">{t("Signs you out in every browser, including this one.")}</p>
+      <p class="text-ink-2">
+        {t("Signs you out in every browser, including this one, and disconnects your AI apps.")}
+      </p>
       <div>
         <button
           type="button"
@@ -350,6 +353,7 @@ export default function AccountView(props: {
         onAccount={update}
         onSignOut={props.onSignOut}
       />
+      <ConnectedApps session={props.session} onSignOut={props.onSignOut} />
       <SignOutEverywhere onSignOutEverywhere={props.onSignOutEverywhere} />
       <DeleteAccount session={props.session} onSignOut={props.onSignOut} />
     </div>
