@@ -250,7 +250,7 @@ export default function MapTimeline(props: {
       <div
         role="group"
         aria-label={t("Timeline")}
-        class="grid grid-cols-7 grid-rows-[54px_30px] gap-px border-t border-line bg-line lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding lg:pointer-fine:grid-cols-[30px_30px_minmax(0,1fr)_30px] lg:pointer-fine:grid-rows-[30px_30px]"
+        class="grid grid-cols-7 grid-rows-[54px_36px] gap-px border-t border-line bg-line lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding lg:pointer-fine:grid-cols-[30px_30px_minmax(0,1fr)_30px] lg:pointer-fine:grid-rows-[30px_30px]"
         onKeyDown={keyDown}
         onClick={(event) => {
           if (event.detail > 0 && !speedButton.contains(event.target)) {
@@ -420,7 +420,7 @@ export default function MapTimeline(props: {
           role="menu"
           aria-label={t("Playback speed")}
           onKeyDown={speedKeyDown}
-          class="absolute bottom-[34px] left-[calc(100%/7)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:pointer-fine:bottom-[69px] lg:pointer-fine:left-[62px]"
+          class="absolute bottom-[40px] left-[calc(100%/7)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:pointer-fine:bottom-[69px] lg:pointer-fine:left-[62px]"
         >
           {playSpeeds.map((speed) => (
             <button
