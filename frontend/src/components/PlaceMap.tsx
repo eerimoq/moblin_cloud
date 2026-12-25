@@ -550,12 +550,23 @@ export default function PlaceMap(props: {
       maxBoundsViscosity: 1,
       zoomControl: false,
     });
-    const zoomBar = L.control.zoom({ position: "bottomright" }).addTo(created).getContainer();
+    const zoomIcon = (shapes: string) =>
+      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
+    const zoomBar = L.control
+      .zoom({
+        position: "bottomright",
+        zoomInText: zoomIcon('<path d="M12 4v16M4 12h16" />'),
+        zoomInTitle: t("Zoom in"),
+        zoomOutText: zoomIcon('<path d="M4 12h16" />'),
+        zoomOutTitle: t("Zoom out"),
+      })
+      .addTo(created)
+      .getContainer();
     const zoomButton = (shapes: string, press: () => void) => {
-      const button = L.DomUtil.create("a", "place-zoom-button", zoomBar);
+      const button = L.DomUtil.create("a", "", zoomBar);
       button.href = "#";
       button.role = "button";
-      button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
+      button.innerHTML = zoomIcon(shapes);
       L.DomEvent.disableClickPropagation(button);
       L.DomEvent.on(button, "click", (event) => {
         L.DomEvent.preventDefault(event);

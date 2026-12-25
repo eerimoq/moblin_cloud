@@ -1778,6 +1778,8 @@
   "Your video is on its way to the streamer.": "動画を配信者に送信中です。",
   "Your video plays on stream once the streamer has approved it.": "配信者が承認すると、あなたの動画が配信で流れます。",
   "Zoom": "ズーム",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小",
   "Zoom out fully": "最大まで縮小",
   "Zoom out map widget temporarily.": "マップウィジェットを一時的にズームアウトします。",
   "Zoom the timeline in": "タイムラインを拡大",
