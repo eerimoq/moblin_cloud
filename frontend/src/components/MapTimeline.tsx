@@ -73,9 +73,15 @@ export default function MapTimeline(props: {
   let speedMenu: HTMLDivElement | undefined;
   let speedKeyed = false;
   const [pickingSpeed, setPickingSpeed] = createSignal(false);
-  let drag: { x: number; at: number; moved: boolean } | null = null;
+  let drag: {
+    x: number;
+    y: number;
+    at: number;
+    span: number;
+    along: "time" | "zoom" | null;
+  } | null = null;
   let pinch: { distance: number; span: number } | null = null;
-  const touches = new Map<number, number>();
+  const touches = new Map<number, { x: number; y: number }>();
   let moves: { x: number; time: number }[] = [];
   let gliding = 0;
   const [width, setWidth] = createSignal(0);
@@ -110,9 +116,12 @@ export default function MapTimeline(props: {
   };
   const scale = (factor: number) => setZoom(clampedSpan(span() * factor, range()));
 
+  const draggedSpan = (from: number, pixels: number) =>
+    clampedSpan(from * 2 ** (pixels / 50), range());
+
   const distance = () => {
     const [one, other] = [...touches.values()];
-    return Math.max(16, Math.abs(one - other));
+    return Math.max(16, Math.abs(one.x - other.x));
   };
 
   const stopGlide = () => {
@@ -120,29 +129,58 @@ export default function MapTimeline(props: {
     gliding = 0;
   };
 
-  const glide = (released: number) => {
+  const glide = (
+    released: number,
+    lasting: number,
+    stopped: () => boolean,
+    move: (pixels: number) => void,
+  ) => {
     let speed = released;
-    let at = props.at;
     let ticked = performance.now();
     const tick = (now: number) => {
-      if (props.playing || props.at !== at || Math.abs(speed) < 0.02) {
+      if (stopped() || Math.abs(speed) < 0.02) {
         gliding = 0;
         return;
       }
-      const slowed = speed * Math.exp(-Math.max(0, Math.min(50, now - ticked)) / 325);
+      const slowed = speed * Math.exp(-Math.max(0, Math.min(50, now - ticked)) / lasting);
       ticked = now;
-      at -= ((speed - slowed) * 325) / perDay();
+      move((speed - slowed) * lasting);
       speed = slowed;
-      props.onSlide(at);
       gliding = requestAnimationFrame(tick);
     };
     gliding = requestAnimationFrame(tick);
   };
 
+  const glideTime = (speed: number) => {
+    let at = props.at;
+    glide(
+      speed,
+      325,
+      () => props.playing || props.at !== at,
+      (pixels) => {
+        at -= pixels / perDay();
+        props.onSlide(at);
+      },
+    );
+  };
+
+  const glideZoom = (speed: number) => {
+    let zoomed = span();
+    glide(
+      speed,
+      120,
+      () => span() !== zoomed,
+      (pixels) => {
+        zoomed = draggedSpan(zoomed, pixels);
+        setZoom(zoomed);
+      },
+    );
+  };
+
   const hold = () => {
     moves = [];
-    const [x] = touches.values();
-    drag = touches.size === 1 ? { x, at: props.at, moved: false } : null;
+    const [touch] = touches.values();
+    drag = touches.size === 1 ? { ...touch, at: props.at, span: span(), along: null } : null;
     pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
   };
 
@@ -269,7 +307,7 @@ export default function MapTimeline(props: {
             onPointerDown={(event) => {
               if (event.button === 0) {
                 event.currentTarget.setPointerCapture(event.pointerId);
-                touches.set(event.pointerId, event.clientX);
+                touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 hold();
                 stopGlide();
               }
@@ -278,30 +316,42 @@ export default function MapTimeline(props: {
               if (!touches.has(event.pointerId)) {
                 return;
               }
-              touches.set(event.pointerId, event.clientX);
+              touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
               if (pinch) {
                 setZoom(clampedSpan((pinch.span * pinch.distance) / distance(), range()));
               } else if (drag) {
-                const moved = event.clientX - drag.x;
-                if (!drag.moved && Math.abs(moved) > 3) {
-                  drag.moved = true;
-                  drag.x += Math.sign(moved) * 3;
+                const right = event.clientX - drag.x;
+                const down = event.clientY - drag.y;
+                if (drag.along === null && Math.max(Math.abs(right), Math.abs(down)) > 3) {
+                  if (Math.abs(down) > Math.abs(right)) {
+                    drag.along = "zoom";
+                    drag.y += Math.sign(down) * 3;
+                  } else {
+                    drag.along = "time";
+                    drag.x += Math.sign(right) * 3;
+                  }
                 }
-                if (drag.moved) {
+                if (drag.along !== null) {
+                  const zooming = drag.along === "zoom";
                   moves = moves.filter(({ time }) => event.timeStamp - time <= 100);
-                  moves.push({ x: event.clientX, time: event.timeStamp });
-                  props.onSlide(drag.at - (event.clientX - drag.x) / perDay());
+                  moves.push({ x: zooming ? event.clientY : event.clientX, time: event.timeStamp });
+                  if (zooming) {
+                    setZoom(draggedSpan(drag.span, event.clientY - drag.y));
+                  } else {
+                    props.onSlide(drag.at - (event.clientX - drag.x) / perDay());
+                  }
                 }
               }
             }}
             onPointerUp={(event) => {
-              const speed = drag?.moved ? releaseSpeed(moves, event.timeStamp) : 0;
+              const along = drag?.along;
+              const speed = along ? releaseSpeed(moves, event.timeStamp) : 0;
               release(event);
               if (
                 Math.abs(speed) > 0.1 &&
                 !matchMedia("(prefers-reduced-motion: reduce)").matches
               ) {
-                glide(speed);
+                (along === "zoom" ? glideZoom : glideTime)(speed);
               }
             }}
             onPointerCancel={release}
