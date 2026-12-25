@@ -283,11 +283,14 @@ export default function MapTimeline(props: {
                 setZoom(clampedSpan((pinch.span * pinch.distance) / distance(), range()));
               } else if (drag) {
                 const moved = event.clientX - drag.x;
-                drag.moved ||= Math.abs(moved) > 3;
+                if (!drag.moved && Math.abs(moved) > 3) {
+                  drag.moved = true;
+                  drag.x += Math.sign(moved) * 3;
+                }
                 if (drag.moved) {
                   moves = moves.filter(({ time }) => event.timeStamp - time <= 100);
                   moves.push({ x: event.clientX, time: event.timeStamp });
-                  props.onSlide(drag.at - moved / perDay());
+                  props.onSlide(drag.at - (event.clientX - drag.x) / perDay());
                 }
               }
             }}
