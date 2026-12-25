@@ -591,11 +591,7 @@ impl Call<'_> {
         let (user, device) = self.device()?;
         let page_id = user.streamer.page_id.as_str();
         let name = known_device(self.api, page_id, &device)?.name;
-        let watch = || {
-            self.api
-                .remote_control
-                .watch((page_id, &device), &self.caller.account.id)
-        };
+        let watch = || self.api.remote_control.watch((page_id, &device), None);
         let mut watching = watch();
         let mut snapshot = watching.snapshot.clone();
         let filled = |value: &Value| value.as_object().is_some_and(|value| !value.is_empty());

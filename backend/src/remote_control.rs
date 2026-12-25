@@ -767,7 +767,7 @@ pub struct Snapshot {
 
 struct Monitor {
     poll: Option<AbortHandle>,
-    watchers: HashMap<String, usize>,
+    watchers: HashMap<Option<String>, usize>,
     status: Value,
     state: Value,
     settings: Option<Value>,
@@ -918,7 +918,7 @@ struct WatchGuard {
     changes: Arc<Changes>,
     page_id: String,
     device: String,
-    watcher: String,
+    watcher: Option<String>,
 }
 
 impl Drop for WatchGuard {
@@ -931,7 +931,9 @@ impl Drop for WatchGuard {
             *count -= 1;
             if *count == 0 {
                 monitor.watchers.remove(&self.watcher);
-                self.changes.notify(&self.page_id, Change::Account);
+                if self.watcher.is_some() {
+                    self.changes.notify(&self.page_id, Change::Account);
+                }
             }
         }
         if !monitor.watchers.is_empty() {
@@ -1297,7 +1299,10 @@ impl Streamers {
             .iter()
             .filter(|((monitored, _), _)| monitored == page_id)
             .map(|((_, device), monitor)| {
-                (device.clone(), monitor.watchers.keys().cloned().collect())
+                (
+                    device.clone(),
+                    monitor.watchers.keys().flatten().cloned().collect(),
+                )
             })
             .collect()
     }
@@ -1708,7 +1713,7 @@ impl Streamers {
         }
     }
 
-    pub fn watch(&self, (page_id, device): (&str, &str), watcher: &str) -> Watch {
+    pub fn watch(&self, (page_id, device): (&str, &str), watcher: Option<&str>) -> Watch {
         let mut sessions = self.sessions.lock().unwrap();
         let traffic = match sessions.get_mut(page_id, device, None) {
             Some(session) => {
@@ -1731,9 +1736,10 @@ impl Streamers {
                 ),
                 ..Monitor::default()
             });
-        let count = monitor.watchers.entry(watcher.to_string()).or_default();
+        let watcher = watcher.map(str::to_string);
+        let count = monitor.watchers.entry(watcher.clone()).or_default();
         *count += 1;
-        if *count == 1 {
+        if *count == 1 && watcher.is_some() {
             self.changes.notify(page_id, Change::Account);
         }
         Watch {
@@ -1744,7 +1750,7 @@ impl Streamers {
                 changes: self.changes.clone(),
                 page_id: page_id.to_string(),
                 device: device.to_string(),
-                watcher: watcher.to_string(),
+                watcher,
             },
         }
     }

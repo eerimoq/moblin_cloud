@@ -832,10 +832,10 @@ fn wheels_are_normalized() {
 #[tokio::test]
 async fn watches_outlive_sessions() {
     let streamers = Streamers::new(Duration::ZERO);
-    let offline = streamers.watch(("page", "device"), "viewer");
+    let offline = streamers.watch(("page", "device"), Some("viewer"));
     assert!(!offline.snapshot.connected);
     let old = streamers.connect("page", "device", Arc::default()).unwrap();
-    let mut watch = streamers.watch(("page", "device"), "viewer");
+    let mut watch = streamers.watch(("page", "device"), Some("viewer"));
     assert!(watch.snapshot.connected);
     streamers.remove("page", "device", old.number);
     assert_eq!(
@@ -860,10 +860,39 @@ async fn watches_outlive_sessions() {
 }
 
 #[tokio::test]
+async fn an_unnamed_watcher_is_neither_listed_nor_announced() {
+    let streamers = Streamers::new(Duration::ZERO);
+    let _connection = streamers.connect("page", "device", Arc::default()).unwrap();
+    let mut changes = streamers.changes.subscribe("page");
+    let status_requested = || {
+        streamers
+            .sessions
+            .lock()
+            .unwrap()
+            .get_mut("page", "device", None)
+            .unwrap()
+            .status_requested
+    };
+    let unnamed = streamers.watch(("page", "device"), None);
+    assert!(streamers.watchers("page")["device"].is_empty());
+    assert!(changes.try_recv().is_err());
+    let named = streamers.watch(("page", "device"), Some("viewer"));
+    assert_eq!(streamers.watchers("page")["device"], ["viewer"]);
+    assert_eq!(changes.try_recv(), Ok(Change::Account));
+    drop(named);
+    assert_eq!(changes.try_recv(), Ok(Change::Account));
+    assert!(streamers.watchers("page")["device"].is_empty());
+    assert!(status_requested());
+    drop(unnamed);
+    assert!(changes.try_recv().is_err());
+    assert!(!status_requested());
+}
+
+#[tokio::test]
 async fn a_disconnect_forgets_the_status_and_state() {
     let streamers = Streamers::new(Duration::ZERO);
     let old = streamers.connect("page", "device", Arc::default()).unwrap();
-    let watch = streamers.watch(("page", "device"), "viewer");
+    let watch = streamers.watch(("page", "device"), Some("viewer"));
     let on_icon = |_: &'static Icon| {};
     let no_requests = |_: StreamerRequest| Ok(None);
     streamers.handle(
@@ -878,11 +907,11 @@ async fn a_disconnect_forgets_the_status_and_state() {
         &on_icon,
         &no_requests,
     );
-    let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
+    let snapshot = streamers.watch(("page", "device"), Some("viewer")).snapshot;
     assert_eq!(snapshot.status["general"]["batteryLevel"], 50);
     assert_eq!(snapshot.state["streaming"], true);
     streamers.remove("page", "device", old.number);
-    let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
+    let snapshot = streamers.watch(("page", "device"), Some("viewer")).snapshot;
     assert_eq!(snapshot.status, empty_status());
     assert_eq!(snapshot.state, serde_json::json!({}));
     drop(watch);
@@ -917,7 +946,7 @@ fn keys_and_page_ids_are_random() {
 async fn filter_changes_are_merged_into_the_state() {
     let streamers = Streamers::new(Duration::ZERO);
     let session = streamers.connect("page", "device", Arc::default()).unwrap();
-    let mut watch = streamers.watch(("page", "device"), "viewer");
+    let mut watch = streamers.watch(("page", "device"), Some("viewer"));
     let on_icon = |_: &'static Icon| {};
     let no_requests = |_: StreamerRequest| Ok(None);
     for filters in [
@@ -941,7 +970,7 @@ async fn filter_changes_are_merged_into_the_state() {
             data: serde_json::json!({"filters": merged}),
         }
     );
-    let snapshot = streamers.watch(("page", "device"), "viewer").snapshot;
+    let snapshot = streamers.watch(("page", "device"), Some("viewer")).snapshot;
     assert_eq!(snapshot.state["filters"], merged);
 }
 

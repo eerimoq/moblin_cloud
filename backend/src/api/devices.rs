@@ -90,7 +90,7 @@ pub(super) async fn handle_device_events(
     let known = known_device(&api, &page_id, &device)?;
     let watch = api
         .remote_control
-        .watch((&page_id, &device), &user.signed_in.account.id);
+        .watch((&page_id, &device), Some(&user.signed_in.account.id));
     let first = Event::default()
         .event("snapshot")
         .json_data(SnapshotResponse {
