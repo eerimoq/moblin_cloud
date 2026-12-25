@@ -75,6 +75,7 @@ export default function MapTimeline(props: {
   let strip!: HTMLDivElement;
   let speedButton!: HTMLButtonElement;
   let speedMenu: HTMLDivElement | undefined;
+  let speedKeyed = false;
   const [pickingSpeed, setPickingSpeed] = createSignal(false);
   let drag: { x: number; at: number; moved: boolean } | null = null;
   let pinch: { distance: number; span: number } | null = null;
@@ -212,6 +213,7 @@ export default function MapTimeline(props: {
   });
 
   const speedKeyDown = (event: KeyboardEvent) => {
+    speedKeyed = event.key === "Enter" || event.key === " ";
     const index = speedItems().indexOf(document.activeElement as HTMLElement);
     if (event.key === "Escape") {
       closeSpeeds();
@@ -426,8 +428,16 @@ export default function MapTimeline(props: {
               role="menuitemradio"
               aria-checked={speed === props.speed ? "true" : "false"}
               class="flex h-10 items-center justify-center text-[15px] font-semibold text-muted tabular-nums outline-none hover:bg-ghost-hover focus-visible:bg-ghost-hover aria-checked:bg-ghost-hover aria-checked:text-ink lg:pointer-fine:h-[30px] lg:pointer-fine:text-[13px]"
-              onClick={() => {
-                closeSpeeds();
+              onClick={(event) => {
+                if (speedKeyed) {
+                  closeSpeeds();
+                } else {
+                  setPickingSpeed(false);
+                  if (event.detail > 0) {
+                    strip.focus({ preventScroll: true });
+                  }
+                }
+                speedKeyed = false;
                 props.onSpeed(speed);
               }}
             >
