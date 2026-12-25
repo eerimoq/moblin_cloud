@@ -68,6 +68,7 @@ export default function MapTimeline(props: {
   onMove: (at: number) => void;
   onSlide: (at: number) => void;
 }) {
+  let box!: HTMLDivElement;
   let strip!: HTMLDivElement;
   let speedButton!: HTMLButtonElement;
   let speedMenu: HTMLDivElement | undefined;
@@ -272,15 +273,23 @@ export default function MapTimeline(props: {
     const observer = new ResizeObserver(() => setWidth(strip.clientWidth));
     observer.observe(strip);
     strip.addEventListener("wheel", wheel, { passive: false });
+    const keepUnselected = (event: Event) => event.preventDefault();
+    box.addEventListener("touchstart", keepUnselected, { passive: false });
+    box.addEventListener("selectstart", keepUnselected);
     return () => {
       stopGlide();
       observer.disconnect();
       strip.removeEventListener("wheel", wheel);
+      box.removeEventListener("touchstart", keepUnselected);
+      box.removeEventListener("selectstart", keepUnselected);
     };
   });
 
   return (
-    <div class="relative shrink-0 lg:absolute lg:right-[54px] lg:bottom-[25.4px] lg:left-[54px] lg:mx-auto lg:max-w-2xl">
+    <div
+      ref={(element) => (box = element)}
+      class="relative shrink-0 select-none lg:absolute lg:right-[54px] lg:bottom-[25.4px] lg:left-[54px] lg:mx-auto lg:max-w-2xl"
+    >
       <div
         role="group"
         aria-label={t("Timeline")}
@@ -303,7 +312,7 @@ export default function MapTimeline(props: {
             aria-valuemax={props.last}
             aria-valuenow={Math.floor(props.at)}
             aria-valuetext={dateText(dayAt(props.at), language)}
-            class="relative size-full cursor-grab touch-none outline-none select-none focus-visible:bg-ghost active:cursor-grabbing"
+            class="relative size-full cursor-grab touch-none outline-none focus-visible:bg-ghost active:cursor-grabbing"
             onPointerDown={(event) => {
               if (event.button === 0) {
                 event.currentTarget.setPointerCapture(event.pointerId);
