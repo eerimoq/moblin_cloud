@@ -327,7 +327,7 @@ function PlaceTile(props: {
         title={[props.name, props.streamer?.name, props.detail].filter(Boolean).join(" · ")}
         class={[
           "group flex w-full flex-col gap-0.5 text-left",
-          { "mx-auto h-full max-w-[calc(28svh*16/9)]": props.flush === true },
+          { "mx-auto h-full max-w-[calc(var(--strip)*16/9)]": props.flush === true },
         ]}
         onClick={() => props.onSelect()}
       >

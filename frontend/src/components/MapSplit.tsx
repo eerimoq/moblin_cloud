@@ -55,7 +55,7 @@ export default function MapSplit(props: {
       {...accentAttributes(props.accent)}
       data-font={props.font ?? undefined}
       class={[
-        "flex flex-col [--strip:min(56.25vw,28svh)] lg:h-dvh lg:flex-row",
+        "flex flex-col [--strip:min(56.25vw,45svh)] lg:h-dvh lg:flex-row",
         props.stripped ? "min-h-[calc(100lvh+var(--strip))]" : "min-h-dvh",
       ]}
     >
