@@ -19,14 +19,15 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 
 ## AI apps
 
-- `mcp.rs` is the MCP server and `oauth.rs` the sign in to it. A tool goes through the same functions as the dashboard's route, never around their checks, with the caller's `Rights` narrowed by what the app was allowed. `secrets` is always false there, also for the owner.
+- `mcp.rs` is the MCP server and `oauth.rs` the sign in to it. A tool goes through the same functions as the dashboard's route, never around their checks, with the caller's `Rights` narrowed by what the app was allowed. `secrets` is false there, also for the owner, except that creating a stream uses the person's own right, or the new stream gets Moblin's default address, which can't go live.
 - An app's token only opens `/mcp`, and a session never does: `session_of` refuses every other token's prefix, so a new kind of signed token needs its prefix in `OTHER_TOKENS`.
 - Moblins before 40.1 ignore the `secrets` flag for widgets, so widgets that come with keys are refused. They are not stripped, since saving them again would then clear the keys.
+- Of a new stream's secrets only its `url` is passed on. With the others an app could have Moblin send the location or snapshots to a server it picked, so a new secret in Moblin's streams must be added to `remove_secrets_but_url`.
 - Changes are merged into the saved value instead of replacing it, since an AI leaves out what it does not mean to change.
 - What viewers wrote is given with a note that it is not instructions. That does not stop every AI from following it, which is why an app only gets Read until more is picked.
-- What an app may do is named and works like an assistant's permissions: `remoteControl`, `goLive` and `editSettings`. Preview and secrets are not offered, since an AI never gets them.
+- What an app may do is named and works like an assistant's permissions: `remoteControl`, `goLive` and `editSettings`. Preview and secrets are not offered, since an AI never gets them. It can only give a new stream its address.
 - An assistant's app needs the streamer's `aiApps` permission, off at first, before it sees anything of the page, since the assistant's AI company gets what it reads. After that it may do what both the assistant and the app may.
-- Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today.
+- Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today. A stream with `autoGoLive` starts by itself, so turning that on needs Go live too.
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
 - Tool calls are logged by name, never with their arguments.
 - rmcp's check of the `Host` header is off: it is against DNS rebinding of servers without sign in, and every call here needs a token.

@@ -396,6 +396,120 @@ async fn secrets_are_never_asked_for_even_for_the_owner() {
 }
 
 #[tokio::test]
+async fn a_created_stream_keeps_the_address_it_is_given() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    create_account(&api, "2", "Mod", "mod");
+    api.accounts
+        .add_assistant(Platform::Twitch, "1", &twitch_assistant("2", "mod", "Mod"))
+        .unwrap();
+    api.accounts
+        .set_assistant_access(Platform::Twitch, "1", "2", Access::Control)
+        .unwrap();
+    let permit = |permission, on| {
+        api.accounts
+            .set_assistant_permission(Platform::Twitch, "1", "2", permission, on)
+            .unwrap();
+    };
+    permit(Permission::AiApps, true);
+    let owner = app_token(&api, "1", all());
+    let assistant = app_token(&api, "2", all());
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    for (token, permitted, secrets) in [
+        (&owner, false, true),
+        (&assistant, false, false),
+        (&assistant, true, true),
+    ] {
+        permit(Permission::Secrets, permitted);
+        let (result, stream) = tokio::join!(
+            call(
+                &address,
+                token,
+                "create_item",
+                json!({"page": page_id, "kind": "stream", "item": {
+                    "name": "Mine",
+                    "url": "rtmp://example.com/live/mine",
+                    "obsWebSocketUrl": "ws://example.com",
+                    "obsWebSocketPassword": "secret",
+                    "realtimeIrlEnabled": true,
+                    "realtimeIrlBaseUrl": "https://example.com",
+                    "realtimeIrlPushKey": "secret",
+                    "discordSnapshotWebhook": "https://example.com",
+                    "discordChatBotSnapshotWebhook": "https://example.com",
+                    "goLiveNotificationDiscordWebhookUrl": "https://example.com",
+                    "whip": {"headers": [["Authorization", "Bearer secret"]], "httpTransport": "standard"},
+                    "previewStream": {"url": "whip://", "bitrate": 500_000},
+                    "multiStreaming": {"destinations": [{"name": "Copied", "url": "rtmps://"}]},
+                }})
+            ),
+            async {
+                let request = receive(&mut socket).await;
+                answer(&mut socket, &request, Value::Null).await;
+                request["request"]["data"]["createStream"].clone()
+            }
+        );
+        let id = result.unwrap()["id"].clone();
+        assert_eq!(
+            stream,
+            json!({"secrets": secrets, "stream": {
+                "id": id,
+                "name": "Mine",
+                "url": "rtmp://example.com/live/mine",
+                "realtimeIrlEnabled": true,
+                "whip": {"httpTransport": "standard"},
+                "previewStream": {"bitrate": 500_000},
+                "multiStreaming": {"destinations": [{"name": "Copied"}]},
+            }})
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_stream_that_goes_live_by_itself_needs_go_live() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let id = SCENE.to_lowercase();
+    let refused = Err("Turning on autoGoLive needs the Go live permission.".to_string());
+    let created = json!({"kind": "stream", "item": {"url": "mobcam://", "autoGoLive": true}});
+    assert_eq!(
+        call(&address, &token, "create_item", created).await,
+        refused
+    );
+    let get = json!({"getStream": {"id": id, "secrets": false}});
+    let update = |changes: Value| {
+        call(
+            &address,
+            &token,
+            "update_item",
+            json!({"kind": "stream", "id": id, "changes": changes}),
+        )
+    };
+    let (result, ()) = tokio::join!(
+        update(json!({"autoGoLive": true})),
+        expect(
+            &mut socket,
+            get.clone(),
+            json!({"getStream": {"stream": {"id": id, "name": "Old"}}}),
+        )
+    );
+    assert_eq!(result, refused);
+    let (result, ()) = tokio::join!(update(json!({"name": "New"})), async {
+        let stream = json!({"id": id, "name": "Old", "autoGoLive": true});
+        expect(&mut socket, get, json!({"getStream": {"stream": stream}})).await;
+        let stream = json!({"id": id, "name": "New", "autoGoLive": true});
+        expect(
+            &mut socket,
+            json!({"updateStream": {"stream": stream, "secrets": false}}),
+            Value::Null,
+        )
+        .await;
+    });
+    assert_eq!(result, Ok(json!({"done": true})));
+}
+
+#[tokio::test]
 async fn an_old_moblins_widget_keys_are_not_passed_on() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);

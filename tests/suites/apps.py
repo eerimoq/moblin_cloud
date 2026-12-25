@@ -92,6 +92,18 @@ class AppsControl(AppsTestCase):
         client.call(
             "update_item", {"kind": "stream", "id": stream["id"], "changes": {"name": before["name"]}}
         )
+        url = "srt://example.com:5000?streamid=mine"
+        shown = client.call("get_item", {"kind": "stream", "id": stream["id"]})
+        created = client.call(
+            "create_item", {"kind": "stream", "item": {**shown, "name": "Made by AI", "url": url}}
+        )
+        try:
+            made = self.control({"getStream": {"id": created["id"], "secrets": True}})["stream"]
+            self.assert_equal([made["name"], made["url"]], ["Made by AI", url])
+            shown = client.call("get_item", {"kind": "stream", "id": created["id"]})
+            self.assert_equal(shown["url"], "srt://")
+        finally:
+            client.call("delete_item", {"kind": "stream", "id": created["id"]})
 
 
 class AppsToken(AppsTestCase):
