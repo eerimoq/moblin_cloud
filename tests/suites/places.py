@@ -307,7 +307,7 @@ class PlacesShared(PlacesTestCase):
                     "name": "mapshared",
                     "handle": "mapshared",
                     "kick": None,
-                    "accent": None,
+                    "accent": "blue",
                     "verified": False,
                 }
             },
@@ -563,7 +563,7 @@ class PlacesStreamers(PlacesTestCase):
                 "twitch": {"login": "mapfinder", "name": "mapfinder", "avatar": None},
                 "name": "mapfinder",
                 "kick": None,
-                "accent": None,
+                "accent": "blue",
                 "verified": False,
             }
         ]

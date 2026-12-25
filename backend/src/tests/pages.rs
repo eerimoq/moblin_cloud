@@ -227,7 +227,7 @@ fn pages_are_validated() {
         })
     );
     assert_eq!(
-        pages.set("a", page("  ", "green", "rounded")),
+        pages.set("a", page("  ", "blue", "rounded")),
         Ok(Settings::default())
     );
     assert_eq!(pages.get("a"), Settings::default());

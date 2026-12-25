@@ -945,7 +945,7 @@ function Appearance(props: {
   });
   const [accent, setAccent] = createSignal(initial().accent);
   const [color, setColor] = createSignal(
-    isColor(props.page.accent) ? props.page.accent! : "#1b962f",
+    isColor(props.page.accent) ? props.page.accent! : "#2f7fe0",
   );
   const [font, setFont] = createSignal(initial().font);
   const current = () => ({ accent: accent(), font: font() });

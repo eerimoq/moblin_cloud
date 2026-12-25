@@ -214,7 +214,7 @@ export default function TravelsSearch(props: {
         <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
           <For each={found()} keyed={(person) => person.page}>
             {(person) => (
-              <li {...accentAttributes(person().accent ?? "green")} class="flex items-center gap-1">
+              <li {...accentAttributes(person().accent ?? "blue")} class="flex items-center gap-1">
                 <a
                   href={`${person().path}${props.search}`}
                   class="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost data-active:bg-ghost"

@@ -7,7 +7,7 @@ class PersistenceBackendRestart(TestCase):
 
     def run(self):
         dashboard = self.sign_in()
-        dashboard.save_settings(message="Still here", accent="blue")
+        dashboard.save_settings(message="Still here", accent="green")
         account = dashboard.account()
         self.context.moblin.connect_to_backend(account["key"])
         self.backend.restart()
@@ -16,7 +16,7 @@ class PersistenceBackendRestart(TestCase):
         self.assert_equal(restarted["settings"]["id"], account["settings"]["id"])
         self.assert_equal(restarted["settings"]["merchantId"], account["settings"]["merchantId"])
         profile = self.frontend.viewer(account["settings"]["id"]).profile()
-        self.assert_equal([profile["message"], profile["accent"]], ["Still here", "blue"])
+        self.assert_equal([profile["message"], profile["accent"]], ["Still here", "green"])
         self.assert_equal(
             self.frontend.id_of_twitch_login(account["twitch"]["login"]), account["settings"]["id"]
         )

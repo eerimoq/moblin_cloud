@@ -405,10 +405,10 @@ class AccountPageLook(AccountTestCase):
         self.assert_equal(profile["message"], "Thanks for watching.")
         self.assert_equal(profile["accent"], "purple")
         self.assert_equal(profile["font"], "serif")
-        settings = dashboard.save_settings(message="   ", accent="green", font="rounded")
+        settings = dashboard.save_settings(message="   ", accent="blue", font="rounded")
         self.assert_equal(
             [settings["message"], settings["accent"], settings["font"]],
-            [None, None, None],
+            [None, "blue", None],
         )
         settings = dashboard.save_settings(message=300 * "å")
         self.assert_equal(settings["message"], 300 * "å")

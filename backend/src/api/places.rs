@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::accounts::{Account, Platform};
 use crate::auto_clips::{Target, share};
 use crate::clips::{KickClip, kick_clip};
+use crate::pages::ACCENTS;
 use crate::places::{
     Days, Latest, Link, NewPlace, Place, PlaceError, Tile, TileEntry, View, is_date,
 };
@@ -399,7 +400,7 @@ fn streamer(account: &Account, accent: Option<String>) -> Value {
         "kick": public_identity(account, Platform::Kick),
         "name": account.shown_name(),
         "handle": account.handle,
-        "accent": accent,
+        "accent": accent.as_deref().unwrap_or(ACCENTS[0]),
         "verified": account.verified,
     })
 }

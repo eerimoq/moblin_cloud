@@ -45,7 +45,7 @@ pub(super) struct SettingsResponse {
     stripe_test: bool,
     payable: bool,
     message: Option<String>,
-    accent: Option<String>,
+    accent: String,
     font: Option<String>,
     image: Option<String>,
 }
@@ -62,6 +62,7 @@ pub(super) fn settings_response(
     Json(SettingsResponse {
         connected: api.remote_control.is_connected(&page_id),
         currency: settings.currency().to_string(),
+        accent: settings.accent().to_string(),
         tips: settings.tips,
         spin: settings.spin,
         effects: settings.effects,
@@ -85,7 +86,6 @@ pub(super) fn settings_response(
         stripe_test: api.stripe.as_ref().is_some_and(Stripe::is_test),
         payable,
         message: settings.message,
-        accent: settings.accent,
         font: settings.font,
         image: look.image,
         id: page_id,

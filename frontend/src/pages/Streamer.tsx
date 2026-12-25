@@ -293,7 +293,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                             picture: undefined,
                             recent: updatedLately(place.updatedAt),
                             small: !current().has(place.id),
-                            accent: profile()?.accent ?? "green",
+                            accent: profile()?.accent ?? "blue",
                             live: place.id === live()?.place,
                             ...streamerPin(streamer()),
                           }))}

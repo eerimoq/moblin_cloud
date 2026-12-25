@@ -68,7 +68,7 @@ export type Settings = Page & {
   image: string | null;
 };
 
-export const accents = ["green", "purple", "blue", "pink", "orange", "red"];
+export const accents = ["blue", "purple", "pink", "red", "orange", "green"];
 
 export const isColor = (accent: string | null | undefined) =>
   accent != null && /^#[0-9a-f]{6}$/i.test(accent);

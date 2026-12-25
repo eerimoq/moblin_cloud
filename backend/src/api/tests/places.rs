@@ -823,7 +823,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
             "kick": null,
             "name": "erik",
             "handle": "erik",
-            "accent": null,
+            "accent": "blue",
             "verified": false
         }
     });
@@ -925,7 +925,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
                 "kick": null,
                 "name": "erik",
                 "handle": "erik",
-                "accent": null,
+                "accent": "blue",
                 "verified": false
             },
             other.page_id.clone(): {
@@ -1316,7 +1316,7 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
         "name": "Erik the Wanderer",
         "twitch": {"login": "erik", "name": "Erik", "avatar": null},
         "kick": null,
-        "accent": null,
+        "accent": "blue",
         "verified": false
     }]});
     assert_eq!(response.json::<Value>().await.unwrap(), expected);

@@ -311,7 +311,7 @@ export default function Travels() {
     const profile = profileOf(page);
     return {
       ...streamerPin(profile && shownStreamer(profile, null)),
-      accent: profile?.accent ?? "green",
+      accent: profile?.accent ?? "blue",
     };
   };
   const dated = createMemo(() => byDays(localPlaces(), days()));
@@ -578,7 +578,7 @@ export default function Travels() {
   );
   const face = () => ({
     ...streamerPin(streamer()),
-    accent: shownMap()?.profile?.accent ?? "green",
+    accent: shownMap()?.profile?.accent ?? "blue",
   });
   const ownPins = createMemo(() => {
     const owners = pageOf();

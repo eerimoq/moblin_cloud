@@ -114,7 +114,7 @@ class SettingsAccent(TestCase):
         premium.change_settings(accent=None)
         normal = self.sign_in("normalaccent")
         self.assert_refused(lambda: normal.change_settings(accent="#12ab34"))
-        self.assert_equal(normal.account()["settings"]["accent"], None)
+        self.assert_equal(normal.account()["settings"]["accent"], "blue")
         self.assert_equal(normal.change_settings(accent="purple")["accent"], "purple")
         normal.change_settings(accent=None)
 

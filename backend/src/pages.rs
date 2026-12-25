@@ -130,7 +130,7 @@ pub const CURRENCIES: [&str; 16] = [
 
 const DEFAULT_CURRENCY: &str = "USD";
 
-pub const ACCENTS: [&str; 6] = ["green", "purple", "blue", "pink", "orange", "red"];
+pub const ACCENTS: [&str; 6] = ["blue", "purple", "pink", "red", "orange", "green"];
 
 pub const FONTS: [&str; 6] = ["rounded", "modern", "serif", "mono", "handwritten", "pixel"];
 
@@ -153,6 +153,10 @@ fn text(text: Option<String>, max: usize) -> Result<Option<String>, SettingsErro
 impl Settings {
     pub fn currency(&self) -> &str {
         self.currency.as_deref().unwrap_or(DEFAULT_CURRENCY)
+    }
+
+    pub fn accent(&self) -> &str {
+        self.accent.as_deref().unwrap_or(ACCENTS[0])
     }
 
     pub fn tips(&self) -> Option<&Tips> {
