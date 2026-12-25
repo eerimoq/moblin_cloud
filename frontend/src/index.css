@@ -96,10 +96,6 @@
     --color-ink: #10161f;
     --color-ink-2: #414b59;
     --color-muted: #5b6675;
-    --color-moss: #0d8a19;
-    --color-moss-bright: #0b7616;
-    --color-leaf: #0a7a1c;
-    --color-leaf-bright: #08601a;
     --color-chart-1: #eb6834;
     --color-chart-2: #1baf7a;
     --color-chart-3: #2a78d6;
@@ -164,11 +160,11 @@
 
 @media (prefers-color-scheme: light) {
   [data-accent="custom"] {
-    --color-moss: var(--accent);
     --color-moss-bright: color-mix(in oklab, var(--accent), black 12%);
     --color-leaf: color-mix(in oklab, var(--accent), black 20%);
     --color-leaf-bright: color-mix(in oklab, var(--accent), black 35%);
   }
+  :root,
   [data-accent="green"] {
     --color-moss: #0d8a19;
     --color-moss-bright: #0b7616;
@@ -231,7 +227,6 @@
     overflow: hidden;
   }
   body {
-    margin: 0;
     background-color: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-body);
@@ -349,10 +344,9 @@
 .place-map .leaflet-bar {
   border: 1px solid var(--color-line);
 }
-.place-map .leaflet-bar a,
-.place-map .leaflet-bar a:hover,
-.place-map .leaflet-bar a:focus,
-.place-map .leaflet-bar a.leaflet-disabled {
+.place-map.leaflet-container .leaflet-bar a {
+  display: grid;
+  place-items: center;
   background: var(--color-card);
   color: var(--color-ink);
   border-bottom-color: var(--color-line);
@@ -365,14 +359,9 @@
     background: var(--color-ghost-hover);
   }
 }
-.place-map .leaflet-bar a.leaflet-disabled,
-.place-map .leaflet-bar a.leaflet-disabled:hover {
+.place-map .leaflet-bar a.leaflet-disabled {
   background: var(--color-card);
   color: var(--color-muted);
-}
-.place-map .leaflet-bar a {
-  display: grid;
-  place-items: center;
 }
 .place-map .leaflet-bar svg {
   width: 16px;
@@ -415,6 +404,7 @@
 }
 .place-pin svg {
   overflow: visible;
+  transform-origin: 50% 100%;
 }
 .place-pin-outline {
   fill: none;
@@ -427,42 +417,54 @@
     0 0 0 3px #10161f,
     var(--shadow, 0 1px) 4px 3px rgb(0 0 0 / 0.5);
 }
-.place-pin-recent::before,
+.place-pin-recent:not(.place-badge)::before,
 .place-pin-recent.place-badge > div > span::before,
-.place-pin-recent::after,
+.place-pin-recent:not(.place-badge)::after,
 .place-pin-recent.place-badge > div > span::after,
 .place-map .place-cluster-recent::after,
 .place-recent::after {
   content: "";
   position: absolute;
-  top: -3px;
-  right: -4px;
+  top: var(--recent-top, -3px);
+  right: var(--recent-right, -4px);
   width: 12px;
   height: 12px;
-  box-sizing: border-box;
   border: 2px solid white;
   border-radius: 9999px;
   background: #bf5af2;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
-.place-recent-avatar::after {
-  top: 2px;
-  right: 2px;
+.place-recent-avatar {
+  --recent-top: 2px;
+  --recent-right: 2px;
 }
-.place-pin svg {
-  transform-origin: 50% 100%;
+.place-badge {
+  --recent-top: -1.5px;
+  --recent-right: -2px;
+}
+.place-badge.place-pin-selected {
+  --recent-top: 1px;
+  --recent-right: 0px;
+}
+.place-pin-live {
+  --recent-top: 13px;
+  --recent-right: -6px;
+}
+.place-pin-live.place-pin-selected {
+  --recent-top: 19px;
+  --recent-right: -3px;
+}
+.place-cluster-live {
+  --recent-top: 7px;
+  --recent-right: -7px;
 }
 .place-map .leaflet-marker-icon.place-pin {
   pointer-events: none;
 }
-.place-map .place-pin svg > * {
+.place-pin svg > :not(.place-pin-shadow) {
   pointer-events: auto;
 }
-.place-map .place-pin svg > .place-pin-shadow {
-  pointer-events: none;
-}
 .place-map .place-dots {
-  position: absolute;
   pointer-events: none;
 }
 .place-map .place-dots-color {
@@ -486,7 +488,6 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  box-sizing: border-box;
   border: 2px solid white;
   border-radius: 50% 50% 50% 0;
   background: white;
@@ -500,7 +501,6 @@
   top: 0;
   right: 0;
   left: 0;
-  box-sizing: border-box;
   height: 120.71%;
   padding-bottom: 20.71%;
   place-items: center;
@@ -509,35 +509,7 @@
 .place-badge em span:has(b) {
   background: var(--color-moss);
 }
-.place-pin-recent.place-badge::before,
-.place-pin-recent.place-badge::after {
-  content: none;
-}
-.place-pin-recent.place-badge > div > span::before,
-.place-pin-recent.place-badge > div > span::after {
-  top: -1.5px;
-  right: -2px;
-}
-.place-pin-recent.place-pin-selected.place-badge > div > span::before,
-.place-pin-recent.place-pin-selected.place-badge > div > span::after {
-  top: 1px;
-  right: 0;
-}
-.place-pin-live.place-pin-recent::before,
-.place-pin-live.place-pin-recent.place-badge > div > span::before,
-.place-pin-live.place-pin-recent::after,
-.place-pin-live.place-pin-recent.place-badge > div > span::after {
-  top: 13px;
-  right: -6px;
-}
-.place-pin-live.place-pin-recent.place-pin-selected::before,
-.place-pin-live.place-pin-recent.place-pin-selected.place-badge > div > span::before,
-.place-pin-live.place-pin-recent.place-pin-selected::after,
-.place-pin-live.place-pin-recent.place-pin-selected.place-badge > div > span::after {
-  top: 19px;
-  right: -3px;
-}
-.place-map .place-badge em img {
+.place-map .leaflet-marker-icon em img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -567,7 +539,6 @@
   display: grid;
   width: 16px;
   height: 16px;
-  box-sizing: border-box;
   place-items: center;
   border: 2px solid white;
   border-radius: 9999px;
@@ -581,7 +552,7 @@
   inset: -2px;
   border-radius: 9999px;
 }
-.place-pin-recent::before,
+.place-pin-recent:not(.place-badge)::before,
 .place-pin-recent.place-badge > div > span::before,
 .place-pin .place-live-icon::before {
   z-index: -1;
@@ -619,11 +590,6 @@
 .place-map .place-cluster-face:has(em img) {
   background: white;
 }
-.place-map .place-cluster-face em img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .place-cluster-face > div > span {
   position: absolute;
   right: calc(50% + 1px);
@@ -633,7 +599,6 @@
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-  box-sizing: border-box;
   border: 1.5px solid white;
   border-radius: 9999px;
   background: var(--color-moss);
@@ -642,10 +607,6 @@
   line-height: 1;
   white-space: nowrap;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-}
-.place-map .place-cluster-live.place-cluster-recent::after {
-  top: 7px;
-  right: -7px;
 }
 .place-live-count {
   position: absolute;
@@ -656,7 +617,6 @@
   gap: 2px;
   height: 18px;
   padding: 0 5px 0 4px;
-  box-sizing: border-box;
   border: 2px solid white;
   border-radius: 9999px;
   background: var(--color-live);
