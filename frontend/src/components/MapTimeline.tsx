@@ -32,7 +32,6 @@ const tickText = (tick: Tick) => tickFormats[tick.kind].format(tick.day * 864000
 function TimelineButton(props: {
   name: string;
   icon: IconName;
-  class: string;
   disabled?: boolean;
   on?: boolean;
   onPress: () => void;
@@ -44,10 +43,7 @@ function TimelineButton(props: {
       aria-label={props.name}
       aria-pressed={props.on === undefined ? undefined : props.on ? "true" : "false"}
       disabled={props.disabled}
-      class={[
-        "group bg-card text-muted hover:text-ink aria-pressed:text-ink disabled:pointer-events-none",
-        props.class,
-      ]}
+      class="group bg-card text-muted hover:text-ink aria-pressed:text-ink disabled:pointer-events-none"
       onClick={() => props.onPress()}
     >
       <span class="flex size-full items-center justify-center transition-colors group-hover:bg-ghost-hover group-aria-pressed:bg-ghost-hover group-disabled:opacity-40">
@@ -250,7 +246,7 @@ export default function MapTimeline(props: {
       <div
         role="group"
         aria-label={t("Timeline")}
-        class="grid grid-cols-7 grid-rows-[54px_36px] gap-px border-t border-line bg-line lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding lg:pointer-fine:grid-cols-[30px_30px_minmax(0,1fr)_30px] lg:pointer-fine:grid-rows-[30px_30px]"
+        class="grid grid-cols-7 grid-rows-[54px_36px] gap-px border-t border-line bg-line lg:grid-rows-[54px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
         onKeyDown={keyDown}
         onClick={(event) => {
           if (event.detail > 0 && !speedButton.contains(event.target)) {
@@ -258,34 +254,7 @@ export default function MapTimeline(props: {
           }
         }}
       >
-        <TimelineButton
-          name={t("All places")}
-          icon="eye"
-          class="order-1 lg:pointer-fine:col-start-1 lg:pointer-fine:row-start-1"
-          on={props.all}
-          onPress={() => props.onAll()}
-        />
-        <TimelineButton
-          name={props.playing ? t("Pause") : t("Play")}
-          icon={props.playing ? "pause" : "play"}
-          class="order-4 lg:pointer-fine:col-start-2 lg:pointer-fine:row-start-1"
-          onPress={() => props.onPlayPause()}
-        />
-        <TimelineButton
-          name={t("Previous place")}
-          icon="chevron-left"
-          class="order-3 lg:pointer-fine:col-start-1 lg:pointer-fine:row-start-2"
-          disabled={before() === undefined}
-          onPress={() => props.onMove(before() ?? props.at)}
-        />
-        <TimelineButton
-          name={t("Next place")}
-          icon="chevron-right"
-          class="order-5 lg:pointer-fine:col-start-2 lg:pointer-fine:row-start-2"
-          disabled={after() === undefined}
-          onPress={() => props.onMove(after() ?? props.at)}
-        />
-        <div class="order-first col-span-full min-w-0 bg-card lg:pointer-fine:col-span-1 lg:pointer-fine:col-start-3 lg:pointer-fine:row-span-2 lg:pointer-fine:row-start-1">
+        <div class="col-span-full min-w-0 bg-card">
           <div
             ref={(element) => (strip = element)}
             role="slider"
@@ -334,57 +303,56 @@ export default function MapTimeline(props: {
             }}
             onPointerCancel={release}
           >
-            <svg
-              width={width()}
-              height="61"
-              class="pointer-events-none block h-full"
-              aria-hidden="true"
-            >
+            <svg width={width()} height="54" class="pointer-events-none block" aria-hidden="true">
               <rect
                 x="0"
                 y="0"
                 width={Math.max(0, x(props.first))}
-                height="61"
+                height="54"
                 class="fill-muted/15"
               />
               <rect
                 x={Math.min(width(), x(props.last))}
                 y="0"
                 width={Math.max(0, width() - x(props.last))}
-                height="61"
+                height="54"
                 class="fill-muted/15"
               />
-              <g class="lg:pointer-fine:translate-y-[3px]">
-                <path
-                  d={ticks()
-                    .map((tick) => `M${tick.x.toFixed(1)} 37V42`)
-                    .join("")}
-                  class="stroke-muted"
-                />
-                <For each={ticks()} keyed={(tick) => tick.day}>
-                  {(tick) => (
-                    <text x={tick().x} y="51" text-anchor="middle" class="fill-muted text-[10px]">
-                      {tick().text}
-                    </text>
-                  )}
-                </For>
-                {props.marks.map(({ accent }, index) => (
-                  <g {...accentAttributes(accent)} stroke-width="2">
-                    <path
-                      d={marks(index, false)}
-                      class={props.marks.length > 1 ? "stroke-leaf/40" : "stroke-muted"}
-                    />
-                    <path d={marks(index, true)} class="stroke-leaf" />
-                  </g>
-                ))}
-                <path d={`M${width() / 2} 17V37`} class="stroke-ink" stroke-width="1.5" />
-              </g>
+              <path
+                d={ticks()
+                  .map((tick) => `M${tick.x.toFixed(1)} 37V42`)
+                  .join("")}
+                class="stroke-muted"
+              />
+              <For each={ticks()} keyed={(tick) => tick.day}>
+                {(tick) => (
+                  <text x={tick().x} y="51" text-anchor="middle" class="fill-muted text-[10px]">
+                    {tick().text}
+                  </text>
+                )}
+              </For>
+              {props.marks.map(({ accent }, index) => (
+                <g {...accentAttributes(accent)} stroke-width="2">
+                  <path
+                    d={marks(index, false)}
+                    class={props.marks.length > 1 ? "stroke-leaf/40" : "stroke-muted"}
+                  />
+                  <path d={marks(index, true)} class="stroke-leaf" />
+                </g>
+              ))}
+              <path d={`M${width() / 2} 17V37`} class="stroke-ink" stroke-width="1.5" />
             </svg>
-            <span class="pointer-events-none absolute top-0.5 left-1/2 lg:pointer-fine:top-[5px] -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">
+            <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">
               {dateText(dayAt(props.at), language)}
             </span>
           </div>
         </div>
+        <TimelineButton
+          name={t("All places")}
+          icon="eye"
+          on={props.all}
+          onPress={() => props.onAll()}
+        />
         <button
           ref={(element) => (speedButton = element)}
           type="button"
@@ -392,26 +360,41 @@ export default function MapTimeline(props: {
           aria-label={`${t("Playback speed")} ${speedText(props.speed)}`}
           aria-haspopup="menu"
           aria-expanded={pickingSpeed() ? "true" : "false"}
-          class="group relative order-2 bg-card text-[14px] font-semibold text-muted tabular-nums hover:text-ink aria-expanded:text-ink lg:pointer-fine:col-start-3 lg:pointer-fine:row-start-1 lg:pointer-fine:w-10 lg:pointer-fine:bg-transparent lg:pointer-fine:text-[12px]"
+          class="group bg-card text-[14px] font-semibold text-muted tabular-nums hover:text-ink aria-expanded:text-ink"
           onClick={() => setPickingSpeed(!pickingSpeed())}
         >
-          <span class="flex size-full items-center justify-center transition-colors group-focus-visible:bg-ghost-hover group-aria-expanded:bg-ghost-hover lg:pointer-fine:items-start lg:pointer-fine:pt-[5px]">
+          <span class="flex size-full items-center justify-center transition-colors group-focus-visible:bg-ghost-hover group-aria-expanded:bg-ghost-hover">
             {speedText(props.speed)}
           </span>
         </button>
         <TimelineButton
-          name={t("Zoom the timeline in")}
-          icon="map-zoom-in"
-          class="order-7 lg:pointer-fine:col-start-4 lg:pointer-fine:row-start-1"
-          disabled={span() <= narrowestSpan}
-          onPress={() => scale(1 / 1.6)}
+          name={t("Previous place")}
+          icon="chevron-left"
+          disabled={before() === undefined}
+          onPress={() => props.onMove(before() ?? props.at)}
+        />
+        <TimelineButton
+          name={props.playing ? t("Pause") : t("Play")}
+          icon={props.playing ? "pause" : "play"}
+          onPress={() => props.onPlayPause()}
+        />
+        <TimelineButton
+          name={t("Next place")}
+          icon="chevron-right"
+          disabled={after() === undefined}
+          onPress={() => props.onMove(after() ?? props.at)}
         />
         <TimelineButton
           name={t("Zoom the timeline out")}
           icon="map-zoom-out"
-          class="order-6 lg:pointer-fine:col-start-4 lg:pointer-fine:row-start-2"
           disabled={span() >= widestSpan(range())}
           onPress={() => scale(1.6)}
+        />
+        <TimelineButton
+          name={t("Zoom the timeline in")}
+          icon="map-zoom-in"
+          disabled={span() <= narrowestSpan}
+          onPress={() => scale(1 / 1.6)}
         />
       </div>
       <Show when={pickingSpeed()}>
@@ -420,14 +403,14 @@ export default function MapTimeline(props: {
           role="menu"
           aria-label={t("Playback speed")}
           onKeyDown={speedKeyDown}
-          class="absolute bottom-[40px] left-[calc(100%/7)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:pointer-fine:bottom-[69px] lg:pointer-fine:left-[62px]"
+          class="absolute bottom-[40px] left-[calc(100%/7)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
         >
           {playSpeeds.map((speed) => (
             <button
               type="button"
               role="menuitemradio"
               aria-checked={speed === props.speed ? "true" : "false"}
-              class="flex h-10 items-center justify-center text-[15px] font-semibold text-muted tabular-nums outline-none hover:bg-ghost-hover focus-visible:bg-ghost-hover aria-checked:bg-ghost-hover aria-checked:text-ink lg:pointer-fine:h-[30px] lg:pointer-fine:text-[13px]"
+              class="flex h-10 items-center justify-center text-[15px] font-semibold text-muted tabular-nums outline-none hover:bg-ghost-hover focus-visible:bg-ghost-hover aria-checked:bg-ghost-hover aria-checked:text-ink lg:h-[30px] lg:text-[13px]"
               onClick={(event) => {
                 if (speedKeyed) {
                   closeSpeeds();
