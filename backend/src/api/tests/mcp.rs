@@ -811,9 +811,7 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
             .await
             .is_err()
     );
-    api.accounts
-        .add_assistant(Platform::Twitch, "1", &twitch_assistant("2", "mod", "Mod"))
-        .unwrap();
+    add_assistant(&api, "2", "mod", "Mod");
     let refused = "The streamer has not let you use AI apps on their page.";
     for (tool, arguments) in [
         ("get_page_settings", &page),
@@ -939,9 +937,7 @@ async fn a_frame_is_an_image_for_apps_that_may_see_the_stream() {
         json!([{"type": "image", "data": "/9j/1", "mimeType": "image/jpeg"}])
     );
     create_account(&api, "2", "Mod", "mod");
-    api.accounts
-        .add_assistant(Platform::Twitch, "1", &twitch_assistant("2", "mod", "Mod"))
-        .unwrap();
+    add_assistant(&api, "2", "mod", "Mod");
     api.accounts
         .set_assistant_permission(Platform::Twitch, "1", "2", Permission::AiApps, true)
         .unwrap();

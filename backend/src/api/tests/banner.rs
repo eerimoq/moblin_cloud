@@ -24,15 +24,7 @@ async fn banner_images() {
     create_account(&api, "premium", "Premium", "premium");
     api.accounts.set_premium("premium", true).unwrap();
     let premium = api.auth.session("premium", 0);
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&premium)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &premium, "/account").await;
     assert_eq!(account["premium"], true);
     assert_eq!(account["settings"]["image"], Value::Null);
     let premium_page_id = account["settings"]["id"].as_str().unwrap().to_string();
@@ -70,14 +62,9 @@ async fn banner_images() {
     .await
     .unwrap();
     let first = settings["image"].as_str().unwrap().to_string();
-    let profile: Value = client
-        .get(format!("http://{address}/pages/{premium_page_id}"))
-        .send()
+    let profile: Value = get_json(&address, &format!("/pages/{premium_page_id}"))
         .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+        .1;
     assert_eq!(profile["image"], first);
     let response = client.get(&image_url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -94,14 +81,7 @@ async fn banner_images() {
     .await
     .unwrap();
     assert_ne!(settings["image"], first);
-    let other: Value = client
-        .get(format!("http://{address}/pages/{page_id}"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let other: Value = get_json(&address, &format!("/pages/{page_id}")).await.1;
     assert_eq!(other["image"], Value::Null);
     let settings: Value = client
         .post(format!(

@@ -258,12 +258,12 @@ async fn the_dashboard_has_the_current_place() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     let current = || async {
-        let response = reqwest::Client::new()
-            .get(format!("http://{address}/account/pages/{page_id}/places"))
-            .bearer_auth(&session)
-            .send()
-            .await
-            .unwrap();
+        let response = get_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/places"),
+        )
+        .await;
         response.json::<Value>().await.unwrap()["current"].take()
     };
     let path = format!("{page_id}/places");
@@ -465,13 +465,7 @@ async fn only_the_streamer_and_editing_assistants_change_places() {
         post(&address, Some(&other), &path, &stockholm()).await.0,
         StatusCode::FORBIDDEN
     );
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("2", "other", "Other"),
-        )
-        .unwrap();
+    add_assistant(&api, "2", "other", "Other");
     let (status, text) = post(&address, Some(&other), &path, &stockholm()).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(text, "The streamer has not let you edit the settings.");
@@ -799,16 +793,13 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
     .await;
     api.places.show(&page_id);
     api.places.show(&other.page_id);
-    let response = reqwest::Client::new()
-        .post(format!(
-            "http://{address}/account/pages/{}/settings",
-            other.page_id
-        ))
-        .bearer_auth(api.auth.session("2", 0))
-        .json(&json!({"accent": "pink"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        api.auth.session("2", 0),
+        &format!("/account/pages/{}/settings", other.page_id),
+        &json!({"accent": "pink"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let response = reqwest::get(format!("http://{address}/places/tiles/1/1/0"))
         .await

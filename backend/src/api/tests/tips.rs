@@ -1,9 +1,7 @@
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use futures_util::SinkExt;
 use serde_json::{Value, json};
-use tokio_tungstenite::tungstenite::Message;
 
 use super::*;
 use crate::api::test_utils::*;
@@ -40,13 +38,7 @@ async fn tip_delivered_once(
     }});
     let request = receive(&mut socket).await;
     assert_eq!(request["request"]["data"], tip);
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     socket.close(None).await.unwrap();
     assert_eq!(api.deliveries.pending().len(), 1);
     let mut socket = connect(address, moblin_cloud_key).await;
@@ -193,17 +185,12 @@ async fn paid_tips_always_reach_the_queue_exactly_once() {
         let moblin_cloud_key = api.accounts.get("1").unwrap().moblin_cloud_key.clone();
         let socket = connect(&address, &moblin_cloud_key).await;
         tip_delivered_once(socket, &address, &moblin_cloud_key, &api, currency).await;
-        let recent: Value = client
-            .get(format!(
-                "http://{address}/account/pages/{page_id}/recent?kind=tip"
-            ))
-            .bearer_auth(&session)
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
+        let recent: Value = json_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/recent?kind=tip"),
+        )
+        .await;
         assert_eq!(recent["items"][0]["status"], "delivered", "{fault:?}");
     }
 }
@@ -293,18 +280,18 @@ async fn tips_are_sent_to_the_streamer() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    let settings: Value = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"currency": "usd", "tips": {
+    let settings: Value = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"currency": "usd", "tips": {
             "amounts": [1000, 200, 500],
-        }}))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+        }}),
+    )
+    .await
+    .json()
+    .await
+    .unwrap();
     assert_eq!(
         settings["tips"],
         json!({"enabled": true, "amounts": [200, 500, 1000]})
@@ -396,13 +383,7 @@ async fn tips_are_sent_to_the_streamer() {
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let request = receive(&mut socket).await;
     assert_eq!(request["request"]["data"], tip);
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     socket.close(None).await.unwrap();
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let request = receive(&mut socket).await;

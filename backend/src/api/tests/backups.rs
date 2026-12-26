@@ -164,13 +164,7 @@ async fn a_backup_says_whose_change_it_was_taken_before() {
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     create_account(&api, "2", "Other", "other");
     let other = api.auth.session("2", 0);
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("2", "other", "Other"),
-        )
-        .unwrap();
+    add_assistant(&api, "2", "other", "Other");
     api.accounts
         .set_assistant_permission(Platform::Twitch, "1", "2", Permission::EditSettings, true)
         .unwrap();

@@ -17,16 +17,16 @@ async fn set_up(
     let client = reqwest::Client::new();
     let (session, moblin_cloud_key, page_id) = streamer(api);
     connect_paypal(api);
-    let settings: Value = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"media": media}))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let settings: Value = post_as(
+        address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"media": media}),
+    )
+    .await
+    .json()
+    .await
+    .unwrap();
     assert_eq!(settings["media"]["enabled"], true);
     (client, session, moblin_cloud_key, page_id)
 }
@@ -127,15 +127,12 @@ async fn videos_wait_for_approval_before_moblin_plays_them() {
     );
     assert!(api.deliveries.pending().is_empty());
     let queue = || async {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}/media"))
-            .bearer_auth(&session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()
+        json_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/media"),
+        )
+        .await
     };
     let queued = queue().await;
     assert_eq!(queued["device"], "A");
@@ -151,15 +148,12 @@ async fn videos_wait_for_approval_before_moblin_plays_them() {
     assert_eq!(held["title"], "Video dQw4w9WgXcQ");
     assert_eq!(held["amount"], 300);
     assert_eq!(held["currency"], "USD");
-    let recent: Value = client
-        .get(format!("http://{address}/account/pages/{page_id}/recent"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let recent: Value = json_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/recent"),
+    )
+    .await;
     assert_eq!(recent["media"]["items"][0]["status"], "held");
     assert_eq!(recent["media"]["items"][0]["video"], "dQw4w9WgXcQ");
     assert_eq!(recent["media"]["items"][0]["title"], "Video dQw4w9WgXcQ");
@@ -231,11 +225,7 @@ async fn rejected_videos_are_refunded() {
     };
     *fake.refuse_refund.lock().unwrap() = true;
     let response = reject().await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "PayPal refused to refund the tip, so the video can only be approved. Refund it at PayPal to reject it."
-    );
+    assert_answer(response, StatusCode::CONFLICT, "PayPal refused to refund the tip, so the video can only be approved. Refund it at PayPal to reject it.").await;
     assert_eq!(api.deliveries.held(&page_id).len(), 1);
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Captured);
     *fake.refuse_refund.lock().unwrap() = false;
@@ -278,11 +268,12 @@ async fn unmoderated_videos_are_sent_at_once_and_captures_need_moblin() {
     take_videos(&mut socket, json!({"unavailable": {}})).await;
     let capture_url = format!("{orders_url}/ORDER1/capture");
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The streamer stopped taking videos, so your tip was not taken."
-    );
+    assert_answer(
+        response,
+        StatusCode::NOT_FOUND,
+        "The streamer stopped taking videos, so your tip was not taken.",
+    )
+    .await;
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Created);
     take_videos(&mut socket, json!({"idle": {}})).await;
     let response = client.post(&capture_url).send().await.unwrap();
@@ -310,8 +301,7 @@ async fn streamers_test_their_videos() {
             .send()
     };
     let response = test(json!({})).await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "Connect Moblin first.");
+    assert_answer(response, StatusCode::CONFLICT, "Connect Moblin first.").await;
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let response = test(json!({})).await.unwrap();
     assert_eq!(response.status(), StatusCode::CONFLICT);
@@ -343,11 +333,12 @@ async fn streamers_test_their_videos() {
         json!({"start": 86401}),
     ] {
         let response = test(times).await.unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert_eq!(
-            response.text().await.unwrap(),
-            "Enter a start time in the first 24 hours and a length from 1 to 600 seconds."
-        );
+        assert_answer(
+            response,
+            StatusCode::BAD_REQUEST,
+            "Enter a start time in the first 24 hours and a length from 1 to 600 seconds.",
+        )
+        .await;
     }
     let response = test(json!({
         "url": "https://youtu.be/aaaaaaaaaaa?t=9",
@@ -430,15 +421,12 @@ async fn twitch_clips_are_played_whole() {
         json!({"playing": {"requestId": request["request"]["data"]["tip"]["requestId"]}}),
     )
     .await;
-    let queue: Value = client
-        .get(format!("http://{address}/account/pages/{page_id}/media"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let queue: Value = json_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/media"),
+    )
+    .await;
     let playing = &queue["playing"];
     assert_eq!(playing["platform"], "twitch");
     assert_eq!(playing["title"], "Clip Funny-Clip_1");
@@ -464,24 +452,25 @@ async fn clips_need_their_platform_and_fit_the_longest_video() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Twitch clips can't be played here. Pick a YouTube video."
-    );
+    assert_answer(
+        response,
+        StatusCode::BAD_REQUEST,
+        "Twitch clips can't be played here. Pick a YouTube video.",
+    )
+    .await;
     drop(socket);
     let (address, api) = start_clips().await;
     let (session, moblin_cloud_key, page_id) = streamer(&api);
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({
             "media": {"price": 300, "seconds": 30, "enabled": false},
             "subMedia": {"tier1": 1, "tier2": 1, "tier3": 1},
-        }))
-        .send()
-        .await
-        .unwrap();
+        }),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     take_videos(&mut socket, json!({"idle": {}})).await;
@@ -500,11 +489,12 @@ async fn clips_need_their_platform_and_fit_the_longest_video() {
             .send()
     };
     let response = play("https://clips.twitch.tv/Long").await.unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "That clip is 60 seconds, and the streamer plays at most 30. Pick a shorter one."
-    );
+    assert_answer(
+        response,
+        StatusCode::BAD_REQUEST,
+        "That clip is 60 seconds, and the streamer plays at most 30. Pick a shorter one.",
+    )
+    .await;
     let response = play("https://clips.twitch.tv/Short").await.unwrap();
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let held = api.deliveries.held(&page_id);
@@ -544,24 +534,15 @@ async fn titles_are_looked_up() {
     assert_eq!(gone.title("dQw4w9WgXcQ").await, Err(LookupError::Unknown));
 }
 
-async fn outcome_of(
-    client: &reqwest::Client,
-    address: &str,
-    session: &str,
-    page_id: &str,
-    expected: Value,
-) -> Value {
+async fn outcome_of(address: &str, session: &str, page_id: &str, expected: Value) -> Value {
     let mut item = Value::Null;
     for _ in 0..200 {
-        let recent: Value = client
-            .get(format!("http://{address}/account/pages/{page_id}/recent"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
+        let recent: Value = json_as(
+            address,
+            session,
+            &format!("/account/pages/{page_id}/recent"),
+        )
+        .await;
         item = recent["media"]["items"][0].clone();
         if item["status"] == "delivered" && item["outcome"] == expected {
             break;
@@ -593,20 +574,13 @@ async fn how_a_video_ended_is_kept_until_it_is_sent_again() {
     assert_eq!(request["request"]["data"]["tip"]["requestId"], "ORDER1");
     take_videos(&mut socket, json!({"playing": {"requestId": "ORDER1"}})).await;
     answer(&mut socket, &request, Value::Null).await;
-    let item = outcome_of(&client, &address, &session, &page_id, Value::Null).await;
+    let item = outcome_of(&address, &session, &page_id, Value::Null).await;
     assert_eq!(item["status"], "delivered");
     assert_eq!(item["outcome"], Value::Null);
     let failed =
         json!({"idle": {"lastEnded": {"requestId": "ORDER1", "reason": {"failedToStart": {}}}}});
     take_videos(&mut socket, failed.clone()).await;
-    let item = outcome_of(
-        &client,
-        &address,
-        &session,
-        &page_id,
-        json!("failedToStart"),
-    )
-    .await;
+    let item = outcome_of(&address, &session, &page_id, json!("failedToStart")).await;
     assert_eq!(item["outcome"], "failedToStart");
     let response = client
         .post(format!(
@@ -622,13 +596,13 @@ async fn how_a_video_ended_is_kept_until_it_is_sent_again() {
     take_videos(&mut socket, json!({"playing": {"requestId": "ORDER1-1"}})).await;
     answer(&mut socket, &request, Value::Null).await;
     take_videos(&mut socket, failed).await;
-    let item = outcome_of(&client, &address, &session, &page_id, Value::Null).await;
+    let item = outcome_of(&address, &session, &page_id, Value::Null).await;
     assert_eq!(item["outcome"], Value::Null);
     take_videos(
         &mut socket,
         json!({"idle": {"lastEnded": {"requestId": "ORDER1-1", "reason": {"finished": {}}}}}),
     )
     .await;
-    let item = outcome_of(&client, &address, &session, &page_id, json!("finished")).await;
+    let item = outcome_of(&address, &session, &page_id, json!("finished")).await;
     assert_eq!(item["outcome"], "finished");
 }

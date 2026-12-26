@@ -16,26 +16,22 @@ async fn spin_captures_need_the_wheel() {
     let client = reqwest::Client::new();
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     connect_paypal(&api);
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"currency": "usd", "spin": {
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"currency": "usd", "spin": {
             "options": [{"spins": 2, "price": 800}],
-        }}))
-        .send()
-        .await
-        .unwrap();
+        }}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let wheel = json!({"event": {"data": {"wheelOfLuck": {"wheel": {"options": [
         {"text": "Yes", "weight": 1},
     ]}}}}});
     let mut socket = connect(&address, &moblin_cloud_key).await;
     socket.send(Message::text(wheel.to_string())).await.unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let orders_url = format!("http://{address}/pages/{page_id}/spin/orders");
     let order: Value = client
         .post(&orders_url)
@@ -56,20 +52,17 @@ async fn spin_captures_need_the_wheel() {
     }
     let capture_url = format!("{orders_url}/ORDER1/capture");
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The streamer's wheel is gone, so your tip was not taken."
-    );
+    assert_answer(
+        response,
+        StatusCode::NOT_FOUND,
+        "The streamer's wheel is gone, so your tip was not taken.",
+    )
+    .await;
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Created);
     assert!(api.deliveries.pending().is_empty());
     let mut socket = connect(&address, &moblin_cloud_key).await;
     socket.send(Message::text(wheel.to_string())).await.unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let response = client.post(&capture_url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let request = receive(&mut socket).await;
@@ -100,11 +93,7 @@ async fn wheels_are_pushed_by_the_streamer() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     assert_eq!(wheel().await, json!({"options": options}));
     socket
         .send(Message::text(
@@ -112,11 +101,7 @@ async fn wheels_are_pushed_by_the_streamer() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     assert_eq!(wheel().await, Value::Null);
     socket
         .send(Message::text(
@@ -149,11 +134,7 @@ async fn sessions_wait_for_the_device_to_reconnect() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     drop(socket);
     for _ in 0..100 {
         if api.remote_control.connected_count() == 0 {
@@ -174,15 +155,13 @@ async fn sessions_wait_for_the_device_to_reconnect() {
         .unwrap();
     assert_eq!(public["wheel"], json!({"options": options}));
     assert_eq!(public["connected"], true);
-    let response = client
-        .post(format!(
-            "http://{address}/account/pages/{page_id}/test/spin"
-        ))
-        .bearer_auth(&session)
-        .json(&json!({}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/test/spin"),
+        &json!({}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let response = client
         .post(format!("http://{address}/account/devices/A/remove"))
@@ -307,11 +286,7 @@ async fn spins_are_sent_to_the_streamer() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let mut socket = connect(&address, &moblin_cloud_key).await;
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let public: Value = client
         .get(&spin_url)
         .send()
@@ -328,11 +303,12 @@ async fn spins_are_sent_to_the_streamer() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The streamer is not taking wheel spins right now."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "The streamer is not taking wheel spins right now.",
+    )
+    .await;
     socket
         .send(Message::text(
             json!({"event": {"data": {"wheelOfLuck": {"wheel": {"options": [
@@ -342,11 +318,7 @@ async fn spins_are_sent_to_the_streamer() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     for request in [
         json!({"user": "Viewer", "spins": 3}),
         json!({"user": "Viewer", "spins": 2, "message": "a".repeat(201)}),

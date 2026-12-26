@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::accounts::Platform;
 use crate::api::test_utils::*;
 use crate::payments::{Item, Order, Payee};
 
@@ -42,22 +41,22 @@ async fn dashboards_hear_about_changes() {
     let mut events = Events::open(&client, &url, &session).await;
     let mut socket = connect(&address, &moblin_cloud_key).await;
     assert_eq!(events.next().await, ("account".to_string(), json!({})));
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"message": "Hello"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"message": "Hello"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(events.next().await.0, "account");
-    let response = client
-        .post(format!("http://{address}/account/devices/A/name"))
-        .bearer_auth(&session)
-        .json(&json!({"name": "Phone"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        "/account/devices/A/name",
+        &json!({"name": "Phone"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(events.next().await.0, "account");
     captured_tip(&api, &page_id);
@@ -96,13 +95,7 @@ async fn assistants_hear_about_their_channels() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = client.get(&url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     let mut assisted = Events::open(&client, &url, &assistant_session).await;
     let mut own = Events::open(
         &client,
@@ -146,13 +139,13 @@ async fn tip_pages_hear_about_changes() {
         .await
         .unwrap();
     assert_eq!(events.next().await.0, "page");
-    let response = client
-        .post(format!("http://{address}/account/devices/A/name"))
-        .bearer_auth(&session)
-        .json(&json!({"name": "Phone"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        "/account/devices/A/name",
+        &json!({"name": "Phone"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     captured_tip(&api, &page_id);
     let response = client
@@ -165,21 +158,17 @@ async fn tip_pages_hear_about_changes() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     quiet(&mut events).await;
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"message": "Hello"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"message": "Hello"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(events.next().await.0, "page");
     drop(socket);
     assert_eq!(events.next().await.0, "page");
-    let response = client
-        .get(format!("http://{address}/pages/nobody/events"))
-        .send()
-        .await
-        .unwrap();
+    let response = fetch(&address, "/pages/nobody/events").await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }

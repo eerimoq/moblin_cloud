@@ -154,13 +154,13 @@ async fn twitch_subscribers_spin_the_wheel_every_month() {
         )
     };
     let spin = async |session: &str| {
-        client
-            .post(format!("http://{address}/pages/{page_id}/spin/subscriber"))
-            .bearer_auth(session)
-            .json(&json!({"message": " Big one "}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            session,
+            &format!("/pages/{page_id}/spin/subscriber"),
+            &json!({"message": " Big one "}),
+        )
+        .await
     };
     let settings = |body: Value| {
         client
@@ -187,27 +187,22 @@ async fn twitch_subscribers_spin_the_wheel_every_month() {
         json!({"enabled": true, "tier1": 1, "tier2": 0, "tier3": 2})
     );
     let status = async |session: &str| {
-        client
-            .get(format!("http://{address}/pages/{page_id}/spin/subscriber"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .status()
+        get_as(
+            &address,
+            session,
+            &format!("/pages/{page_id}/spin/subscriber"),
+        )
+        .await
+        .status()
     };
     assert_eq!(status("garbage").await, StatusCode::UNAUTHORIZED);
     assert_eq!(
         status(&api.auth.session("1", 0)).await,
         StatusCode::UNAUTHORIZED
     );
-    let public: Value = client
-        .get(format!("http://{address}/pages/{page_id}/spin"))
-        .send()
+    let public: Value = get_json(&address, &format!("/pages/{page_id}/spin"))
         .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+        .1;
     assert_eq!(
         public["subSpins"],
         json!({"tier1": 1, "tier2": 0, "tier3": 2})
@@ -219,11 +214,12 @@ async fn twitch_subscribers_spin_the_wheel_every_month() {
         StatusCode::FORBIDDEN
     );
     let response = spin(&viewer("21", Some(2))).await;
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Tier 2 subscribers can't spin the wheel here."
-    );
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "Tier 2 subscribers can't spin the wheel here.",
+    )
+    .await;
     let mut socket = connect(&address, &moblin_cloud_key).await;
     socket
         .send(Message::text(
@@ -232,11 +228,7 @@ async fn twitch_subscribers_spin_the_wheel_every_month() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let response = spin(&tier1).await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     assert_eq!(response.json::<Value>().await.unwrap(), json!({"left": 0}));
@@ -248,48 +240,38 @@ async fn twitch_subscribers_spin_the_wheel_every_month() {
     answer(&mut socket, &request, Value::Null).await;
     wait_until_added(&api).await;
     let response = spin(&tier1).await;
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "You have used all your spins this month."
-    );
-    let upgraded: Value = client
-        .get(format!("http://{address}/pages/{page_id}/spin/subscriber"))
-        .bearer_auth(viewer("11", Some(3)))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "You have used all your spins this month.",
+    )
+    .await;
+    let upgraded: Value = json_as(
+        &address,
+        viewer("11", Some(3)),
+        &format!("/pages/{page_id}/spin/subscriber"),
+    )
+    .await;
     assert_eq!(
         upgraded,
         json!({"platform": "twitch", "name": "Viewer 11", "tier": 3, "allowance": 2, "left": 1})
     );
-    let status: Value = client
-        .get(format!("http://{address}/pages/{page_id}/spin/subscriber"))
-        .bearer_auth(viewer("31", Some(3)))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let status: Value = json_as(
+        &address,
+        viewer("31", Some(3)),
+        &format!("/pages/{page_id}/spin/subscriber"),
+    )
+    .await;
     assert_eq!(
         status,
         json!({"platform": "twitch", "name": "Viewer 31", "tier": 3, "allowance": 2, "left": 2})
     );
-    let recent: Value = client
-        .get(format!(
-            "http://{address}/account/pages/{page_id}/recent?kind=spin"
-        ))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let recent: Value = json_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/recent?kind=spin"),
+    )
+    .await;
     assert_eq!(recent["items"][0]["user"], "Viewer 11");
     assert_eq!(recent["items"][0]["tier"], 1);
     assert_eq!(recent["items"][0]["spins"], 1);
@@ -329,17 +311,12 @@ async fn twitch_subscribers_spin_the_wheel_every_month() {
             .await
             .is_err()
     );
-    let recent: Value = client
-        .get(format!(
-            "http://{address}/account/pages/{page_id}/recent?kind=spin"
-        ))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let recent: Value = json_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/recent?kind=spin"),
+    )
+    .await;
     assert_eq!(recent["items"].as_array().unwrap().len(), 3);
 }
 
@@ -348,33 +325,24 @@ async fn kick_subscribers_get_the_tier_1_allowance() {
     let (kick, fake) = start_kick().await;
     let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
     let flow = SignInFlow::new(&address, fake.clone());
-    let client = reqwest::Client::new();
     let session = session_of(&flow.sign_in("kick", "kick-a").await);
     let account = account_of(&address, &session).await;
     let id = account["settings"]["id"].as_str().unwrap().to_string();
     let moblin_cloud_key = moblin_cloud_key_of(&account);
-    let response = client
-        .post(format!("http://{address}/account/pages/{id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"subSpins": {"tier1": 0, "tier2": 1, "tier3": 1}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{id}/settings"),
+        &json!({"subSpins": {"tier1": 0, "tier2": 1, "tier3": 1}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let twitch_only = create_account(&api, "2", "Other", "other").page_id;
     for page_id in ["unknown", twitch_only.as_str()] {
-        let response = client
-            .get(format!("http://{address}/auth/kick/login?page={page_id}"))
-            .send()
-            .await
-            .unwrap();
+        let response = fetch(&address, &format!("/auth/kick/login?page={page_id}")).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
-    let response = client
-        .get(format!("http://{address}/auth/twitch/login?page={id}"))
-        .send()
-        .await
-        .unwrap();
+    let response = fetch(&address, &format!("/auth/twitch/login?page={id}")).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let viewer_sign_in = async |code: &str| {
         let (query, cookie) = flow.start(&format!("/auth/kick/login?page={id}")).await;
@@ -405,12 +373,7 @@ async fn kick_subscribers_get_the_tier_1_allowance() {
     );
     assert_eq!(api.auth.session_of(&subscriber), None);
     let allowance = async |session: &str| {
-        let response = client
-            .get(format!("http://{address}/pages/{id}/spin/subscriber"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap();
+        let response = get_as(&address, session, &format!("/pages/{id}/spin/subscriber")).await;
         (
             response.status(),
             response.json::<Value>().await.unwrap_or_default(),
@@ -447,33 +410,35 @@ async fn kick_subscribers_get_the_tier_1_allowance() {
         "https://cloud.moblin.app/kick/kickerik#viewerSignInFailed=kick"
     );
     let spin = async |session: &str| {
-        client
-            .post(format!("http://{address}/pages/{id}/spin/subscriber"))
-            .bearer_auth(session)
-            .json(&json!({}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            session,
+            &format!("/pages/{id}/spin/subscriber"),
+            &json!({}),
+        )
+        .await
     };
     let response = spin(&not_subscribed).await;
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Only Kick subscribers of this streamer can spin the wheel."
-    );
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "Only Kick subscribers of this streamer can spin the wheel.",
+    )
+    .await;
     let response = spin(&subscriber).await;
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Kick subscribers can't spin the wheel here."
-    );
-    let response = client
-        .post(format!("http://{address}/account/pages/{id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"subSpins": {"tier1": 2, "tier2": 5, "tier3": 5}}))
-        .send()
-        .await
-        .unwrap();
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "Kick subscribers can't spin the wheel here.",
+    )
+    .await;
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{id}/settings"),
+        &json!({"subSpins": {"tier1": 2, "tier2": 5, "tier3": 5}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     socket
@@ -483,11 +448,7 @@ async fn kick_subscribers_get_the_tier_1_allowance() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let response = spin(&subscriber).await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     assert_eq!(response.json::<Value>().await.unwrap(), json!({"left": 1}));
@@ -496,17 +457,12 @@ async fn kick_subscribers_get_the_tier_1_allowance() {
     answer(&mut socket, &request, Value::Null).await;
     wait_until_added(&api).await;
     assert_eq!(allowance(&subscriber).await.1["left"], 1);
-    let recent: Value = client
-        .get(format!(
-            "http://{address}/account/pages/{id}/recent?kind=spin"
-        ))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let recent: Value = json_as(
+        &address,
+        &session,
+        &format!("/account/pages/{id}/recent?kind=spin"),
+    )
+    .await;
     assert_eq!(recent["items"][0]["user"], "Sub");
     assert_eq!(recent["items"][0]["kickSubscriber"], true);
     assert_eq!(recent["items"][0]["amount"], 0);

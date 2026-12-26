@@ -69,13 +69,7 @@ async fn streamers_sign_in_and_manage_their_page() {
         .unwrap()
         .to_string();
     create_account(&api, "1", "One", "one");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("42", "fortytwo", "42"),
-        )
-        .unwrap();
+    add_assistant(&api, "42", "fortytwo", "42");
     assert!(api.accounts.assists(Platform::Twitch, "42", "1"));
     assert!(!api.accounts.assists(Platform::Twitch, "42", "9"));
     let response = client
@@ -341,42 +335,36 @@ async fn kick_streamers_sign_in_with_pkce() {
     let (_, profile) = get_json(&address, &format!("/pages/{id}")).await;
     assert_eq!(profile["twitch"], Value::Null);
     assert_eq!(profile["kick"]["login"], "kickerik");
-    let client = reqwest::Client::new();
-    let response = client
-        .post(format!("http://{address}/account/pages/{id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{id}/settings"),
+        &json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let (_, spin) = get_json(&address, &format!("/pages/{id}/spin")).await;
     assert_eq!(
         spin["subSpins"],
         json!({"tier1": 1, "tier2": 2, "tier3": 3})
     );
-    let response = client
-        .get(format!("http://{address}/auth/twitch/login?page={id}"))
-        .send()
-        .await
-        .unwrap();
+    let response = fetch(&address, &format!("/auth/twitch/login?page={id}")).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    let response = client
-        .post(format!("http://{address}/account/assistants/twitch"))
-        .bearer_auth(&session)
-        .json(&json!({"username": "bob"}))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "Link Twitch first.");
-    let response = client
-        .post(format!("http://{address}/account/assistants/youtube"))
-        .bearer_auth(&session)
-        .json(&json!({"username": "bob"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        "/account/assistants/twitch",
+        &json!({"username": "bob"}),
+    )
+    .await;
+    assert_answer(response, StatusCode::CONFLICT, "Link Twitch first.").await;
+    let response = post_as(
+        &address,
+        &session,
+        "/account/assistants/youtube",
+        &json!({"username": "bob"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let again = session_of(&flow.sign_in("kick", "kick-a").await);
     assert_eq!(
@@ -405,14 +393,7 @@ async fn only_configured_platforms_are_offered() {
     let (kick, fake) = start_kick().await;
     let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
     let client = reqwest::Client::new();
-    let config: Value = client
-        .get(format!("http://{address}/config"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let config: Value = get_json(&address, "/config").await.1;
     assert_eq!(config["signIn"], json!({"twitch": false, "kick": true}));
     let session = session_of(
         &SignInFlow::new(&address, fake)
@@ -425,23 +406,18 @@ async fn only_configured_platforms_are_offered() {
     api.accounts
         .link(&id, &Identity::twitch("9", "Nine", "nine"))
         .unwrap();
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let sub_spins = || async {
-        let spin: Value = client
-            .get(format!("http://{address}/pages/{page_id}/spin"))
-            .send()
+        let spin: Value = get_json(&address, &format!("/pages/{page_id}/spin"))
             .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
+            .1;
         spin["subSpins"].clone()
     };
     assert_eq!(sub_spins().await["tier1"], 1);
@@ -452,11 +428,12 @@ async fn only_configured_platforms_are_offered() {
             .send()
     };
     let response = unlink("kick").await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "You can't unlink the only way to sign in. Link another platform first."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "You can't unlink the only way to sign in. Link another platform first.",
+    )
+    .await;
     api.accounts.unlink(&id, Platform::Kick).unwrap();
     assert_eq!(sub_spins().await, Value::Null);
     assert_eq!(account_of(&address, &session).await["kick"], Value::Null);
@@ -502,11 +479,12 @@ async fn linked_platforms_share_one_account() {
             .send()
     };
     let response = unlink("twitch", &session).await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "You can't unlink the only way to sign in. Link another platform first."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "You can't unlink the only way to sign in. Link another platform first.",
+    )
+    .await;
     let response = unlink("kick", &session).await.unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let response = unlink("youtube", &session).await.unwrap();
@@ -532,18 +510,13 @@ async fn linked_platforms_share_one_account() {
         json!({"token": token, "verifier": "another-browser"}),
         json!({"token": token, "verifier": ""}),
     ] {
-        let response = client
-            .post(format!("http://{address}/account/link"))
-            .bearer_auth(&session)
-            .json(&body)
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert_eq!(
-            response.text().await.unwrap(),
-            "Linking took too long. Try again."
-        );
+        let response = post_as(&address, &session, "/account/link", &body).await;
+        assert_answer(
+            response,
+            StatusCode::BAD_REQUEST,
+            "Linking took too long. Try again.",
+        )
+        .await;
     }
     assert_eq!(
         api.accounts.get(&twitch_account).unwrap().identities.len(),
@@ -578,13 +551,13 @@ async fn linked_platforms_share_one_account() {
         profile["kick"],
         json!({"login": "kickerik", "name": "KickErik", "avatar": "https://files.kick.com/erik.png"})
     );
-    let response = client
-        .post(format!("http://{address}/account/pages/{id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{id}/settings"),
+        &json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let (_, spin) = get_json(&address, &format!("/pages/{id}/spin")).await;
     assert_eq!(spin["subSpins"]["tier1"], 1);
@@ -593,18 +566,20 @@ async fn linked_platforms_share_one_account() {
     assert_ne!(other_account, twitch_account);
     let token = link_of(&flow.link("twitch", "c").await);
     let response = link(&token, &other).await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "This Twitch account already has its own page. Delete it first."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "This Twitch account already has its own page. Delete it first.",
+    )
+    .await;
     let token = link_of(&flow.link("kick", "kick-b").await);
     let response = link(&token, &session).await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "This Kick account already has its own page. Delete it first."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "This Kick account already has its own page. Delete it first.",
+    )
+    .await;
     assert_eq!(
         api.accounts.get(&other_account).unwrap().identities.len(),
         1
@@ -715,12 +690,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
     assert_eq!(account["settings"]["id"], "oldpage");
     assert_eq!(account["twitch"]["login"], "erik");
     assert_eq!(account["admin"], true);
-    let response = reqwest::Client::new()
-        .get(format!("http://{address}/account"))
-        .bearer_auth(api.auth.session("42", 2))
-        .send()
-        .await
-        .unwrap();
+    let response = get_as(&address, api.auth.session("42", 2), "/account").await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     create_account(&api, "7", "Streamer", "streamer");
     assert_eq!(
@@ -870,20 +840,13 @@ async fn only_allowed_accounts_sign_in_while_restricted() {
     )
     .await;
     let flow = SignInFlow::new(&address, fake);
-    let client = reqwest::Client::new();
     let admin_page = create_account(&api, "admin", "Admin", "admin").page_id;
     let admin = api.auth.session("admin", 0);
     create_account(&api, "premium", "Premium", "premium");
     let premium = api.auth.session("premium", 0);
     let kicker = session_of(&flow.sign_in("kick", "kick-a").await);
     let post = async |path: &str, session: &str, body: Value| {
-        let response = client
-            .post(format!("http://{address}{path}"))
-            .bearer_auth(session)
-            .json(&body)
-            .send()
-            .await
-            .unwrap();
+        let response = post_as(&address, session, path, &body).await;
         let status = response.status();
         let text = response.text().await.unwrap();
         (
@@ -891,15 +854,7 @@ async fn only_allowed_accounts_sign_in_while_restricted() {
             serde_json::from_str(&text).unwrap_or(Value::String(text)),
         )
     };
-    let status_of = async |session: &str| {
-        client
-            .get(format!("http://{address}/account"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .status()
-    };
+    let status_of = async |session: &str| get_as(&address, session, "/account").await.status();
     let users = |people: &Value| {
         people
             .as_array()

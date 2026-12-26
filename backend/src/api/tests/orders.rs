@@ -49,13 +49,13 @@ async fn stripe_holds_are_released_when_the_wheel_is_gone() {
     let client = reqwest::Client::new();
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     connect_stripe(&api);
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"currency": "SEK", "spin": {"options": [{"spins": 1, "price": 250}]}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"currency": "SEK", "spin": {"options": [{"spins": 1, "price": 250}]}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     socket
@@ -65,11 +65,7 @@ async fn stripe_holds_are_released_when_the_wheel_is_gone() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let orders_url = format!("http://{address}/pages/{page_id}/spin/orders");
     let created: Value = client
         .post(&orders_url)
@@ -204,11 +200,12 @@ async fn captures_after_the_deadline_are_refused() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::GONE);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The tip took too long, so no money was taken. Try again."
-    );
+    assert_answer(
+        response,
+        StatusCode::GONE,
+        "The tip took too long, so no money was taken. Try again.",
+    )
+    .await;
     assert!(!*fake.captured.lock().unwrap());
     expire_orders(&api).await;
     assert_eq!(api.orders.get("ORDER1"), None);
@@ -248,11 +245,12 @@ async fn late_payments_are_refunded_when_the_viewer_retries() {
     api.orders.age("ORDER1", 31 * 60);
     *fake.captured.lock().unwrap() = true;
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::GONE);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The tip took too long, so the money was refunded."
-    );
+    assert_answer(
+        response,
+        StatusCode::GONE,
+        "The tip took too long, so the money was refunded.",
+    )
+    .await;
     assert_eq!(*fake.refunds.lock().unwrap(), ["refund-CAPTURE1"]);
     assert!(api.deliveries.pending().is_empty());
 }
@@ -304,11 +302,12 @@ async fn declined_captures_are_refused() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::PAYMENT_REQUIRED);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "PayPal declined the payment."
-    );
+    assert_answer(
+        response,
+        StatusCode::PAYMENT_REQUIRED,
+        "PayPal declined the payment.",
+    )
+    .await;
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Capturing);
     assert!(api.deliveries.pending().is_empty());
     assert_eq!(counter(&api, "tipPaymentsFailed:declined"), 1);
@@ -322,11 +321,7 @@ async fn failed_captures_can_be_retried() {
     *fake.fail_capture.lock().unwrap() = true;
     let client = reqwest::Client::new();
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "PayPal did not answer. If the money was taken, the tip will still be shown or the money refunded."
-    );
+    assert_answer(response, StatusCode::BAD_GATEWAY, "PayPal did not answer. If the money was taken, the tip will still be shown or the money refunded.").await;
     assert!(api.deliveries.pending().is_empty());
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Capturing);
     *fake.fail_capture.lock().unwrap() = false;
@@ -342,11 +337,12 @@ async fn captures_need_a_writable_database_before_taking_money() {
     api.orders.read_only(true);
     let client = reqwest::Client::new();
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Tips are unavailable right now, so no money was taken. Try again later."
-    );
+    assert_answer(
+        response,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "Tips are unavailable right now, so no money was taken. Try again later.",
+    )
+    .await;
     assert!(!*fake.captured.lock().unwrap());
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Created);
     api.orders.read_only(false);
@@ -363,11 +359,12 @@ async fn refused_captures_can_be_retried() {
     *fake.refuse_capture.lock().unwrap() = true;
     let client = reqwest::Client::new();
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::PAYMENT_REQUIRED);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "PayPal declined the payment."
-    );
+    assert_answer(
+        response,
+        StatusCode::PAYMENT_REQUIRED,
+        "PayPal declined the payment.",
+    )
+    .await;
     assert!(api.deliveries.pending().is_empty());
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Capturing);
     assert!(!*fake.captured.lock().unwrap());
@@ -404,13 +401,13 @@ async fn processing_stripe_captures_are_settled_once_succeeded() {
     let (session, _, page_id) = streamer(&api);
     connect_stripe(&api);
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"currency": "eur", "tips": {"amounts": [500]}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"currency": "eur", "tips": {"amounts": [500]}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let orders_url = format!("http://{address}/pages/{page_id}/tips/orders");
     let order: Value = client
@@ -427,11 +424,7 @@ async fn processing_stripe_captures_are_settled_once_succeeded() {
     *fake.processing.lock().unwrap() = true;
     let capture_url = format!("{orders_url}/pi_1/capture");
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::PAYMENT_REQUIRED);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Stripe is still reviewing the tip. If Stripe approves it within half an hour, the tip will be shown and the money reaches the streamer, otherwise the money is refunded."
-    );
+    assert_answer(response, StatusCode::PAYMENT_REQUIRED, "Stripe is still reviewing the tip. If Stripe approves it within half an hour, the tip will be shown and the money reaches the streamer, otherwise the money is refunded.").await;
     assert_eq!(api.orders.get("pi_1").unwrap().stage, Stage::Capturing);
     settle(&api, Duration::ZERO).await;
     assert!(api.deliveries.pending().is_empty());
@@ -447,13 +440,13 @@ async fn late_stripe_payments_are_refunded() {
     let (session, _, page_id) = streamer(&api);
     connect_stripe(&api);
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"currency": "eur", "tips": {"amounts": [500]}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"currency": "eur", "tips": {"amounts": [500]}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let orders_url = format!("http://{address}/pages/{page_id}/tips/orders");
     let response = client
@@ -503,13 +496,13 @@ async fn lost_stripe_capture_answers_are_settled() {
     let (session, _, page_id) = streamer(&api);
     connect_stripe(&api);
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"currency": "eur", "tips": {"amounts": [500]}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"currency": "eur", "tips": {"amounts": [500]}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let orders_url = format!("http://{address}/pages/{page_id}/tips/orders");
     let order: Value = client
@@ -540,11 +533,7 @@ async fn pending_captures_show_the_tip_once_approved() {
     let client = reqwest::Client::new();
     let (_, capture_url) = paypal_tip_order_in(&address, &api, "EUR").await;
     let response = client.post(&capture_url).send().await.unwrap();
-    assert_eq!(response.status(), StatusCode::PAYMENT_REQUIRED);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "PayPal is still reviewing the tip. If PayPal approves it within half an hour, the tip will be shown and the money reaches the streamer, otherwise the money is refunded."
-    );
+    assert_answer(response, StatusCode::PAYMENT_REQUIRED, "PayPal is still reviewing the tip. If PayPal approves it within half an hour, the tip will be shown and the money reaches the streamer, otherwise the money is refunded.").await;
     assert!(api.deliveries.pending().is_empty());
     assert_eq!(api.orders.get("ORDER1").unwrap().stage, Stage::Capturing);
     let response = client.post(&capture_url).send().await.unwrap();

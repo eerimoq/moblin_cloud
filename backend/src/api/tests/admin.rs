@@ -16,27 +16,11 @@ async fn admin_stats() {
     let (session, moblin_cloud_key, _) = streamer(&api);
     let response = client.get(&url).bearer_auth(&session).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &session, "/account").await;
     assert_eq!(account["admin"], false);
     create_account(&api, "admin", "Admin", "admin");
     let admin = api.auth.session("admin", 0);
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&admin)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &admin, "/account").await;
     assert_eq!(account["admin"], true);
     api.counters.bump("tipOrders");
     api.counters.bump("tipOrders");
@@ -164,7 +148,6 @@ async fn admin_stats() {
 #[tokio::test]
 async fn admins_see_the_10_newest_connected_devices() {
     let (address, api) = start_api(None).await;
-    let client = reqwest::Client::new();
     let (_, first, _) = streamer(&api);
     let second = create_account(&api, "2", "Other", "other").moblin_cloud_key;
     let third = create_account(&api, "3", "Third", "third").moblin_cloud_key;
@@ -189,15 +172,7 @@ async fn admins_see_the_10_newest_connected_devices() {
     }
     drop(sockets.remove(11));
     let devices = || async {
-        let stats: Value = client
-            .get(format!("http://{address}/admin/overview"))
-            .bearer_auth(&admin)
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
+        let stats: Value = json_as(&address, &admin, "/admin/overview").await;
         stats["moblin"]["connected"]
             .as_array()
             .unwrap()
@@ -268,8 +243,7 @@ async fn admins_make_accounts_premium() {
     let response = premium(session.clone(), "1", true).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = premium(admin.clone(), "2", true).await.unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(response.text().await.unwrap(), "No such account.");
+    assert_answer(response, StatusCode::NOT_FOUND, "No such account.").await;
     let found: Value = search(admin.clone(), "ERI")
         .await
         .unwrap()
@@ -311,15 +285,7 @@ async fn admins_make_accounts_premium() {
     assert_eq!(listed.as_array().unwrap().len(), 1);
     assert_eq!(events.next().await.0, "account");
     assert_eq!(account_of(&address, &session).await["premium"], true);
-    let stats: Value = client
-        .get(format!("http://{address}/admin/overview"))
-        .bearer_auth(&admin)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let stats: Value = json_as(&address, &admin, "/admin/overview").await;
     assert_eq!(stats["premium"], listed);
     assert_eq!(stats["accounts"]["premium"], 1);
     let response = save_font("handwritten").await.unwrap();
@@ -354,31 +320,20 @@ async fn admins_verify_accounts() {
             .json(&json!({"verified": verified}))
             .send()
     };
-    let stats = || async {
-        client
-            .get(format!("http://{address}/admin/overview"))
-            .bearer_auth(&admin)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()
-    };
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/places"))
-        .bearer_auth(&session)
-        .json(&json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}))
-        .send()
-        .await
-        .unwrap();
+    let stats = || async { json_as(&address, &admin, "/admin/overview").await };
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/places"),
+        &json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     api.places.show(&page_id);
     let response = verify(session.clone(), "1", true).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = verify(admin.clone(), "2", true).await.unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(response.text().await.unwrap(), "No such account.");
+    assert_answer(response, StatusCode::NOT_FOUND, "No such account.").await;
     let page = format!("/pages/{page_id}");
     let only_verified = "/places/tiles/0/0/0?verified=true";
     let (_, world) = get_json(&address, only_verified).await;
@@ -414,13 +369,13 @@ async fn admins_verify_accounts() {
     let stats_now = stats().await;
     assert_eq!(stats_now["verified"], listed);
     assert_eq!(stats_now["accounts"]["verified"], 1);
-    let response = client
-        .post(format!("http://{address}/account/names"))
-        .bearer_auth(&session)
-        .json(&json!({"handle": "traveler", "displayName": "Traveler"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        "/account/names",
+        &json!({"handle": "traveler", "displayName": "Traveler"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(get_json(&address, &page).await.1["verified"], true);
     let listed: Value = verify(admin.clone(), "1", false)
@@ -446,13 +401,13 @@ async fn admins_ban_accounts_and_lift_the_ban() {
     let (key, page_id) = (account.moblin_cloud_key, account.page_id);
     create_account(&api, "admin", "Admin", "admin");
     let admin = api.auth.session("admin", 0);
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/places"))
-        .bearer_auth(&session)
-        .json(&json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/places"),
+        &json!({"latitude": -33.87, "longitude": 151.21, "name": "Sydney"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     api.places.show(&page_id);
     let ban = |session: String, id: &'static str, banned: bool| {
@@ -462,15 +417,7 @@ async fn admins_ban_accounts_and_lift_the_ban() {
             .json(&json!({"banned": banned}))
             .send()
     };
-    let status_of = async |session: &str| {
-        client
-            .get(format!("http://{address}/account"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .status()
-    };
+    let status_of = async |session: &str| get_as(&address, session, "/account").await.status();
     let socket_url = format!("ws://{address}/remote-control/streamer/{key}");
     let public = [
         format!("/pages/{page_id}"),
@@ -488,11 +435,9 @@ async fn admins_ban_accounts_and_lift_the_ban() {
     let response = ban(session.clone(), "1", true).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = ban(admin.clone(), "2", true).await.unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(response.text().await.unwrap(), "No such account.");
+    assert_answer(response, StatusCode::NOT_FOUND, "No such account.").await;
     let response = ban(admin.clone(), "admin", true).await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "An admin can't be banned.");
+    assert_answer(response, StatusCode::CONFLICT, "An admin can't be banned.").await;
     assert_eq!(status_of(&admin).await, StatusCode::OK);
     let listed: Value = ban(admin.clone(), "1", true)
         .await
@@ -532,15 +477,7 @@ async fn admins_ban_accounts_and_lift_the_ban() {
         .await
         .unwrap();
     assert!(response.status().is_client_error() || response.status().is_server_error());
-    let stats: Value = client
-        .get(format!("http://{address}/admin/overview"))
-        .bearer_auth(&admin)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let stats: Value = json_as(&address, &admin, "/admin/overview").await;
     assert_eq!(stats["banned"], listed);
     let listed: Value = ban(admin, "1", false).await.unwrap().json().await.unwrap();
     assert_eq!(listed, json!([]));

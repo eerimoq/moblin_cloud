@@ -40,14 +40,7 @@ async fn new_moblin_cloud_keys_keep_the_page() {
     );
     let _socket = connect(&address, &new_moblin_cloud_key).await;
     assert!(api.remote_control.is_connected(&page_id));
-    let name: Value = reqwest::Client::new()
-        .get(format!("http://{address}/pages/twitch/erik"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let name: Value = get_json(&address, "/pages/twitch/erik").await.1;
     assert_eq!(name["id"], page_id);
 }
 
@@ -57,13 +50,13 @@ async fn set_names(
     handle: Value,
     display_name: Value,
 ) -> (StatusCode, String) {
-    let response = reqwest::Client::new()
-        .post(format!("http://{address}/account/names"))
-        .bearer_auth(session)
-        .json(&json!({"handle": handle, "displayName": display_name}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        address,
+        session,
+        "/account/names",
+        &json!({"handle": handle, "displayName": display_name}),
+    )
+    .await;
     (response.status(), response.text().await.unwrap())
 }
 
@@ -263,20 +256,10 @@ async fn signing_out_ends_every_session() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     for token in [&session, &other] {
-        let response = client
-            .get(format!("http://{address}/account"))
-            .bearer_auth(token)
-            .send()
-            .await
-            .unwrap();
+        let response = get_as(&address, token, "/account").await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
-    let response = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(api.auth.session("1", 1))
-        .send()
-        .await
-        .unwrap();
+    let response = get_as(&address, api.auth.session("1", 1), "/account").await;
     assert_eq!(response.status(), StatusCode::OK);
 }
 
@@ -285,13 +268,7 @@ async fn deleting_an_account_removes_everything_it_owns() {
     let (address, api) = start_api(None).await;
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     let assistant = create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     api.accounts
         .add_assistant(
             Platform::Twitch,
@@ -300,13 +277,13 @@ async fn deleting_an_account_removes_everything_it_owns() {
         )
         .unwrap();
     let client = reqwest::Client::new();
-    let response = client
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"message": "Hi"}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"message": "Hi"}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     api.deliveries.add_test(
         page_id.clone(),
@@ -381,11 +358,7 @@ async fn deleting_an_account_removes_everything_it_owns() {
         "/pages/twitch/erik".to_string(),
         format!("/pages/{page_id}"),
     ] {
-        let response = client
-            .get(format!("http://{address}{path}"))
-            .send()
-            .await
-            .unwrap();
+        let response = fetch(&address, &path.to_string()).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
     assert!(

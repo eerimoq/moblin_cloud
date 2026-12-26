@@ -1,10 +1,12 @@
 use std::collections::HashMap;
+use std::fmt::Display;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::Result;
 use axum::http::StatusCode;
 use futures_util::{SinkExt, StreamExt};
+use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
@@ -194,6 +196,16 @@ where
         .unwrap();
 }
 
+pub(crate) async fn refuse(socket: &mut Socket, request: &Value) {
+    socket
+        .send(Message::text(
+            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
+                .to_string(),
+        ))
+        .await
+        .unwrap();
+}
+
 pub(crate) async fn send_event(socket: &mut Socket, event: Value) {
     socket
         .send(Message::text(json!({"event": {"data": event}}).to_string()))
@@ -324,6 +336,12 @@ pub(crate) fn twitch_assistant(id: &str, login: &str, name: &str) -> Assistant {
     Assistant::new(id.to_string(), login.to_string(), name.to_string())
 }
 
+pub(crate) fn add_assistant(api: &Api, id: &str, login: &str, name: &str) {
+    api.accounts
+        .add_assistant(Platform::Twitch, "1", &twitch_assistant(id, login, name))
+        .unwrap();
+}
+
 pub(crate) fn streamer(api: &Api) -> (String, String, String) {
     let account = create_account(api, "1", "Erik", "erik");
     (
@@ -445,24 +463,53 @@ pub(crate) fn session_of(dashboard: &str) -> String {
         .to_string()
 }
 
-pub(crate) async fn account_of(address: &str, session: &str) -> Value {
-    reqwest::Client::new()
-        .get(format!("http://{address}/account"))
-        .bearer_auth(session)
-        .send()
-        .await
-        .unwrap()
-        .json()
+pub(crate) async fn fetch(address: &str, path: &str) -> reqwest::Response {
+    reqwest::get(format!("http://{address}{path}"))
         .await
         .unwrap()
 }
 
-pub(crate) async fn get_json(address: &str, path: &str) -> (StatusCode, Value) {
-    let response = reqwest::Client::new()
+pub(crate) async fn get_as(address: &str, session: impl Display, path: &str) -> reqwest::Response {
+    reqwest::Client::new()
         .get(format!("http://{address}{path}"))
+        .bearer_auth(session)
         .send()
         .await
-        .unwrap();
+        .unwrap()
+}
+
+pub(crate) async fn post_as(
+    address: &str,
+    session: impl Display,
+    path: &str,
+    body: impl Serialize,
+) -> reqwest::Response {
+    reqwest::Client::new()
+        .post(format!("http://{address}{path}"))
+        .bearer_auth(session)
+        .json(&body)
+        .send()
+        .await
+        .unwrap()
+}
+
+pub(crate) async fn json_as(address: &str, session: impl Display, path: &str) -> Value {
+    get_as(address, session, path).await.json().await.unwrap()
+}
+
+pub(crate) async fn assert_answer(response: reqwest::Response, status: StatusCode, text: &str) {
+    assert_eq!(
+        (response.status(), response.text().await.unwrap().as_str()),
+        (status, text)
+    );
+}
+
+pub(crate) async fn account_of(address: &str, session: &str) -> Value {
+    json_as(address, session, "/account").await
+}
+
+pub(crate) async fn get_json(address: &str, path: &str) -> (StatusCode, Value) {
+    let response = fetch(address, path).await;
     let status = response.status();
     (status, response.json().await.unwrap_or(Value::Null))
 }

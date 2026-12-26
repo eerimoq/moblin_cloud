@@ -5,15 +5,12 @@ use crate::accounts::Platform;
 use crate::api::test_utils::*;
 
 async fn layout(address: &str, session: &str, page_id: &str) -> Value {
-    reqwest::Client::new()
-        .get(format!("http://{address}/account/pages/{page_id}/monitor"))
-        .bearer_auth(session)
-        .send()
-        .await
-        .unwrap()
-        .json::<Value>()
-        .await
-        .unwrap()["layout"]
+    json_as(
+        address,
+        session,
+        &format!("/account/pages/{page_id}/monitor"),
+    )
+    .await["layout"]
         .clone()
 }
 
@@ -107,12 +104,12 @@ async fn invalid_layouts_are_refused() {
         save(&address, Some(&session), &stranger, &json!({"layout": {}})).await,
         StatusCode::FORBIDDEN
     );
-    let response = reqwest::Client::new()
-        .get(format!("http://{address}/account/pages/{stranger}/monitor"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap();
+    let response = get_as(
+        &address,
+        &session,
+        &format!("/account/pages/{stranger}/monitor"),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert_eq!(layout(&address, &session, &page_id).await, Value::Null);
 }
@@ -122,13 +119,7 @@ async fn layouts_are_deleted_with_the_account() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);
     create_account(&api, "2", "Other", "other");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("2", "other", "Other"),
-        )
-        .unwrap();
+    add_assistant(&api, "2", "other", "Other");
     let assistant = api.auth.session("2", 0);
     let body = json!({"layout": {"panel": "status"}});
     save(&address, Some(&session), &page_id, &body).await;

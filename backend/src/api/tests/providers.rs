@@ -240,15 +240,7 @@ async fn paypal_is_connected_through_onboarding() {
         referral["body"]["partner_config_override"]["return_url"],
         "https://cloud.moblin.app/dashboard/"
     );
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&old)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &old, "/account").await;
     assert_eq!(account["settings"]["merchantId"], Value::Null);
     assert_eq!(account["settings"]["paypalPending"], true);
     let check = || {
@@ -297,14 +289,9 @@ async fn paypal_is_connected_through_onboarding() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let public: Value = client
-        .get(format!("http://{address}/pages/{page_id}/tips"))
-        .send()
+    let public: Value = get_json(&address, &format!("/pages/{page_id}/tips"))
         .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+        .1;
     assert_eq!(public["tips"]["merchantId"], "SELLER0000001");
     assert_eq!(public["tips"]["clientId"], "id");
     let settings: Value = check().await.unwrap().json().await.unwrap();
@@ -320,14 +307,9 @@ async fn paypal_is_connected_through_onboarding() {
         .unwrap();
     assert_eq!(settings["merchantId"], Value::Null);
     assert_eq!(settings["paypalPending"], false);
-    let public: Value = client
-        .get(format!("http://{address}/pages/{page_id}/tips"))
-        .send()
+    let public: Value = get_json(&address, &format!("/pages/{page_id}/tips"))
         .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+        .1;
     assert_eq!(public["tips"], Value::Null);
     for (currency, status) in [("SEK", StatusCode::OK), ("EUR", StatusCode::CONFLICT)] {
         let response = client
@@ -425,13 +407,8 @@ async fn paypal_webhooks_connect_and_disconnect_streamers() {
     let response = webhook("good", &revoked).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(api.accounts.get("1").unwrap().merchant_id, None);
-    let public: Value = client
-        .get(format!("http://{address}/pages/{page_id}/tips"))
-        .send()
+    let public: Value = get_json(&address, &format!("/pages/{page_id}/tips"))
         .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+        .1;
     assert_eq!(public, json!({"tips": null}));
 }

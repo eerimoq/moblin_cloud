@@ -8,34 +8,30 @@ use crate::api::test_utils::*;
 #[tokio::test]
 async fn tests_are_rate_limited_per_page() {
     let (address, api) = start_api(None).await;
-    let client = reqwest::Client::new();
     let (session, _, page_id) = streamer(&api);
     for _ in 0..10 {
-        let response = client
-            .post(format!(
-                "http://{address}/account/pages/{page_id}/test/spin"
-            ))
-            .bearer_auth(&session)
-            .json(&json!({}))
-            .send()
-            .await
-            .unwrap();
+        let response = post_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/test/spin"),
+            &json!({}),
+        )
+        .await;
         assert_eq!(response.status(), StatusCode::CONFLICT);
     }
-    let response = client
-        .post(format!(
-            "http://{address}/account/pages/{page_id}/test/spin"
-        ))
-        .bearer_auth(&session)
-        .json(&json!({}))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Too many tests. Try again in a minute."
-    );
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/test/spin"),
+        &json!({}),
+    )
+    .await;
+    assert_answer(
+        response,
+        StatusCode::TOO_MANY_REQUESTS,
+        "Too many tests. Try again in a minute.",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -60,8 +56,7 @@ async fn streamers_send_themselves_free_tests() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let response = test("spin", json!({})).await.unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "Connect Moblin first.");
+    assert_answer(response, StatusCode::CONFLICT, "Connect Moblin first.").await;
     let response = test("tip", json!({"message": " Testing "})).await.unwrap();
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let mut socket = connect(&address, &moblin_cloud_key).await;
@@ -73,17 +68,12 @@ async fn streamers_send_themselves_free_tests() {
     assert_eq!(tip["kind"]["message"]["currency"], "USD");
     answer(&mut socket, &request, Value::Null).await;
     wait_until_added(&api).await;
-    let recent: Value = client
-        .get(format!(
-            "http://{address}/account/pages/{page_id}/recent?kind=tip"
-        ))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let recent: Value = json_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/recent?kind=tip"),
+    )
+    .await;
     assert_eq!(recent, json!({"items": [], "more": false}));
     let response = test("spin", json!({})).await.unwrap();
     assert_eq!(response.status(), StatusCode::CONFLICT);
@@ -94,11 +84,7 @@ async fn streamers_send_themselves_free_tests() {
         ))
         .await
         .unwrap();
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     let response = test("spin", json!({})).await.unwrap();
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let request = receive(&mut socket).await;

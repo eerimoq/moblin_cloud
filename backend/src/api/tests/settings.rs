@@ -38,15 +38,7 @@ async fn custom_colors_and_fonts_are_for_pro_streamers() {
     create_account(&api, "premium", "Premium", "premium");
     api.accounts.set_premium("premium", true).unwrap();
     let premium = api.auth.session("premium", 0);
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&premium)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &premium, "/account").await;
     let page_id = account["settings"]["id"].as_str().unwrap().to_string();
     let settings: Value = save(premium.clone(), page_id.clone(), "#123ABC")
         .await
@@ -55,14 +47,7 @@ async fn custom_colors_and_fonts_are_for_pro_streamers() {
         .await
         .unwrap();
     assert_eq!(settings["accent"], "#123abc");
-    let profile: Value = client
-        .get(format!("http://{address}/pages/{page_id}"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let profile: Value = get_json(&address, &format!("/pages/{page_id}")).await.1;
     assert_eq!(profile["accent"], "#123abc");
     let response = save(premium.clone(), page_id.clone(), "#12345")
         .await
@@ -84,7 +69,6 @@ async fn the_currency_only_changes_while_paid_features_are_off() {
     let (address, api, _) = start_paid().await;
     let (session, _, page_id) = streamer(&api);
     connect_paypal(&api);
-    let client = reqwest::Client::new();
     for (request, status) in [
         (
             json!({"currency": "SEK", "tips": {"amounts": [500]}}),
@@ -117,13 +101,13 @@ async fn the_currency_only_changes_while_paid_features_are_off() {
         (json!({"currency": "EUR"}), StatusCode::OK),
         (json!({"currency": "USD"}), StatusCode::OK),
     ] {
-        let response = client
-            .post(format!("http://{address}/account/pages/{page_id}/settings"))
-            .bearer_auth(&session)
-            .json(&request)
-            .send()
-            .await
-            .unwrap();
+        let response = post_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/settings"),
+            &request,
+        )
+        .await;
         assert_eq!(response.status(), status, "{request}");
     }
 }
@@ -150,12 +134,12 @@ async fn a_paypal_merchant_is_not_payable_without_paypal() {
             .1["tips"],
         Value::Null
     );
-    let response = reqwest::Client::new()
-        .post(format!("http://{address}/account/pages/{page_id}/settings"))
-        .bearer_auth(&session)
-        .json(&json!({"tips": {"amounts": [700]}}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/settings"),
+        &json!({"tips": {"amounts": [700]}}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
 }

@@ -3,7 +3,6 @@ use futures_util::SinkExt;
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::accounts::Platform;
 use crate::api::test_utils::*;
 use crate::deliveries;
 use crate::payments::{Item, Order, Payee};
@@ -15,17 +14,12 @@ async fn recent_payments_are_listed_to_the_streamer() {
     let client = reqwest::Client::new();
     let page_id = api.accounts.get("1").unwrap().page_id;
     let recent = || async {
-        client
-            .get(format!(
-                "http://{address}/account/pages/{page_id}/recent?kind=tip"
-            ))
-            .bearer_auth(&session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()
+        json_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/recent?kind=tip"),
+        )
+        .await
     };
     assert_eq!(recent().await, json!({"items": [], "more": false}));
     let response = client.post(&capture_url).send().await.unwrap();
@@ -43,24 +37,13 @@ async fn recent_payments_are_listed_to_the_streamer() {
     assert!(tip["at"].as_u64().unwrap() > 0);
     assert!(tip.get("message").is_none());
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
-    let assisted: Value = client
-        .get(format!(
-            "http://{address}/account/pages/{page_id}/recent?kind=tip"
-        ))
-        .bearer_auth(api.auth.session("21", 0))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
+    let assisted: Value = json_as(
+        &address,
+        api.auth.session("21", 0),
+        &format!("/account/pages/{page_id}/recent?kind=tip"),
+    )
+    .await;
     assert_eq!(assisted["items"][0]["id"], "ORDER1");
     assert!(assisted["items"][0].get("provider").is_none());
     assert_eq!(recent().await["items"][0]["devices"], json!([]));
@@ -76,13 +59,11 @@ async fn recent_payments_are_listed_to_the_streamer() {
         tip["devices"],
         json!([{"name": "Moblin 1", "received": true}])
     );
-    let response = client
-        .get(format!(
-            "http://{address}/account/pages/{page_id}/recent?kind=tip"
-        ))
-        .send()
-        .await
-        .unwrap();
+    let response = fetch(
+        &address,
+        &format!("/account/pages/{page_id}/recent?kind=tip"),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
@@ -93,17 +74,12 @@ async fn recent_payments_can_be_sent_again() {
     let client = reqwest::Client::new();
     let page_id = api.accounts.get("1").unwrap().page_id;
     let status = || async {
-        client
-            .get(format!(
-                "http://{address}/account/pages/{page_id}/recent?kind=tip"
-            ))
-            .bearer_auth(&session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["items"][0]["status"]
+        json_as(
+            &address,
+            &session,
+            &format!("/account/pages/{page_id}/recent?kind=tip"),
+        )
+        .await["items"][0]["status"]
             .clone()
     };
     let response = client.post(&capture_url).send().await.unwrap();

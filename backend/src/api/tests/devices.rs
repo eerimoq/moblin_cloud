@@ -136,13 +136,7 @@ async fn watchers_get_the_status_moblin_pushes() {
     assert_eq!(polled["topLeft"]["camera"]["message"], "Front");
     assert_eq!(polled["sample"], Value::Null);
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "21", Access::View)
         .unwrap();
@@ -180,19 +174,18 @@ async fn watchers_get_the_status_moblin_pushes() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let response = client
-        .get(format!(
-            "http://{address}/account/pages/{page_id}/devices/B/events"
-        ))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "This Moblin is not in the list."
-    );
+    let response = get_as(
+        &address,
+        &session,
+        &format!("/account/pages/{page_id}/devices/B/events"),
+    )
+    .await;
+    assert_answer(
+        response,
+        StatusCode::NOT_FOUND,
+        "This Moblin is not in the list.",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -262,19 +255,14 @@ async fn controls_are_sent_to_moblin() {
     let call = tokio::spawn(control(json!({"setMic": {"id": "bt"}})));
     let request = receive(&mut socket).await;
     assert_eq!(request["request"]["data"], json!({"setMic": {"id": "bt"}}));
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     let response = call.await.unwrap().unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Moblin could not answer. Try again."
-    );
+    assert_answer(
+        response,
+        StatusCode::BAD_GATEWAY,
+        "Moblin could not answer. Try again.",
+    )
+    .await;
     let call = tokio::spawn(control(
         json!({"sendMessage": {"text": "Hi!", "name": "Someone else"}}),
     ));
@@ -407,19 +395,14 @@ async fn scene_editor_requests_answer_moblins_data() {
         request["request"]["data"],
         json!({"createScene": {"scene": scene}})
     );
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     let response = call.await.unwrap().unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Moblin refused the change. Reload the scenes and try again."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "Moblin refused the change. Reload the scenes and try again.",
+    )
+    .await;
     let stream = json!({"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Kick"});
     let call = tokio::spawn(control(
         json!({"updateStream": {"stream": stream, "secrets": false}}),
@@ -429,19 +412,14 @@ async fn scene_editor_requests_answer_moblins_data() {
         request["request"]["data"],
         json!({"updateStream": {"stream": stream, "secrets": true}})
     );
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     let response = call.await.unwrap().unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Moblin refused the change. Reload the streams and try again."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "Moblin refused the change. Reload the streams and try again.",
+    )
+    .await;
     let chat = json!({"enabled": false});
     let call = tokio::spawn(control(json!({"updateChat": {"chat": chat}})));
     let request = receive(&mut socket).await;
@@ -449,19 +427,14 @@ async fn scene_editor_requests_answer_moblins_data() {
         request["request"]["data"],
         json!({"updateChat": {"chat": chat, "secrets": true}})
     );
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     let response = call.await.unwrap().unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Moblin refused the change. Reload the chat settings and try again."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "Moblin refused the change. Reload the chat settings and try again.",
+    )
+    .await;
     let call = tokio::spawn(control(json!({"getChat": {}})));
     let request = receive(&mut socket).await;
     assert_eq!(
@@ -482,19 +455,14 @@ async fn scene_editor_requests_answer_moblins_data() {
         request["request"]["data"],
         json!({"updateMacro": {"macro": macros[0]}})
     );
-    socket
-        .send(Message::text(
-            json!({"response": {"id": request["request"]["id"], "result": {"error": {}}}})
-                .to_string(),
-        ))
-        .await
-        .unwrap();
+    refuse(&mut socket, &request).await;
     let response = call.await.unwrap().unwrap();
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Moblin refused the change. Reload the macros and try again."
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "Moblin refused the change. Reload the macros and try again.",
+    )
+    .await;
     let call = tokio::spawn(control(json!({"getMacros": {}})));
     let request = receive(&mut socket).await;
     answer(
@@ -555,13 +523,7 @@ async fn scene_editor_requests_answer_moblins_data() {
     let request = receive(&mut socket).await;
     assert_eq!(request["request"]["data"], json!({"getSettings": {}}));
     create_account(&api, "22", "Viewer", "viewer");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("22", "viewer", "Viewer"),
-        )
-        .unwrap();
+    add_assistant(&api, "22", "viewer", "Viewer");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "22", Access::View)
         .unwrap();
@@ -647,38 +609,22 @@ async fn assistants_view_and_send_messages_but_control_the_device_only_when_allo
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     let assistant = api.auth.session("21", 0);
     let events = format!("http://{address}/account/pages/{page_id}/devices/A/events");
     let url = format!("http://{address}/account/pages/{page_id}/devices/A/control");
     let granted = async |session: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["remoteControl"]
+        json_as(&address, session, &format!("/account/pages/{page_id}")).await["remoteControl"]
             .clone()
     };
     let grant = async |access: &str| {
-        client
-            .post(format!(
-                "http://{address}/account/assistants/twitch/21/remote-control"
-            ))
-            .bearer_auth(&session)
-            .json(&json!({"access": access}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            &session,
+            "/account/assistants/twitch/21/remote-control",
+            &json!({"access": access}),
+        )
+        .await
     };
     let watch = async || {
         client
@@ -776,40 +722,23 @@ async fn assistants_go_live_only_when_allowed_but_always_end_the_stream() {
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "21", Access::Control)
         .unwrap();
     let assistant = api.auth.session("21", 0);
     let url = format!("http://{address}/account/pages/{page_id}/devices/A/control");
     let allowed = async |session: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["goLive"]
-            .clone()
+        json_as(&address, session, &format!("/account/pages/{page_id}")).await["goLive"].clone()
     };
     let allow = async |on: bool| {
-        client
-            .post(format!(
-                "http://{address}/account/assistants/twitch/21/go-live"
-            ))
-            .bearer_auth(&session)
-            .json(&json!({"on": on}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            &session,
+            "/account/assistants/twitch/21/go-live",
+            &json!({"on": on}),
+        )
+        .await
     };
     let control =
         |session: &str, body: Value| client.post(&url).bearer_auth(session).json(&body).send();
@@ -818,11 +747,12 @@ async fn assistants_go_live_only_when_allowed_but_always_end_the_stream() {
     let response = control(&assistant, json!({"setLive": {"on": true}}))
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The streamer has not let you go live."
-    );
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "The streamer has not let you go live.",
+    )
+    .await;
     let call = tokio::spawn(control(&assistant, json!({"setLive": {"on": false}})));
     let request = receive(&mut socket).await;
     assert_eq!(
@@ -863,13 +793,7 @@ async fn assistants_get_snapshots_only_when_allowed_the_preview() {
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "21", Access::Control)
         .unwrap();
@@ -885,20 +809,19 @@ async fn assistants_get_snapshots_only_when_allowed_the_preview() {
             .send()
     };
     let response = control(&assistant).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The streamer has not let you see the stream preview."
-    );
-    let response = client
-        .post(format!(
-            "http://{address}/account/assistants/twitch/21/preview"
-        ))
-        .bearer_auth(&session)
-        .json(&json!({"on": true}))
-        .send()
-        .await
-        .unwrap();
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "The streamer has not let you see the stream preview.",
+    )
+    .await;
+    let response = post_as(
+        &address,
+        &session,
+        "/account/assistants/twitch/21/preview",
+        &json!({"on": true}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     for session in [&assistant, &session] {
         let call = tokio::spawn(control(session));
@@ -926,40 +849,23 @@ async fn assistants_get_the_preview_only_when_allowed() {
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "21", Access::View)
         .unwrap();
     let assistant = api.auth.session("21", 0);
     let url = format!("http://{address}/account/pages/{page_id}/devices/A/preview");
     let allowed = async |session: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["preview"]
-            .clone()
+        json_as(&address, session, &format!("/account/pages/{page_id}")).await["preview"].clone()
     };
     let allow = async |assistant: &str, on: bool| {
-        client
-            .post(format!(
-                "http://{address}/account/assistants/twitch/{assistant}/preview"
-            ))
-            .bearer_auth(&session)
-            .json(&json!({"on": on}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            &session,
+            &format!("/account/assistants/twitch/{assistant}/preview"),
+            &json!({"on": on}),
+        )
+        .await
     };
     assert_eq!(allowed(&session).await, true);
     assert_eq!(allowed(&assistant).await, false);
@@ -969,20 +875,19 @@ async fn assistants_get_the_preview_only_when_allowed() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "The streamer has not let you see the stream preview."
-    );
-    let response = client
-        .post(format!(
-            "http://{address}/account/assistants/twitch/21/preview"
-        ))
-        .bearer_auth(&assistant)
-        .json(&json!({"on": true}))
-        .send()
-        .await
-        .unwrap();
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "The streamer has not let you see the stream preview.",
+    )
+    .await;
+    let response = post_as(
+        &address,
+        &assistant,
+        "/account/assistants/twitch/21/preview",
+        &json!({"on": true}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_eq!(allow("22", true).await.status(), StatusCode::NOT_FOUND);
     let response = allow("21", true).await;
@@ -1057,15 +962,7 @@ async fn the_tally_is_shown_again_when_moblin_reconnects() {
             .send()
     };
     let tally = async || {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}"))
-            .bearer_auth(&session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["devices"][0]["tally"]
+        json_as(&address, &session, &format!("/account/pages/{page_id}")).await["devices"][0]["tally"]
             .clone()
     };
     let live = json!({
@@ -1180,13 +1077,7 @@ async fn the_streamer_sees_which_assistants_watch_their_devices() {
     let client = reqwest::Client::new();
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "21", Access::View)
         .unwrap();
@@ -1200,16 +1091,7 @@ async fn the_streamer_sees_which_assistants_watch_their_devices() {
     let _socket = connect(&address, &moblin_cloud_key).await;
     assert_eq!(changes.next().await.0, "account");
     let watchers = async |path: &str, session: &str| {
-        client
-            .get(format!("http://{address}{path}"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["devices"][0]["watchers"]
-            .clone()
+        json_as(&address, session, path).await["devices"][0]["watchers"].clone()
     };
     let url = format!("http://{address}/account/pages/{page_id}/devices/A/events");
     let mut own = Events::open(&client, &url, &session).await;
@@ -1246,13 +1128,7 @@ async fn the_streamer_sees_when_assistants_were_last_active() {
     let client = reqwest::Client::new();
     let (session, moblin_cloud_key, page_id) = streamer(&api);
     create_account(&api, "21", "Mod 21", "mod21");
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     let assistant = api.auth.session("21", 0);
     let mut changes = Events::open(
         &client,
@@ -1264,12 +1140,8 @@ async fn the_streamer_sees_when_assistants_were_last_active() {
         async || account_of(&address, &session).await["twitchAssistants"][0]["lastActive"].clone();
     assert_eq!(last_active().await, Value::Null);
     let page_of = async |session: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}"))
-            .bearer_auth(session)
-            .send()
+        get_as(&address, session, &format!("/account/pages/{page_id}"))
             .await
-            .unwrap()
             .status()
     };
     assert_eq!(page_of(&assistant).await, StatusCode::OK);
@@ -1322,19 +1194,14 @@ async fn rick_rolls_are_counted_for_the_streamer_and_assistants() {
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Only the streamer and the assistants they turned on can do this."
-    );
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "Only the streamer and the assistants they turned on can do this.",
+    )
+    .await;
     assert_eq!(counter(&api, "rickRolls"), 0);
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
     for session in [&session, &assistant] {
         let response = client.post(&url).bearer_auth(session).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
@@ -1357,9 +1224,7 @@ async fn assistants_get_secrets_only_when_allowed() {
     let (owner, moblin_cloud_key, page_id) = streamer(&api);
     let url = format!("http://{address}/account/pages/{page_id}/devices/A/control");
     create_account(&api, "22", "Mod", "mod");
-    api.accounts
-        .add_assistant(Platform::Twitch, "1", &twitch_assistant("22", "mod", "Mod"))
-        .unwrap();
+    add_assistant(&api, "22", "mod", "Mod");
     api.accounts
         .set_assistant_access(Platform::Twitch, "1", "22", Access::Control)
         .unwrap();
@@ -1420,15 +1285,13 @@ async fn assistants_get_secrets_only_when_allowed() {
         answer(&mut socket, &request, Value::Null).await;
         call.await.unwrap().unwrap();
     }
-    let response = client
-        .post(format!(
-            "http://{address}/account/assistants/twitch/22/secrets"
-        ))
-        .bearer_auth(&owner)
-        .json(&json!({"on": true}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &owner,
+        "/account/assistants/twitch/22/secrets",
+        &json!({"on": true}),
+    )
+    .await;
     assert_eq!(
         response.json::<Value>().await.unwrap()["twitchAssistants"][0]["secrets"],
         true

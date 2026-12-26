@@ -155,13 +155,7 @@ async fn clips_are_of_the_streamers_channel_for_an_editing_assistant() {
         clips(&address, Some(&other), &page_id, query).await.0,
         StatusCode::FORBIDDEN
     );
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("2", "other", "Other"),
-        )
-        .unwrap();
+    add_assistant(&api, "2", "other", "Other");
     assert_eq!(
         clips(&address, Some(&other), &page_id, query).await,
         (

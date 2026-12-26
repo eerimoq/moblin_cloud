@@ -118,11 +118,7 @@ async fn moblins_icon_is_shown_on_the_page_and_in_its_address() {
             .await
             .unwrap();
     }
-    socket
-        .send(Message::text(json!({"ping": {}}).to_string()))
-        .await
-        .unwrap();
-    assert_eq!(receive(&mut socket).await, json!({"pong": {}}));
+    ponged(&mut socket).await;
     assert_eq!(icon().await, json!("king"));
     socket.close(None).await.unwrap();
     assert_eq!(icon().await, json!("king"));
@@ -245,15 +241,7 @@ async fn up_to_5_devices_connect_with_one_key() {
     )
     .await;
     sockets.push(connect_as(&address, &moblin_cloud_key, "a").await);
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &session, "/account").await;
     assert_eq!(account["key"], moblin_cloud_key);
     assert_eq!(
         account["devices"],
@@ -416,15 +404,7 @@ async fn spins_go_to_the_first_device_with_a_wheel_and_tips_to_all() {
         json!({"wheelOfLuck": {"wheel": {"options": [{"text": "A", "weight": 1}]}}}),
     )
     .await;
-    let account: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let account: Value = json_as(&address, &session, "/account").await;
     assert_eq!(
         account["devices"],
         json!([

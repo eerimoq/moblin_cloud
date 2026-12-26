@@ -19,13 +19,13 @@ async fn kick_assistants_are_an_allow_list() {
         .unwrap()
         .to_string();
     let add = async |session: &str, username: &str| {
-        client
-            .post(format!("http://{address}/account/assistants/kick"))
-            .bearer_auth(session)
-            .json(&json!({"username": username}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            session,
+            "/account/assistants/kick",
+            &json!({"username": username}),
+        )
+        .await
     };
     let remove = async |session: &str, assistant: &str| {
         client
@@ -37,19 +37,12 @@ async fn kick_assistants_are_an_allow_list() {
             .await
             .unwrap()
     };
-    let dashboard = async |session: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{id}"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-    };
+    let dashboard =
+        async |session: &str| get_as(&address, session, &format!("/account/pages/{id}")).await;
     create_account(&api, "2", "Other", "other");
     let twitch_only = api.auth.session("2", 0);
     let response = add(&twitch_only, "bob").await;
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "Link Kick first.");
+    assert_answer(response, StatusCode::CONFLICT, "Link Kick first.").await;
     let response = remove(&twitch_only, "9").await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
     let response = add("", "bob").await;
@@ -138,34 +131,30 @@ async fn kick_assistants_are_an_allow_list() {
     assert_eq!(streamer["twitch"], Value::Null);
     assert_eq!(streamer["kickAssistants"], json!([]));
     assert_eq!(streamer["twitchAssistants"], json!([]));
-    let response = client
-        .get(format!(
-            "http://{address}/account/pages/{id}/recent?kind=tip"
-        ))
-        .bearer_auth(&assistant)
-        .send()
-        .await
-        .unwrap();
+    let response = get_as(
+        &address,
+        &assistant,
+        &format!("/account/pages/{id}/recent?kind=tip"),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let save = async || {
-        client
-            .post(format!("http://{address}/account/pages/{id}/settings"))
-            .bearer_auth(&assistant)
-            .json(&json!({"message": "Hi from the mod"}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            &assistant,
+            &format!("/account/pages/{id}/settings"),
+            &json!({"message": "Hi from the mod"}),
+        )
+        .await
     };
     assert_eq!(save().await.status(), StatusCode::FORBIDDEN);
-    let response = client
-        .post(format!(
-            "http://{address}/account/assistants/kick/9/edit-settings"
-        ))
-        .bearer_auth(&session)
-        .json(&json!({"on": true}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        "/account/assistants/kick/9/edit-settings",
+        &json!({"on": true}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(save().await.status(), StatusCode::OK);
     let (_, profile) = get_json(&address, &format!("/pages/{id}")).await;
@@ -182,8 +171,7 @@ async fn kick_assistants_are_an_allow_list() {
         json!([])
     );
     let response = remove(&session, "9").await;
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    assert_eq!(response.text().await.unwrap(), "no such assistant");
+    assert_answer(response, StatusCode::NOT_FOUND, "no such assistant").await;
 }
 
 #[tokio::test]
@@ -193,13 +181,13 @@ async fn twitch_assistants_are_added_by_username() {
     let client = reqwest::Client::new();
     let (session, _, page_id) = streamer(&api);
     let add = async |username: &str| {
-        client
-            .post(format!("http://{address}/account/assistants/twitch"))
-            .bearer_auth(&session)
-            .json(&json!({"username": username}))
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            &session,
+            "/account/assistants/twitch",
+            &json!({"username": username}),
+        )
+        .await
     };
     for (username, status, text) in [
         ("", StatusCode::BAD_REQUEST, "Enter a Twitch username."),
@@ -258,12 +246,7 @@ async fn twitch_assistants_are_added_by_username() {
         account_of(&address, &session).await["twitchAssistants"],
         json!([{"id": "9", "login": "robert", "name": "Robert", "avatar": null, "preview": false, "goLive": false, "editSettings": false, "remoteControl": "none", "secrets": false, "aiApps": false, "lastActive": null, "lastRemoteControl": null}])
     );
-    let response = client
-        .get(format!("http://{address}/account/pages/{page_id}"))
-        .bearer_auth(&assistant)
-        .send()
-        .await
-        .unwrap();
+    let response = get_as(&address, &assistant, &format!("/account/pages/{page_id}")).await;
     assert_eq!(response.status(), StatusCode::OK);
     for n in 0..49 {
         api.accounts
@@ -275,8 +258,7 @@ async fn twitch_assistants_are_added_by_username() {
             .unwrap();
     }
     let response = add("late").await;
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "at most 50 assistants");
+    assert_answer(response, StatusCode::CONFLICT, "at most 50 assistants").await;
     let response = client
         .post(format!(
             "http://{address}/account/assistants/twitch/9/remove"
@@ -291,12 +273,7 @@ async fn twitch_assistants_are_added_by_username() {
         account_of(&address, &assistant).await["assisting"],
         json!([])
     );
-    let response = client
-        .get(format!("http://{address}/account/pages/{page_id}"))
-        .bearer_auth(&assistant)
-        .send()
-        .await
-        .unwrap();
+    let response = get_as(&address, &assistant, &format!("/account/pages/{page_id}")).await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
 
@@ -316,25 +293,11 @@ async fn assistants_have_access_while_listed() {
         )
         .unwrap();
     let (mod1, viewer1) = (api.auth.session("21", 0), api.auth.session("22", 0));
-    let assisting = async |session: &str| {
-        client
-            .get(format!("http://{address}/account"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
-            .json::<Value>()
-            .await
-            .unwrap()["assisting"]
-            .clone()
-    };
+    let assisting =
+        async |session: &str| json_as(&address, session, "/account").await["assisting"].clone();
     let dashboard = async |session: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}"))
-            .bearer_auth(session)
-            .send()
+        get_as(&address, session, &format!("/account/pages/{page_id}"))
             .await
-            .unwrap()
             .status()
     };
     let toggle = async |assistant: &str, enabled: bool| {
@@ -388,14 +351,12 @@ async fn assistants_have_access_while_listed() {
     assert_eq!(dashboard("garbage").await, StatusCode::UNAUTHORIZED);
     assert_eq!(dashboard(&mod1).await, StatusCode::OK);
     let recent = async |session: &str, query: &str| {
-        client
-            .get(format!(
-                "http://{address}/account/pages/{page_id}/recent?{query}"
-            ))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
+        get_as(
+            &address,
+            session,
+            &format!("/account/pages/{page_id}/recent?{query}"),
+        )
+        .await
     };
     assert_eq!(
         recent(&viewer1, "kind=tip").await.status(),
@@ -442,21 +403,21 @@ async fn assistants_use_the_streamers_dashboard() {
     create_account(&api, "22", "Viewer 22", "viewer22");
     let (mod1, viewer1) = (api.auth.session("21", 0), api.auth.session("22", 0));
     let get = async |session: &str, path: &str| {
-        client
-            .get(format!("http://{address}/account/pages/{page_id}{path}"))
-            .bearer_auth(session)
-            .send()
-            .await
-            .unwrap()
+        get_as(
+            &address,
+            session,
+            &format!("/account/pages/{page_id}{path}"),
+        )
+        .await
     };
     let post = async |session: &str, path: &str, body: Value| {
-        client
-            .post(format!("http://{address}/account/pages/{page_id}{path}"))
-            .bearer_auth(session)
-            .json(&body)
-            .send()
-            .await
-            .unwrap()
+        post_as(
+            &address,
+            session,
+            &format!("/account/pages/{page_id}{path}"),
+            &body,
+        )
+        .await
     };
     for (session, status) in [
         ("", StatusCode::UNAUTHORIZED),
@@ -480,22 +441,8 @@ async fn assistants_use_the_streamers_dashboard() {
             status
         );
     }
-    api.accounts
-        .add_assistant(
-            Platform::Twitch,
-            "1",
-            &twitch_assistant("21", "mod21", "Mod 21"),
-        )
-        .unwrap();
-    let own: Value = client
-        .get(format!("http://{address}/account"))
-        .bearer_auth(&session)
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    add_assistant(&api, "21", "mod21", "Mod 21");
+    let own: Value = json_as(&address, &session, "/account").await;
     assert_eq!(own["settings"]["merchantId"], "MERCHANT00001");
     let account: Value = get(&mod1, "").await.json().await.unwrap();
     assert_eq!(account["name"], "erik");
@@ -525,11 +472,12 @@ async fn assistants_use_the_streamers_dashboard() {
         ("/image/remove", json!({})),
     ] {
         let response = post(&mod1, path, body).await;
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        assert_eq!(
-            response.text().await.unwrap(),
-            "The streamer has not let you edit the settings."
-        );
+        assert_answer(
+            response,
+            StatusCode::FORBIDDEN,
+            "The streamer has not let you edit the settings.",
+        )
+        .await;
     }
     let response = client
         .post(format!("http://{address}/account/pages/{page_id}/image"))
@@ -541,15 +489,13 @@ async fn assistants_use_the_streamers_dashboard() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert_eq!(api.pages.get(&page_id).message, None);
-    let response = client
-        .post(format!(
-            "http://{address}/account/assistants/twitch/21/edit-settings"
-        ))
-        .bearer_auth(&session)
-        .json(&json!({"on": true}))
-        .send()
-        .await
-        .unwrap();
+    let response = post_as(
+        &address,
+        &session,
+        "/account/assistants/twitch/21/edit-settings",
+        &json!({"on": true}),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
         response.json::<Value>().await.unwrap()["twitchAssistants"][0]["editSettings"],
@@ -616,11 +562,12 @@ async fn assistants_use_the_streamers_dashboard() {
     let account: Value = get(&mod1, "").await.json().await.unwrap();
     assert_eq!(account["settings"]["payable"], false);
     let response = post(&mod1, "/settings", json!({"tips": {"amounts": [150]}})).await;
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(
-        response.text().await.unwrap(),
-        "connect PayPal or Stripe first"
-    );
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "connect PayPal or Stripe first",
+    )
+    .await;
     assert_eq!(api.pages.get(&page_id).tips(), Some(&tips(vec![100])));
     let response = post(&mod1, "/settings", json!({"tips": {"amounts": [100]}})).await;
     assert_eq!(response.status(), StatusCode::OK);
@@ -650,8 +597,7 @@ async fn assistants_use_the_streamers_dashboard() {
     let response = post(&mod1, "/image/remove", json!({})).await;
     assert_eq!(response.status(), StatusCode::OK);
     let response = post(&mod1, "/test/spin", json!({})).await;
-    assert_eq!(response.status(), StatusCode::CONFLICT);
-    assert_eq!(response.text().await.unwrap(), "Connect Moblin first.");
+    assert_answer(response, StatusCode::CONFLICT, "Connect Moblin first.").await;
     let response = post(&mod1, "/test/tip", json!({"message": " From a mod "})).await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let mut socket = connect(&address, &moblin_cloud_key).await;
