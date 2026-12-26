@@ -36,20 +36,23 @@ fn test_page(
     page_id: &str,
 ) -> Result<(String, Account, String), Failure> {
     let account = assistant(api, headers, page_id)?.signed_in.account;
-    let page_id = page_id.to_string();
-    if !within_limit(&api.tests, &page_id, 10) {
+    let request_id = test_request(api, page_id)?;
+    Ok((page_id.to_string(), account, request_id))
+}
+
+fn test_request(api: &Api, page_id: &str) -> Result<String, Failure> {
+    if !within_limit(&api.tests, page_id, 10) {
         return Err(failure(
             "too-many-tests",
             StatusCode::TOO_MANY_REQUESTS,
             "Too many tests. Try again in a minute.",
         ));
     }
-    let request_id = api.remote_control.new_request_id().ok_or(failure(
+    api.remote_control.new_request_id().ok_or(failure(
         "crashed",
         StatusCode::SERVICE_UNAVAILABLE,
         "The test could not be sent. Try again.",
-    ))?;
-    Ok((page_id, account, request_id))
+    ))
 }
 
 fn moblin_not_connected() -> Failure {
@@ -155,20 +158,33 @@ async fn test_effect(
     page_id: &str,
     request: TestRequest,
 ) -> Result<(StatusCode, Json<Value>), Failure> {
-    let (page_id, account, request_id) = test_page(api, headers, page_id)?;
-    let effect = viewer_effect(request.effect.as_deref().unwrap_or(EFFECTS[0].id))?;
-    let message = viewer_message(request.message)?.unwrap_or_default();
+    let user = assistant(api, headers, page_id)?;
+    let effect = request.effect.as_deref().unwrap_or(EFFECTS[0].id);
+    send_test_effect(api, &user, effect, request.message)?;
+    Ok(accepted())
+}
+
+pub(super) fn send_test_effect(
+    api: &Api,
+    user: &PageUser,
+    effect: &str,
+    message: Option<String>,
+) -> Result<(), Failure> {
+    let page_id = &user.streamer.page_id;
+    let request_id = test_request(api, page_id)?;
+    let effect = viewer_effect(effect)?;
+    let message = viewer_message(message)?.unwrap_or_default();
     info!("queued a test effect in request {request_id} for remote control streamer {page_id}");
     api.deliveries.add_test(
-        page_id,
+        page_id.clone(),
         request_id,
         deliveries::Item::Effect {
-            user: account.name().to_string(),
+            user: user.signed_in.account.name().to_string(),
             message,
             effect,
         },
     );
-    Ok(accepted())
+    Ok(())
 }
 
 pub(super) async fn handle_test_media(

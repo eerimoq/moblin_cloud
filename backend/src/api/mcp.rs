@@ -21,6 +21,7 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::apps::App;
+use crate::effects::{self, EFFECTS};
 use crate::places::NewPlace;
 use crate::remote_control::{Control, Snapshot};
 
@@ -116,6 +117,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
     let id = |what: &str| json!({"id": {"type": "string", "description": what}});
     let kind = json!({"type": "string", "enum": ["scene", "widget", "stream", "macro"]});
     let place = json!({"type": "string", "description": "Place id from list_places."});
+    let effects: Vec<&str> = EFFECTS.iter().map(|effect| effect.id).collect();
     let details = json!({
         "name": {"type": "string"},
         "latitude": {"type": "number"},
@@ -316,6 +318,14 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             "Send a message to the stream's chat, where every viewer sees it.",
             json!({"text": {"type": "string", "maxLength": 300}}),
             &["text"],
+        ),
+        tool(
+            Control,
+            Changes,
+            "play_effect",
+            "Play a sound on the stream, like the Toybox in the dashboard. Every viewer hears it. It goes to all of the page's Moblins.",
+            json!({"effect": {"type": "string", "enum": effects}}),
+            &["effect"],
         ),
         device_tool(
             View,
@@ -1019,6 +1029,19 @@ impl Call<'_> {
         Ok(json!({"done": true}))
     }
 
+    fn play_effect(&self) -> Result<Value, Failure> {
+        #[derive(Deserialize)]
+        struct Play {
+            effect: String,
+        }
+        let Play { effect } = self.args()?;
+        if effects::effect(&effect).is_none() {
+            return Err(missing("effect"));
+        }
+        send_test_effect(self.api, &self.reader()?, &effect, None)?;
+        Ok(json!({"done": true}))
+    }
+
     async fn control(&self, name: &str) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct Id<T> {
@@ -1157,6 +1180,7 @@ impl Call<'_> {
             "update_place" => self.update_place().await,
             "publish_place" => self.publish_place(),
             "delete_place" => self.delete_place(),
+            "play_effect" => self.play_effect(),
             _ => self.control(name).await,
         }
     }

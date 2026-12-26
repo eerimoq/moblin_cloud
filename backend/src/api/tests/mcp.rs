@@ -112,10 +112,7 @@ async fn only_permitted_tools_are_listed_and_called() {
         for (tools, listed) in [
             (["list_pages", "get_recent_activity", "list_places"], true),
             (["get_status", "get_item", "send_chat_message"], may_view),
-            (
-                ["switch_scene", "update_item", "update_chat_settings"],
-                may_control,
-            ),
+            (["switch_scene", "update_item", "play_effect"], may_control),
             (
                 ["update_page_settings", "add_place", "publish_place"],
                 may_edit,
@@ -190,6 +187,36 @@ async fn viewing_is_enough_to_send_chat_messages() {
     );
     assert_eq!(result, Ok(json!({"done": true})));
     assert_eq!(request["request"]["data"]["sendMessage"]["text"], "Hi");
+}
+
+#[tokio::test]
+async fn an_app_that_may_control_plays_the_toybox_sounds() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    assert_eq!(
+        call(&address, &token, "play_effect", json!({"effect": "burp"})).await,
+        Err("There is no such effect.".to_string())
+    );
+    assert_eq!(
+        call(&address, &token, "play_effect", json!({"effect": "fart-2"})).await,
+        Ok(json!({"done": true}))
+    );
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let request = receive(&mut socket).await;
+    let tip = &request["request"]["data"]["tip"];
+    assert_eq!(tip["name"], "Erik");
+    assert_eq!(tip["kind"]["effect"]["sound"], "Fart 2");
+    answer(&mut socket, &request, Value::Null).await;
+    for _ in 0..9 {
+        call(&address, &token, "play_effect", json!({"effect": "boing"}))
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        call(&address, &token, "play_effect", json!({"effect": "boing"})).await,
+        Err("Too many tests. Try again in a minute.".to_string())
+    );
 }
 
 #[tokio::test]
