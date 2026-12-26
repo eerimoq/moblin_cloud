@@ -732,7 +732,7 @@ impl Call<'_> {
             mut item,
             scene_ids,
         } = self.args()?;
-        let id = Uuid::new_v4().to_string().to_uppercase();
+        let id = moblin_id(&Uuid::new_v4());
         item.insert("id".to_string(), json!(id));
         let item = Value::Object(item);
         let control = match kind {
@@ -961,6 +961,27 @@ impl Call<'_> {
         Ok(json!({"done": true}))
     }
 
+    async fn choose(&self, control: Control) -> Result<Value, Failure> {
+        let (list, what, id) = match &control {
+            Control::SetScene { id } => ("scenes", "enabled scene", moblin_id(id)),
+            Control::SetMic { id } => ("mics", "mic", id.clone()),
+            Control::SetBitratePreset { id } => ("bitratePresets", "bitrate preset", moblin_id(id)),
+            Control::SetStream { id } => ("streams", "stream", moblin_id(id)),
+            Control::StartMacro { id } | Control::StopMacro { id } => {
+                ("macros", "macro", moblin_id(id))
+            }
+            _ => return self.send(control).await,
+        };
+        let (user, device) = self.device()?;
+        if let Some(choices) = choices(self.api, &user, &device, list).await?
+            && !choices.contains(&id)
+        {
+            return Err(missing(what));
+        }
+        send_control(self.api, &user, &device, Some(control)).await?;
+        Ok(json!({"done": true}))
+    }
+
     async fn control(&self, name: &str) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct Id<T> {
@@ -988,7 +1009,7 @@ impl Call<'_> {
         struct Options {
             kind: String,
         }
-        self.send(match name {
+        self.choose(match name {
             "set_live" => {
                 let On { on } = self.args()?;
                 if on && !self.caller.app.permissions.go_live {
@@ -1110,6 +1131,10 @@ const PAGE_SETTINGS: [&str; 11] = [
     "accent",
     "font",
 ];
+
+fn moblin_id(id: &Uuid) -> String {
+    id.to_string().to_uppercase()
+}
 
 fn is_item(item: &Value, id: Uuid) -> bool {
     item["id"]

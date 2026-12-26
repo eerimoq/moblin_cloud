@@ -79,6 +79,10 @@ class AppsControl(AppsTestCase):
             events.close()
             client.call("switch_scene", {"id": scenes[0]["id"]})
         self.assert_tool_error(
+            lambda: client.call("switch_scene", {"id": scenes[2]["id"]}),
+            "There is no such enabled scene.",
+        )
+        self.assert_tool_error(
             lambda: client.call("update_chat_settings", {"changes": {"fontSiz": 30}}),
             "There is no chat setting named fontSiz.",
         )

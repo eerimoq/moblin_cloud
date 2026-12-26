@@ -1036,9 +1036,9 @@ class FakeMoblin:
             "setTorch": lambda: {"torchOn": body["on"]},
             "setZoom": lambda: {"zoom": body["x"]},
             "setZoomPreset": lambda: self.zoom_preset(body["id"].upper()),
-            "setScene": lambda: {"scene": body["id"].upper()},
-            "setMic": lambda: {"mic": body["id"]},
-            "setBitratePreset": lambda: {"bitrate": body["id"].upper()},
+            "setScene": lambda: self.choice("scene", "scenes", body["id"].upper()),
+            "setMic": lambda: self.choice("mic", "mics", body["id"]),
+            "setBitratePreset": lambda: self.choice("bitrate", "bitratePresets", body["id"].upper()),
             "setGimbalTracking": lambda: {"gimbalTracking": body["on"]},
             "setPreviewStream": lambda: {"previewStream": body["on"]},
         }
@@ -1108,6 +1108,9 @@ class FakeMoblin:
             ]
             self.change_state(macros=macros)
         return {"ok": {}}, None
+
+    def choice(self, key: str, choices: str, chosen: str) -> dict:
+        return {key: chosen} if any(item["id"] == chosen for item in self.settings()[choices]) else {}
 
     def zoom_preset(self, preset: str) -> dict:
         zoom = next((item["x"] for item in self.database["zoom"]["back"] if item["id"] == preset), 1.0)

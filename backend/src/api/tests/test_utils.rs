@@ -179,11 +179,19 @@ where
     S: SinkExt<Message> + Unpin,
     <S as futures_util::Sink<Message>>::Error: std::fmt::Debug,
 {
+    answer_with(socket, request, &json!({"ok": {}}), data).await;
+}
+
+pub(crate) async fn answer_with<S>(socket: &mut S, request: &Value, result: &Value, data: Value)
+where
+    S: SinkExt<Message> + Unpin,
+    <S as futures_util::Sink<Message>>::Error: std::fmt::Debug,
+{
     socket
         .send(Message::text(
             json!({"response": {
                 "id": request["request"]["id"],
-                "result": {"ok": {}},
+                "result": result,
                 "data": data,
             }})
             .to_string(),

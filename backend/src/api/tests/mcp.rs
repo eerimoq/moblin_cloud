@@ -204,11 +204,21 @@ async fn controls_reach_the_only_connected_moblin() {
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let (result, ()) = tokio::join!(
         call(&address, &token, "switch_scene", json!({"id": SCENE})),
-        expect(
-            &mut socket,
-            json!({"setScene": {"id": SCENE.to_lowercase()}}),
-            Value::Null
-        )
+        async {
+            let scenes = json!([{"id": SCENE, "name": "Main"}]);
+            expect(
+                &mut socket,
+                json!({"getSettings": {}}),
+                json!({"getSettings": {"data": {"scenes": scenes}}}),
+            )
+            .await;
+            expect(
+                &mut socket,
+                json!({"setScene": {"id": SCENE.to_lowercase()}}),
+                Value::Null,
+            )
+            .await;
+        }
     );
     assert_eq!(result, Ok(json!({"done": true})));
     let (result, ()) = tokio::join!(
@@ -319,6 +329,87 @@ async fn the_status_has_no_whereabouts() {
             "choices": {"streams": [], "scenes": [{"id": SCENE, "name": "Main"}], "bitratePresets": [], "mics": []},
         })
     );
+}
+
+#[tokio::test]
+async fn what_moblin_does_not_have_is_not_chosen() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let lists = |list: Value| {
+        json!({
+            "getSettings": {"data": {
+                "scenes": list, "mics": list, "bitratePresets": list, "streams": list,
+            }},
+            "getMacros": {"macros": list},
+        })
+    };
+    let ok = json!({"ok": {}});
+    let known = lists(json!([{"id": SCENE, "name": "Known"}]));
+    let answers = [
+        (&ok, known.clone()),
+        (&ok, lists(json!([{}]))),
+        (&ok, lists(json!([{"id": MACRO}, {"name": "Known"}]))),
+        (&ok, lists(Value::Null)),
+        (&ok, json!({})),
+        (&ok, Value::Null),
+        (&json!({"unknownRequest": {}}), Value::Null),
+    ];
+    let other_case = SCENE.to_lowercase();
+    for (tool, arguments, unknown, missing, command) in [
+        (
+            "switch_scene",
+            json!({}),
+            MACRO,
+            "enabled scene",
+            "setScene",
+        ),
+        ("set_mic", json!({}), &other_case, "mic", "setMic"),
+        (
+            "set_bitrate",
+            json!({}),
+            MACRO,
+            "bitrate preset",
+            "setBitratePreset",
+        ),
+        ("select_stream", json!({}), MACRO, "stream", "setStream"),
+        ("run_macro", json!({}), MACRO, "macro", "startMacro"),
+        (
+            "run_macro",
+            json!({"on": false}),
+            MACRO,
+            "macro",
+            "stopMacro",
+        ),
+    ] {
+        let sent = if tool == "set_mic" {
+            SCENE
+        } else {
+            &other_case
+        };
+        let choose = |id: &str| {
+            let mut arguments = arguments.clone();
+            arguments["id"] = json!(id);
+            call(&address, &token, tool, arguments)
+        };
+        let (result, ()) = tokio::join!(choose(unknown), async {
+            let request = receive(&mut socket).await;
+            answer(&mut socket, &request, known.clone()).await;
+        });
+        assert_eq!(result, Err(format!("There is no such {missing}.")));
+        for (outcome, list) in &answers {
+            let (result, chosen) = tokio::join!(choose(SCENE), async {
+                let request = receive(&mut socket).await;
+                answer_with(&mut socket, &request, outcome, list.clone()).await;
+                let request = receive(&mut socket).await;
+                answer(&mut socket, &request, Value::Null).await;
+                request["request"]["data"].clone()
+            });
+            assert_eq!(result, Ok(json!({"done": true})), "{tool} {outcome} {list}");
+            assert_eq!(chosen, json!({command: {"id": sent}}), "{outcome} {list}");
+        }
+    }
 }
 
 #[tokio::test]

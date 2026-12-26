@@ -1812,6 +1812,14 @@ impl Streamers {
         Ok(data)
     }
 
+    pub async fn settings(
+        &self,
+        device: (&str, &str),
+        answer: Duration,
+    ) -> Result<Option<Value>, RequestError> {
+        self.request(device, Request::GetSettings {}, answer).await
+    }
+
     fn remove(&self, page_id: &str, device: &str, number: u64) {
         let mut sessions = self.sessions.lock().unwrap();
         let Some(page_sessions) = sessions.by_page.get_mut(page_id) else {
