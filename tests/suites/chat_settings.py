@@ -116,6 +116,14 @@ class ChatSettingsSecrets(ChatSettingsTestCase):
                 {"baseUrl": "https://ai.example/v1", "apiKey": "fake-ai-key", "model": "other"},
             ],
         )
+        patch = {"botCommandAi": {"apiKey": "stolen", "model": "patched"}, "fontSize": 22.0}
+        as_assistant({"patchChat": {"patch": patch, "secrets": True}})
+        chat = self.chat()
+        self.assert_equal(
+            [chat["fontSize"], chat["botCommandAi"]["apiKey"], chat["botCommandAi"]["model"]],
+            [22.0, "fake-ai-key", "patched"],
+        )
+        self.control({"patchChat": {"patch": {"fontSize": 21.0}}})
         self.dashboard.set_assistant_secrets("twitch", assistant_id, True)
         self.assert_equal(
             as_assistant({"getChat": {}})["chat"]["elevenLabs"], {"apiKey": "fake-eleven-labs-key"}
@@ -124,6 +132,7 @@ class ChatSettingsSecrets(ChatSettingsTestCase):
         chat = as_assistant({"getChat": {}})["chat"]
         self.assert_equal(chat["fontSize"], 21.0)
         self.assert_backend_error(403, lambda: as_assistant({"updateChat": {"chat": chat}}))
+        self.assert_backend_error(403, lambda: as_assistant({"patchChat": {"patch": {"fontSize": 20.0}}}))
 
     def teardown(self):
         self.dashboard.remove_assistant("twitch", user_id_of("chat_mod"))

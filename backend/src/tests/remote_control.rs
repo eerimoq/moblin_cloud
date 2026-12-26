@@ -105,6 +105,10 @@ fn messages_to_streamer_match_moblin() {
     );
     let id = Uuid::parse_str("3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B").unwrap();
     let editor = |control| request(20, Request::Control(control));
+    let patch = serde_json::json!({"name": "Remote"})
+        .as_object()
+        .unwrap()
+        .clone();
     assert_eq!(
         editor(Control::GetScenes {}),
         r#"{"request":{"id":20,"data":{"getScenes":{}}}}"#
@@ -137,6 +141,50 @@ fn messages_to_streamer_match_moblin() {
         }),
         r#"{"request":{"id":20,"data":{"updateScene":{"scene":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}}}"#
     );
+    for (control, sent) in [
+        (
+            Control::PatchScene {
+                id,
+                patch: patch.clone(),
+            },
+            r#"{"patchScene":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b","patch":{"name":"Remote"}}}"#,
+        ),
+        (
+            Control::PatchWidget {
+                id,
+                patch: patch.clone(),
+                secrets: false,
+            },
+            r#"{"patchWidget":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b","patch":{"name":"Remote"},"secrets":false}}"#,
+        ),
+        (
+            Control::PatchStream {
+                id,
+                patch: patch.clone(),
+                secrets: true,
+            },
+            r#"{"patchStream":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b","patch":{"name":"Remote"},"secrets":true}}"#,
+        ),
+        (
+            Control::PatchChat {
+                patch: patch.clone(),
+                secrets: false,
+            },
+            r#"{"patchChat":{"patch":{"name":"Remote"},"secrets":false}}"#,
+        ),
+        (
+            Control::PatchMacro {
+                id,
+                patch: patch.clone(),
+            },
+            r#"{"patchMacro":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b","patch":{"name":"Remote"}}}"#,
+        ),
+    ] {
+        assert_eq!(
+            editor(control),
+            format!(r#"{{"request":{{"id":20,"data":{sent}}}}}"#)
+        );
+    }
     assert_eq!(
         editor(Control::DeleteScene { id }),
         r#"{"request":{"id":20,"data":{"deleteScene":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b"}}}}"#
@@ -759,7 +807,14 @@ fn editor_controls_are_checked() {
         )));
         assert!(!valid(&format!(r#"{{"{kind}":{{"macro":[]}}}}"#)));
     }
-    assert!(serde_json::from_str::<Control>(r#"{"updateMacros":{"macros":[]}}"#).is_err());
+    for unknown in [
+        r#"{"updateMacros":{"macros":[]}}"#,
+        r#"{"patchScene":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","patch":[]}}"#,
+        r#"{"patchScene":{"patch":{}}}"#,
+        r#"{"patchChat":{"patch":"enabled"}}"#,
+    ] {
+        assert!(serde_json::from_str::<Control>(unknown).is_err());
+    }
 }
 
 #[test]

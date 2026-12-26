@@ -119,6 +119,19 @@ class SceneEditorChanges(SceneEditorTestCase):
             self.assert_backend_error(
                 422, lambda: self.control({"updateScene": {"scene": {"name": "No id"}}})
             )
+            self.control({"patchScene": {"id": scene_id, "patch": {"name": "Patched"}}})
+            self.assert_equal(
+                next(scene for scene in self.scenes() if scene["id"] == scene_id),
+                {**scene, "name": "Patched"},
+            )
+            for refused in [
+                {"id": new_id(), "patch": {"name": "Other"}},
+                {"id": scene_id, "patch": {"id": new_id()}},
+                {"id": scene_id, "patch": {"name": 1}},
+                {"id": scene_id, "patch": {"widgets": [{"x": 1}]}},
+            ]:
+                self.assert_backend_error(409, lambda refused=refused: self.control({"patchScene": refused}))
+            self.assert_backend_error(422, lambda: self.control({"patchScene": {"patch": {"name": "No id"}}}))
             image_widget = next(widget for widget in self.widgets() if widget["type"] == "Image")
             self.assert_backend_error(
                 422,

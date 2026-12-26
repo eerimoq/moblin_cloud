@@ -438,7 +438,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Destroys,
             "update_item",
-            "Change a scene, widget, stream or macro. Give only the fields to change. A list replaces the whole list, so give every entry of a scene's widgets to change one of them. Keys, passwords and addresses you were not given stay as they are. A widget is placed by its entry in a scene's widgets: x and y are percent of the canvas width and height, not pixels, from -100 to 100, counted from the edge or corner its alignment names, or from the center for a center alignment, and size, width and height are percent of the canvas too. For a distance in pixels, get canvasSize from get_editor_options with kind options and use 100 * pixels / canvas width for x and 100 * pixels / canvas height for y, so the same padding in pixels is a different x and y. To put a widget in a corner, give it that alignment and a small x and y. To add a widget to a scene, add an entry like the scene's others with its widgetId and no id. A widget is in a scene only once. If you have get_frame, look at the result with it.",
+            "Change a scene, widget, stream or macro. Give only the fields to change, and null to clear one. A list sets its entries and their order, so give every entry of a scene's widgets to change one of them: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Keys, passwords and addresses you were not given stay as they are. A widget is placed by its entry in a scene's widgets: x and y are percent of the canvas width and height, not pixels, from -100 to 100, counted from the edge or corner its alignment names, or from the center for a center alignment, and size, width and height are percent of the canvas too. For a distance in pixels, get canvasSize from get_editor_options with kind options and use 100 * pixels / canvas width for x and 100 * pixels / canvas height for y, so the same padding in pixels is a different x and y. To put a widget in a corner, give it that alignment and a small x and y. To add a widget to a scene, add an entry like the scene's others with its widgetId and a new UUID as its id. A widget is in a scene only once. If you have get_frame, look at the result with it.",
             json!({
                 "kind": kind,
                 "id": {"type": "string", "description": "Id from list_items."},
@@ -458,7 +458,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Destroys,
             "update_chat_settings",
-            "Change a Moblin's chat settings. Give only the fields to change, as get_chat_settings shows them. A list replaces the whole list. Its keys stay as they are.",
+            "Change a Moblin's chat settings. Give only the fields to change, as get_chat_settings shows them, and null to clear one. A list sets its entries and their order: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Its keys stay as they are.",
             json!({"changes": {"type": "object"}}),
             &["changes"],
         ),
@@ -914,21 +914,21 @@ impl Call<'_> {
         let target: ItemId = self.args()?;
         let Changes { mut changes } = self.args()?;
         changes.remove("id");
-        let changes = Value::Object(changes);
-        let kind = target.kind;
-        let mut item = self.item(target).await?;
-        merge(&mut item, &changes);
+        let ItemId { kind, id } = target;
+        let patch = changes;
         let control = match kind {
-            Kind::Scene => Control::UpdateScene { scene: item },
-            Kind::Widget => Control::UpdateWidget {
-                widget: item,
+            Kind::Scene => Control::PatchScene { id, patch },
+            Kind::Widget => Control::PatchWidget {
+                id,
+                patch,
                 secrets: false,
             },
-            Kind::Stream => Control::UpdateStream {
-                stream: item,
+            Kind::Stream => Control::PatchStream {
+                id,
+                patch,
                 secrets: false,
             },
-            Kind::Macro => Control::UpdateMacro { item },
+            Kind::Macro => Control::PatchMacro { id, patch },
         };
         self.send(control).await
     }
@@ -946,10 +946,8 @@ impl Call<'_> {
 
     async fn update_chat(&self) -> Result<Value, Failure> {
         let Changes { changes } = self.args()?;
-        let mut chat = self.send(Control::GetChat { secrets: false }).await?;
-        merge(&mut chat, &Value::Object(changes));
-        self.send(Control::UpdateChat {
-            chat,
+        self.send(Control::PatchChat {
+            patch: changes,
             secrets: false,
         })
         .await

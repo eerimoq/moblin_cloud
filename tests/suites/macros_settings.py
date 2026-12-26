@@ -81,6 +81,16 @@ class MacrosSettingsChanges(MacrosSettingsTestCase):
             409, lambda: self.update({**renamed, "actions": [{**delay, "filters": ["Torch"]}]})
         )
         self.update({**renamed, "actions": [{**delay, "function": "Macro", "macroId": created["id"]}]})
+        self.control(
+            {"patchMacro": {"id": renamed["id"], "patch": {"actions": [{"id": delay["id"], "delay": 7}]}}}
+        )
+        self.assert_equal(
+            self.macros()[0]["actions"],
+            [{**delay, "function": "Macro", "macroId": created["id"], "delay": 7}],
+        )
+        self.assert_backend_error(
+            409, lambda: self.control({"patchMacro": {"id": renamed["id"], "patch": {"repeatCount": 0}}})
+        )
         self.delete(macros[1]["id"])
         self.assert_backend_error(409, lambda: self.delete(macros[1]["id"]))
         ids = [unnamed["id"], created["id"], renamed["id"]]
@@ -107,6 +117,7 @@ class MacrosSettingsViewers(MacrosSettingsTestCase):
         for change in [
             {"createMacro": {"macro": {**macros[0], "id": new_id(), "name": "Mine"}}},
             {"updateMacro": {"macro": macros[0]}},
+            {"patchMacro": {"id": macros[0]["id"], "patch": {"name": "Mine"}}},
             {"deleteMacro": {"id": macros[0]["id"]}},
             {"setMacrosOrder": {"ids": [macro["id"] for macro in macros]}},
         ]:

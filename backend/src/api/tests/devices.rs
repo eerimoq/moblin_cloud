@@ -592,6 +592,11 @@ async fn scene_editor_requests_answer_moblins_data() {
         json!({"createMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
         json!({"updateMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
         json!({"deleteMacro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}),
+        json!({"patchMacro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "patch": {}}}),
+        json!({"patchScene": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "patch": {}}}),
+        json!({"patchWidget": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "patch": {}}}),
+        json!({"patchStream": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "patch": {}}}),
+        json!({"patchChat": {"patch": {}}}),
         json!({"setMacrosOrder": {"ids": []}}),
     ] {
         let response = as_viewer(change).await.unwrap();
@@ -1387,6 +1392,18 @@ async fn assistants_get_secrets_only_when_allowed() {
         (
             json!({"getWidgets": {}}),
             json!({"getWidgets": {"secrets": false}}),
+        ),
+        (
+            json!({"patchStream": {"id": id, "patch": stream, "secrets": true}}),
+            json!({"patchStream": {"id": id, "patch": stream, "secrets": false}}),
+        ),
+        (
+            json!({"patchChat": {"patch": stream, "secrets": true}}),
+            json!({"patchChat": {"patch": stream, "secrets": false}}),
+        ),
+        (
+            json!({"patchWidget": {"id": id, "patch": stream}}),
+            json!({"patchWidget": {"id": id, "patch": stream, "secrets": false}}),
         ),
         (
             json!({"createWidget": {"widget": stream, "sceneIds": [], "secrets": true}}),

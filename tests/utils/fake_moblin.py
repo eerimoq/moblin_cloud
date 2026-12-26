@@ -121,6 +121,55 @@ def find(items: list[dict], item_id: str) -> dict | None:
     return next((item for item in items if same_id(item["id"], item_id)), None)
 
 
+REFUSED: Any = object()
+
+
+def element_id(element: Any) -> str | None:
+    if isinstance(element, dict) and isinstance(element.get("id"), str):
+        return element["id"]
+    return None
+
+
+def merge_patch(value: Any, patch: Any) -> Any:
+    if isinstance(value, dict) and isinstance(patch, dict):
+        merged = dict(value)
+        for name, member in patch.items():
+            member = merge_patch(merged.get(name), member)
+            if member is REFUSED:
+                return REFUSED
+            if member is None:
+                merged.pop(name, None)
+            else:
+                merged[name] = member
+        return merged
+    if isinstance(value, list) and isinstance(patch, list):
+        return merge_patch_list(value, patch)
+    if value is None or patch is None:
+        return patch
+    kinds: list[type | tuple[type, ...]] = [bool, (int, float), str]
+    kind = next((kind for kind in kinds if isinstance(value, kind)), None)
+    if kind is not None and isinstance(patch, kind) and isinstance(patch, bool) == isinstance(value, bool):
+        return patch
+    return REFUSED
+
+
+def merge_patch_list(elements: list, patch: list) -> Any:
+    ids = [element_id(element) for element in elements]
+    if not elements or None in ids:
+        return patch
+    patch_ids = [element_id(element) for element in patch]
+    if None in patch_ids or len(set(patch_ids)) != len(patch_ids):
+        return REFUSED
+    merged = []
+    for patch_id, element in zip(patch_ids, patch):
+        if patch_id in ids:
+            element = merge_patch(elements[ids.index(patch_id)], element)
+            if element is REFUSED:
+                return REFUSED
+        merged.append(element)
+    return merged
+
+
 def index_of(items: list[dict], item_id: str) -> int | None:
     return next((index for index, item in enumerate(items) if same_id(item["id"], item_id)), None)
 
@@ -516,6 +565,15 @@ class FakeMoblin:
                     WIDGET_SECRETS, body["widget"], find(self.database["widgets"], body["widget"]["id"]), body
                 ),
             ),
+            "patchScene": lambda: self.patch_item(
+                self.database["scenes"], [], body, lambda scene: self.update_item("scenes", scene)
+            ),
+            "patchWidget": lambda: self.patch_item(
+                self.database["widgets"],
+                WIDGET_SECRETS,
+                body,
+                lambda widget: self.update_item("widgets", widget),
+            ),
             "deleteScene": lambda: self.delete_item("scenes", body["id"]),
             "deleteWidget": lambda: self.delete_item("widgets", body["id"]),
             "setScoreboardPlayers": lambda: self.set_scoreboard_players(body["players"]),
@@ -531,9 +589,13 @@ class FakeMoblin:
             "updateChat": lambda: self.update_chat(
                 self.kept(CHAT_SECRETS, body["chat"], self.database["chat"], body)
             ),
+            "patchChat": lambda: self.patch(self.database["chat"], CHAT_SECRETS, body, self.update_chat),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
             "updateMacro": lambda: self.update_macro(body["macro"]),
+            "patchMacro": lambda: self.patch_item(
+                self.database["macros"]["macros"], [], body, self.update_macro
+            ),
             "deleteMacro": lambda: self.delete_macro(body["id"]),
             "setMacrosOrder": lambda: self.set_macros_order(body["ids"]),
         }
@@ -548,6 +610,9 @@ class FakeMoblin:
                 self.kept(
                     STREAM_SECRETS, body["stream"], find(self.database["streams"], body["stream"]["id"]), body
                 )
+            ),
+            "patchStream": lambda: self.patch_item(
+                self.database["streams"], STREAM_SECRETS, body, self.update_stream
             ),
             "deleteStream": lambda: self.delete_stream(body["id"]),
         }
@@ -582,6 +647,20 @@ class FakeMoblin:
         for path in secrets:
             set_path(kept, path, get_path(old or {}, path))
         return kept
+
+    def patch_item(
+        self, items: list[dict], secrets: list[list[str]], body: dict, update: Any
+    ) -> tuple[dict, dict | None]:
+        old = find(items, body["id"])
+        if old is None:
+            return ERROR, None
+        return self.patch(old, secrets, body, update)
+
+    def patch(self, old: dict, secrets: list[list[str]], body: dict, update: Any) -> tuple[dict, dict | None]:
+        patched = merge_patch(old, body["patch"]) if isinstance(body["patch"], dict) else REFUSED
+        if patched is REFUSED or patched.get("id") != old.get("id"):
+            return ERROR, None
+        return update(self.kept(secrets, patched, old, {"secrets": body.get("secrets", True)}))
 
     @staticmethod
     def created(secrets: list[list[str]], item: dict, body: dict) -> dict:

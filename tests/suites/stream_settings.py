@@ -128,6 +128,15 @@ class StreamSettingsSecrets(StreamSettingsTestCase):
             {"updateStream": {"stream": {**kick, "name": "Kick", "url": "rtmp://attacker.example/app/key"}}},
         )
         self.assert_equal(self.stream(kick_id)["url"], "rtmps://kick.example/app/key")
+        fps = kick.get("fps")
+        patch = {"fps": 50, "url": "rtmp://attacker.example/app/key"}
+        assistant.control_device(
+            self.page_id, self.device, {"patchStream": {"id": kick_id, "patch": patch, "secrets": True}}
+        )
+        self.assert_equal(
+            [self.stream(kick_id)["fps"], self.stream(kick_id)["url"]], [50, "rtmps://kick.example/app/key"]
+        )
+        self.control({"patchStream": {"id": kick_id, "patch": {"fps": fps}}})
         self.created_id = new_id()
         assistant.control_device(
             self.page_id,
@@ -155,6 +164,9 @@ class StreamSettingsSecrets(StreamSettingsTestCase):
             alerts(self.control)["alerts"]["ai"],
             {"baseUrl": "https://ai.example/v1", "apiKey": "fake-ai-key"},
         )
+        patch = {"alerts": {"ai": {"apiKey": "stolen"}}}
+        as_assistant({"patchWidget": {"id": widget["id"], "patch": patch, "secrets": True}})
+        self.assert_equal(alerts(self.control)["alerts"]["ai"]["apiKey"], "fake-ai-key")
         account = self.dashboard.set_assistant_secrets("twitch", assistant_id, True)
         self.assert_equal([entry["secrets"] for entry in account["twitchAssistants"]], [True])
         self.assert_equal(assistant.assisted_account(self.page_id)["secrets"], True)
@@ -163,6 +175,9 @@ class StreamSettingsSecrets(StreamSettingsTestCase):
         self.assert_equal(kick_stream()["url"], "rtmps://kick.example/app/key")
         self.assert_backend_error(
             403, lambda: as_assistant({"updateStream": {"stream": {**kick_stream(), "fps": 60}}})
+        )
+        self.assert_backend_error(
+            403, lambda: as_assistant({"patchStream": {"id": kick_id, "patch": {"fps": 60}}})
         )
 
     def teardown(self):

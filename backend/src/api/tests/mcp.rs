@@ -587,38 +587,26 @@ async fn the_status_has_no_whereabouts() {
 }
 
 #[tokio::test]
-async fn a_changed_macro_keeps_its_other_fields() {
+async fn only_the_changes_are_sent_and_never_another_id() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "control"}));
     let mut socket = connect(&address, &moblin_cloud_key).await;
-    let macros = json!([
-        {"id": MACRO, "name": "Intro", "actions": [{"id": "x"}], "repeat": {"mode": "count", "count": 1}},
-        {"id": SCENE, "name": "Other", "actions": []},
-    ]);
-    let moblin = async {
-        expect(
-            &mut socket,
-            json!({"getMacros": {}}),
-            json!({"getMacros": {"macros": macros}}),
-        )
-        .await;
-        expect(
-            &mut socket,
-            json!({"updateMacro": {"macro": {
-                "id": MACRO, "name": "Outro", "actions": [{"id": "x"}], "repeat": {"mode": "count", "count": 3},
-            }}}),
-            Value::Null,
-        )
-        .await;
-    };
+    let moblin = expect(
+        &mut socket,
+        json!({"patchMacro": {
+            "id": MACRO.to_lowercase(),
+            "patch": {"name": "Outro", "sound": null, "repeat": {"count": 3}},
+        }}),
+        Value::Null,
+    );
     let (result, ()) = tokio::join!(
         call(
             &address,
             &token,
             "update_item",
-            json!({"kind": "macro", "id": MACRO.to_lowercase(), "changes": {
-                "id": "changed", "name": "Outro", "repeat": {"count": 3},
+            json!({"kind": "macro", "id": MACRO, "changes": {
+                "id": "changed", "name": "Outro", "sound": null, "repeat": {"count": 3},
             }})
         ),
         moblin
@@ -627,36 +615,41 @@ async fn a_changed_macro_keeps_its_other_fields() {
 }
 
 #[tokio::test]
-async fn secrets_are_never_asked_for_even_for_the_owner() {
+async fn changes_never_set_secrets_even_for_the_owner() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
     let token = app_token(&api, "1", all());
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let id = SCENE.to_lowercase();
-    let moblin = async {
-        expect(
-            &mut socket,
-            json!({"getStream": {"id": id, "secrets": false}}),
-            json!({"getStream": {"stream": {"id": SCENE, "name": "Twitch", "fps": 30}}}),
-        )
-        .await;
-        expect(
-            &mut socket,
-            json!({"updateStream": {"stream": {"id": SCENE, "name": "Twitch", "fps": 60}, "secrets": false}}),
-            Value::Null,
-        )
-        .await;
-    };
-    let (result, ()) = tokio::join!(
-        call(
-            &address,
-            &token,
+    for (kind, request, tool, target) in [
+        (
+            Some("stream"),
+            "patchStream",
             "update_item",
-            json!({"kind": "stream", "id": SCENE, "changes": {"fps": 60}})
+            json!({"id": id}),
         ),
-        moblin
-    );
-    assert_eq!(result, Ok(json!({"done": true})));
+        (
+            Some("widget"),
+            "patchWidget",
+            "update_item",
+            json!({"id": id}),
+        ),
+        (None, "patchChat", "update_chat_settings", json!({})),
+    ] {
+        let mut forwarded = target.clone();
+        forwarded["patch"] = json!({"url": "rtmp://other.example/key"});
+        forwarded["secrets"] = json!(false);
+        let mut arguments = target;
+        if let Some(kind) = kind {
+            arguments["kind"] = json!(kind);
+        }
+        arguments["changes"] = forwarded["patch"].clone();
+        let (result, ()) = tokio::join!(
+            call(&address, &token, tool, arguments),
+            expect(&mut socket, json!({ request: forwarded }), Value::Null)
+        );
+        assert_eq!(result, Ok(json!({"done": true})));
+    }
 }
 
 #[tokio::test]

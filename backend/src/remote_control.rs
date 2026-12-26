@@ -10,7 +10,7 @@ use futures_util::{Sink, SinkExt, StreamExt};
 use log::info;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tokio::sync::{Notify, broadcast, mpsc, oneshot};
 use tokio::task::AbortHandle;
 use tokio::time::{Instant, sleep, timeout, timeout_at};
@@ -355,6 +355,10 @@ pub enum Control {
     UpdateScene {
         scene: Value,
     },
+    PatchScene {
+        id: Uuid,
+        patch: Map<String, Value>,
+    },
     DeleteScene {
         id: Uuid,
     },
@@ -365,6 +369,12 @@ pub enum Control {
     },
     UpdateStream {
         stream: Value,
+        #[serde(default)]
+        secrets: bool,
+    },
+    PatchStream {
+        id: Uuid,
+        patch: Map<String, Value>,
         #[serde(default)]
         secrets: bool,
     },
@@ -380,6 +390,11 @@ pub enum Control {
         #[serde(default)]
         secrets: bool,
     },
+    PatchChat {
+        patch: Map<String, Value>,
+        #[serde(default)]
+        secrets: bool,
+    },
     GetMacros {},
     CreateMacro {
         #[serde(rename = "macro")]
@@ -388,6 +403,10 @@ pub enum Control {
     UpdateMacro {
         #[serde(rename = "macro")]
         item: Value,
+    },
+    PatchMacro {
+        id: Uuid,
+        patch: Map<String, Value>,
     },
     DeleteMacro {
         id: Uuid,
@@ -404,6 +423,12 @@ pub enum Control {
     },
     UpdateWidget {
         widget: Value,
+        #[serde(default)]
+        secrets: bool,
+    },
+    PatchWidget {
+        id: Uuid,
+        patch: Map<String, Value>,
         #[serde(default)]
         secrets: bool,
     },
@@ -537,19 +562,24 @@ impl Control {
             Self::GetEditorOptions {} => "getEditorOptions",
             Self::CreateScene { .. } => "createScene",
             Self::UpdateScene { .. } => "updateScene",
+            Self::PatchScene { .. } => "patchScene",
             Self::DeleteScene { .. } => "deleteScene",
             Self::CreateStream { .. } => "createStream",
             Self::UpdateStream { .. } => "updateStream",
+            Self::PatchStream { .. } => "patchStream",
             Self::DeleteStream { .. } => "deleteStream",
             Self::GetChat { .. } => "getChat",
             Self::UpdateChat { .. } => "updateChat",
+            Self::PatchChat { .. } => "patchChat",
             Self::GetMacros {} => "getMacros",
             Self::CreateMacro { .. } => "createMacro",
             Self::UpdateMacro { .. } => "updateMacro",
+            Self::PatchMacro { .. } => "patchMacro",
             Self::DeleteMacro { .. } => "deleteMacro",
             Self::SetMacrosOrder { .. } => "setMacrosOrder",
             Self::CreateWidget { .. } => "createWidget",
             Self::UpdateWidget { .. } => "updateWidget",
+            Self::PatchWidget { .. } => "patchWidget",
             Self::DeleteWidget { .. } => "deleteWidget",
             Self::SetScoreboardPlayers { .. } => "setScoreboardPlayers",
             Self::GetVideoSourceSnapshot { .. } => "getVideoSourceSnapshot",
@@ -611,19 +641,24 @@ impl Control {
                 | Self::GetEditorOptions {}
                 | Self::CreateScene { .. }
                 | Self::UpdateScene { .. }
+                | Self::PatchScene { .. }
                 | Self::DeleteScene { .. }
                 | Self::CreateStream { .. }
                 | Self::UpdateStream { .. }
+                | Self::PatchStream { .. }
                 | Self::DeleteStream { .. }
                 | Self::GetChat { .. }
                 | Self::UpdateChat { .. }
+                | Self::PatchChat { .. }
                 | Self::GetMacros {}
                 | Self::CreateMacro { .. }
                 | Self::UpdateMacro { .. }
+                | Self::PatchMacro { .. }
                 | Self::DeleteMacro { .. }
                 | Self::SetMacrosOrder { .. }
                 | Self::CreateWidget { .. }
                 | Self::UpdateWidget { .. }
+                | Self::PatchWidget { .. }
                 | Self::DeleteWidget { .. }
                 | Self::SetScoreboardPlayers { .. }
                 | Self::GetVideoSourceSnapshot { .. }
@@ -635,11 +670,14 @@ impl Control {
             Self::GetStream { secrets, .. }
             | Self::CreateStream { secrets, .. }
             | Self::UpdateStream { secrets, .. }
+            | Self::PatchStream { secrets, .. }
             | Self::GetChat { secrets }
             | Self::UpdateChat { secrets, .. }
+            | Self::PatchChat { secrets, .. }
             | Self::GetWidgets { secrets }
             | Self::CreateWidget { secrets, .. }
-            | Self::UpdateWidget { secrets, .. } => Some(secrets),
+            | Self::UpdateWidget { secrets, .. }
+            | Self::PatchWidget { secrets, .. } => Some(secrets),
             _ => None,
         }
     }
@@ -663,11 +701,15 @@ impl Control {
             Self::GetStream { .. }
             | Self::CreateStream { .. }
             | Self::UpdateStream { .. }
+            | Self::PatchStream { .. }
             | Self::DeleteStream { .. } => "streams",
-            Self::GetChat { .. } | Self::UpdateChat { .. } => "chat settings",
+            Self::GetChat { .. } | Self::UpdateChat { .. } | Self::PatchChat { .. } => {
+                "chat settings"
+            }
             Self::GetMacros {}
             | Self::CreateMacro { .. }
             | Self::UpdateMacro { .. }
+            | Self::PatchMacro { .. }
             | Self::DeleteMacro { .. }
             | Self::SetMacrosOrder { .. } => "macros",
             _ => "scenes",
@@ -689,9 +731,11 @@ impl Control {
                 | Self::SetSrtConnectionPrioritiesEnabled { .. }
                 | Self::CreateScene { .. }
                 | Self::UpdateScene { .. }
+                | Self::PatchScene { .. }
                 | Self::DeleteScene { .. }
                 | Self::CreateStream { .. }
                 | Self::UpdateStream { .. }
+                | Self::PatchStream { .. }
                 | Self::DeleteStream { .. }
                 | Self::SetMoblinCloudAlertsWidget { .. }
                 | Self::SetMoblinCloudWheelOfLuckWidget { .. }
