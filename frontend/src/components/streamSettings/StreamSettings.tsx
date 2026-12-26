@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { IconName } from "../Icon";
-import { LinkRow, Secret, Section, TextRow } from "../sceneEditor/Form";
+import { LinkRow, Secret, Section, TextRow, setter } from "../sceneEditor/Form";
 import { NameRow } from "../sceneEditor/settings/SceneSettings";
 import { StreamUrlSettings } from "./Url";
 import { SrtSettings } from "./Srt";
@@ -43,11 +43,7 @@ function BackgroundStreaming(props: StreamFormProps) {
       <ToggleLinkRow
         label={t("Background streaming")}
         on={props.stream.backgroundStreaming}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.backgroundStreaming = on;
-          })
-        }
+        onToggle={setter(props.edit, "backgroundStreaming")}
         onClick={() =>
           props.stack.push({
             title: t("Background streaming"),
@@ -76,11 +72,7 @@ export function StreamSettings(props: StreamFormProps) {
           stack={props.stack}
           name={props.stream.name}
           existing={props.streams.names()}
-          onSubmit={(name) =>
-            props.edit((draft) => {
-              draft.name = name;
-            })
-          }
+          onSubmit={setter(props.edit, "name")}
         />
       </Section>
       <Section header={t("Destination")}>
@@ -213,11 +205,7 @@ export function StreamSettings(props: StreamFormProps) {
         <ToggleLinkRow
           label={t("OBS remote control")}
           on={props.stream.obsWebSocketEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.obsWebSocketEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "obsWebSocketEnabled")}
           onClick={() =>
             push(t("OBS remote control"), () => <ObsRemoteControlSettings {...props} />)
           }
@@ -229,11 +217,7 @@ export function StreamSettings(props: StreamFormProps) {
           <ToggleLinkRow
             label={t("RealtimeIRL")}
             on={props.stream.realtimeIrlEnabled}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.realtimeIrlEnabled = on;
-              })
-            }
+            onToggle={setter(props.edit, "realtimeIrlEnabled")}
             onClick={() => push(t("RealtimeIRL"), () => <RealtimeIrlSettings {...props} />)}
           />
         </Show>

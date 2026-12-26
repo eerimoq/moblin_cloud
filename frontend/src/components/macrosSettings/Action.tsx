@@ -2,7 +2,6 @@ import { For, Match, Show, Switch } from "solid-js";
 import { createFlash } from "../../flash";
 import { copyText } from "../CopyButton";
 import {
-  LinkRow,
   MenuRow,
   NumberRow,
   PickerRow,
@@ -10,6 +9,8 @@ import {
   SliderRow,
   TextRow,
   ToggleRow,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import { TextFormatPage } from "../sceneEditor/settings/widgets/Text";
 import type { MacrosFormProps } from "./MacrosSettings";
@@ -27,7 +28,6 @@ import {
   reactionOf,
   type MacroActionFunction,
   type MacroEvent,
-  type MacroIfComparison,
   type MacroVariable,
   type SettingsMacro,
   type SettingsMacroAction,
@@ -216,24 +216,20 @@ function ActionSettings(
     suggestions: boolean,
     onCommit: (text: string) => void,
   ) => (
-    <LinkRow
+    <PageRow
+      stack={props.stack}
       label={label}
       value={value}
-      onClick={() =>
-        props.stack.push({
-          title: label,
-          render: () => (
-            <TextFormatPage
-              options={props.options}
-              stack={props.stack}
-              widget={false}
-              suggestions={suggestions}
-              value={value}
-              onCommit={onCommit}
-            />
-          ),
-        })
-      }
+      render={() => (
+        <TextFormatPage
+          options={props.options}
+          stack={props.stack}
+          widget={false}
+          suggestions={suggestions}
+          value={value}
+          onCommit={onCommit}
+        />
+      )}
     />
   );
   const onOffItems = () => [
@@ -266,11 +262,7 @@ function ActionSettings(
             <SelectedToggles
               items={sceneItems(props)}
               selected={action().sceneIds}
-              onChange={(selected) =>
-                props.editAction((draft) => {
-                  draft.sceneIds = selected;
-                })
-              }
+              onChange={setter(props.editAction, "sceneIds")}
             />
           </Match>
           <Match when={action().function === "Auto scene switcher"}>
@@ -335,22 +327,14 @@ function ActionSettings(
               maximum={60}
               step={1}
               format={(value) => t("{seconds}s", { seconds: Math.floor(value) })}
-              onChange={(value) =>
-                props.editAction((draft) => {
-                  draft.delay = value;
-                })
-              }
+              onChange={setter(props.editAction, "delay")}
             />
           </Match>
           <Match when={action().function === "DJI devices"}>
             <SelectedToggles
               items={props.options?.djiDevices ?? []}
               selected={action().djiDevices}
-              onChange={(selected) =>
-                props.editAction((draft) => {
-                  draft.djiDevices = selected;
-                })
-              }
+              onChange={setter(props.editAction, "djiDevices")}
             />
           </Match>
           <Match when={action().function === "Record"}>
@@ -423,11 +407,7 @@ function ActionSettings(
               label={t("Event")}
               items={macroEvents()}
               selected={action().event}
-              onPick={(id) =>
-                props.editAction((draft) => {
-                  draft.event = id as MacroEvent;
-                })
-              }
+              onPick={setter(props.editAction, "event")}
             />
             <Show when={macroEventMinimumAmountTitle(action().event)}>
               {(title) => (
@@ -436,11 +416,7 @@ function ActionSettings(
                   label={title()}
                   value={action().eventMinimumAmount}
                   integer
-                  onSubmit={(value) =>
-                    props.editAction((draft) => {
-                      draft.eventMinimumAmount = value;
-                    })
-                  }
+                  onSubmit={setter(props.editAction, "eventMinimumAmount")}
                 />
               )}
             </Show>
@@ -450,11 +426,7 @@ function ActionSettings(
                   stack={props.stack}
                   label={title()}
                   value={action().eventText}
-                  onSubmit={(value) =>
-                    props.editAction((draft) => {
-                      draft.eventText = value;
-                    })
-                  }
+                  onSubmit={setter(props.editAction, "eventText")}
                 />
               )}
             </Show>
@@ -481,11 +453,7 @@ function ActionSettings(
               label={t("Comparison")}
               items={macroIfComparisons()}
               selected={action().ifComparison}
-              onPick={(id) =>
-                props.editAction((draft) => {
-                  draft.ifComparison = id as MacroIfComparison;
-                })
-              }
+              onPick={setter(props.editAction, "ifComparison")}
             />
             {textFormat(t("Other value"), action().ifOtherValue, false, (text) =>
               props.editAction((draft) => {

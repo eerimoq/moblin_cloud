@@ -6,6 +6,7 @@ import {
   Section,
   TextRow,
   ToggleRow,
+  setter,
 } from "../sceneEditor/Form";
 import { featureVideos } from "../../data/featureVideos";
 import type { SettingsTwitchAlerts } from "../../data/moblinStreamSettings";
@@ -87,11 +88,7 @@ export function TwitchSettings(props: StreamFormProps) {
           stack={props.stack}
           label={t("Channel name")}
           value={props.stream.twitchChannelName}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.twitchChannelName = value;
-            })
-          }
+          onSubmit={setter(props.edit, "twitchChannelName")}
         />
       </Section>
       <Section>
@@ -99,11 +96,7 @@ export function TwitchSettings(props: StreamFormProps) {
           stack={props.stack}
           label={t("Channel id")}
           value={props.stream.twitchChannelId}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.twitchChannelId = value;
-            })
-          }
+          onSubmit={setter(props.edit, "twitchChannelId")}
         />
       </Section>
       <Section header={t("Alerts")}>

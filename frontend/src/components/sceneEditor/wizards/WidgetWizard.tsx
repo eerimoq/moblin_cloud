@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import Icon from "../../Icon";
-import { ButtonRow, Footer, MenuRow, ReorderableList, Section } from "../Form";
+import { ButtonRow, Footer, MenuRow, ReorderableList, Section, setter } from "../Form";
 import { widgetIcon } from "../icons";
 import { SceneWizard } from "./SceneWizard";
 import { CreateRow, InlineField, NextRow, Sheet } from "./Sheet";
@@ -26,8 +26,6 @@ import {
   widgetTypeDescription,
   widgetTypeName,
   widgetTypes,
-  type BrowserSource,
-  type ScoreboardSport,
   type SettingsWidget,
   type SettingsWidgetType,
   type VideoSourceFields,
@@ -223,11 +221,7 @@ export function WidgetWizard(props: {
                 stack={stack}
                 value={widget().text.formatString}
                 isPhone={editor.state.options?.isPhone ?? true}
-                onPick={(text) =>
-                  edit((draft) => {
-                    draft.text.formatString = text;
-                  })
-                }
+                onPick={setter(edit, "text", "formatString")}
               />
               <CreateRow disabled={widget().text.formatString === ""} onClick={create} />
             </>
@@ -243,11 +237,7 @@ export function WidgetWizard(props: {
                   label={t("Source")}
                   items={browserSources()}
                   selected={widget().browser.source}
-                  onPick={(id) =>
-                    edit((draft) => {
-                      draft.browser.source = id as BrowserSource;
-                    })
-                  }
+                  onPick={setter(edit, "browser", "source")}
                 />
               </Section>
               <Show
@@ -261,11 +251,7 @@ export function WidgetWizard(props: {
                   value={widget().browser.url}
                   placeholder="https://example.com"
                   error={validUrl(widget().browser.url)}
-                  onInput={(value) =>
-                    edit((draft) => {
-                      draft.browser.url = value;
-                    })
-                  }
+                  onInput={setter(edit, "browser", "url")}
                 />
               </Show>
               <CreateRow
@@ -466,11 +452,7 @@ export function WidgetWizard(props: {
                   label={t("Sport")}
                   items={sports()}
                   selected={widget().scoreboard.type}
-                  onPick={(id) =>
-                    edit((draft) => {
-                      draft.scoreboard.type = id as ScoreboardSport;
-                    })
-                  }
+                  onPick={setter(edit, "scoreboard", "type")}
                 />
               </Section>
               <CreateRow onClick={create} />

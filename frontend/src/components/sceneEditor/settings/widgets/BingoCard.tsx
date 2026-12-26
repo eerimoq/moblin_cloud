@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import Icon from "../../../Icon";
-import { ButtonRow, ColorRow, Section, useReadOnly } from "../../Form";
+import { ButtonRow, ColorRow, Section, useReadOnly, setter } from "../../Form";
 import { Lines, type WidgetFormProps } from "./shared";
 import { newUuid, type SettingsWidget } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
@@ -129,20 +129,12 @@ export function BingoCardForm(props: WidgetFormProps) {
           label={t("Background")}
           color={bingo().backgroundColor}
           opacity
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.bingoCard.backgroundColor = color;
-            })
-          }
+          onChange={setter(props.edit, "bingoCard", "backgroundColor")}
         />
         <ColorRow
           label={t("Foreground")}
           color={bingo().foregroundColor}
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.bingoCard.foregroundColor = color;
-            })
-          }
+          onChange={setter(props.edit, "bingoCard", "foregroundColor")}
         />
       </Section>
     </>

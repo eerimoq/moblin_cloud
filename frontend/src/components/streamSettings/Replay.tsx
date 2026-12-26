@@ -6,6 +6,7 @@ import {
   useReadOnly,
   ValueEditCompact,
   ValueRow,
+  setter,
 } from "../sceneEditor/Form";
 import { CopyPasteLayoutAndAlignment } from "../sceneEditor/settings/SceneWidgetSettings";
 import { secondsItems } from "../sceneEditor/settings/widgets/shared";
@@ -59,11 +60,7 @@ function LayoutSection(props: StreamFormProps) {
           mirror={mirrorPositionHorizontally(replay().alignment)}
           decrementIcon="arrow-left-circle"
           incrementIcon="arrow-right-circle"
-          onChange={(value) =>
-            edit((draft) => {
-              draft.x = value;
-            })
-          }
+          onChange={setter(edit, "x")}
         />
         <ValueEditCompact
           title={t("Y")}
@@ -74,11 +71,7 @@ function LayoutSection(props: StreamFormProps) {
           mirror={mirrorPositionVertically(replay().alignment)}
           decrementIcon="arrow-up-circle"
           incrementIcon="arrow-down-circle"
-          onChange={(value) =>
-            edit((draft) => {
-              draft.y = value;
-            })
-          }
+          onChange={setter(edit, "y")}
         />
         <ValueEditCompact
           title={t("Size")}
@@ -88,11 +81,7 @@ function LayoutSection(props: StreamFormProps) {
           total={dimensions().width!}
           decrementIcon="resize-down"
           incrementIcon="resize-up"
-          onChange={(value) =>
-            edit((draft) => {
-              draft.size = value;
-            })
-          }
+          onChange={setter(edit, "size")}
         />
       </fieldset>
     </Section>
@@ -107,11 +96,7 @@ export function ReplaySettings(props: StreamFormProps) {
         <ToggleRow
           label={t("Enabled")}
           on={replay().enabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.replay.enabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "replay", "enabled")}
         />
       </Section>
       <Show when={showAllSettings(props)}>
@@ -125,11 +110,7 @@ export function ReplaySettings(props: StreamFormProps) {
             label={t("Transition")}
             items={transitionTypes()}
             selected={replay().transitionType}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.replay.transitionType = id as ReplayTransitionType;
-              })
-            }
+            onPick={setter(props.edit, "replay", "transitionType")}
           />
           <Show when={replay().transitionType === "stingers"}>
             <ValueRow label={t("In video")} value={replay().inStinger.name} />

@@ -7,9 +7,10 @@ import {
   SliderRow,
   ToggleLink,
   ToggleRow,
+  setter,
 } from "../../Form";
 import { FontRows, pickerItems, type WidgetFormProps, displayStyleItems } from "./shared";
-import type { ChatDisplayStyle } from "../../../../data/moblinSettings";
+import type {} from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
 
 export function ChatForm(props: WidgetFormProps) {
@@ -25,11 +26,7 @@ export function ChatForm(props: WidgetFormProps) {
           maximum={50}
           step={1}
           format={(value) => String(Math.round(value))}
-          onChange={(fontSize) =>
-            props.edit((draft) => {
-              draft.chat.fontSize = fontSize;
-            })
-          }
+          onChange={setter(props.edit, "chat", "fontSize")}
         />
         <Show when={showAll()}>
           <FontRows
@@ -47,20 +44,12 @@ export function ChatForm(props: WidgetFormProps) {
           <ToggleRow
             label={t("Bold name")}
             on={chat().boldUsername}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.chat.boldUsername = on;
-              })
-            }
+            onToggle={setter(props.edit, "chat", "boldUsername")}
           />
           <ToggleRow
             label={t("Bold message")}
             on={chat().boldMessage}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.chat.boldMessage = on;
-              })
-            }
+            onToggle={setter(props.edit, "chat", "boldMessage")}
           />
         </Show>
       </Section>
@@ -78,11 +67,7 @@ export function ChatForm(props: WidgetFormProps) {
         <ToggleLink
           label={t("Maximum age")}
           on={chat().maximumAgeEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.chat.maximumAgeEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "chat", "maximumAgeEnabled")}
         >
           <NumberRow
             stack={props.stack}
@@ -91,11 +76,7 @@ export function ChatForm(props: WidgetFormProps) {
             minimum={1}
             integer
             footers={[t("Maximum message age in seconds.")]}
-            onSubmit={(value) =>
-              props.edit((draft) => {
-                draft.chat.maximumAge = value;
-              })
-            }
+            onSubmit={setter(props.edit, "chat", "maximumAge")}
           />
         </ToggleLink>
         <Show when={showAll()}>
@@ -103,38 +84,22 @@ export function ChatForm(props: WidgetFormProps) {
             label={t("Display style")}
             items={displayStyleItems()}
             selected={chat().displayStyle}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.chat.displayStyle = id as ChatDisplayStyle;
-              })
-            }
+            onPick={setter(props.edit, "chat", "displayStyle")}
           />
           <ToggleRow
             label={t("Badges")}
             on={chat().badges}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.chat.badges = on;
-              })
-            }
+            onToggle={setter(props.edit, "chat", "badges")}
           />
           <ToggleRow
             label={t("Animated emotes")}
             on={chat().animatedEmotes}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.chat.animatedEmotes = on;
-              })
-            }
+            onToggle={setter(props.edit, "chat", "animatedEmotes")}
           />
           <ToggleRow
             label={t("Shared chat icons")}
             on={chat().sharedChatIcons}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.chat.sharedChatIcons = on;
-              })
-            }
+            onToggle={setter(props.edit, "chat", "sharedChatIcons")}
           />
         </Show>
       </Section>
@@ -143,20 +108,12 @@ export function ChatForm(props: WidgetFormProps) {
           <ColorRow
             label={t("Name")}
             color={chat().usernameColor}
-            onChange={(color) =>
-              props.edit((draft) => {
-                draft.chat.usernameColor = color;
-              })
-            }
+            onChange={setter(props.edit, "chat", "usernameColor")}
           />
           <ColorRow
             label={t("Message")}
             color={chat().messageColor}
-            onChange={(color) =>
-              props.edit((draft) => {
-                draft.chat.messageColor = color;
-              })
-            }
+            onChange={setter(props.edit, "chat", "messageColor")}
           />
         </Show>
         <div class="flex items-center">
@@ -164,22 +121,14 @@ export function ChatForm(props: WidgetFormProps) {
             <ColorRow
               label={t("Background")}
               color={chat().backgroundColor}
-              onChange={(color) =>
-                props.edit((draft) => {
-                  draft.chat.backgroundColor = color;
-                })
-              }
+              onChange={setter(props.edit, "chat", "backgroundColor")}
             />
           </div>
           <div class="pr-1">
             <ToggleRow
               label=""
               on={chat().backgroundColorEnabled}
-              onToggle={(on) =>
-                props.edit((draft) => {
-                  draft.chat.backgroundColorEnabled = on;
-                })
-              }
+              onToggle={setter(props.edit, "chat", "backgroundColorEnabled")}
             />
           </div>
         </div>
@@ -188,22 +137,14 @@ export function ChatForm(props: WidgetFormProps) {
             <ColorRow
               label={t("Border")}
               color={chat().shadowColor}
-              onChange={(color) =>
-                props.edit((draft) => {
-                  draft.chat.shadowColor = color;
-                })
-              }
+              onChange={setter(props.edit, "chat", "shadowColor")}
             />
           </div>
           <div class="pr-1">
             <ToggleRow
               label=""
               on={chat().shadowColorEnabled}
-              onToggle={(on) =>
-                props.edit((draft) => {
-                  draft.chat.shadowColorEnabled = on;
-                })
-              }
+              onToggle={setter(props.edit, "chat", "shadowColorEnabled")}
             />
           </div>
         </div>

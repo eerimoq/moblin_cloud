@@ -1,12 +1,13 @@
 import { createSignal } from "solid-js";
 import {
-  LinkRow,
   Secret,
   Section,
   TextRow,
   useReadOnly,
   FooterLines,
   ToggleRow,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import { links } from "../../data/links";
 import { cleanUrl } from "../../data/streamUrls";
@@ -75,25 +76,17 @@ export function GoLiveNotificationSettings(props: StreamFormProps) {
   return (
     <>
       <Section>
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Discord")}
-          onClick={() =>
-            props.stack.push({
-              title: t("Discord"),
-              render: () => <GoLiveNotificationDiscordSettings {...props} />,
-            })
-          }
+          render={() => <GoLiveNotificationDiscordSettings {...props} />}
         />
       </Section>
       <Section>
         <ToggleRow
           label={t("Moblin website")}
           on={props.stream.goLiveNotificationMoblinWebsite}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.goLiveNotificationMoblinWebsite = on;
-            })
-          }
+          onToggle={setter(props.edit, "goLiveNotificationMoblinWebsite")}
         >
           <a
             class="min-w-0 flex-1 truncate text-phone-tint"

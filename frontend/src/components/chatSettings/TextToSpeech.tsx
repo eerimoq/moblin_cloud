@@ -1,4 +1,4 @@
-import { LinkRow, PickerRow, Secret, Section, TextRow } from "../sceneEditor/Form";
+import { PickerRow, Secret, Section, TextRow, setter, PageRow } from "../sceneEditor/Form";
 import { languageName, VoicesPage } from "../sceneEditor/settings/widgets/Voices";
 import { ChatSlider, ChatToggle, type ChatFormProps } from "./ChatSettings";
 import { t } from "../../i18n";
@@ -8,29 +8,25 @@ export function TextToSpeechSettings(props: ChatFormProps) {
   return (
     <>
       <Section header={t("Voice")}>
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Voices")}
-          onClick={() =>
-            props.stack.push({
-              title: t("Voices"),
-              render: () => (
-                <VoicesPage
-                  stack={props.stack}
-                  languages={languages()}
-                  voices={props.chat.textToSpeechLanguageVoices}
-                  onPick={(language, voice) =>
-                    props.edit((draft) => {
-                      if (voice) {
-                        draft.textToSpeechLanguageVoices[language] = voice;
-                      } else {
-                        delete draft.textToSpeechLanguageVoices[language];
-                      }
-                    })
+          render={() => (
+            <VoicesPage
+              stack={props.stack}
+              languages={languages()}
+              voices={props.chat.textToSpeechLanguageVoices}
+              onPick={(language, voice) =>
+                props.edit((draft) => {
+                  if (voice) {
+                    draft.textToSpeechLanguageVoices[language] = voice;
+                  } else {
+                    delete draft.textToSpeechLanguageVoices[language];
                   }
-                />
-              ),
-            })
-          }
+                })
+              }
+            />
+          )}
         />
         <ChatSlider
           form={props}
@@ -54,11 +50,7 @@ export function TextToSpeechSettings(props: ChatFormProps) {
             label={t("TTS.Monster API token")}
             value={props.chat.ttsMonster.apiToken}
             masked
-            onSubmit={(value) =>
-              props.edit((draft) => {
-                draft.ttsMonster.apiToken = value;
-              })
-            }
+            onSubmit={setter(props.edit, "ttsMonster", "apiToken")}
           />
         </Secret>
         <Secret allowed={props.remote.secrets} label={t("ElevenLabs API key")}>
@@ -67,11 +59,7 @@ export function TextToSpeechSettings(props: ChatFormProps) {
             label={t("ElevenLabs API key")}
             value={props.chat.elevenLabs.apiKey}
             masked
-            onSubmit={(value) =>
-              props.edit((draft) => {
-                draft.elevenLabs.apiKey = value;
-              })
-            }
+            onSubmit={setter(props.edit, "elevenLabs", "apiKey")}
           />
         </Secret>
       </Section>

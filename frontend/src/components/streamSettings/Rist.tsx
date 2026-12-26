@@ -1,4 +1,4 @@
-import { Section, ToggleRow } from "../sceneEditor/Form";
+import { Section, ToggleRow, setter } from "../sceneEditor/Form";
 import { type StreamFormProps, liveDisabled } from "./shared";
 import { t } from "../../i18n";
 
@@ -9,21 +9,13 @@ export function RistSettings(props: StreamFormProps) {
         label={t("Adaptive bitrate")}
         on={props.stream.rist.adaptiveBitrateEnabled}
         disabled={liveDisabled(props)}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.rist.adaptiveBitrateEnabled = on;
-          })
-        }
+        onToggle={setter(props.edit, "rist", "adaptiveBitrateEnabled")}
       />
       <ToggleRow
         label={t("Bonding")}
         on={props.stream.rist.bonding}
         disabled={liveDisabled(props)}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.rist.bonding = on;
-          })
-        }
+        onToggle={setter(props.edit, "rist", "bonding")}
       />
     </Section>
   );

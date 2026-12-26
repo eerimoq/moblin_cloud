@@ -1,5 +1,14 @@
 import { Show } from "solid-js";
-import { MenuRow, NumberRow, PickerRow, Section, SliderRow, TextRow, ToggleRow } from "../../Form";
+import {
+  MenuRow,
+  NumberRow,
+  PickerRow,
+  Section,
+  SliderRow,
+  TextRow,
+  ToggleRow,
+  setter,
+} from "../../Form";
 import { EffectsSection } from "./effects";
 import { PhoneFileSection, validUrl, type WidgetFormProps } from "./shared";
 import { type BrowserMode, type BrowserSource } from "../../../../data/moblinSettings";
@@ -38,11 +47,7 @@ export function BrowserForm(props: WidgetFormProps) {
           label={t("Source")}
           items={browserSources()}
           selected={browser().source}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.browser.source = id as BrowserSource;
-            })
-          }
+          onPick={setter(props.edit, "browser", "source")}
         />
         <Show when={browser().source === "URL"}>
           <TextRow
@@ -50,11 +55,7 @@ export function BrowserForm(props: WidgetFormProps) {
             label={t("URL")}
             value={browser().url}
             validate={validUrl}
-            onSubmit={(url) =>
-              props.edit((draft) => {
-                draft.browser.url = url;
-              })
-            }
+            onSubmit={setter(props.edit, "browser", "url")}
           />
         </Show>
       </Section>
@@ -75,11 +76,7 @@ export function BrowserForm(props: WidgetFormProps) {
             "h1 {color: blue;}",
             "p {color: red;}",
           ]}
-          onSubmit={(styleSheet) =>
-            props.edit((draft) => {
-              draft.browser.styleSheet = styleSheet;
-            })
-          }
+          onSubmit={setter(props.edit, "browser", "styleSheet")}
         />
         <NumberRow
           stack={props.stack}
@@ -88,11 +85,7 @@ export function BrowserForm(props: WidgetFormProps) {
           minimum={1}
           maximum={3999}
           integer
-          onSubmit={(width) =>
-            props.edit((draft) => {
-              draft.browser.width = width;
-            })
-          }
+          onSubmit={setter(props.edit, "browser", "width")}
         />
         <NumberRow
           stack={props.stack}
@@ -101,11 +94,7 @@ export function BrowserForm(props: WidgetFormProps) {
           minimum={1}
           maximum={3999}
           integer
-          onSubmit={(height) =>
-            props.edit((draft) => {
-              draft.browser.height = height;
-            })
-          }
+          onSubmit={setter(props.edit, "browser", "height")}
         />
       </Section>
       <Section
@@ -120,11 +109,7 @@ export function BrowserForm(props: WidgetFormProps) {
         <ToggleRow
           label={t("Local only")}
           on={browser().localOnly}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.browser.localOnly = on;
-            })
-          }
+          onToggle={setter(props.edit, "browser", "localOnly")}
         />
       </Section>
       <Show when={!browser().localOnly}>
@@ -150,11 +135,7 @@ export function BrowserForm(props: WidgetFormProps) {
             label={t("Mode")}
             items={modes}
             selected={browser().mode}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.browser.mode = id as BrowserMode;
-              })
-            }
+            onPick={setter(props.edit, "browser", "mode")}
           />
           <Show when={browser().mode === "periodicAudioAndVideo"}>
             <SliderRow
@@ -164,11 +145,7 @@ export function BrowserForm(props: WidgetFormProps) {
               maximum={15}
               step={1}
               format={(value) => value.toFixed(1)}
-              onChange={(fps) =>
-                props.edit((draft) => {
-                  draft.browser.fps = fps;
-                })
-              }
+              onChange={setter(props.edit, "browser", "fps")}
             />
           </Show>
         </Section>
@@ -181,21 +158,13 @@ export function BrowserForm(props: WidgetFormProps) {
         <ToggleRow
           label={t("Moblin access")}
           on={browser().moblinAccess}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.browser.moblinAccess = on;
-            })
-          }
+          onToggle={setter(props.edit, "browser", "moblinAccess")}
         />
         <Show when={browser().moblinAccess}>
           <ToggleRow
             label={t("Speech to text")}
             on={browser().speechToText}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.browser.speechToText = on;
-              })
-            }
+            onToggle={setter(props.edit, "browser", "speechToText")}
           />
         </Show>
       </Section>

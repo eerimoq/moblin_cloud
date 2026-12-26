@@ -11,6 +11,7 @@ import {
   TextRow,
   ToggleRow,
   useReadOnly,
+  setter,
 } from "../Form";
 import { widgetIcon } from "../icons";
 import type { Stack } from "../Stack";
@@ -143,11 +144,7 @@ export function SceneSettings(props: {
               stack={props.stack}
               name={current().name}
               existing={editor.state.scenes.map((candidate) => candidate.name)}
-              onSubmit={(name) =>
-                edit((draft) => {
-                  draft.name = name;
-                })
-              }
+              onSubmit={setter(edit, "name")}
             />
           </Section>
           <Section
@@ -269,20 +266,12 @@ export function SceneSettings(props: {
               <ToggleRow
                 label={t("Mirror")}
                 on={current().mirror}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.mirror = on;
-                  })
-                }
+                onToggle={setter(edit, "mirror")}
               />
               <ToggleRow
                 label={t("Override video stabilization")}
                 on={current().overrideVideoStabilizationMode}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.overrideVideoStabilizationMode = on;
-                  })
-                }
+                onToggle={setter(edit, "overrideVideoStabilizationMode")}
               />
             </Show>
             <Show when={showAll() && current().overrideVideoStabilizationMode}>
@@ -290,31 +279,19 @@ export function SceneSettings(props: {
                 label={t("Video stabilization")}
                 items={stabilizationModes()}
                 selected={current().videoStabilizationMode}
-                onPick={(id) =>
-                  edit((draft) => {
-                    draft.videoStabilizationMode = id as VideoStabilizationMode;
-                  })
-                }
+                onPick={setter(edit, "videoStabilizationMode")}
               />
             </Show>
             <Show when={showAll() && current().cameraPosition !== "None"}>
               <ToggleRow
                 label={t("Fill frame")}
                 on={current().fillFrame}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.fillFrame = on;
-                  })
-                }
+                onToggle={setter(edit, "fillFrame")}
               />
               <ToggleRow
                 label={t("Face effects")}
                 on={current().faceEffectsEnabled}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.faceEffectsEnabled = on;
-                  })
-                }
+                onToggle={setter(edit, "faceEffectsEnabled")}
               />
             </Show>
           </Section>
@@ -359,11 +336,7 @@ export function SceneSettings(props: {
               <ToggleRow
                 label={t("Override")}
                 on={current().overrideMic}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.overrideMic = on;
-                  })
-                }
+                onToggle={setter(edit, "overrideMic")}
               />
               <Show when={current().overrideMic}>
                 <DefaultMic editor={editor} micId={current().micId} edit={edit} />
@@ -372,11 +345,7 @@ export function SceneSettings(props: {
                   label={t("Mic")}
                   items={props.settings?.mics ?? []}
                   selected={current().micId}
-                  onPick={(id) =>
-                    edit((draft) => {
-                      draft.micId = id;
-                    })
-                  }
+                  onPick={setter(edit, "micId")}
                 />
               </Show>
             </Section>
@@ -389,11 +358,7 @@ export function SceneSettings(props: {
               label={t("Background")}
               color={current().backgroundColor}
               opacity
-              onChange={(color) =>
-                edit((draft) => {
-                  draft.backgroundColor = color;
-                })
-              }
+              onChange={setter(edit, "backgroundColor")}
             />
             <ButtonRow
               label={t("Reset")}

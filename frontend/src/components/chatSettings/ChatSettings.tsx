@@ -10,6 +10,7 @@ import {
   SliderRow,
   ToggleLink,
   ToggleRow,
+  setter,
 } from "../sceneEditor/Form";
 import type { Stack } from "../sceneEditor/Stack";
 import { AppearanceSettings } from "./Appearance";
@@ -125,11 +126,7 @@ function ChatRoot(props: ChatFormProps) {
         <ToggleLink
           label={t("Bot")}
           on={props.chat.botEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.botEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "botEnabled")}
         >
           {link(t("Bot"), () => (
             <BotSettings {...props} />
@@ -138,11 +135,7 @@ function ChatRoot(props: ChatFormProps) {
         <ToggleLink
           label={t("Text to speech")}
           on={props.chat.textToSpeechEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.textToSpeechEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "textToSpeechEnabled")}
         >
           {link(t("Text to speech"), () => (
             <TextToSpeechSettings {...props} />
@@ -166,11 +159,7 @@ function ChatRoot(props: ChatFormProps) {
           <ToggleLink
             label={t("Maximum age")}
             on={props.chat.maximumAgeEnabled}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.maximumAgeEnabled = on;
-              })
-            }
+            onToggle={setter(props.edit, "maximumAgeEnabled")}
           >
             <NumberRow
               stack={props.stack}
@@ -179,11 +168,7 @@ function ChatRoot(props: ChatFormProps) {
               minimum={1}
               integer
               footers={[t("Maximum message age in seconds.")]}
-              onSubmit={(value) =>
-                props.edit((draft) => {
-                  draft.maximumAge = value;
-                })
-              }
+              onSubmit={setter(props.edit, "maximumAge")}
             />
           </ToggleLink>
           <ChatToggle form={props} label={t("Show deleted messages")} field="showDeletedMessages" />

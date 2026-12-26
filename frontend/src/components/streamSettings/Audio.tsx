@@ -1,6 +1,6 @@
-import { MenuRow, Section, FooterLines } from "../sceneEditor/Form";
+import { MenuRow, Section, FooterLines, setter } from "../sceneEditor/Form";
 import { formatBits } from "../../data/moblin";
-import type { StreamAudioCodec } from "../../data/moblinStreamSettings";
+import type {} from "../../data/moblinStreamSettings";
 import { type StreamFormProps, liveDisabled, CommitSlider } from "./shared";
 import { t } from "../../i18n";
 
@@ -18,11 +18,7 @@ export function AudioSettings(props: StreamFormProps) {
           ]}
           selected={props.stream.audioCodec}
           disabled={liveDisabled(props)}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.audioCodec = id as StreamAudioCodec;
-            })
-          }
+          onPick={setter(props.edit, "audioCodec")}
         />
       </Section>
       <Section

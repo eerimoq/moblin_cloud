@@ -1,7 +1,6 @@
 import { Show } from "solid-js";
 import { Toggle } from "../MoblinParts";
 import {
-  LinkRow,
   MenuRow,
   ReorderableList,
   Section,
@@ -9,6 +8,8 @@ import {
   useReadOnly,
   FooterLines,
   TextRow,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import { formatBits } from "../../data/moblin";
 import { sameId, editById } from "../../data/moblinSettings";
@@ -17,12 +18,9 @@ import {
   srtAlgorithmName,
   streamProtocol,
   urlScheme,
-  type DnsLookupStrategy,
   type SettingsStream,
   type SrtAdaptiveBitrateAlgorithm,
   type SrtConnectionPriority,
-  type SrtImplementation,
-  type SrtlaImplementation,
 } from "../../data/moblinStreamSettings";
 import {
   type StreamFormProps,
@@ -84,11 +82,7 @@ export function SrtSettings(props: StreamFormProps) {
           label={t("Adaptive bitrate")}
           on={srt().adaptiveBitrateEnabled}
           disabled={liveDisabled(props)}
-          onToggle={(on) =>
-            edit((draft) => {
-              draft.adaptiveBitrateEnabled = on;
-            })
-          }
+          onToggle={setter(edit, "adaptiveBitrateEnabled")}
           onClick={() =>
             props.stack.push({
               title: t("Adaptive bitrate"),
@@ -96,25 +90,17 @@ export function SrtSettings(props: StreamFormProps) {
             })
           }
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Connection priorities")}
-          onClick={() =>
-            props.stack.push({
-              title: t("Connection priorities"),
-              render: () => <SrtConnectionPrioritiesSettings {...props} />,
-            })
-          }
+          render={() => <SrtConnectionPrioritiesSettings {...props} />}
         />
         <Show when={srt().implementation === "Official"}>
           <ToggleRow
             label={t("Max bandwidth follows input")}
             on={srt().maximumBandwidthFollowInput}
             disabled={liveDisabled(props)}
-            onToggle={(on) =>
-              edit((draft) => {
-                draft.maximumBandwidthFollowInput = on;
-              })
-            }
+            onToggle={setter(edit, "maximumBandwidthFollowInput")}
           />
           <TextRow
             stack={props.stack}
@@ -134,11 +120,7 @@ export function SrtSettings(props: StreamFormProps) {
           label={t("Big packets")}
           on={srt().bigPackets}
           disabled={liveDisabled(props)}
-          onToggle={(on) =>
-            edit((draft) => {
-              draft.bigPackets = on;
-            })
-          }
+          onToggle={setter(edit, "bigPackets")}
         />
       </Section>
       <Section
@@ -154,11 +136,7 @@ export function SrtSettings(props: StreamFormProps) {
           ]}
           selected={srt().dnsLookupStrategy}
           disabled={liveDisabled(props)}
-          onPick={(id) =>
-            edit((draft) => {
-              draft.dnsLookupStrategy = id as DnsLookupStrategy;
-            })
-          }
+          onPick={setter(edit, "dnsLookupStrategy")}
         />
       </Section>
       <Section
@@ -174,11 +152,7 @@ export function SrtSettings(props: StreamFormProps) {
           ]}
           selected={srt().implementation}
           disabled={liveDisabled(props)}
-          onPick={(id) =>
-            edit((draft) => {
-              draft.implementation = id as SrtImplementation;
-            })
-          }
+          onPick={setter(edit, "implementation")}
         />
       </Section>
       <Show when={isSrtla(props.stream)}>
@@ -195,11 +169,7 @@ export function SrtSettings(props: StreamFormProps) {
             ]}
             selected={srt().srtlaImplementation}
             disabled={liveDisabled(props)}
-            onPick={(id) =>
-              edit((draft) => {
-                draft.srtlaImplementation = id as SrtlaImplementation;
-              })
-            }
+            onPick={setter(edit, "srtlaImplementation")}
           />
         </Section>
       </Show>
@@ -301,11 +271,7 @@ export function SrtAdaptiveBitrateSettings(props: StreamFormProps) {
             maximum={500}
             step={5}
             format={(value) => `${formatBits(Math.trunc(value * 1000))}/sec`}
-            onSubmit={(value) =>
-              edit((draft) => {
-                draft.customSettings.pifDiffIncreaseFactor = value;
-              })
-            }
+            onSubmit={setter(edit, "customSettings", "pifDiffIncreaseFactor")}
           />
         </Section>
         <Section
@@ -373,11 +339,7 @@ export function SrtAdaptiveBitrateSettings(props: StreamFormProps) {
             maximum={1000}
             step={5}
             format={packetsFormat}
-            onSubmit={(value) =>
-              edit((draft) => {
-                draft.customSettings.rttDiffHighAllowedSpike = value;
-              })
-            }
+            onSubmit={setter(edit, "customSettings", "rttDiffHighAllowedSpike")}
           />
         </Section>
         <Section header={t("Minimum bitrate")} footer={t("The minimum encoder bitrate.")}>

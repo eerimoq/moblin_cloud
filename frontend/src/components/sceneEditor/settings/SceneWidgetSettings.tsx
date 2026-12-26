@@ -1,6 +1,6 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import Icon from "../../Icon";
-import { FeatureVideosSection, Section, useReadOnly, ValueEditCompact } from "../Form";
+import { FeatureVideosSection, Section, useReadOnly, ValueEditCompact, setter } from "../Form";
 import type { Stack } from "../Stack";
 import type { Editor } from "../store";
 import { WidgetSettings } from "./WidgetSettings";
@@ -238,11 +238,7 @@ export function SceneWidgetSettings(props: {
                     decrementIcon="arrow-left-circle"
                     incrementIcon="arrow-right-circle"
                     onEditing={editing}
-                    onChange={(value) =>
-                      edit((draft) => {
-                        draft.x = value;
-                      })
-                    }
+                    onChange={setter(edit, "x")}
                   />
                   <ValueEditCompact
                     title={t("Y")}
@@ -254,11 +250,7 @@ export function SceneWidgetSettings(props: {
                     decrementIcon="arrow-up-circle"
                     incrementIcon="arrow-down-circle"
                     onEditing={editing}
-                    onChange={(value) =>
-                      edit((draft) => {
-                        draft.y = value;
-                      })
-                    }
+                    onChange={setter(edit, "y")}
                   />
                 </Show>
                 <Show when={hasSize(current().widget.type)}>
@@ -272,11 +264,7 @@ export function SceneWidgetSettings(props: {
                     decrementIcon="resize-down"
                     incrementIcon="resize-up"
                     onEditing={editing}
-                    onChange={(value) =>
-                      edit((draft) => {
-                        draft.size = value;
-                      })
-                    }
+                    onChange={setter(edit, "size")}
                   />
                 </Show>
                 <Show when={hasWidthAndHeight(current().widget.type)}>
@@ -289,11 +277,7 @@ export function SceneWidgetSettings(props: {
                     decrementIcon="minus-circle"
                     incrementIcon="plus-circle"
                     onEditing={editing}
-                    onChange={(value) =>
-                      edit((draft) => {
-                        draft.width = value;
-                      })
-                    }
+                    onChange={setter(edit, "width")}
                   />
                   <ValueEditCompact
                     title={t("Height")}
@@ -304,11 +288,7 @@ export function SceneWidgetSettings(props: {
                     decrementIcon="minus-circle"
                     incrementIcon="plus-circle"
                     onEditing={editing}
-                    onChange={(value) =>
-                      edit((draft) => {
-                        draft.height = value;
-                      })
-                    }
+                    onChange={setter(edit, "height")}
                   />
                 </Show>
               </Section>

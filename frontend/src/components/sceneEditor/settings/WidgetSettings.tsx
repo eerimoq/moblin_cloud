@@ -1,5 +1,5 @@
 import { createMemo, Match, Show, Switch } from "solid-js";
-import { Section } from "../Form";
+import { Section, setter } from "../Form";
 import type { Stack } from "../Stack";
 import type { Editor } from "../store";
 import { NameRow } from "./SceneSettings";
@@ -49,11 +49,7 @@ export function WidgetSettings(props: { editor: Editor; stack: Stack; widgetId: 
                 stack={props.stack}
                 name={current().name}
                 existing={editor.state.widgets.map((candidate) => candidate.name)}
-                onSubmit={(name) =>
-                  edit((draft) => {
-                    draft.name = name;
-                  })
-                }
+                onSubmit={setter(edit, "name")}
               />
             </Section>
             <Switch>

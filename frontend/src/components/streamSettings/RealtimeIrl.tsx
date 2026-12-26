@@ -1,4 +1,4 @@
-import { PlainRow, Secret, Section, TextRow } from "../sceneEditor/Form";
+import { PlainRow, Secret, Section, TextRow, setter } from "../sceneEditor/Form";
 import { isValidHttpUrl } from "../../data/streamUrls";
 import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
@@ -19,11 +19,7 @@ export function RealtimeIrlSettings(props: StreamFormProps) {
             value={props.stream.realtimeIrlBaseUrl}
             placeholder="https://rtirl.com/api"
             validate={isValidHttpUrl}
-            onSubmit={(value) =>
-              props.edit((draft) => {
-                draft.realtimeIrlBaseUrl = value;
-              })
-            }
+            onSubmit={setter(props.edit, "realtimeIrlBaseUrl")}
           />
         </Secret>
         <Secret allowed={props.remote.secrets} label={t("Push key")}>
@@ -32,11 +28,7 @@ export function RealtimeIrlSettings(props: StreamFormProps) {
             label={t("Push key")}
             value={props.stream.realtimeIrlPushKey}
             masked
-            onSubmit={(value) =>
-              props.edit((draft) => {
-                draft.realtimeIrlPushKey = value;
-              })
-            }
+            onSubmit={setter(props.edit, "realtimeIrlPushKey")}
           />
         </Secret>
       </Section>

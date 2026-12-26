@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import Icon from "../../../Icon";
-import { ButtonRow, LinkRow, MenuRow, ReorderableList, Section } from "../../Form";
+import { ButtonRow, MenuRow, ReorderableList, Section, PageRow } from "../../Form";
 import { widgetIcon } from "../../icons";
 import { formatShortDuration, type WidgetFormProps } from "./shared";
 import { WidgetSettings } from "../WidgetSettings";
@@ -65,20 +65,17 @@ export function SlideshowForm(props: WidgetFormProps) {
                 <Show when={widgetOf(current().widgetId)}>
                   {(widget) => (
                     <Section header={t("Shortcut")}>
-                      <LinkRow
+                      <PageRow
+                        stack={props.stack}
                         label={t("Widget")}
-                        onClick={() =>
-                          props.stack.push({
-                            title: widget().name,
-                            render: () => (
-                              <WidgetSettings
-                                editor={props.editor}
-                                stack={props.stack}
-                                widgetId={widget().id}
-                              />
-                            ),
-                          })
-                        }
+                        title={widget().name}
+                        render={() => (
+                          <WidgetSettings
+                            editor={props.editor}
+                            stack={props.stack}
+                            widgetId={widget().id}
+                          />
+                        )}
                       />
                     </Section>
                   )}

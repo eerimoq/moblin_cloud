@@ -1,4 +1,4 @@
-import { MenuRow, PlainRow, Secret, Section, TextRow } from "../sceneEditor/Form";
+import { MenuRow, PlainRow, Secret, Section, TextRow, setter } from "../sceneEditor/Form";
 import { streamResolutions, type StreamResolution } from "../../data/moblinStreamSettings";
 import { cleanUrl, isValidUrl } from "../../data/streamUrls";
 import type { StreamFormProps } from "./shared";
@@ -42,11 +42,7 @@ export function PreviewStreamSettings(props: StreamFormProps) {
           label={t("Resolution")}
           items={streamResolutions.filter((resolution) => resolutions.includes(resolution.id))}
           selected={previewStream().resolution}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.previewStream.resolution = id as StreamResolution;
-            })
-          }
+          onPick={setter(props.edit, "previewStream", "resolution")}
         />
         <MenuRow
           label={t("Video bitrate")}

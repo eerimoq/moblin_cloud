@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { ButtonRow, LinkRow, ReorderableList, Section, TextRow } from "../sceneEditor/Form";
+import { ButtonRow, ReorderableList, Section, TextRow, setter, PageRow } from "../sceneEditor/Form";
 import { CreatePage } from "../sceneEditor/wizards/Sheet";
 import type { ChatFormProps } from "./ChatSettings";
 import { sameId, editById } from "../../data/moblinSettings";
@@ -22,22 +22,14 @@ function NicknamePage(props: ChatFormProps & { id: string }) {
             label={t("User")}
             value={nickname().user}
             validate={isValidNonEmpty}
-            onSubmit={(value) =>
-              edit((draft) => {
-                draft.user = value;
-              })
-            }
+            onSubmit={setter(edit, "user")}
           />
           <TextRow
             stack={props.stack}
             label={t("Nickname")}
             value={nickname().nickname}
             validate={isValidNonEmpty}
-            onSubmit={(value) =>
-              edit((draft) => {
-                draft.nickname = value;
-              })
-            }
+            onSubmit={setter(edit, "nickname")}
           />
         </Section>
       )}
@@ -77,15 +69,12 @@ export function NicknamesSettings(props: ChatFormProps) {
       <ReorderableList
         items={props.chat.nicknames.nicknames}
         render={(nickname) => (
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={nickname.user}
             value={nickname.nickname}
-            onClick={() =>
-              props.stack.push({
-                title: t("Nickname"),
-                render: () => <NicknamePage {...props} id={nickname.id} />,
-              })
-            }
+            title={t("Nickname")}
+            render={() => <NicknamePage {...props} id={nickname.id} />}
           />
         )}
         onMove={(from, to) =>

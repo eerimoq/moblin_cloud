@@ -1,4 +1,4 @@
-import { Section, ToggleRow } from "../sceneEditor/Form";
+import { Section, ToggleRow, setter } from "../sceneEditor/Form";
 import { type StreamFormProps, liveDisabled } from "./shared";
 import { t } from "../../i18n";
 
@@ -9,11 +9,7 @@ export function RtmpSettings(props: StreamFormProps) {
         label={t("Adaptive bitrate")}
         on={props.stream.rtmp.adaptiveBitrateEnabled}
         disabled={liveDisabled(props)}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.rtmp.adaptiveBitrateEnabled = on;
-          })
-        }
+        onToggle={setter(props.edit, "rtmp", "adaptiveBitrateEnabled")}
       />
     </Section>
   );

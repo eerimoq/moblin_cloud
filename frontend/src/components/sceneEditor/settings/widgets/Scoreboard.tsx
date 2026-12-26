@@ -4,7 +4,6 @@ import {
   ButtonRow,
   ColorRow,
   InlinePicker,
-  LinkRow,
   MenuRow,
   ReorderableList,
   Section,
@@ -13,6 +12,8 @@ import {
   TextRow,
   ToggleRow,
   useReadOnly,
+  setter,
+  PageRow,
 } from "../../Form";
 import { formatShortDuration, pickerItems, type WidgetFormProps } from "./shared";
 import { NameRow } from "../SceneSettings";
@@ -57,58 +58,42 @@ const keyOf = (value: object) => Object.keys(value)[0] ?? "";
 function ColorsLink(props: WidgetFormProps) {
   const scoreboard = () => props.widget.scoreboard;
   return (
-    <LinkRow
+    <PageRow
+      stack={props.stack}
       label={t("Colors")}
-      onClick={() =>
-        props.stack.push({
-          title: t("Colors"),
-          render: () => (
-            <>
-              <Section>
-                <ColorRow
-                  label={t("Text")}
-                  color={scoreboard().textColor}
-                  onChange={(color) =>
-                    props.edit((draft) => {
-                      draft.scoreboard.textColor = color;
-                    })
-                  }
-                />
-                <ColorRow
-                  label={t("Primary background")}
-                  color={scoreboard().primaryBackgroundColor}
-                  onChange={(color) =>
-                    props.edit((draft) => {
-                      draft.scoreboard.primaryBackgroundColor = color;
-                    })
-                  }
-                />
-                <ColorRow
-                  label={t("Secondary background")}
-                  color={scoreboard().secondaryBackgroundColor}
-                  onChange={(color) =>
-                    props.edit((draft) => {
-                      draft.scoreboard.secondaryBackgroundColor = color;
-                    })
-                  }
-                />
-              </Section>
-              <Section>
-                <ButtonRow
-                  label={t("Reset")}
-                  onClick={() =>
-                    props.edit((draft) => {
-                      draft.scoreboard.textColor = rgb(255, 255, 255);
-                      draft.scoreboard.primaryBackgroundColor = rgb(11, 16, 172);
-                      draft.scoreboard.secondaryBackgroundColor = rgb(0, 3, 91);
-                    })
-                  }
-                />
-              </Section>
-            </>
-          ),
-        })
-      }
+      render={() => (
+        <>
+          <Section>
+            <ColorRow
+              label={t("Text")}
+              color={scoreboard().textColor}
+              onChange={setter(props.edit, "scoreboard", "textColor")}
+            />
+            <ColorRow
+              label={t("Primary background")}
+              color={scoreboard().primaryBackgroundColor}
+              onChange={setter(props.edit, "scoreboard", "primaryBackgroundColor")}
+            />
+            <ColorRow
+              label={t("Secondary background")}
+              color={scoreboard().secondaryBackgroundColor}
+              onChange={setter(props.edit, "scoreboard", "secondaryBackgroundColor")}
+            />
+          </Section>
+          <Section>
+            <ButtonRow
+              label={t("Reset")}
+              onClick={() =>
+                props.edit((draft) => {
+                  draft.scoreboard.textColor = rgb(255, 255, 255);
+                  draft.scoreboard.primaryBackgroundColor = rgb(11, 16, 172);
+                  draft.scoreboard.secondaryBackgroundColor = rgb(0, 3, 91);
+                })
+              }
+            />
+          </Section>
+        </>
+      )}
     />
   );
 }
@@ -121,38 +106,34 @@ function ClockSection(
 ) {
   return (
     <Section header={t("Clock")}>
-      <LinkRow
+      <PageRow
+        stack={props.stack}
         label={t("Maximum")}
         value={formatShortDuration(60 * props.clock.maximum)}
-        onClick={() =>
-          props.stack.push({
-            title: t("Maximum"),
-            render: () => (
-              <TextEditPage
-                value={String(props.clock.maximum)}
-                validate={(value) => {
-                  if (!/^[+-]?\d+$/.test(value.trim())) {
-                    return t("Not a number");
-                  }
-                  const maximum = Number(value.trim());
-                  if (maximum <= 0) {
-                    return t("Too small");
-                  }
-                  if (maximum > 180) {
-                    return t("Too big");
-                  }
-                  return null;
-                }}
-                onSubmit={(value) =>
-                  props.editClock((clock) => {
-                    clock.maximum = Number(value);
-                  })
-                }
-                onDone={() => props.stack.pop()}
-              />
-            ),
-          })
-        }
+        render={() => (
+          <TextEditPage
+            value={String(props.clock.maximum)}
+            validate={(value) => {
+              if (!/^[+-]?\d+$/.test(value.trim())) {
+                return t("Not a number");
+              }
+              const maximum = Number(value.trim());
+              if (maximum <= 0) {
+                return t("Too small");
+              }
+              if (maximum > 180) {
+                return t("Too big");
+              }
+              return null;
+            }}
+            onSubmit={(value) =>
+              props.editClock((clock) => {
+                clock.maximum = Number(value);
+              })
+            }
+            onDone={() => props.stack.pop()}
+          />
+        )}
       />
       <MenuRow
         label={t("Direction")}
@@ -179,46 +160,30 @@ function TeamRow(
   },
 ) {
   return (
-    <LinkRow
+    <PageRow
+      stack={props.stack}
       label={props.side}
       value={props.team.name}
-      onClick={() =>
-        props.stack.push({
-          title: props.side,
-          render: () => (
-            <Section>
-              <TextRow
-                stack={props.stack}
-                label={t("Name")}
-                value={props.team.name}
-                onSubmit={(name) =>
-                  props.editTeam((team) => {
-                    team.name = name;
-                  })
-                }
-              />
-              <ColorRow
-                label={t("Text")}
-                color={props.team.textColor}
-                onChange={(color) =>
-                  props.editTeam((team) => {
-                    team.textColor = color;
-                  })
-                }
-              />
-              <ColorRow
-                label={t("Background")}
-                color={props.team.backgroundColor}
-                onChange={(color) =>
-                  props.editTeam((team) => {
-                    team.backgroundColor = color;
-                  })
-                }
-              />
-            </Section>
-          ),
-        })
-      }
+      render={() => (
+        <Section>
+          <TextRow
+            stack={props.stack}
+            label={t("Name")}
+            value={props.team.name}
+            onSubmit={setter(props.editTeam, "name")}
+          />
+          <ColorRow
+            label={t("Text")}
+            color={props.team.textColor}
+            onChange={setter(props.editTeam, "textColor")}
+          />
+          <ColorRow
+            label={t("Background")}
+            color={props.team.backgroundColor}
+            onChange={setter(props.editTeam, "backgroundColor")}
+          />
+        </Section>
+      )}
     />
   );
 }
@@ -282,25 +247,22 @@ function PadelSections(props: WidgetFormProps) {
   const playerRow = (key: "homePlayer1" | "homePlayer2" | "awayPlayer1" | "awayPlayer2") => {
     const player = () => players().find((candidate) => sameId(candidate.id, padel()[key]));
     return (
-      <LinkRow
+      <PageRow
+        stack={props.stack}
         label={player()?.name ?? "🇸🇪 Moblin"}
-        onClick={() =>
-          props.stack.push({
-            title: t("Name"),
-            render: () => (
-              <InlinePicker
-                items={players()}
-                selected={player()?.id ?? padel()[key]}
-                onPick={(id) => {
-                  props.edit((draft) => {
-                    draft.scoreboard.padel[key] = id;
-                  });
-                  props.stack.pop();
-                }}
-              />
-            ),
-          })
-        }
+        title={t("Name")}
+        render={() => (
+          <InlinePicker
+            items={players()}
+            selected={player()?.id ?? padel()[key]}
+            onPick={(id) => {
+              props.edit((draft) => {
+                draft.scoreboard.padel[key] = id;
+              });
+              props.stack.pop();
+            }}
+          />
+        )}
       />
     );
   };
@@ -331,11 +293,7 @@ function GolfSections(props: WidgetFormProps) {
           stack={props.stack}
           label={t("Title")}
           value={golf().eventName}
-          onSubmit={(value) =>
-            editGolf((draft) => {
-              draft.eventName = value;
-            })
-          }
+          onSubmit={setter(editGolf, "eventName")}
         />
         <MenuRow
           label={t("Holes")}
@@ -348,36 +306,33 @@ function GolfSections(props: WidgetFormProps) {
             })
           }
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Par")}
           value={String(
             golf()
               .pars.slice(0, golf().numberOfHoles)
               .reduce((sum, par) => sum + par, 0),
           )}
-          onClick={() =>
-            props.stack.push({
-              title: t("Pars"),
-              render: () => (
-                <Section>
-                  <For each={Array.from({ length: golf().numberOfHoles }, (_, index) => index)}>
-                    {(index) => (
-                      <MenuRow
-                        label={t("Hole {number}", { number: String(index + 1) })}
-                        items={pickerItems([1, 2, 3, 4, 5, 6, 7, 8, 9])}
-                        selected={String(golf().pars[index] ?? 4)}
-                        onPick={(id) =>
-                          editGolf((draft) => {
-                            draft.pars[index] = Number(id);
-                          })
-                        }
-                      />
-                    )}
-                  </For>
-                </Section>
-              ),
-            })
-          }
+          title={t("Pars")}
+          render={() => (
+            <Section>
+              <For each={Array.from({ length: golf().numberOfHoles }, (_, index) => index)}>
+                {(index) => (
+                  <MenuRow
+                    label={t("Hole {number}", { number: String(index + 1) })}
+                    items={pickerItems([1, 2, 3, 4, 5, 6, 7, 8, 9])}
+                    selected={String(golf().pars[index] ?? 4)}
+                    onPick={(id) =>
+                      editGolf((draft) => {
+                        draft.pars[index] = Number(id);
+                      })
+                    }
+                  />
+                )}
+              </For>
+            </Section>
+          )}
         />
       </Section>
       <Section header={t("Players")} footer={t("Delete a player with its trash button.")}>
@@ -441,107 +396,75 @@ function ModularLayoutLink(props: WidgetFormProps) {
   const editModular = (change: (modular: SettingsWidget["scoreboard"]["modular"]) => void) =>
     props.edit((draft) => change(draft.scoreboard.modular));
   return (
-    <LinkRow
+    <PageRow
+      stack={props.stack}
       label={t("Layout")}
-      onClick={() =>
-        props.stack.push({
-          title: t("Layout"),
-          render: () => (
-            <>
-              <Section>
-                <MenuRow
-                  label={t("Type")}
-                  items={layouts()}
-                  selected={keyOf(modular().layout)}
-                  onPick={(id) =>
-                    editModular((draft) => {
-                      draft.layout = layouts().find((layout) => layout.id === id)?.layout ?? {
-                        stacked: {},
-                      };
-                    })
-                  }
-                />
-              </Section>
-              <Section>
-                <SliderRow
-                  label={t("Width")}
-                  value={modular().width}
-                  minimum={100}
-                  maximum={1000}
-                  step={1}
-                  format={(value) => String(Math.round(value))}
-                  onChange={(value) =>
-                    editModular((draft) => {
-                      draft.width = value;
-                    })
-                  }
-                />
-                <SliderRow
-                  label={t("Height")}
-                  value={modular().rowHeight}
-                  minimum={10}
-                  maximum={150}
-                  step={1}
-                  format={(value) => String(Math.round(value))}
-                  onChange={(value) =>
-                    editModular((draft) => {
-                      draft.rowHeight = value;
-                    })
-                  }
-                />
-              </Section>
-              <Section>
-                <ToggleRow
-                  label={t("Title")}
-                  on={modular().showTitle}
-                  onToggle={(on) =>
-                    editModular((draft) => {
-                      draft.showTitle = on;
-                    })
-                  }
-                />
-                <ToggleRow
-                  label={t("More stats")}
-                  on={modular().showMoreStats}
-                  onToggle={(on) =>
-                    editModular((draft) => {
-                      draft.showMoreStats = on;
-                    })
-                  }
-                />
-                <ToggleRow
-                  label={t("Info box")}
-                  on={modular().showGlobalStatsBlock}
-                  onToggle={(on) =>
-                    editModular((draft) => {
-                      draft.showGlobalStatsBlock = on;
-                    })
-                  }
-                />
-                <ToggleRow
-                  label={t("Clock")}
-                  on={modular().showClock}
-                  disabled={!modular().showGlobalStatsBlock}
-                  onToggle={(on) =>
-                    editModular((draft) => {
-                      draft.showClock = on;
-                    })
-                  }
-                />
-                <ToggleRow
-                  label={t("Bold")}
-                  on={modular().isBold}
-                  onToggle={(on) =>
-                    editModular((draft) => {
-                      draft.isBold = on;
-                    })
-                  }
-                />
-              </Section>
-            </>
-          ),
-        })
-      }
+      render={() => (
+        <>
+          <Section>
+            <MenuRow
+              label={t("Type")}
+              items={layouts()}
+              selected={keyOf(modular().layout)}
+              onPick={(id) =>
+                editModular((draft) => {
+                  draft.layout = layouts().find((layout) => layout.id === id)?.layout ?? {
+                    stacked: {},
+                  };
+                })
+              }
+            />
+          </Section>
+          <Section>
+            <SliderRow
+              label={t("Width")}
+              value={modular().width}
+              minimum={100}
+              maximum={1000}
+              step={1}
+              format={(value) => String(Math.round(value))}
+              onChange={setter(editModular, "width")}
+            />
+            <SliderRow
+              label={t("Height")}
+              value={modular().rowHeight}
+              minimum={10}
+              maximum={150}
+              step={1}
+              format={(value) => String(Math.round(value))}
+              onChange={setter(editModular, "rowHeight")}
+            />
+          </Section>
+          <Section>
+            <ToggleRow
+              label={t("Title")}
+              on={modular().showTitle}
+              onToggle={setter(editModular, "showTitle")}
+            />
+            <ToggleRow
+              label={t("More stats")}
+              on={modular().showMoreStats}
+              onToggle={setter(editModular, "showMoreStats")}
+            />
+            <ToggleRow
+              label={t("Info box")}
+              on={modular().showGlobalStatsBlock}
+              onToggle={setter(editModular, "showGlobalStatsBlock")}
+            />
+            <ToggleRow
+              label={t("Clock")}
+              on={modular().showClock}
+              disabled={!modular().showGlobalStatsBlock}
+              onToggle={setter(editModular, "showClock")}
+            />
+            <ToggleRow
+              label={t("Bold")}
+              on={modular().isBold}
+              onToggle={setter(editModular, "isBold")}
+            />
+          </Section>
+        </>
+      )}
     />
   );
 }
@@ -594,11 +517,7 @@ export function ScoreboardForm(props: WidgetFormProps) {
           label={t("Sport")}
           items={sports()}
           selected={sport()}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.scoreboard.type = id as ScoreboardSport;
-            })
-          }
+          onPick={setter(props.edit, "scoreboard", "type")}
         />
         <Show when={sport() === "padel"}>
           <MenuRow

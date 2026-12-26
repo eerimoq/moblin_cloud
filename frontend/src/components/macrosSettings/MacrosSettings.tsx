@@ -3,12 +3,13 @@ import { Loading, type Remote } from "../MoblinParts";
 import {
   ButtonRow,
   ErrorText,
-  LinkRow,
   MenuRow,
   NumberRow,
   ReorderableList,
   Section,
   ToggleRow,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import type { Stack } from "../sceneEditor/Stack";
 import { ActionPage, actionSummary, functionName } from "./Action";
@@ -21,7 +22,6 @@ import {
   newMacro,
   newMacroAction,
   type MacroIfBar,
-  type MacroRepeatMode,
   type SettingsMacro,
 } from "../../data/moblinMacros";
 import { SettingsPanel } from "../SettingsPanel";
@@ -103,11 +103,7 @@ function MacroSettings(
           stack={props.stack}
           name={macro().name}
           existing={props.macros.map((candidate) => candidate.name)}
-          onSubmit={(name) =>
-            props.editMacro((draft) => {
-              draft.name = name;
-            })
-          }
+          onSubmit={setter(props.editMacro, "name")}
         />
       </Section>
       <Section header={t("Actions")}>
@@ -117,17 +113,12 @@ function MacroSettings(
             <div class="flex items-stretch">
               <IfBars bars={ifBars()[macro().actions.indexOf(action)] ?? []} />
               <div class="min-w-0 flex-1">
-                <LinkRow
+                <PageRow
+                  stack={props.stack}
                   label={functionName(action)}
                   value={actionSummary(props, action)}
-                  onClick={() =>
-                    props.stack.push({
-                      title: t("Action"),
-                      render: () => (
-                        <ActionPage {...props} macroId={macro().id} actionId={action.id} />
-                      ),
-                    })
-                  }
+                  title={t("Action")}
+                  render={() => <ActionPage {...props} macroId={macro().id} actionId={action.id} />}
                 />
               </div>
             </div>
@@ -157,11 +148,7 @@ function MacroSettings(
           label={t("Repeat")}
           items={macroRepeatModes()}
           selected={macro().repeatMode}
-          onPick={(id) =>
-            props.editMacro((draft) => {
-              draft.repeatMode = id as MacroRepeatMode;
-            })
-          }
+          onPick={setter(props.editMacro, "repeatMode")}
         />
         <Show when={macro().repeatMode === "count"}>
           <NumberRow
@@ -185,20 +172,12 @@ function MacroSettings(
         <ToggleRow
           label={t("Close macros panel on run")}
           on={macro().closePanelOnRun}
-          onToggle={(on) =>
-            props.editMacro((draft) => {
-              draft.closePanelOnRun = on;
-            })
-          }
+          onToggle={setter(props.editMacro, "closePanelOnRun")}
         />
         <ToggleRow
           label={t("Run at app start")}
           on={macro().runAtAppStart}
-          onToggle={(on) =>
-            props.editMacro((draft) => {
-              draft.runAtAppStart = on;
-            })
-          }
+          onToggle={setter(props.editMacro, "runAtAppStart")}
         />
       </Section>
       <Section>
@@ -237,14 +216,11 @@ function MacrosRoot(props: MacrosFormProps) {
         <ReorderableList
           items={props.macros}
           render={(macro) => (
-            <LinkRow
+            <PageRow
+              stack={props.stack}
               label={macro.name}
-              onClick={() =>
-                props.stack.push({
-                  title: t("Macro"),
-                  render: () => <MacroPage {...props} id={macro.id} />,
-                })
-              }
+              title={t("Macro")}
+              render={() => <MacroPage {...props} id={macro.id} />}
             />
           )}
           onMove={(from, to) =>

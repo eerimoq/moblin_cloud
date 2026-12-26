@@ -1,4 +1,4 @@
-import { Section, ToggleRow } from "../sceneEditor/Form";
+import { Section, ToggleRow, setter } from "../sceneEditor/Form";
 import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
@@ -8,29 +8,17 @@ export function EmotesSettings(props: StreamFormProps) {
       <ToggleRow
         label={t("BTTV")}
         on={props.stream.chat.bttvEmotes}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.chat.bttvEmotes = on;
-          })
-        }
+        onToggle={setter(props.edit, "chat", "bttvEmotes")}
       />
       <ToggleRow
         label={t("FFZ")}
         on={props.stream.chat.ffzEmotes}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.chat.ffzEmotes = on;
-          })
-        }
+        onToggle={setter(props.edit, "chat", "ffzEmotes")}
       />
       <ToggleRow
         label={t("7TV")}
         on={props.stream.chat.seventvEmotes}
-        onToggle={(on) =>
-          props.edit((draft) => {
-            draft.chat.seventvEmotes = on;
-          })
-        }
+        onToggle={setter(props.edit, "chat", "seventvEmotes")}
       />
     </Section>
   );

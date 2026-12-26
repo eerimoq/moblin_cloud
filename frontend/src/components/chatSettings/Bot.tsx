@@ -10,6 +10,8 @@ import {
   TextRow,
   ToggleRow,
   FooterLines,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import { validUrl, pickerItems } from "../sceneEditor/settings/widgets/shared";
 import { TextFormatPage } from "../sceneEditor/settings/widgets/Text";
@@ -112,11 +114,7 @@ function AiSection(props: ChatFormProps) {
           label={t("Base URL")}
           value={ai().baseUrl}
           validate={validUrl}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.botCommandAi.baseUrl = value;
-            })
-          }
+          onSubmit={setter(props.edit, "botCommandAi", "baseUrl")}
         />
       </Secret>
       <Secret allowed={props.remote.secrets} label={t("API key")}>
@@ -125,22 +123,14 @@ function AiSection(props: ChatFormProps) {
           label={t("API key")}
           value={ai().apiKey}
           masked
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.botCommandAi.apiKey = value;
-            })
-          }
+          onSubmit={setter(props.edit, "botCommandAi", "apiKey")}
         />
       </Secret>
       <TextRow
         stack={props.stack}
         label={t("Model")}
         value={ai().model}
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.botCommandAi.model = value;
-          })
-        }
+        onSubmit={setter(props.edit, "botCommandAi", "model")}
       />
       <TextRow
         stack={props.stack}
@@ -148,11 +138,7 @@ function AiSection(props: ChatFormProps) {
         value={ai().role}
         multiline
         placeholder={t("You give fast and short answers.")}
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.botCommandAi.role = value;
-          })
-        }
+        onSubmit={setter(props.edit, "botCommandAi", "role")}
       />
     </Section>
   );
@@ -179,11 +165,7 @@ function SnapshotSection(props: ChatFormProps) {
         label={t("Source")}
         items={sources}
         selected={snapshot().source}
-        onPick={(id) =>
-          props.edit((draft) => {
-            draft.botCommandSnapshot.source = id as ChatBotSnapshotSource;
-          })
-        }
+        onPick={setter(props.edit, "botCommandSnapshot", "source")}
       />
       <Show when={snapshot().source === "Web remote control"}>
         <PickerRow
@@ -191,11 +173,7 @@ function SnapshotSection(props: ChatFormProps) {
           label={t("Use remote source")}
           items={modes}
           selected={snapshot().webRemoteControlMode}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.botCommandSnapshot.webRemoteControlMode = id as ChatBotSnapshotMode;
-            })
-          }
+          onPick={setter(props.edit, "botCommandSnapshot", "webRemoteControlMode")}
         />
         <TextRow
           stack={props.stack}
@@ -241,14 +219,10 @@ function CommandsPage(props: ChatFormProps) {
     <For each={chatBotCommands()}>
       {(command) => (
         <Section footer={<FooterLines lines={command.footers} />}>
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={command.title}
-            onClick={() =>
-              props.stack.push({
-                title: command.title,
-                render: () => <CommandPage {...props} command={command} />,
-              })
-            }
+            render={() => <CommandPage {...props} command={command} />}
           />
         </Section>
       )}
@@ -270,33 +244,21 @@ function CustomCommandPage(props: ChatFormProps & { id: string }) {
               label={t("Name")}
               value={command().name}
               validate={(value) => (value === "" ? t("The name must not be empty.") : null)}
-              onSubmit={(value) =>
-                edit((draft) => {
-                  draft.name = value;
-                })
-              }
+              onSubmit={setter(edit, "name")}
             />
-            <LinkRow
+            <PageRow
+              stack={props.stack}
               label={t("Text")}
               value={command().formatString}
-              onClick={() =>
-                props.stack.push({
-                  title: t("Text"),
-                  render: () => (
-                    <TextFormatPage
-                      options={props.options}
-                      stack={props.stack}
-                      widget={false}
-                      value={command().formatString}
-                      onCommit={(text) =>
-                        edit((draft) => {
-                          draft.formatString = text;
-                        })
-                      }
-                    />
-                  ),
-                })
-              }
+              render={() => (
+                <TextFormatPage
+                  options={props.options}
+                  stack={props.stack}
+                  widget={false}
+                  value={command().formatString}
+                  onCommit={setter(edit, "formatString")}
+                />
+              )}
             />
           </Section>
           <PermissionsSections
@@ -351,23 +313,19 @@ function CustomCommandsPage(props: ChatFormProps) {
           }}
         >
           <Section>
-            <LinkRow
+            <PageRow
+              stack={props.stack}
               label={t("Text")}
               value={text()}
-              onClick={() =>
-                props.stack.push({
-                  title: t("Text"),
-                  render: () => (
-                    <TextFormatPage
-                      options={props.options}
-                      stack={props.stack}
-                      widget={false}
-                      value={text()}
-                      onCommit={setText}
-                    />
-                  ),
-                })
-              }
+              render={() => (
+                <TextFormatPage
+                  options={props.options}
+                  stack={props.stack}
+                  widget={false}
+                  value={text()}
+                  onCommit={setText}
+                />
+              )}
             />
           </Section>
           <Section
@@ -400,15 +358,12 @@ function CustomCommandsPage(props: ChatFormProps) {
       <ReorderableList
         items={props.chat.customCommands}
         render={(command) => (
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={command.name}
             value={command.formatString}
-            onClick={() =>
-              props.stack.push({
-                title: t("Command"),
-                render: () => <CustomCommandPage {...props} id={command.id} />,
-              })
-            }
+            title={t("Command")}
+            render={() => <CustomCommandPage {...props} id={command.id} />}
           />
         )}
         onMove={(from, to) =>
@@ -440,22 +395,14 @@ function AliasPage(props: ChatFormProps & { id: string }) {
             label={t("Alias")}
             value={alias().alias}
             validate={chatBotAliasError}
-            onSubmit={(value) =>
-              edit((draft) => {
-                draft.alias = value;
-              })
-            }
+            onSubmit={setter(edit, "alias")}
           />
           <TextRow
             stack={props.stack}
             label={t("Replacement")}
             value={alias().replacement}
             validate={chatBotReplacementError}
-            onSubmit={(value) =>
-              edit((draft) => {
-                draft.replacement = value;
-              })
-            }
+            onSubmit={setter(edit, "replacement")}
           />
         </Section>
       )}
@@ -511,15 +458,12 @@ function AliasesPage(props: ChatFormProps) {
       <ReorderableList
         items={props.chat.aliases}
         render={(alias) => (
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={alias.alias}
             value={alias.replacement}
-            onClick={() =>
-              props.stack.push({
-                title: t("Alias"),
-                render: () => <AliasPage {...props} id={alias.id} />,
-              })
-            }
+            title={t("Alias")}
+            render={() => <AliasPage {...props} id={alias.id} />}
           />
         )}
         onMove={(from, to) =>
@@ -548,14 +492,10 @@ export function BotSettings(props: ChatFormProps) {
             props.stack.push({ title: t("Commands"), render: () => <CommandsPage {...props} /> })
           }
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Custom commands")}
-          onClick={() =>
-            props.stack.push({
-              title: t("Custom commands"),
-              render: () => <CustomCommandsPage {...props} />,
-            })
-          }
+          render={() => <CustomCommandsPage {...props} />}
         />
         <LinkRow
           label={t("Aliases")}

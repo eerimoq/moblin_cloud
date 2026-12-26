@@ -127,7 +127,6 @@ export type IconName =
   | "arrow-right-circle"
   | "arrow-up-circle"
   | "arrow-down-circle"
-  | "plus-square-dashed"
   | "textformat"
   | "map"
   | "camera-aperture"
@@ -142,12 +141,9 @@ export type IconName =
   | "resize-down"
   | "person-circle"
   | "cable-slash"
-  | "trash-slash"
-  | "info-circle"
   | "question-circle"
   | "arrow-up"
   | "arrow-down"
-  | "stopwatch"
   | "flag"
   | "sort"
   | "calendar";
@@ -938,12 +934,6 @@ const drawings: Record<IconName, () => JSX.Element> = {
       <path d="M12 8v8m-3.5-3.5L12 16l3.5-3.5" />
     </>
   ),
-  "plus-square-dashed": () => (
-    <>
-      <rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.5" />
-      <path d="M12 8.5v7M8.5 12h7" />
-    </>
-  ),
   textformat: () => (
     <>
       <path d="M3 17l4.5-11L12 17M4.7 13h5.6" />
@@ -1029,27 +1019,10 @@ const drawings: Record<IconName, () => JSX.Element> = {
       <path d="M4 20 20 4M9 10V5h6v5M9 10h6a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2ZM12 12v8" />
     </>
   ),
-  "trash-slash": () => (
-    <>
-      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3M4 20 20 4" />
-    </>
-  ),
   "question-circle": () => (
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.7M12 16.5h.01" />
-    </>
-  ),
-  "info-circle": () => (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5M12 8h.01" />
-    </>
-  ),
-  stopwatch: () => (
-    <>
-      <circle cx="12" cy="13" r="8" />
-      <path d="M12 13V9M10 2h4M12 2v3" />
     </>
   ),
   flag: () => (

@@ -1,12 +1,13 @@
 import { Show } from "solid-js";
 import {
   ButtonRow,
-  LinkRow,
   PlainRow,
   ReorderableList,
   Section,
   TextRow,
   ToggleRow,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import type { ChatFormProps } from "./ChatSettings";
 import { sameId, editById } from "../../data/moblinSettings";
@@ -60,11 +61,7 @@ function FilterPage(props: ChatFormProps & { id: string }) {
               stack={props.stack}
               label={t("Username")}
               value={filter().value}
-              onSubmit={(value) =>
-                edit((draft) => {
-                  draft.value = value;
-                })
-              }
+              onSubmit={setter(edit, "value")}
             />
             <TextRow
               stack={props.stack}
@@ -107,15 +104,12 @@ export function FiltersSettings(props: ChatFormProps) {
       <ReorderableList
         items={props.chat.usernamesToIgnore}
         render={(filter) => (
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={t("Username")}
             value={any(filter.value)}
-            onClick={() =>
-              props.stack.push({
-                title: t("Filter"),
-                render: () => <FilterPage {...props} id={filter.id} />,
-              })
-            }
+            title={t("Filter")}
+            render={() => <FilterPage {...props} id={filter.id} />}
           />
         )}
         onMove={(from, to) =>

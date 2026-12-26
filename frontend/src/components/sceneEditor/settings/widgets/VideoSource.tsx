@@ -1,4 +1,4 @@
-import { MenuRow, Section, SliderRow, ToggleRow } from "../../Form";
+import { MenuRow, Section, SliderRow, ToggleRow, setter } from "../../Form";
 import { EffectsSection } from "./effects";
 import { VideoSourceRow, type WidgetFormProps } from "./shared";
 import { t } from "../../../../i18n";
@@ -29,22 +29,14 @@ export function VideoSourceForm(props: WidgetFormProps) {
         <ToggleRow
           label={t("Mirror")}
           on={source().mirror}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.videoSource.mirror = on;
-            })
-          }
+          onToggle={setter(props.edit, "videoSource", "mirror")}
         />
       </Section>
       <Section header={t("Face tracking")}>
         <ToggleRow
           label={t("Enabled")}
           on={source().trackFaceEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.videoSource.trackFaceEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "videoSource", "trackFaceEnabled")}
         />
         <SliderRow
           label={t("Zoom")}
@@ -52,11 +44,7 @@ export function VideoSourceForm(props: WidgetFormProps) {
           minimum={0}
           maximum={1}
           step={0.01}
-          onChange={(zoom) =>
-            props.edit((draft) => {
-              draft.videoSource.trackFaceZoom = zoom;
-            })
-          }
+          onChange={setter(props.edit, "videoSource", "trackFaceZoom")}
         />
       </Section>
       <Section
@@ -68,11 +56,7 @@ export function VideoSourceForm(props: WidgetFormProps) {
         <ToggleRow
           label={t("Enabled")}
           on={source().faceEffectsEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.videoSource.faceEffectsEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "videoSource", "faceEffectsEnabled")}
         />
       </Section>
       <EffectsSection {...props} />

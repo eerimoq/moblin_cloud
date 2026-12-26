@@ -5,6 +5,7 @@ import {
   TextRow,
   ToggleRow,
   FooterLines,
+  setter,
 } from "../sceneEditor/Form";
 import { featureVideos } from "../../data/featureVideos";
 import { cleanUrl } from "../../data/streamUrls";
@@ -18,11 +19,7 @@ export function SnapshotSettings(props: StreamFormProps) {
         <ToggleRow
           label={t("Clean snapshots")}
           on={props.stream.recording.cleanSnapshots}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.recording.cleanSnapshots = on;
-            })
-          }
+          onToggle={setter(props.edit, "recording", "cleanSnapshots")}
         />
       </Section>
       <Section

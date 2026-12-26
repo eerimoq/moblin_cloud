@@ -1,11 +1,11 @@
 import { createSignal, Show } from "solid-js";
 import {
   ButtonRow,
-  LinkRow,
   ReorderableList,
   Secret,
   Section,
   FooterLines,
+  PageRow,
 } from "../sceneEditor/Form";
 import { NameRow } from "../sceneEditor/settings/SceneSettings";
 import { Examples, MultiStreamingUrlSettings, rtmpExamples } from "./Url";
@@ -57,15 +57,11 @@ function DestinationSettings(props: DestinationProps) {
           </Section>
           <Section>
             <Secret allowed={props.remote.secrets} label={t("URL")}>
-              <LinkRow
+              <PageRow
+                stack={props.stack}
                 label={t("URL")}
                 value={sensitive(current().url)}
-                onClick={() =>
-                  props.stack.push({
-                    title: t("URL"),
-                    render: () => <MultiStreamingUrlSettings {...props} />,
-                  })
-                }
+                render={() => <MultiStreamingUrlSettings {...props} />}
               />
             </Secret>
           </Section>
@@ -195,18 +191,14 @@ function MultiStreamingSettings(props: StreamFormProps) {
 
 export function MultiStreamingRow(props: StreamFormProps) {
   return (
-    <LinkRow
+    <PageRow
+      stack={props.stack}
       label={t("Multi streaming")}
       value={String(
         props.stream.multiStreaming.destinations.filter((destination) => destination.enabled)
           .length,
       )}
-      onClick={() =>
-        props.stack.push({
-          title: t("Multi streaming"),
-          render: () => <MultiStreamingSettings {...props} />,
-        })
-      }
+      render={() => <MultiStreamingSettings {...props} />}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { Section, SliderRow, ToggleRow } from "../../Form";
+import { Section, SliderRow, ToggleRow, setter } from "../../Form";
 import { EffectsSection } from "./effects";
 import { type WidgetFormProps } from "./shared";
 import { t } from "../../../../i18n";
@@ -11,11 +11,7 @@ export function MapForm(props: WidgetFormProps) {
         <ToggleRow
           label={t("North up")}
           on={map().northUp}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.map.northUp = on;
-            })
-          }
+          onToggle={setter(props.edit, "map", "northUp")}
         />
       </Section>
       <Section header={t("Size")}>
@@ -24,11 +20,7 @@ export function MapForm(props: WidgetFormProps) {
           minimum={500}
           maximum={10000}
           step={100}
-          onChange={(scale) =>
-            props.edit((draft) => {
-              draft.map.scale = scale;
-            })
-          }
+          onChange={setter(props.edit, "map", "scale")}
         />
       </Section>
       <Section
@@ -41,11 +33,7 @@ export function MapForm(props: WidgetFormProps) {
           maximum={10}
           step={0.5}
           format={(value) => value.toFixed(1)}
-          onChange={(delay) =>
-            props.edit((draft) => {
-              draft.map.delay = delay;
-            })
-          }
+          onChange={setter(props.edit, "map", "delay")}
         />
       </Section>
       <EffectsSection {...props} />

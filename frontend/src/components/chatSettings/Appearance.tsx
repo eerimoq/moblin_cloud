@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { PickerRow, Section, ToggleLink } from "../sceneEditor/Form";
+import { PickerRow, Section, ToggleLink, setter } from "../sceneEditor/Form";
 import { FontRows, displayStyleItems } from "../sceneEditor/settings/widgets/shared";
 import {
   ChatColor,
@@ -8,7 +8,7 @@ import {
   showAllSettings,
   type ChatFormProps,
 } from "./ChatSettings";
-import type { ChatDisplayStyle } from "../../data/moblinSettings";
+import type {} from "../../data/moblinSettings";
 import { t } from "../../i18n";
 
 const whole = (value: number) => String(Math.round(value));
@@ -59,11 +59,7 @@ export function AppearanceSettings(props: ChatFormProps) {
             label={t("Display style")}
             items={displayStyleItems()}
             selected={props.chat.displayStyle}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.displayStyle = id as ChatDisplayStyle;
-              })
-            }
+            onPick={setter(props.edit, "displayStyle")}
           />
           <ChatToggle form={props} label={t("Timestamp")} field="timestampColorEnabled" />
           <ChatToggle form={props} label={t("Badges")} field="badges" />
@@ -86,22 +82,14 @@ export function AppearanceSettings(props: ChatFormProps) {
         <ToggleLink
           label={t("Background")}
           on={props.chat.backgroundColorEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.backgroundColorEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "backgroundColorEnabled")}
         >
           <ChatColor form={props} label={t("Background")} field="backgroundColor" />
         </ToggleLink>
         <ToggleLink
           label={t("Border")}
           on={props.chat.shadowColorEnabled}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.shadowColorEnabled = on;
-            })
-          }
+          onToggle={setter(props.edit, "shadowColorEnabled")}
         >
           <ChatColor form={props} label={t("Border")} field="shadowColor" />
         </ToggleLink>

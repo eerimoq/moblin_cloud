@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import Icon from "../../../Icon";
-import { ButtonRow, LinkRow, PlainRow, Section, useReadOnly } from "../../Form";
+import { ButtonRow, PlainRow, Section, useReadOnly, PageRow } from "../../Form";
 import type { Stack } from "../../Stack";
 import {
   defaultVoice,
@@ -59,59 +59,53 @@ export function VoicesPage(props: {
     <Section footer={t("TTS Monster and ElevenLabs voices are picked on the phone.")}>
       <For each={props.languages}>
         {(entry) => (
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={languageName(entry.language)}
             value={selectedVoiceName(entry.voices, props.voices[entry.language])}
-            onClick={() =>
-              props.stack.push({
-                title: languageName(entry.language),
-                render: () => (
-                  <>
-                    <Section>
-                      <For each={entry.voices}>
-                        {(voice) => (
-                          <button
-                            type="button"
-                            class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px] disabled:opacity-50"
-                            disabled={readOnly()}
-                            onClick={() =>
-                              props.onPick(entry.language, {
-                                ...defaultVoice(),
-                                apple: { voice: voice.identifier },
-                              })
-                            }
-                          >
-                            <span class="min-w-0 flex-1 truncate">
-                              {voiceLabel(voiceFlag(voice.language), voice.name)}
-                            </span>
-                            <Show
-                              when={isAppleVoice(props.voices[entry.language], voice.identifier)}
-                            >
-                              <Icon name="check" class="size-[18px] text-phone-tint" />
-                            </Show>
-                          </button>
-                        )}
-                      </For>
-                    </Section>
-                    <Section>
-                      <PlainRow>
-                        <span>
-                          {t(
-                            "Download enhanced and premium voices in iOS Settings → Accessibility → Live Speech → Preferred Voices.",
-                          )}
+            render={() => (
+              <>
+                <Section>
+                  <For each={entry.voices}>
+                    {(voice) => (
+                      <button
+                        type="button"
+                        class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px] disabled:opacity-50"
+                        disabled={readOnly()}
+                        onClick={() =>
+                          props.onPick(entry.language, {
+                            ...defaultVoice(),
+                            apple: { voice: voice.identifier },
+                          })
+                        }
+                      >
+                        <span class="min-w-0 flex-1 truncate">
+                          {voiceLabel(voiceFlag(voice.language), voice.name)}
                         </span>
-                      </PlainRow>
-                    </Section>
-                    <Section>
-                      <ButtonRow
-                        label={t("Reset")}
-                        onClick={() => props.onPick(entry.language, undefined)}
-                      />
-                    </Section>
-                  </>
-                ),
-              })
-            }
+                        <Show when={isAppleVoice(props.voices[entry.language], voice.identifier)}>
+                          <Icon name="check" class="size-[18px] text-phone-tint" />
+                        </Show>
+                      </button>
+                    )}
+                  </For>
+                </Section>
+                <Section>
+                  <PlainRow>
+                    <span>
+                      {t(
+                        "Download enhanced and premium voices in iOS Settings → Accessibility → Live Speech → Preferred Voices.",
+                      )}
+                    </span>
+                  </PlainRow>
+                </Section>
+                <Section>
+                  <ButtonRow
+                    label={t("Reset")}
+                    onClick={() => props.onPick(entry.language, undefined)}
+                  />
+                </Section>
+              </>
+            )}
           />
         )}
       </For>

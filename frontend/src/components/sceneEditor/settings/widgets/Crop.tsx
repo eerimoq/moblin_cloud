@@ -1,4 +1,4 @@
-import { MenuRow, NumberRow, Section } from "../../Form";
+import { MenuRow, NumberRow, Section, setter } from "../../Form";
 import { type WidgetFormProps } from "./shared";
 import { sameId } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
@@ -30,11 +30,7 @@ export function CropForm(props: WidgetFormProps) {
         value={crop().x}
         minimum={0}
         integer
-        onSubmit={(x) =>
-          props.edit((draft) => {
-            draft.crop.x = x;
-          })
-        }
+        onSubmit={setter(props.edit, "crop", "x")}
       />
       <NumberRow
         stack={props.stack}
@@ -42,11 +38,7 @@ export function CropForm(props: WidgetFormProps) {
         value={crop().y}
         minimum={0}
         integer
-        onSubmit={(y) =>
-          props.edit((draft) => {
-            draft.crop.y = y;
-          })
-        }
+        onSubmit={setter(props.edit, "crop", "y")}
       />
       <NumberRow
         stack={props.stack}
@@ -54,11 +46,7 @@ export function CropForm(props: WidgetFormProps) {
         value={crop().width}
         minimum={1}
         integer
-        onSubmit={(width) =>
-          props.edit((draft) => {
-            draft.crop.width = width;
-          })
-        }
+        onSubmit={setter(props.edit, "crop", "width")}
       />
       <NumberRow
         stack={props.stack}
@@ -66,11 +54,7 @@ export function CropForm(props: WidgetFormProps) {
         value={crop().height}
         minimum={1}
         integer
-        onSubmit={(height) =>
-          props.edit((draft) => {
-            draft.crop.height = height;
-          })
-        }
+        onSubmit={setter(props.edit, "crop", "height")}
       />
     </Section>
   );

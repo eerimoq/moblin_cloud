@@ -1,4 +1,4 @@
-import { Section, TextRow, FooterLines } from "../sceneEditor/Form";
+import { Section, TextRow, FooterLines, setter } from "../sceneEditor/Form";
 import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
@@ -22,21 +22,13 @@ export function SoopSettings(props: StreamFormProps) {
         stack={props.stack}
         label={t("Channel name")}
         value={props.stream.afreecaTvChannelName}
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.afreecaTvChannelName = value;
-          })
-        }
+        onSubmit={setter(props.edit, "afreecaTvChannelName")}
       />
       <TextRow
         stack={props.stack}
         label={t("Video id")}
         value={props.stream.afreecaTvStreamId}
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.afreecaTvStreamId = value;
-          })
-        }
+        onSubmit={setter(props.edit, "afreecaTvStreamId")}
       />
     </Section>
   );

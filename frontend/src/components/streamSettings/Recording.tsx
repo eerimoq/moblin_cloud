@@ -1,18 +1,15 @@
 import {
-  LinkRow,
   MenuRow,
   Section,
   ToggleRow,
   ValueRow,
   FooterLines,
   TextRow,
+  setter,
+  PageRow,
 } from "../sceneEditor/Form";
 import { formatShortDuration } from "../sceneEditor/settings/widgets/shared";
-import {
-  streamResolutions,
-  type StreamCodec,
-  type StreamResolution,
-} from "../../data/moblinStreamSettings";
+import { streamResolutions, type StreamCodec } from "../../data/moblinStreamSettings";
 import {
   type StreamFormProps,
   parseInt32,
@@ -88,22 +85,14 @@ export function RecordingSettings(props: StreamFormProps) {
           label={t("Override")}
           on={recording().overrideStream}
           disabled={liveOrRecordingDisabled(props)}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.recording.overrideStream = on;
-            })
-          }
+          onToggle={setter(props.edit, "recording", "overrideStream")}
         />
         <MenuRow
           label={t("Resolution")}
           items={streamResolutions}
           selected={recording().resolution}
           disabled={liveOrRecordingDisabled(props)}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.recording.resolution = id as StreamResolution;
-            })
-          }
+          onPick={setter(props.edit, "recording", "resolution")}
         />
       </Section>
       <Section>
@@ -112,11 +101,7 @@ export function RecordingSettings(props: StreamFormProps) {
           items={codecs.map((codec) => ({ id: codec, name: codec }))}
           selected={recording().videoCodec}
           disabled={recordingDisabled(props)}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.recording.videoCodec = id as StreamCodec;
-            })
-          }
+          onPick={setter(props.edit, "recording", "videoCodec")}
         />
         <TextRow
           stack={props.stack}
@@ -154,16 +139,13 @@ export function RecordingSettings(props: StreamFormProps) {
             });
           }}
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Audio bitrate")}
           value={audioBitrateString()}
           disabled={recordingDisabled(props)}
-          onClick={() =>
-            props.stack.push({
-              title: t("Audio"),
-              render: () => <RecordingAudioSettings {...props} />,
-            })
-          }
+          title={t("Audio")}
+          render={() => <RecordingAudioSettings {...props} />}
         />
       </Section>
       <Section>
@@ -176,31 +158,19 @@ export function RecordingSettings(props: StreamFormProps) {
         <ToggleRow
           label={t("Clean recordings")}
           on={recording().cleanRecordings}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.recording.cleanRecordings = on;
-            })
-          }
+          onToggle={setter(props.edit, "recording", "cleanRecordings")}
         />
       </Section>
       <Section>
         <ToggleRow
           label={t("Auto start recording when going live")}
           on={recording().autoStartRecording}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.recording.autoStartRecording = on;
-            })
-          }
+          onToggle={setter(props.edit, "recording", "autoStartRecording")}
         />
         <ToggleRow
           label={t("Auto stop recording when ending stream")}
           on={recording().autoStopRecording}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.recording.autoStopRecording = on;
-            })
-          }
+          onToggle={setter(props.edit, "recording", "autoStopRecording")}
         />
       </Section>
     </>

@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { copyText } from "../CopyButton";
-import { ButtonRow, ErrorText, Section, useReadOnly } from "../sceneEditor/Form";
+import { ButtonRow, ErrorText, Section, useReadOnly, setter } from "../sceneEditor/Form";
 import type { Stack } from "../sceneEditor/Stack";
 import { sameId, editById } from "../../data/moblinSettings";
 import { mobcamStreamPort } from "../../data/moblinStreamSettings";
@@ -147,11 +147,7 @@ export function StreamUrlSettings(props: StreamFormProps) {
       placeholder="srtla://foobar.org:4432"
       examples={[...rtmpExamples(), ...srtExamples(), ...whipExamples(), ...mobcamExamples()]}
       disabled={liveOrRecording(props.remote)}
-      onSubmit={(url) =>
-        props.edit((draft) => {
-          draft.url = url;
-        })
-      }
+      onSubmit={setter(props.edit, "url")}
     />
   );
 }

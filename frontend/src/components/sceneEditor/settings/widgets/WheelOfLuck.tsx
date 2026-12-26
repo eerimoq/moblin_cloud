@@ -9,6 +9,7 @@ import {
   TextRow,
   ToggleRow,
   useReadOnly,
+  setter,
 } from "../../Form";
 import { Lines, pickerItems, type WidgetFormProps } from "./shared";
 import {
@@ -364,22 +365,14 @@ export function WheelOfLuckForm(props: WidgetFormProps) {
         <ToggleRow
           label={t("Advanced")}
           on={wheel().advanced}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.wheelOfLuck.advanced = on;
-            })
-          }
+          onToggle={setter(props.edit, "wheelOfLuck", "advanced")}
         />
       </Section>
       <Section>
         <ToggleRow
           label={t("Only show when spinning")}
           on={wheel().onlyShowWhenSpinning}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.wheelOfLuck.onlyShowWhenSpinning = on;
-            })
-          }
+          onToggle={setter(props.edit, "wheelOfLuck", "onlyShowWhenSpinning")}
         />
       </Section>
     </>

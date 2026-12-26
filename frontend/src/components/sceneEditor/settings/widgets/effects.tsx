@@ -3,7 +3,6 @@ import Icon from "../../../Icon";
 import {
   ButtonRow,
   ColorRow,
-  LinkRow,
   MenuRow,
   PlainRow,
   ReorderableList,
@@ -12,6 +11,8 @@ import {
   TextEditPage,
   ToggleRow,
   useReadOnly,
+  setter,
+  PageRow,
 } from "../../Form";
 import { MaskCanvas, maskMinimumPoints } from "./MaskCanvas";
 import type { WidgetFormProps } from "./shared";
@@ -83,11 +84,7 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                 maximum={1}
                 step={0.01}
                 format={(value) => String(Math.trunc(value * 100))}
-                onChange={(value) =>
-                  edit((draft) => {
-                    draft.shape.cornerRadius = value;
-                  })
-                }
+                onChange={setter(edit, "shape", "cornerRadius")}
               />
             </Section>
             <Section header={t("Border")}>
@@ -97,20 +94,12 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                 minimum={0}
                 maximum={1}
                 step={0.01}
-                onChange={(value) =>
-                  edit((draft) => {
-                    draft.shape.borderWidth = value;
-                  })
-                }
+                onChange={setter(edit, "shape", "borderWidth")}
               />
               <ColorRow
                 label={t("Color")}
                 color={current().shape.borderColor}
-                onChange={(color) =>
-                  edit((draft) => {
-                    draft.shape.borderColor = color;
-                  })
-                }
+                onChange={setter(edit, "shape", "borderColor")}
               />
             </Section>
           </Show>
@@ -119,20 +108,12 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
               <ColorRow
                 label={t("From")}
                 color={current().removeBackground.from}
-                onChange={(color) =>
-                  edit((draft) => {
-                    draft.removeBackground.from = color;
-                  })
-                }
+                onChange={setter(edit, "removeBackground", "from")}
               />
               <ColorRow
                 label={t("To")}
                 color={current().removeBackground.to}
-                onChange={(color) =>
-                  edit((draft) => {
-                    draft.removeBackground.to = color;
-                  })
-                }
+                onChange={setter(edit, "removeBackground", "to")}
               />
             </Section>
           </Show>
@@ -198,38 +179,34 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
           </Show>
           <Show when={current().type === "anamorphicLens"}>
             <Section>
-              <LinkRow
+              <PageRow
+                stack={props.stack}
                 label={t("Desqueeze factor")}
                 value={`${swiftDouble(current().anamorphicLens.scale)}x`}
-                onClick={() =>
-                  props.stack.push({
-                    title: t("Desqueeze factor"),
-                    render: () => (
-                      <TextEditPage
-                        value={swiftDouble(current().anamorphicLens.scale)}
-                        validate={(text) => {
-                          const scale = Number(text.trim());
-                          if (text.trim() === "" || Number.isNaN(scale)) {
-                            return t("Not a number");
-                          }
-                          if (scale <= 0) {
-                            return t("Too small");
-                          }
-                          if (scale > 10) {
-                            return t("Too big");
-                          }
-                          return null;
-                        }}
-                        onSubmit={(text) =>
-                          edit((draft) => {
-                            draft.anamorphicLens.scale = Number(text);
-                          })
-                        }
-                        onDone={() => props.stack.pop()}
-                      />
-                    ),
-                  })
-                }
+                render={() => (
+                  <TextEditPage
+                    value={swiftDouble(current().anamorphicLens.scale)}
+                    validate={(text) => {
+                      const scale = Number(text.trim());
+                      if (text.trim() === "" || Number.isNaN(scale)) {
+                        return t("Not a number");
+                      }
+                      if (scale <= 0) {
+                        return t("Too small");
+                      }
+                      if (scale > 10) {
+                        return t("Too big");
+                      }
+                      return null;
+                    }}
+                    onSubmit={(text) =>
+                      edit((draft) => {
+                        draft.anamorphicLens.scale = Number(text);
+                      })
+                    }
+                    onDone={() => props.stack.pop()}
+                  />
+                )}
               />
             </Section>
           </Show>
@@ -265,11 +242,7 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                 minimum={0}
                 maximum={1}
                 step={0.01}
-                onChange={(value) =>
-                  edit((draft) => {
-                    draft.opacity.opacity = value;
-                  })
-                }
+                onChange={setter(edit, "opacity", "opacity")}
               />
             </Section>
           </Show>
@@ -287,11 +260,7 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                     setSelectedPoint(point);
                     setSelectedEdge(edge);
                   }}
-                  onChange={(points) =>
-                    edit((draft) => {
-                      draft.mask.points = points;
-                    })
-                  }
+                  onChange={setter(edit, "mask", "points")}
                   onRefresh={() => props.editor.loadSnapshot(props.widget.id, true)}
                 />
               </div>
@@ -387,11 +356,7 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
               <ToggleRow
                 label={t("Inverted")}
                 on={current().mask.inverted}
-                onToggle={(on) =>
-                  edit((draft) => {
-                    draft.mask.inverted = on;
-                  })
-                }
+                onToggle={setter(edit, "mask", "inverted")}
               />
               <SliderRow
                 label={t("Smoothness")}
@@ -399,11 +364,7 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                 minimum={0}
                 maximum={0.5}
                 step={0.01}
-                onChange={(value) =>
-                  edit((draft) => {
-                    draft.mask.tension = value;
-                  })
-                }
+                onChange={setter(edit, "mask", "tension")}
               />
             </Section>
             <Section header={t("Background")}>
@@ -421,22 +382,14 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                 <ColorRow
                   label={t("Color")}
                   color={current().mask.backgroundColor}
-                  onChange={(color) =>
-                    edit((draft) => {
-                      draft.mask.backgroundColor = color;
-                    })
-                  }
+                  onChange={setter(edit, "mask", "backgroundColor")}
                 />
               </Show>
               <Show when={current().mask.backgroundType === "Checkerboard"}>
                 <ColorRow
                   label={t("Color 2")}
                   color={current().mask.backgroundColor2}
-                  onChange={(color) =>
-                    edit((draft) => {
-                      draft.mask.backgroundColor2 = color;
-                    })
-                  }
+                  onChange={setter(edit, "mask", "backgroundColor2")}
                 />
               </Show>
             </Section>

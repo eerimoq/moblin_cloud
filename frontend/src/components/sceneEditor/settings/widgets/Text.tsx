@@ -11,14 +11,14 @@ import {
   SliderRow,
   ToggleRow,
   useReadOnly,
+  setter,
+  PageRow,
 } from "../../Form";
 import { FontRows, fontDesignItems, fontWeightItems, type WidgetFormProps } from "./shared";
 import type { Stack } from "../../Stack";
 import {
   newUuid,
   type EditorOptions,
-  type FontDesign,
-  type FontWeight,
   type HorizontalAlignment,
   type SettingsWidgetText,
 } from "../../../../data/moblinSettings";
@@ -540,30 +540,22 @@ export function TextFormatPage(props: {
       <Section header={t("Variables")}>
         <For each={variablePages(props.options, props.widget)}>
           {(page) => (
-            <LinkRow
+            <PageRow
+              stack={props.stack}
               label={page.title}
-              onClick={() =>
-                props.stack.push({
-                  title: page.title,
-                  render: () => (
-                    <For each={page.sections}>
-                      {(section) => (
-                        <Section header={section.header} footer={section.footer}>
-                          <For each={section.variables}>
-                            {(variable) => (
-                              <VariableRow
-                                variable={variable}
-                                stack={props.stack}
-                                onAppend={append}
-                              />
-                            )}
-                          </For>
-                        </Section>
-                      )}
-                    </For>
-                  ),
-                })
-              }
+              render={() => (
+                <For each={page.sections}>
+                  {(section) => (
+                    <Section header={section.header} footer={section.footer}>
+                      <For each={section.variables}>
+                        {(variable) => (
+                          <VariableRow variable={variable} stack={props.stack} onAppend={append} />
+                        )}
+                      </For>
+                    </Section>
+                  )}
+                </For>
+              )}
             />
           )}
         </For>
@@ -598,51 +590,43 @@ export function SuggestionsRow(props: {
   const readOnly = useReadOnly();
   return (
     <Section>
-      <LinkRow
+      <PageRow
+        stack={props.stack}
         label={t("Suggestions")}
-        onClick={() =>
-          props.stack.push({
-            title: t("Suggestions"),
-            render: () => (
-              <Section>
-                <For
-                  each={props.widget === false ? chatBotSuggestions() : suggestions(props.isPhone)}
-                >
-                  {(suggestion) => (
-                    <div class="flex flex-col px-4 py-2">
-                      <button
-                        type="button"
-                        class="text-left text-[20px] text-phone-tint disabled:opacity-50"
-                        disabled={readOnly()}
-                        onClick={async () => {
-                          if (
-                            props.value === "" ||
-                            (await ask(
-                              props.widget === false
-                                ? t(
-                                    "Are you sure you want to replace the text of the current command?",
-                                  )
-                                : t(
-                                    "Are you sure you want to replace the content of the current text widget?",
-                                  ),
-                              t("Yes"),
-                            ))
-                          ) {
-                            props.onPick(suggestion.text);
-                            props.stack.pop();
-                          }
-                        }}
-                      >
-                        {suggestion.name}
-                      </button>
-                      <span class="text-[17px] whitespace-pre-line">{suggestion.text}</span>
-                    </div>
-                  )}
-                </For>
-              </Section>
-            ),
-          })
-        }
+        render={() => (
+          <Section>
+            <For each={props.widget === false ? chatBotSuggestions() : suggestions(props.isPhone)}>
+              {(suggestion) => (
+                <div class="flex flex-col px-4 py-2">
+                  <button
+                    type="button"
+                    class="text-left text-[20px] text-phone-tint disabled:opacity-50"
+                    disabled={readOnly()}
+                    onClick={async () => {
+                      if (
+                        props.value === "" ||
+                        (await ask(
+                          props.widget === false
+                            ? t("Are you sure you want to replace the text of the current command?")
+                            : t(
+                                "Are you sure you want to replace the content of the current text widget?",
+                              ),
+                          t("Yes"),
+                        ))
+                      ) {
+                        props.onPick(suggestion.text);
+                        props.stack.pop();
+                      }
+                    }}
+                  >
+                    {suggestion.name}
+                  </button>
+                  <span class="text-[17px] whitespace-pre-line">{suggestion.text}</span>
+                </div>
+              )}
+            </For>
+          </Section>
+        )}
       />
     </Section>
   );
@@ -674,21 +658,13 @@ export function TextForm(props: WidgetFormProps) {
           label={t("Background")}
           color={text().backgroundColor}
           opacity
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.text.backgroundColor = color;
-            })
-          }
+          onChange={setter(props.edit, "text", "backgroundColor")}
         />
         <ColorRow
           label={t("Foreground")}
           color={text().foregroundColor}
           opacity
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.text.foregroundColor = color;
-            })
-          }
+          onChange={setter(props.edit, "text", "foregroundColor")}
         />
       </Section>
       <Section header={t("Font")}>
@@ -722,30 +698,18 @@ export function TextForm(props: WidgetFormProps) {
             label={t("Design")}
             items={designs}
             selected={text().fontDesign}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.text.fontDesign = id as FontDesign;
-              })
-            }
+            onPick={setter(props.edit, "text", "fontDesign")}
           />
           <MenuRow
             label={t("Weight")}
             items={weights}
             selected={text().fontWeight}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.text.fontWeight = id as FontWeight;
-              })
-            }
+            onPick={setter(props.edit, "text", "fontWeight")}
           />
           <ToggleRow
             label={t("Monospaced digits")}
             on={text().fontMonospacedDigits}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.text.fontMonospacedDigits = on;
-              })
-            }
+            onToggle={setter(props.edit, "text", "fontMonospacedDigits")}
           />
         </Show>
       </Section>
@@ -754,11 +718,7 @@ export function TextForm(props: WidgetFormProps) {
           label={t("Alignment")}
           items={alignments}
           selected={text().horizontalAlignment}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.text.horizontalAlignment = id as HorizontalAlignment;
-            })
-          }
+          onPick={setter(props.edit, "text", "horizontalAlignment")}
         />
         <div class="flex items-center">
           <div class="min-w-0 flex-1">
@@ -769,22 +729,14 @@ export function TextForm(props: WidgetFormProps) {
               minimum={1}
               maximum={3999}
               integer
-              onSubmit={(width) =>
-                props.edit((draft) => {
-                  draft.text.width = width;
-                })
-              }
+              onSubmit={setter(props.edit, "text", "width")}
             />
           </div>
           <div class="pr-1">
             <ToggleRow
               label=""
               on={text().widthEnabled}
-              onToggle={(on) =>
-                props.edit((draft) => {
-                  draft.text.widthEnabled = on;
-                })
-              }
+              onToggle={setter(props.edit, "text", "widthEnabled")}
             />
           </div>
         </div>
@@ -795,11 +747,7 @@ export function TextForm(props: WidgetFormProps) {
           minimum={0}
           maximum={999}
           integer
-          onSubmit={(cornerRadius) =>
-            props.edit((draft) => {
-              draft.text.cornerRadius = cornerRadius;
-            })
-          }
+          onSubmit={setter(props.edit, "text", "cornerRadius")}
         />
       </Section>
       <Section
@@ -812,11 +760,7 @@ export function TextForm(props: WidgetFormProps) {
           maximum={10}
           step={0.5}
           format={(value) => value.toFixed(1)}
-          onChange={(delay) =>
-            props.edit((draft) => {
-              draft.text.delay = delay;
-            })
-          }
+          onChange={setter(props.edit, "text", "delay")}
         />
       </Section>
     </>

@@ -1,4 +1,4 @@
-import { PlainRow, Section, TextRow } from "../sceneEditor/Form";
+import { PlainRow, Section, TextRow, setter } from "../sceneEditor/Form";
 import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
@@ -16,11 +16,7 @@ export function YouTubeSettings(props: StreamFormProps) {
           label={t("Channel handle")}
           value={props.stream.youTubeHandle}
           placeholder="@erimo144"
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.youTubeHandle = value;
-            })
-          }
+          onSubmit={setter(props.edit, "youTubeHandle")}
         />
         <TextRow
           stack={props.stack}

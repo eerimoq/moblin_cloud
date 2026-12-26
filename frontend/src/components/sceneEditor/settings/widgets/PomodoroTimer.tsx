@@ -1,5 +1,5 @@
 import Icon from "../../../Icon";
-import { ColorRow, MenuRow, PickerRow, Section, TextRow } from "../../Form";
+import { ColorRow, MenuRow, PickerRow, Section, TextRow, setter } from "../../Form";
 import { symbolIcon } from "../../icons";
 import { minutesItems, type WidgetFormProps } from "./shared";
 import { pomodoroBreakIcons, pomodoroFocusIcons } from "../../../../data/moblinSettings";
@@ -67,21 +67,13 @@ export function PomodoroTimerForm(props: WidgetFormProps) {
           stack={props.stack}
           label={t("Focus")}
           value={timer().focusName}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.focusName = value;
-            })
-          }
+          onSubmit={setter(props.edit, "pomodoroTimer", "focusName")}
         />
         <TextRow
           stack={props.stack}
           label={t("Break")}
           value={timer().breakName}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.breakName = value;
-            })
-          }
+          onSubmit={setter(props.edit, "pomodoroTimer", "breakName")}
         />
       </Section>
       <Section header={t("Icons")}>
@@ -95,11 +87,7 @@ export function PomodoroTimerForm(props: WidgetFormProps) {
                 name: focusIconNames[icon] ?? icon,
               }))}
               selected={timer().focusIcon}
-              onPick={(id) =>
-                props.edit((draft) => {
-                  draft.pomodoroTimer.focusIcon = id;
-                })
-              }
+              onPick={setter(props.edit, "pomodoroTimer", "focusIcon")}
             />
           </div>
         </div>
@@ -113,11 +101,7 @@ export function PomodoroTimerForm(props: WidgetFormProps) {
                 name: breakIconNames[icon] ?? icon,
               }))}
               selected={timer().breakIcon}
-              onPick={(id) =>
-                props.edit((draft) => {
-                  draft.pomodoroTimer.breakIcon = id;
-                })
-              }
+              onPick={setter(props.edit, "pomodoroTimer", "breakIcon")}
             />
           </div>
         </div>
@@ -127,38 +111,22 @@ export function PomodoroTimerForm(props: WidgetFormProps) {
           label={t("Background")}
           color={timer().backgroundColor}
           opacity
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.backgroundColor = color;
-            })
-          }
+          onChange={setter(props.edit, "pomodoroTimer", "backgroundColor")}
         />
         <ColorRow
           label={t("Text")}
           color={timer().foregroundColor}
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.foregroundColor = color;
-            })
-          }
+          onChange={setter(props.edit, "pomodoroTimer", "foregroundColor")}
         />
         <ColorRow
           label={t("Focus")}
           color={timer().focusColor}
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.focusColor = color;
-            })
-          }
+          onChange={setter(props.edit, "pomodoroTimer", "focusColor")}
         />
         <ColorRow
           label={t("Break")}
           color={timer().breakColor}
-          onChange={(color) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.breakColor = color;
-            })
-          }
+          onChange={setter(props.edit, "pomodoroTimer", "breakColor")}
         />
       </Section>
       <Section header={t("Sounds")}>
@@ -192,21 +160,13 @@ export function PomodoroTimerForm(props: WidgetFormProps) {
           stack={props.stack}
           label={t("Focus to break")}
           value={timer().focusToBreakChatMessage}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.focusToBreakChatMessage = value;
-            })
-          }
+          onSubmit={setter(props.edit, "pomodoroTimer", "focusToBreakChatMessage")}
         />
         <TextRow
           stack={props.stack}
           label={t("Break to focus")}
           value={timer().breakToFocusChatMessage}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.pomodoroTimer.breakToFocusChatMessage = value;
-            })
-          }
+          onSubmit={setter(props.edit, "pomodoroTimer", "breakToFocusChatMessage")}
         />
       </Section>
     </>

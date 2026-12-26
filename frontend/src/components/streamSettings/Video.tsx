@@ -1,16 +1,7 @@
 import { createSignal, Show } from "solid-js";
-import { MenuRow, Section, FooterLines, TextRow } from "../sceneEditor/Form";
+import { MenuRow, Section, FooterLines, TextRow, setter } from "../sceneEditor/Form";
 import { formatBits } from "../../data/moblin";
-import {
-  streamFpss,
-  streamProtocol,
-  streamResolutions,
-  type StreamCodec,
-  type StreamColorRange,
-  type StreamH264Profile,
-  type StreamRateControl,
-  type StreamResolution,
-} from "../../data/moblinStreamSettings";
+import { streamFpss, streamProtocol, streamResolutions } from "../../data/moblinStreamSettings";
 import {
   type StreamFormProps,
   parseInt32,
@@ -70,11 +61,7 @@ function TimecodesSettings(props: StreamFormProps) {
         label={t("NTP pool address")}
         value={props.stream.ntpPoolAddress}
         disabled={props.stream.codec !== "H.265/HEVC" || liveDisabled(props)}
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.ntpPoolAddress = value;
-          })
-        }
+        onSubmit={setter(props.edit, "ntpPoolAddress")}
       />
     </Section>
   );
@@ -102,11 +89,7 @@ export function VideoSettings(props: StreamFormProps) {
           items={streamResolutions}
           selected={props.stream.resolution}
           disabled={liveOrRecordingDisabled(props)}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.resolution = id as StreamResolution;
-            })
-          }
+          onPick={setter(props.edit, "resolution")}
         />
       </Section>
       <Section footer={t("Lower FPS generally gives brighter image in low light conditions.")}>
@@ -142,11 +125,7 @@ export function VideoSettings(props: StreamFormProps) {
           ]}
           selected={props.stream.codec}
           disabled={liveDisabled(props)}
-          onPick={(id) =>
-            props.edit((draft) => {
-              draft.codec = id as StreamCodec;
-            })
-          }
+          onPick={setter(props.edit, "codec")}
         />
         <Show when={props.stream.codec === "H.264/AVC"}>
           <MenuRow
@@ -158,11 +137,7 @@ export function VideoSettings(props: StreamFormProps) {
             ]}
             selected={props.stream.h264Profile}
             disabled={liveDisabled(props)}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.h264Profile = id as StreamH264Profile;
-              })
-            }
+            onPick={setter(props.edit, "h264Profile")}
           />
         </Show>
       </Section>
@@ -177,11 +152,7 @@ export function VideoSettings(props: StreamFormProps) {
             ]}
             selected={props.stream.bitrateRateControl}
             disabled={liveDisabled(props)}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.bitrateRateControl = id as StreamRateControl;
-              })
-            }
+            onPick={setter(props.edit, "bitrateRateControl")}
           />
         </Section>
         <Section footer={t("About 5-8 Mbps is usually enough for decent image quality.")}>
@@ -240,11 +211,7 @@ export function VideoSettings(props: StreamFormProps) {
             ]}
             selected={props.stream.colorRange}
             disabled={liveOrRecordingDisabled(props)}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.colorRange = id as StreamColorRange;
-              })
-            }
+            onPick={setter(props.edit, "colorRange")}
           />
         </Section>
         <Section
@@ -264,11 +231,7 @@ export function VideoSettings(props: StreamFormProps) {
             label={t("Adaptive resolution")}
             on={props.stream.adaptiveEncoderResolution}
             disabled={liveDisabled(props)}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.adaptiveEncoderResolution = on;
-              })
-            }
+            onToggle={setter(props.edit, "adaptiveEncoderResolution")}
             onClick={() =>
               props.stack.push({
                 title: t("Adaptive resolution"),
@@ -286,11 +249,7 @@ export function VideoSettings(props: StreamFormProps) {
             label={t("Timecodes")}
             on={props.stream.timecodesEnabled}
             disabled={timecodesDisabled()}
-            onToggle={(on) =>
-              props.edit((draft) => {
-                draft.timecodesEnabled = on;
-              })
-            }
+            onToggle={setter(props.edit, "timecodesEnabled")}
             onClick={() =>
               props.stack.push({
                 title: t("Timecodes"),

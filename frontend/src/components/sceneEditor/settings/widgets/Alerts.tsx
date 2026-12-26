@@ -14,6 +14,8 @@ import {
   ToggleRow,
   useReadOnly,
   ValueRow,
+  setter,
+  PageRow,
 } from "../../Form";
 import { fontDesignItems, fontWeightItems, validUrl, type WidgetFormProps } from "./shared";
 import { PositioningRectangle } from "./PositioningRectangle";
@@ -158,14 +160,10 @@ function ImageSelectorPage(props: AlertProps) {
         />
       </Section>
       <Section>
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("My images")}
-          onClick={() =>
-            props.stack.push({
-              title: t("My images"),
-              render: () => <MediaGalleryPage {...props} kind="images" />,
-            })
-          }
+          render={() => <MediaGalleryPage {...props} kind="images" />}
         />
       </Section>
     </>
@@ -222,14 +220,10 @@ function SoundSelectorPage(props: AlertProps) {
         </div>
       </Section>
       <Section>
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("My sounds")}
-          onClick={() =>
-            props.stack.push({
-              title: t("My sounds"),
-              render: () => <MediaGalleryPage {...props} kind="sounds" />,
-            })
-          }
+          render={() => <MediaGalleryPage {...props} kind="sounds" />}
         />
       </Section>
     </>
@@ -263,32 +257,24 @@ function AlertMedia(props: AlertProps) {
           when={alert().mediaType === "gifAndSound"}
           fallback={<ValueRow label={t("Video")} value={alert().videoName} />}
         >
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={t("Image")}
             value={mediaName(
               [...(current()?.bundledImages ?? []), ...(current()?.customImages ?? [])],
               alert().imageId,
             )}
-            onClick={() =>
-              props.stack.push({
-                title: t("Image"),
-                render: () => <ImageSelectorPage {...props} />,
-              })
-            }
+            render={() => <ImageSelectorPage {...props} />}
           />
-          <LinkRow
+          <PageRow
+            stack={props.stack}
             label={t("Sound")}
             value={
               [...(current()?.bundledSounds ?? []), ...(current()?.customSounds ?? [])].find(
                 (sound) => sameId(sound.id, alert().soundId),
               )?.name ?? t("-- None --")
             }
-            onClick={() =>
-              props.stack.push({
-                title: t("Sound"),
-                render: () => <SoundSelectorPage {...props} />,
-              })
-            }
+            render={() => <SoundSelectorPage {...props} />}
           />
         </Show>
       </Section>
@@ -424,29 +410,25 @@ function AlertTextToSpeech(props: AlertProps) {
           })
         }
       />
-      <LinkRow
+      <PageRow
+        stack={props.stack}
         label={t("Voices")}
-        onClick={() =>
-          props.stack.push({
-            title: t("Voices"),
-            render: () => (
-              <VoicesPage
-                stack={props.stack}
-                languages={props.editor.state.options?.appleVoices ?? []}
-                voices={props.alert(props.widget)!.textToSpeechLanguageVoices}
-                onPick={(language, voice) =>
-                  editAlert(props, (draft) => {
-                    if (voice) {
-                      draft.textToSpeechLanguageVoices[language] = voice;
-                    } else {
-                      delete draft.textToSpeechLanguageVoices[language];
-                    }
-                  })
+        render={() => (
+          <VoicesPage
+            stack={props.stack}
+            languages={props.editor.state.options?.appleVoices ?? []}
+            voices={props.alert(props.widget)!.textToSpeechLanguageVoices}
+            onPick={(language, voice) =>
+              editAlert(props, (draft) => {
+                if (voice) {
+                  draft.textToSpeechLanguageVoices[language] = voice;
+                } else {
+                  delete draft.textToSpeechLanguageVoices[language];
                 }
-              />
-            ),
-          })
-        }
+              })
+            }
+          />
+        )}
       />
     </Section>
   );
@@ -655,14 +637,10 @@ function TwitchPage(props: WidgetFormProps) {
         label={t("Raids")}
         onClick={() => pushAlert(props, t("Raids"), (widget) => widget.alerts.twitch.raids)}
       />
-      <LinkRow
+      <PageRow
+        stack={props.stack}
         label={t("Cheers")}
-        onClick={() =>
-          props.stack.push({
-            title: t("Cheers"),
-            render: () => <ThresholdList {...props} kind="cheerBits" />,
-          })
-        }
+        render={() => <ThresholdList {...props} kind="cheerBits" />}
       />
     </Section>
   );
@@ -695,14 +673,10 @@ function KickPage(props: WidgetFormProps) {
         label={t("Rewards")}
         onClick={() => pushAlert(props, t("Rewards"), (widget) => widget.alerts.kick.rewards)}
       />
-      <LinkRow
+      <PageRow
+        stack={props.stack}
         label={t("Kicks")}
-        onClick={() =>
-          props.stack.push({
-            title: t("Kicks"),
-            render: () => <ThresholdList {...props} kind="kickGifts" />,
-          })
-        }
+        render={() => <ThresholdList {...props} kind="kickGifts" />}
       />
     </Section>
   );
@@ -948,42 +922,30 @@ export function AlertsForm(props: WidgetFormProps) {
           icon="kick"
           onClick={() => props.stack.push({ title: "Kick", render: () => <KickPage {...props} /> })}
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Moblin Cloud")}
           icon="cloud"
-          onClick={() =>
-            props.stack.push({
-              title: t("Moblin Cloud"),
-              render: () => (
-                <Section>
-                  <LinkRow
-                    label={t("Message")}
-                    onClick={() =>
-                      pushAlert(props, t("Message"), (widget) => widget.alerts.moblinCloud.tips)
-                    }
-                  />
-                </Section>
-              ),
-            })
-          }
+          render={() => (
+            <Section>
+              <LinkRow
+                label={t("Message")}
+                onClick={() =>
+                  pushAlert(props, t("Message"), (widget) => widget.alerts.moblinCloud.tips)
+                }
+              />
+            </Section>
+          )}
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Chat bot")}
-          onClick={() =>
-            props.stack.push({
-              title: t("Chat bot"),
-              render: () => <NamedAlertList {...props} kind="commands" />,
-            })
-          }
+          render={() => <NamedAlertList {...props} kind="commands" />}
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label={t("Speech to text")}
-          onClick={() =>
-            props.stack.push({
-              title: t("Speech to text"),
-              render: () => <NamedAlertList {...props} kind="strings" />,
-            })
-          }
+          render={() => <NamedAlertList {...props} kind="strings" />}
         />
       </Section>
       <Section>
@@ -1002,11 +964,7 @@ export function AlertsForm(props: WidgetFormProps) {
               label=""
               on={props.widget.alerts.aiEnabled}
               disabled={!configured()}
-              onToggle={(on) =>
-                props.edit((draft) => {
-                  draft.alerts.aiEnabled = on;
-                })
-              }
+              onToggle={setter(props.edit, "alerts", "aiEnabled")}
             />
           </div>
           <Icon name="chevron-right" class="mr-4 size-[16px] shrink-0 text-phone-border" />

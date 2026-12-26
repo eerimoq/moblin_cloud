@@ -1,4 +1,4 @@
-import { Section, ToggleRow } from "../../Form";
+import { Section, ToggleRow, setter } from "../../Form";
 import { ModelSection, SensitivitySection, VideoSourceRow, type WidgetFormProps } from "./shared";
 import { t } from "../../../../i18n";
 
@@ -20,21 +20,13 @@ export function PngTuberForm(props: WidgetFormProps) {
       />
       <SensitivitySection
         sensitivity={pngTuber().sensitivity}
-        onChange={(sensitivity) =>
-          props.edit((draft) => {
-            draft.pngTuber.sensitivity = sensitivity;
-          })
-        }
+        onChange={setter(props.edit, "pngTuber", "sensitivity")}
       />
       <Section>
         <ToggleRow
           label={t("Mirror")}
           on={pngTuber().mirror}
-          onToggle={(on) =>
-            props.edit((draft) => {
-              draft.pngTuber.mirror = on;
-            })
-          }
+          onToggle={setter(props.edit, "pngTuber", "mirror")}
         />
       </Section>
     </>

@@ -1,4 +1,4 @@
-import { Section, TextRow } from "../sceneEditor/Form";
+import { Section, TextRow, setter } from "../sceneEditor/Form";
 import { isValidWebSocketUrl } from "../../data/streamUrls";
 import type { StreamFormProps } from "./shared";
 import { t } from "../../i18n";
@@ -12,22 +12,14 @@ export function OpenStreamingPlatformSettings(props: StreamFormProps) {
         value={props.stream.openStreamingPlatformUrl}
         placeholder="ws://foo.org:5443/ws"
         validate={isValidWebSocketUrl}
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.openStreamingPlatformUrl = value;
-          })
-        }
+        onSubmit={setter(props.edit, "openStreamingPlatformUrl")}
       />
       <TextRow
         stack={props.stack}
         label={t("Channel id")}
         value={props.stream.openStreamingPlatformChannelId}
         placeholder="4e9f02fc-cee9-4d1c-b4b5-99b9496375c8"
-        onSubmit={(value) =>
-          props.edit((draft) => {
-            draft.openStreamingPlatformChannelId = value;
-          })
-        }
+        onSubmit={setter(props.edit, "openStreamingPlatformChannelId")}
       />
     </Section>
   );

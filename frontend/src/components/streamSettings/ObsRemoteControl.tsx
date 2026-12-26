@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Secret, Section, TextRow } from "../sceneEditor/Form";
+import { Secret, Section, TextRow, setter } from "../sceneEditor/Form";
 import { cleanUrl, isValidWebSocketUrl } from "../../data/streamUrls";
 import { type StreamFormProps, showAllSettings, StreamToggle } from "./shared";
 import { t } from "../../i18n";
@@ -28,11 +28,7 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
             label={t("Password")}
             value={props.stream.obsWebSocketPassword}
             masked
-            onSubmit={(value) =>
-              props.edit((draft) => {
-                draft.obsWebSocketPassword = value;
-              })
-            }
+            onSubmit={setter(props.edit, "obsWebSocketPassword")}
           />
         </Secret>
       </Section>
@@ -45,21 +41,13 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
           stack={props.stack}
           label={t("Main scene")}
           value={props.stream.obsMainScene}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.obsMainScene = value;
-            })
-          }
+          onSubmit={setter(props.edit, "obsMainScene")}
         />
         <TextRow
           stack={props.stack}
           label={t("BRB scene")}
           value={props.stream.obsBrbScene}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.obsBrbScene = value;
-            })
-          }
+          onSubmit={setter(props.edit, "obsBrbScene")}
         />
         <StreamToggle
           form={props}
@@ -86,11 +74,7 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
           stack={props.stack}
           label={t("Source name")}
           value={props.stream.obsSourceName}
-          onSubmit={(value) =>
-            props.edit((draft) => {
-              draft.obsSourceName = value;
-            })
-          }
+          onSubmit={setter(props.edit, "obsSourceName")}
         />
       </Section>
       <Show when={showAllSettings(props)}>

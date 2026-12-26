@@ -1,7 +1,7 @@
 import { createContext, createSignal, For, onCleanup, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Choices, PhoneSwitch, rowClass, Toggle } from "../MoblinParts";
-import type { Stack } from "./Stack";
+import type { Page, Stack } from "./Stack";
 import {
   type FeatureVideo,
   featureVideoThumbnailUrl,
@@ -16,6 +16,21 @@ import Icon, { type IconName } from "../Icon";
 export const ReadOnly = createContext<() => boolean>(() => false);
 
 export const useReadOnly = () => useContext(ReadOnly);
+
+type Edit<T> = (change: (draft: T) => void) => void;
+
+export function setter<T, K extends keyof T>(edit: Edit<T>, key: K): (value: T[K]) => void;
+export function setter<T, P extends keyof T, K extends keyof T[P]>(
+  edit: Edit<T>,
+  parent: P,
+  key: K,
+): (value: T[P][K]) => void;
+export function setter(edit: Edit<Record<string, any>>, ...path: string[]) {
+  return (value: unknown) =>
+    edit((draft) => {
+      (path.length === 2 ? draft[path[0]] : draft)[path[path.length - 1]] = value;
+    });
+}
 
 export function Section(props: { header?: string; footer?: JSX.Element; children: JSX.Element }) {
   return (
@@ -80,6 +95,28 @@ export function LinkRow(props: {
       </Show>
       <Icon name="chevron-right" class="size-[16px] shrink-0 text-phone-border" />
     </button>
+  );
+}
+
+export function PageRow(props: {
+  stack: Stack;
+  label: string;
+  title?: Page["title"];
+  value?: string;
+  icon?: IconName;
+  badge?: IconName;
+  disabled?: boolean;
+  render: Page["render"];
+}) {
+  return (
+    <LinkRow
+      label={props.label}
+      value={props.value}
+      icon={props.icon}
+      badge={props.badge}
+      disabled={props.disabled}
+      onClick={() => props.stack.push({ title: props.title ?? props.label, render: props.render })}
+    />
   );
 }
 
@@ -319,11 +356,11 @@ export function NumberRow(props: {
 
 export type PickerItem = { id: string; name: string };
 
-export function InlinePicker(props: {
+export function InlinePicker<Id extends string = string>(props: {
   items: PickerItem[];
   selected: string | undefined;
   footers?: string[];
-  onPick: (id: string) => void;
+  onPick: (id: Id) => void;
 }) {
   const items = () =>
     props.selected !== undefined && !props.items.some((item) => item.id === props.selected)
@@ -336,12 +373,12 @@ export function InlinePicker(props: {
       selected={props.selected}
       disabled={readOnly()}
       footer={props.footers?.join("\n")}
-      onPick={props.onPick}
+      onPick={(id) => props.onPick(id as Id)}
     />
   );
 }
 
-export function PickerRow(props: {
+export function PickerRow<Id extends string = string>(props: {
   stack: Stack;
   label: string;
   title?: string;
@@ -351,7 +388,7 @@ export function PickerRow(props: {
   footers?: string[];
   badge?: IconName;
   disabled?: boolean;
-  onPick: (id: string) => void;
+  onPick: (id: Id) => void;
 }) {
   const name = () =>
     props.items.find((item) => item.id === props.selected)?.name ??
@@ -367,7 +404,7 @@ export function PickerRow(props: {
         props.stack.push({
           title: props.title ?? props.label,
           render: () => (
-            <InlinePicker
+            <InlinePicker<Id>
               items={props.items}
               selected={props.selected}
               footers={props.footers}
@@ -383,12 +420,12 @@ export function PickerRow(props: {
   );
 }
 
-export function MenuRow(props: {
+export function MenuRow<Id extends string = string>(props: {
   label: string;
   items: PickerItem[];
   selected: string;
   disabled?: boolean;
-  onPick: (id: string) => void;
+  onPick: (id: Id) => void;
 }) {
   const readOnly = useReadOnly();
   return (
@@ -398,7 +435,7 @@ export function MenuRow(props: {
         class="max-w-[50%] appearance-none truncate bg-transparent text-right text-phone-border outline-none [text-align-last:right] disabled:opacity-50"
         value={props.selected}
         disabled={props.disabled || readOnly()}
-        onChange={(event) => props.onPick(event.currentTarget.value)}
+        onChange={(event) => props.onPick(event.currentTarget.value as Id)}
       >
         <For each={props.items}>
           {(item) => (

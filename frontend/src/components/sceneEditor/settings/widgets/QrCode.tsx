@@ -1,4 +1,4 @@
-import { Section, TextRow } from "../../Form";
+import { Section, TextRow, setter } from "../../Form";
 import { EffectsSection } from "./effects";
 import { type WidgetFormProps } from "./shared";
 import { t } from "../../../../i18n";
@@ -11,11 +11,7 @@ export function QrCodeForm(props: WidgetFormProps) {
           stack={props.stack}
           label={t("Message")}
           value={props.widget.qrCode.message}
-          onSubmit={(message) =>
-            props.edit((draft) => {
-              draft.qrCode.message = message;
-            })
-          }
+          onSubmit={setter(props.edit, "qrCode", "message")}
         />
       </Section>
       <EffectsSection {...props} />
