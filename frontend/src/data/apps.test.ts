@@ -7,6 +7,12 @@ test("going live needs control", () => {
   expect(withRemoteControl(live, "view")).toEqual({ ...readOnly, remoteControl: "view" });
 });
 
+test("seeing the stream needs view", () => {
+  const seeing = { ...withRemoteControl(readOnly, "view"), preview: true };
+  expect(withRemoteControl(seeing, "control")).toEqual({ ...seeing, remoteControl: "control" });
+  expect(withRemoteControl(seeing, "none")).toEqual(readOnly);
+});
+
 test("only a request is read from the address", () => {
   expect(appRequestOf("#request=abc_-1.De")).toBe("abc_-1.De");
   expect(appRequestOf("#request=")).toBeNull();

@@ -1,4 +1,6 @@
+use futures_util::SinkExt;
 use reqwest::Client;
+use tokio_tungstenite::tungstenite::Message;
 
 use super::super::test_utils::*;
 use super::*;
@@ -67,7 +69,7 @@ async fn tool_names(address: &str, token: &str) -> Vec<String> {
 }
 
 fn all() -> Value {
-    json!({"remoteControl": "control", "editSettings": true, "goLive": true})
+    json!({"remoteControl": "control", "editSettings": true, "goLive": true, "preview": true})
 }
 
 async fn expect(socket: &mut Socket, data: Value, answered: Value) {
@@ -699,4 +701,86 @@ async fn an_account_has_60_calls_a_minute_over_all_its_apps() {
     );
     assert_eq!(counter(&api, "toolCalls"), 60);
     assert_eq!(counter(&api, "toolCallsFailed:too-many-calls"), 1);
+}
+
+#[tokio::test]
+async fn a_frame_is_an_image_for_apps_that_may_see_the_stream() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let blind = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let unseeing = app_token(&api, "1", json!({"preview": true}));
+    let token = app_token(&api, "1", json!({"remoteControl": "view", "preview": true}));
+    for token in [&blind, &unseeing] {
+        assert!(
+            !tool_names(&address, token)
+                .await
+                .contains(&"get_frame".to_string())
+        );
+        assert!(
+            call(&address, token, "get_frame", json!({}))
+                .await
+                .unwrap_err()
+                .starts_with("This app may not do this.")
+        );
+    }
+    assert!(
+        tool_names(&address, &token)
+            .await
+            .contains(&"get_frame".to_string())
+    );
+    assert_eq!(
+        call(&address, &token, "get_frame", json!({})).await,
+        Err("No Moblin is connected.".to_string())
+    );
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let frame = rpc(
+        &address,
+        &token,
+        "tools/call",
+        json!({"name": "get_frame", "arguments": {}}),
+    );
+    let moblin = async {
+        let request = receive(&mut socket).await;
+        assert_eq!(request["request"]["data"], json!({"startPreview": {}}));
+        answer(&mut socket, &request, Value::Null).await;
+        socket
+            .send(Message::text(
+                json!({"preview": {"preview": "/9j/1"}}).to_string(),
+            ))
+            .await
+            .unwrap();
+        let request = receive(&mut socket).await;
+        assert_eq!(request["request"]["data"], json!({"stopPreview": {}}));
+    };
+    let (frame, ()) = tokio::join!(frame, moblin);
+    assert_eq!(
+        frame["result"]["content"],
+        json!([{"type": "image", "data": "/9j/1", "mimeType": "image/jpeg"}])
+    );
+    create_account(&api, "2", "Mod", "mod");
+    api.accounts
+        .add_assistant(Platform::Twitch, "1", &twitch_assistant("2", "mod", "Mod"))
+        .unwrap();
+    api.accounts
+        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::AiApps, true)
+        .unwrap();
+    api.accounts
+        .set_assistant_access(Platform::Twitch, "1", "2", Access::View)
+        .unwrap();
+    let assistant = app_token(&api, "2", all());
+    let seen = async || {
+        call(&address, &assistant, "list_pages", json!({}))
+            .await
+            .unwrap()["pages"][1]["mayPreview"]
+            .clone()
+    };
+    assert_eq!(seen().await, false);
+    assert_eq!(
+        call(&address, &assistant, "get_frame", json!({"page": page_id})).await,
+        Err("The streamer has not let you see the stream preview.".to_string())
+    );
+    api.accounts
+        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::Preview, true)
+        .unwrap();
+    assert_eq!(seen().await, true);
 }

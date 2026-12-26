@@ -192,6 +192,19 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     if outcome.is_none() {
         connection.execute("ALTER TABLE deliveries ADD COLUMN outcome TEXT", [])?;
     }
+    let preview = connection
+        .query_row(
+            "SELECT 1 FROM pragma_table_info('app_grants') WHERE name = 'preview'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if preview.is_none() {
+        connection.execute(
+            "ALTER TABLE app_grants ADD COLUMN preview INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
     for table in ["twitch_assistants", "kick_assistants"] {
         let edit_tips = connection
             .query_row(
@@ -693,7 +706,8 @@ impl Database {
                      client TEXT,
                      secret TEXT NOT NULL,
                      previous TEXT,
-                     rotated_at INTEGER NOT NULL DEFAULT 0
+                     rotated_at INTEGER NOT NULL DEFAULT 0,
+                     preview INTEGER NOT NULL DEFAULT 0
                  );
                  CREATE INDEX IF NOT EXISTS app_grants_account ON app_grants (account);
                  CREATE UNIQUE INDEX IF NOT EXISTS app_grants_secret ON app_grants (secret);

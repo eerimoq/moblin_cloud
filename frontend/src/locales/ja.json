@@ -1178,6 +1178,7 @@
   "Secrets": "シークレット",
   "Sections": "セクション",
   "See and change stream URLs, keys, passwords, webhooks and API keys in Moblin's settings.": "Moblin の設定で、配信URL、キー、パスワード、Webhook、APIキーを表示・変更できます。",
+  "See the stream preview, one picture at a time. It can show where you are.": "配信のプレビューを1枚ずつ表示します。今いる場所がわかる可能性があります。",
   "See the stream preview.": "配信のプレビューを見ます。",
   "See what Moblin is doing and its scenes, widgets, streams, macros and chat settings, and send chat messages.": "Moblinの動作状況と、シーン、ウィジェット、配信、マクロ、チャット設定を確認し、チャットメッセージを送信します。",
   "See your pages, tips, page settings and published places.": "あなたのページ、チップ、ページ設定、公開済みの場所を確認します。",

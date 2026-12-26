@@ -1,7 +1,12 @@
 import type { Access } from "./account";
 import { call, post } from "./backend";
 
-export type AppPermissions = { remoteControl: Access; goLive: boolean; editSettings: boolean };
+export type AppPermissions = {
+  remoteControl: Access;
+  goLive: boolean;
+  preview: boolean;
+  editSettings: boolean;
+};
 
 export type App = {
   id: string;
@@ -19,6 +24,7 @@ export type AppRequest = { name: string; address: string; local: boolean };
 export const readOnly: AppPermissions = {
   remoteControl: "none",
   goLive: false,
+  preview: false,
   editSettings: false,
 };
 
@@ -29,6 +35,7 @@ export const withRemoteControl = (
   ...permissions,
   remoteControl,
   goLive: permissions.goLive && remoteControl === "control",
+  preview: permissions.preview && remoteControl !== "none",
 });
 
 export const fetchApps = (session: string) => call<Apps>("/account/apps", session);

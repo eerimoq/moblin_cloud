@@ -94,6 +94,28 @@ class AppsControl(AppsTestCase):
         )
 
 
+class AppsFrame(AppsTestCase):
+    """Get a picture of the stream, only with the app's own permission for it."""
+
+    def run(self):
+        blind = self.connected_client(remoteControl="control")
+        self.assert_not_in("get_frame", blind.tools())
+        self.assert_tool_error(
+            lambda: blind.image("get_frame"),
+            "This app may not do this. The streamer can allow it on Moblin Cloud's Account page.",
+        )
+        client = self.connected_client(remoteControl="view", preview=True)
+        self.assert_in("get_frame", client.tools())
+        kind, picture = client.image("get_frame")
+        self.assert_equal(kind, "image/png")
+        self.assert_equal(picture[:8], b"\x89PNG\r\n\x1a\n")
+        apps = self.dashboard.get("/account/apps")["apps"]
+        app = next(app for app in apps if app["permissions"]["preview"])
+        changed = self.dashboard.post(f"/account/apps/{app['id']}/permissions", {"preview": True})
+        self.assert_equal([app["permissions"]["preview"] for app in changed["apps"]], [False, False])
+        self.assert_not_in("get_frame", client.tools())
+
+
 class AppsToken(AppsTestCase):
     """Use an app token, for an AI app that can't sign in."""
 
@@ -138,4 +160,10 @@ class AppsAssistant(AppsTestCase):
 
 
 def tests(context: Context):
-    return [AppsConnect(context), AppsControl(context), AppsToken(context), AppsAssistant(context)]
+    return [
+        AppsConnect(context),
+        AppsControl(context),
+        AppsFrame(context),
+        AppsToken(context),
+        AppsAssistant(context),
+    ]

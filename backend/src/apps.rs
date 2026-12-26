@@ -29,12 +29,14 @@ pub struct Permissions {
     pub remote_control: Access,
     pub go_live: bool,
     pub edit_settings: bool,
+    pub preview: bool,
 }
 
 impl Permissions {
     pub fn normalize(self) -> Self {
         Self {
             go_live: self.go_live && self.remote_control == Access::Control,
+            preview: self.preview && self.remote_control >= Access::View,
             ..self
         }
     }
@@ -45,6 +47,7 @@ impl Permissions {
             (self.remote_control == Access::View, "view"),
             (self.remote_control == Access::Control, "control"),
             (self.go_live, "go_live"),
+            (self.preview, "preview"),
             (self.edit_settings, "edit_settings"),
         ]
         .into_iter()
@@ -242,8 +245,7 @@ pub fn hash(secret: &str) -> String {
     BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, secret.as_bytes()))
 }
 
-const COLUMNS: &str =
-    "id, account, sessions, name, address, control, edit, go_live, token, created_at, last_used";
+const COLUMNS: &str = "id, account, sessions, name, address, control, edit, go_live, token, created_at, last_used, preview";
 
 fn app(row: &Row) -> rusqlite::Result<App> {
     Ok(App {
@@ -256,6 +258,7 @@ fn app(row: &Row) -> rusqlite::Result<App> {
             remote_control: Access::of(row.get(5)?),
             edit_settings: row.get(6)?,
             go_live: row.get(7)?,
+            preview: row.get(11)?,
         }
         .normalize(),
         token: row.get(8)?,
@@ -361,8 +364,8 @@ impl Apps {
         };
         transaction
             .execute(
-                "INSERT INTO app_grants (id, account, sessions, name, address, control, edit, go_live, token, created_at, client, secret)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                "INSERT INTO app_grants (id, account, sessions, name, address, control, edit, go_live, token, created_at, client, secret, preview)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     app.id,
                     app.account,
@@ -376,6 +379,7 @@ impl Apps {
                     app.created_at,
                     new.client.map(|(client_id, _)| hash(client_id)),
                     hash(new.secret),
+                    app.permissions.preview,
                 ],
             )
             .map_err(not_saved)?;
@@ -420,7 +424,7 @@ impl Apps {
                      WHERE (secret = ?1 OR previous = ?1) AND client = ?2 AND NOT token"
                 ),
                 [&secret, &hash(client_id)],
-                |row| Ok((app(row)?, row.get::<_, String>(11)?, row.get::<_, u64>(12)?)),
+                |row| Ok((app(row)?, row.get::<_, String>(12)?, row.get::<_, u64>(13)?)),
             )
             .optional()
             .map_err(not_saved)?;
@@ -485,14 +489,15 @@ impl Apps {
         self.database
             .lock()
             .execute(
-                "UPDATE app_grants SET control = ?3, edit = ?4, go_live = ?5
+                "UPDATE app_grants SET control = ?3, edit = ?4, go_live = ?5, preview = ?6
                  WHERE account = ?1 AND id = ?2",
                 params![
                     account,
                     id,
                     permissions.remote_control as u8,
                     permissions.edit_settings,
-                    permissions.go_live
+                    permissions.go_live,
+                    permissions.preview
                 ],
             )
             .map(|changed| changed > 0)

@@ -33,7 +33,7 @@ async fn an_app_token_is_shown_once_and_can_be_removed() {
     assert_eq!(app["address"], Value::Null);
     assert_eq!(
         app["permissions"],
-        json!({"remoteControl": "control", "goLive": true, "editSettings": false})
+        json!({"remoteControl": "control", "goLive": true, "editSettings": false, "preview": false})
     );
     let token = created["token"].as_str().unwrap();
     assert!(api.apps.of_token(token).is_some());
@@ -99,7 +99,7 @@ async fn only_the_account_changes_what_its_app_may_do() {
     let (_, changed) = post(&address, &session, &path, live).await;
     assert_eq!(
         changed["apps"][0]["permissions"],
-        json!({"remoteControl": "control", "goLive": true, "editSettings": false})
+        json!({"remoteControl": "control", "goLive": true, "editSettings": false, "preview": false})
     );
     post(&address, &session, &path, json!({})).await;
     assert_eq!(

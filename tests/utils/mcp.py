@@ -132,3 +132,10 @@ class McpClient:
         if result.get("isError"):
             raise ToolError(text)
         return jsonlib.loads(text)
+
+    def image(self, tool: str, arguments: dict | None = None) -> tuple[str, bytes]:
+        result = self.request("tools/call", {"name": tool, "arguments": arguments or {}})
+        content = result["content"][0]
+        if result.get("isError"):
+            raise ToolError(content["text"])
+        return content["mimeType"], base64.b64decode(content["data"])
