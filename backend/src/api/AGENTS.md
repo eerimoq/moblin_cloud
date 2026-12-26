@@ -30,6 +30,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - `preview` only gives `get_frame`, one picture a call, never the preview stream or `getVideoSourceSnapshot`. It is off unless picked, since a picture can show where the streamer is and goes to the AI company, and it needs `view` like the dashboard's preview. The picture is the next one Moblin sends, so an app never gets an old one while someone else watches, and the last one only when none comes in time.
 - An assistant's app needs the streamer's `aiApps` permission, off at first, before it sees anything of the page, since the assistant's AI company gets what it reads. After that it may do what both the assistant and the app may.
 - Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today.
+- `play_effect` is the dashboard's test effect, within the page's same test limit, so an assistant's app plays it whatever the assistant's remote control is. The app itself needs `remoteControl: control`, since every viewer hears it and an app only gets Read until more is picked. It takes no message, since the text would be the AI's.
 - A tool that can lose, end or publish something is `Destroys`, also when it only changes a value, since AI apps may use that mark to decide when to ask the user. It is only a hint, never a check.
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
 - Tool calls are logged by name, never with their arguments.
