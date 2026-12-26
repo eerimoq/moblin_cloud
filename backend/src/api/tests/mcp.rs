@@ -1,4 +1,6 @@
+use futures_util::future::join_all;
 use reqwest::Client;
+use tokio::time::sleep;
 
 use super::super::test_utils::*;
 use super::*;
@@ -360,6 +362,113 @@ async fn a_changed_macro_keeps_the_others_and_its_other_fields() {
         moblin
     );
     assert_eq!(result, Ok(json!({"done": true})));
+}
+
+#[tokio::test]
+async fn changes_at_the_same_time_are_all_kept() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let update = |name, arguments| call(&address, &token, name, arguments);
+    let chat = |changes: Value| update("update_chat_settings", json!({ "changes": changes }));
+    let added = |name: &str| {
+        update(
+            "create_item",
+            json!({"kind": "macro", "item": {"name": name}}),
+        )
+    };
+    let moblin = async {
+        let mut chat = json!({"fontSize": 20, "bold": false, "width": 1.0});
+        let mut macros = json!([]);
+        for _ in 0..8 {
+            let request = receive(&mut socket).await;
+            sleep(Duration::from_millis(50)).await;
+            let data = &request["request"]["data"];
+            if let Some(update) = data.get("updateChat") {
+                chat = update["chat"].clone();
+            } else if let Some(update) = data.get("updateMacros") {
+                macros = update["macros"].clone();
+            }
+            let answered = if data.get("getChat").is_some() {
+                json!({"getChat": {"chat": chat}})
+            } else if data.get("getMacros").is_some() {
+                json!({"getMacros": {"macros": macros}})
+            } else {
+                Value::Null
+            };
+            answer(&mut socket, &request, answered).await;
+        }
+        (chat, macros)
+    };
+    let (font_size, bold, intro, outro, (chat, macros)) = tokio::join!(
+        chat(json!({"fontSize": 30})),
+        chat(json!({"bold": true})),
+        added("Intro"),
+        added("Outro"),
+        moblin
+    );
+    for result in [font_size, bold, intro, outro] {
+        result.unwrap();
+    }
+    assert_eq!(chat, json!({"fontSize": 30, "bold": true, "width": 1.0}));
+    assert_eq!(macros.as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_waiting_change_stays_with_the_moblin_it_was_made_for() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect_as(&address, &moblin_cloud_key, "A").await;
+    let change = || {
+        call(
+            &address,
+            &token,
+            "update_chat_settings",
+            json!({"changes": {"bold": true}}),
+        )
+    };
+    let (first, second, _other) = tokio::join!(change(), change(), async {
+        receive(&mut socket).await;
+        sleep(Duration::from_millis(100)).await;
+        let other = connect_as(&address, &moblin_cloud_key, "B").await;
+        socket.close(None).await.unwrap();
+        other
+    });
+    for result in [first, second] {
+        assert_eq!(result, Err("This Moblin is not connected.".to_string()));
+    }
+}
+
+#[tokio::test]
+async fn changes_do_not_queue_up_for_a_silent_moblin() {
+    let mut api = build_api(None, None, None, None, None, Duration::ZERO);
+    api.timing.moblin_answer = Duration::from_millis(200);
+    let (address, api) = start_api_built(api).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let _silent = connect_as(&address, &moblin_cloud_key, "A").await;
+    let mut socket = connect_as(&address, &moblin_cloud_key, "B").await;
+    let change = |device| {
+        call(
+            &address,
+            &token,
+            "update_chat_settings",
+            json!({"device": device, "changes": {"bold": true}}),
+        )
+    };
+    let (silent, answered, ()) =
+        tokio::join!(join_all((0..12).map(|_| change("A"))), change("B"), async {
+            let chat = json!({"getChat": {"chat": {"bold": false}}});
+            for answered in [chat, Value::Null] {
+                let request = receive(&mut socket).await;
+                answer(&mut socket, &request, answered).await;
+            }
+        });
+    assert_eq!(answered, Ok(json!({"done": true})));
+    let busy = "Other changes are still being made. Try again.".to_string();
+    assert!(silent.contains(&Err(busy)), "{silent:?}");
 }
 
 #[tokio::test]

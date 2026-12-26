@@ -117,6 +117,8 @@ impl Default for Timing {
     }
 }
 
+type ToolTurn = Arc<tokio::sync::Mutex<()>>;
+
 pub struct Api {
     pub remote_control: Streamers,
     pub pages: Pages,
@@ -141,6 +143,7 @@ pub struct Api {
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
     pub tool_calls: Mutex<HashMap<String, Vec<Instant>>>,
+    pub tool_turns: Mutex<HashMap<(String, String), ToolTurn>>,
     pub kick_thumbnails: Mutex<HashMap<String, String>>,
     pub requests: Requests,
     pub cpu: Cpu,
