@@ -5,7 +5,7 @@ import {
   dateText,
   spotGroups,
   spotPicture,
-  twitchChannelEmbedUrl,
+  liveStreamEmbedUrl,
   twitchClipEmbedUrl,
   twitchVideoEmbedUrl,
   youTubeEmbedUrl,
@@ -199,7 +199,7 @@ function LivePlayer(props: { stream: LiveStream }) {
   return (
     <figure class="flex flex-col gap-2">
       <iframe
-        src={twitchChannelEmbedUrl(props.stream.login, location.hostname)}
+        src={liveStreamEmbedUrl(props.stream, location.hostname)}
         title={props.stream.title || t("Live stream")}
         class={playerClass}
         allow="autoplay; fullscreen"
@@ -208,9 +208,11 @@ function LivePlayer(props: { stream: LiveStream }) {
       <figcaption class="flex min-w-0 items-center gap-2 text-[15px] text-muted">
         <LiveBadge />
         <span class="truncate font-semibold text-ink">{props.stream.title}</span>
-        <span class="shrink-0">
-          {t("{count} watching", { count: props.stream.viewers.toLocaleString(language) })}
-        </span>
+        <Show when={props.stream.viewers > 0}>
+          <span class="shrink-0">
+            {t("{count} watching", { count: props.stream.viewers.toLocaleString(language) })}
+          </span>
+        </Show>
       </figcaption>
     </figure>
   );

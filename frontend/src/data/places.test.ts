@@ -91,6 +91,8 @@ import {
   filtersSearch,
   twitchVideoEmbedUrl,
   twitchChannelEmbedUrl,
+  liveStreamEmbedUrl,
+  type LiveStream,
   liveFirst,
   youTubeEmbedUrl,
   timelineDays,
@@ -545,6 +547,22 @@ describe("twitchChannelEmbedUrl", () => {
     expect(twitchChannelEmbedUrl("erik", "cloud.moblin.app")).toBe(
       "https://player.twitch.tv/?channel=erik&parent=cloud.moblin.app&autoplay=false",
     );
+  });
+});
+
+describe("liveStreamEmbedUrl", () => {
+  const stream = (platform?: "twitch" | "kick") =>
+    ({ login: "erik", platform }) as unknown as LiveStream;
+
+  it("shows a Kick stream in Kick's player and any other in Twitch's", () => {
+    expect(liveStreamEmbedUrl(stream("kick"), "cloud.moblin.app")).toBe(
+      "https://player.kick.com/erik",
+    );
+    for (const platform of ["twitch", undefined] as const) {
+      expect(liveStreamEmbedUrl(stream(platform), "cloud.moblin.app")).toBe(
+        "https://player.twitch.tv/?channel=erik&parent=cloud.moblin.app&autoplay=false",
+      );
+    }
   });
 });
 

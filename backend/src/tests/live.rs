@@ -117,6 +117,8 @@ fn only_premium_twitch_streamers_with_a_published_place_today_are_checked() {
             latitude: 59.33,
             longitude: 18.07,
             user_id: "1".to_string(),
+            platform: Platform::Twitch,
+            login: "erik".to_string(),
             tags: vec!["food".to_string(), "beach".to_string()],
             date: "2026-12-17".to_string(),
             end_date: Some("2026-12-18".to_string()),
@@ -247,6 +249,8 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
         latitude: 1.0,
         longitude: 2.0,
         user_id: user_id.to_string(),
+        platform: Platform::Twitch,
+        login: format!("login{user_id}"),
         tags: Vec::new(),
         date: "2026-12-17".to_string(),
         end_date: None,
@@ -262,7 +266,7 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
         ("2".to_string(), stream("2", 50)),
         ("3".to_string(), stream("3", 20)),
     ]);
-    let live = streaming(&candidates, &streams);
+    let live = streaming(&candidates, &streams, &[]);
     assert_eq!(
         live[0],
         LiveStream {
@@ -272,6 +276,7 @@ fn streams_in_any_category_are_live_with_the_most_viewers_first() {
             picture: None,
             latitude: 1.0,
             longitude: 2.0,
+            platform: Platform::Twitch,
             login: "login2".to_string(),
             title: "Title 2".to_string(),
             viewers: 50,
@@ -300,6 +305,8 @@ fn the_live_thumbnail_is_twitchs_preview_sized_for_the_map() {
         latitude: 1.0,
         longitude: 2.0,
         user_id: "1".to_string(),
+        platform: Platform::Twitch,
+        login: "login1".to_string(),
         tags: Vec::new(),
         date: "2026-12-17".to_string(),
         end_date: None,
@@ -310,6 +317,7 @@ fn the_live_thumbnail_is_twitchs_preview_sized_for_the_map() {
         streaming(
             std::slice::from_ref(&candidate),
             &HashMap::from([("1".to_string(), found)]),
+            &[],
         )[0]
         .thumbnail
         .clone()
@@ -323,4 +331,80 @@ fn the_live_thumbnail_is_twitchs_preview_sized_for_the_map() {
     );
     assert_eq!(thumbnail(""), None);
     assert_eq!(thumbnail("http://static-cdn.jtvnw.net/live.jpg"), None);
+}
+
+#[test]
+fn times_are_utc() {
+    assert_eq!(time(0), "1970-01-01T00:00:00Z");
+    assert_eq!(time(TODAY + 61), "2026-12-17T15:01:01Z");
+    assert_eq!(time(951_782_400 - 1), "2000-02-28T23:59:59Z");
+}
+
+#[test]
+fn a_streamer_moblin_says_is_live_is_live_at_the_current_place_on_any_platform_without_premium() {
+    let setup = Setup::new();
+    let kick = setup.streamer(&Identity::kick("3", "Kim", "kim"), "3", false);
+    let today = setup.published(&kick, place("Today", Some("2026-12-17"), None));
+    setup.published(
+        &kick,
+        place("Earlier", Some("2026-12-10"), Some("2026-12-20")),
+    );
+    let nowhere = setup.streamer(&Identity::twitch("4", "Pia", "pia"), "4", false);
+    setup
+        .places
+        .add(&nowhere, place("Private", Some("2026-12-17"), None))
+        .unwrap();
+    let banned = setup.streamer(&Identity::twitch("5", "Ben", "ben"), "5", false);
+    setup.published(&banned, place("Today", Some("2026-12-17"), None));
+    setup.accounts.set_banned("5", true).unwrap();
+    let silent = setup.streamer(&Identity::twitch("6", "Sam", "sam"), "6", false);
+    setup.published(&silent, place("Today", Some("2026-12-17"), None));
+    assert_eq!(setup.live.reported(TODAY, &HashMap::new()), vec![]);
+    let since = HashMap::from([
+        (kick.clone(), TODAY - 60),
+        (nowhere, TODAY),
+        (banned, TODAY),
+        ("unknown".to_string(), TODAY),
+    ]);
+    let reported = setup.live.reported(TODAY, &since);
+    assert_eq!(reported.len(), 1);
+    let live = streaming(&[], &HashMap::new(), &reported);
+    assert_eq!(
+        live,
+        vec![LiveStream {
+            page: kick,
+            place: today,
+            name: "Today".to_string(),
+            picture: None,
+            latitude: 59.33,
+            longitude: 18.07,
+            platform: Platform::Kick,
+            login: "kim".to_string(),
+            title: String::new(),
+            viewers: 0,
+            started_at: "2026-12-17T14:59:00Z".to_string(),
+            thumbnail: None,
+            tags: Vec::new(),
+            date: "2026-12-17".to_string(),
+            end_date: None,
+        }]
+    );
+}
+
+#[test]
+fn what_twitch_answers_for_a_stream_wins_over_what_moblin_says() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
+    setup.published(&page, place("Today", Some("2026-12-17"), None));
+    let since = HashMap::from([(page.clone(), TODAY)]);
+    let candidates = setup.live.candidates(TODAY);
+    let reported = setup.live.reported(TODAY, &since);
+    let streams = HashMap::from([("1".to_string(), stream("1", 5))]);
+    let live = streaming(&candidates, &streams, &reported);
+    assert_eq!(live.len(), 1);
+    assert_eq!(live[0].title, "Title 1");
+    let live = streaming(&candidates, &HashMap::new(), &reported);
+    assert_eq!(live.len(), 1);
+    assert_eq!(live[0].title, "");
+    assert_eq!(live[0].login, "erik");
 }

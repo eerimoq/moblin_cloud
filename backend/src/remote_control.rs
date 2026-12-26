@@ -99,6 +99,9 @@ enum Event {
     MediaShare {
         state: MediaShareState,
     },
+    Live {
+        on: bool,
+    },
     #[serde(rename_all = "camelCase")]
     Status {
         general: Option<Value>,
@@ -1068,6 +1071,7 @@ struct Session {
     pending: HashMap<u64, oneshot::Sender<(Outcome, Option<Value>)>>,
     wheel: Option<Wheel>,
     media: MediaShareState,
+    live: Option<u64>,
     reconnecting: bool,
     status_requested: bool,
     preview_requested: bool,
@@ -1384,6 +1388,18 @@ impl Streamers {
             .map(|session| (session.device.clone(), session.media.clone()))
     }
 
+    pub fn live(&self) -> HashMap<String, u64> {
+        let sessions = self.sessions.lock().unwrap();
+        sessions
+            .by_page
+            .iter()
+            .filter_map(|(page, sessions)| {
+                let since = sessions.iter().filter_map(|session| session.live).min()?;
+                Some((page.clone(), since))
+            })
+            .collect()
+    }
+
     pub fn media_ready(&self, page_id: &str) -> Option<String> {
         let sessions = self.sessions.lock().unwrap();
         if sessions.media_paused.contains(page_id) {
@@ -1480,6 +1496,7 @@ impl Streamers {
             pending: HashMap::new(),
             wheel: None,
             media: MediaShareState::Unavailable {},
+            live: None,
             reconnecting: false,
             status_requested: false,
             preview_requested: false,
@@ -1491,6 +1508,7 @@ impl Streamers {
             Some(old) => {
                 session.wheel = old.wheel.take();
                 session.media = old.media.clone();
+                session.live = old.live;
                 session.tally = old.tally.take();
                 if let Some(tally) = &session.tally {
                     session.send(Request::Control(Control::ShowTally(tally.clone())));
@@ -1716,6 +1734,18 @@ impl Streamers {
                     }
                     self.changes.notify(page_id, Change::Media);
                     self.media_changed.notify_one();
+                }
+            }
+            MessageToAssistant::Event {
+                data: Event::Live { on },
+            } => {
+                let mut sessions = self.sessions.lock().unwrap();
+                if let Some(session) = sessions.get_mut(page_id, device, Some(number)) {
+                    session.live = if on {
+                        session.live.or_else(|| Some(crate::deliveries::now()))
+                    } else {
+                        None
+                    };
                 }
             }
             MessageToAssistant::Event {

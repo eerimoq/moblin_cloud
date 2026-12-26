@@ -926,6 +926,7 @@ class PlacesLive(PlacesTestCase):
                 "name": "Stockholm",
                 "latitude": 59.33,
                 "longitude": 18.07,
+                "platform": "twitch",
                 "login": "maplive",
                 "title": "Walking in Stockholm",
                 "viewers": 120,
@@ -948,6 +949,61 @@ class PlacesLive(PlacesTestCase):
 
     def teardown(self):
         self.backend.fake_twitch.go_offline("maplive")
+
+
+class PlacesLiveFromMoblin(PlacesTestCase):
+    """Show any streamer as live at their current place while their Moblin says it streams, without premium and without asking Twitch, and stop when it ends the stream or disconnects."""
+
+    def live(self, page_id: str) -> list:
+        response = requests.get(f"{self.backend.url}/places/live", timeout=10)
+        response.raise_for_status()
+        return [stream for stream in response.json()["streams"] if stream["page"] == page_id]
+
+    def run(self):
+        moblin = self.context.moblin
+        streamer = self.sign_in("mapmoblinlive")
+        page_id = streamer.page_id()
+        today = datetime.now(timezone.utc).date().isoformat()
+        here = streamer.add_place(
+            page_id, {"latitude": 59.33, "longitude": 18.07, "name": "Stockholm", "date": today}
+        )
+        moblin.set_live(False)
+        moblin.connect_to_backend(streamer.moblin_cloud_key())
+        time.sleep(2.5)
+        self.assert_equal(self.live(page_id), [])
+        moblin.set_live(True)
+        self.wait_until(lambda: self.live(page_id) != [], "the streamer to be live")
+        stream = self.live(page_id)[0]
+        self.assert_true(isinstance(stream.pop("startedAt"), str))
+        self.assert_equal(
+            stream,
+            {
+                "page": page_id,
+                "place": here["id"],
+                "name": "Stockholm",
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "platform": "twitch",
+                "login": "mapmoblinlive",
+                "title": "",
+                "viewers": 0,
+                "tags": [],
+                "date": today,
+            },
+        )
+        streamer.publish_places(page_id, [here["id"]], False)
+        self.wait_until(lambda: self.live(page_id) == [], "an unpublished place to not be live")
+        streamer.publish_places(page_id, [here["id"]])
+        self.wait_until(lambda: self.live(page_id) != [], "the published place to be live")
+        moblin.set_live(False)
+        self.wait_until(lambda: self.live(page_id) == [], "an ended stream to not be live")
+        moblin.set_live(True)
+        self.wait_until(lambda: self.live(page_id) != [], "the stream to be live again")
+        moblin.disconnect_from_backend()
+        self.wait_until(lambda: self.live(page_id) == [], "a disconnected Moblin to not be live")
+
+    def teardown(self):
+        self.context.moblin.set_live(True)
 
 
 class PlacesFromMoblin(PlacesTestCase):
@@ -1047,5 +1103,6 @@ def tests(context: Context):
         PlacesKickClipBeforeSaving(context),
         PlacesAutoClips(context),
         PlacesLive(context),
+        PlacesLiveFromMoblin(context),
         PlacesFromMoblin(context),
     ]

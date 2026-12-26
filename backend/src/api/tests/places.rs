@@ -107,7 +107,9 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
     let (status, body) = get_json(&address, "/places/live").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"streams": [], "streamers": {}}));
-    api.live.check(&api.auth, now).await;
+    api.live
+        .check(&api.auth, now, &api.remote_control.live())
+        .await;
     let response = reqwest::get(format!("http://{address}/places/live"))
         .await
         .unwrap();
@@ -123,6 +125,7 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                 "picture": "https://example.com/square.jpg",
                 "latitude": 59.33,
                 "longitude": 18.07,
+                "platform": "twitch",
                 "login": "bob",
                 "title": "Chatting",
                 "viewers": 300,
@@ -137,6 +140,7 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
                 "picture": "https://example.com/square.jpg",
                 "latitude": 59.33,
                 "longitude": 18.07,
+                "platform": "twitch",
                 "login": "erik",
                 "title": "Walking in Stockholm",
                 "viewers": 120,
@@ -150,10 +154,61 @@ async fn live_premium_streamers_are_on_the_map_at_their_place_around_today() {
     assert_eq!(body["streamers"][&page_id]["handle"], "erik");
     assert_eq!(body["streamers"].as_object().unwrap().len(), 2);
     api.accounts.set_premium("1", false).unwrap();
-    api.live.check(&api.auth, now).await;
+    api.live
+        .check(&api.auth, now, &api.remote_control.live())
+        .await;
     let (_, body) = get_json(&address, "/places/live").await;
     assert_eq!(body["streams"][0]["login"], "bob");
     assert_eq!(body["streams"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_streamer_whose_moblin_says_it_is_live_is_on_the_map_until_it_says_it_ended() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let now = crate::deliveries::now();
+    let place = api
+        .places
+        .add(
+            &page_id,
+            serde_json::from_value(json!({
+                "latitude": 59.33,
+                "longitude": 18.07,
+                "name": "Stockholm",
+                "date": crate::live::day(now),
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    api.places
+        .publish(&page_id, std::slice::from_ref(&place.id), true)
+        .unwrap();
+    let live = async || {
+        api.live
+            .check(&api.auth, now, &api.remote_control.live())
+            .await;
+        get_json(&address, "/places/live").await.1["streams"].clone()
+    };
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(live().await, json!([]));
+    send_event(&mut socket, json!({"live": {"on": true}})).await;
+    ponged(&mut socket).await;
+    let streams = live().await;
+    assert_eq!(streams.as_array().unwrap().len(), 1);
+    assert_eq!(streams[0]["place"], place.id);
+    assert_eq!(streams[0]["platform"], "twitch");
+    assert_eq!(streams[0]["login"], "erik");
+    assert_eq!(streams[0]["title"], "");
+    assert_eq!(streams[0]["viewers"], 0);
+    let started = streams[0]["startedAt"].clone();
+    send_event(&mut socket, json!({"live": {"on": true}})).await;
+    ponged(&mut socket).await;
+    assert_eq!(live().await[0]["startedAt"], started);
+    let mut again = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(live().await[0]["startedAt"], started);
+    send_event(&mut again, json!({"live": {"on": false}})).await;
+    ponged(&mut again).await;
+    assert_eq!(live().await, json!([]));
 }
 
 #[tokio::test]

@@ -2,8 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use log::warn;
+use rusqlite::Params;
 use serde::Serialize;
 
+use crate::accounts::Platform;
 use crate::auth::{Auth, TwitchStream};
 use crate::database::{Database, query_all};
 use crate::pictures;
@@ -20,6 +22,8 @@ pub struct Candidate {
     pub latitude: f64,
     pub longitude: f64,
     pub user_id: String,
+    pub platform: Platform,
+    pub login: String,
     pub tags: Vec<String>,
     pub date: String,
     pub end_date: Option<String>,
@@ -34,6 +38,7 @@ pub struct LiveStream {
     pub picture: Option<String>,
     pub latitude: f64,
     pub longitude: f64,
+    pub platform: Platform,
     pub login: String,
     pub title: String,
     pub viewers: u64,
@@ -64,37 +69,71 @@ pub fn day(seconds: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+pub fn time(seconds: u64) -> String {
+    let of_day = seconds % DAY;
+    format!(
+        "{}T{:02}:{:02}:{:02}Z",
+        day(seconds),
+        of_day / 3600,
+        of_day / 60 % 60,
+        of_day % 60
+    )
+}
+
+impl Candidate {
+    fn stream(&self, login: &str, title: &str, viewers: u64, started_at: String) -> LiveStream {
+        LiveStream {
+            page: self.page.clone(),
+            place: self.place.clone(),
+            name: self.name.clone(),
+            picture: self.picture.clone(),
+            latitude: self.latitude,
+            longitude: self.longitude,
+            platform: self.platform,
+            login: login.to_string(),
+            title: title.to_string(),
+            viewers,
+            started_at,
+            thumbnail: None,
+            tags: self.tags.clone(),
+            date: self.date.clone(),
+            end_date: self.end_date.clone(),
+        }
+    }
+}
+
 pub fn streaming(
     candidates: &[Candidate],
     streams: &HashMap<String, TwitchStream>,
+    reported: &[(Candidate, u64)],
 ) -> Vec<LiveStream> {
     let mut live: Vec<LiveStream> = candidates
         .iter()
         .filter_map(|candidate| {
             let stream = streams.get(&candidate.user_id)?;
             Some(LiveStream {
-                page: candidate.page.clone(),
-                place: candidate.place.clone(),
-                name: candidate.name.clone(),
-                picture: candidate.picture.clone(),
-                latitude: candidate.latitude,
-                longitude: candidate.longitude,
-                login: stream.login.clone(),
-                title: stream.title.clone(),
-                viewers: stream.viewers,
-                started_at: stream.started_at.clone(),
                 thumbnail: pictures::thumbnail(
                     &stream
                         .thumbnail
                         .replace("{width}", "440")
                         .replace("{height}", "248"),
                 ),
-                tags: candidate.tags.clone(),
-                date: candidate.date.clone(),
-                end_date: candidate.end_date.clone(),
+                ..candidate.stream(
+                    &stream.login,
+                    &stream.title,
+                    stream.viewers,
+                    stream.started_at.clone(),
+                )
             })
         })
         .collect();
+    let pages: HashSet<String> = live.iter().map(|stream| stream.page.clone()).collect();
+    live.extend(
+        reported
+            .iter()
+            .filter(|(candidate, _)| !pages.contains(&candidate.page))
+            .map(|(candidate, since)| candidate.stream(&candidate.login, "", 0, time(*since))),
+    );
     live.sort_by(|first, second| {
         second
             .viewers
@@ -123,21 +162,21 @@ impl Live {
         self.streams.lock().unwrap().clone()
     }
 
-    pub fn candidates(&self, now: u64) -> Vec<Candidate> {
+    fn read(&self, of: &str, params: impl Params) -> Vec<Candidate> {
         let rows: Vec<Candidate> = query_all(
             &self.database.read(),
             &format!(
                 "SELECT places.page, places.id, places.name, places.latitude, places.longitude,
                  identities.user_id, places.picture, places.date, places.end_date,
                  (SELECT json_group_array(tag)
-                     FROM (SELECT tag FROM place_tags WHERE place = places.id ORDER BY position))
+                     FROM (SELECT tag FROM place_tags WHERE place = places.id ORDER BY position)),
+                 identities.platform, identities.login
              FROM accounts
              CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
              CROSS JOIN places ON places.page = accounts.page_id
-             WHERE accounts.premium AND NOT accounts.banned
-                 AND identities.platform = 'twitch' AND {CURRENT}"
+             WHERE {of} AND NOT accounts.banned AND {CURRENT}, identities.platform DESC"
             ),
-            [now],
+            params,
             |row| {
                 Ok(Candidate {
                     page: row.get(0)?,
@@ -150,6 +189,9 @@ impl Live {
                     date: row.get(7)?,
                     end_date: row.get(8)?,
                     tags: serde_json::from_str(&row.get::<_, String>(9)?).unwrap_or_default(),
+                    platform: Platform::parse(&row.get::<_, String>(10)?)
+                        .unwrap_or(Platform::Twitch),
+                    login: row.get(11)?,
                 })
             },
             "read the places to check for live streams",
@@ -161,8 +203,33 @@ impl Live {
             .collect()
     }
 
-    pub async fn check(&self, auth: &Auth, now: u64) {
-        let candidates = self.candidates(now);
+    pub fn candidates(&self, now: u64) -> Vec<Candidate> {
+        self.read("accounts.premium AND identities.platform = 'twitch'", [now])
+    }
+
+    pub fn reported(&self, now: u64, since: &HashMap<String, u64>) -> Vec<(Candidate, u64)> {
+        if since.is_empty() {
+            return Vec::new();
+        }
+        let pages = serde_json::to_string(&since.keys().collect::<Vec<_>>()).unwrap_or_default();
+        self.read(
+            "accounts.page_id IN (SELECT value FROM json_each(?2))",
+            rusqlite::params![now, pages],
+        )
+        .into_iter()
+        .filter_map(|candidate| {
+            let since = *since.get(&candidate.page)?;
+            Some((candidate, since))
+        })
+        .collect()
+    }
+
+    pub async fn check(&self, auth: &Auth, now: u64, reported: &HashMap<String, u64>) {
+        let candidates = if auth.has(Platform::Twitch) {
+            self.candidates(now)
+        } else {
+            Vec::new()
+        };
         let ids: Vec<&str> = candidates
             .iter()
             .map(|candidate| candidate.user_id.as_str())
@@ -184,7 +251,8 @@ impl Live {
                 Err(error) => warn!("{error:#}"),
             }
         }
-        *self.streams.lock().unwrap() = Arc::new(streaming(&candidates, &found));
+        let reported = self.reported(now, reported);
+        *self.streams.lock().unwrap() = Arc::new(streaming(&candidates, &found, &reported));
         *self.found.lock().unwrap() = found;
     }
 }

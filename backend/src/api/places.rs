@@ -258,9 +258,13 @@ pub(super) async fn handle_place_countries(
 
 pub async fn watch_live(api: Arc<Api>) {
     loop {
-        if api.auth.has(Platform::Twitch) {
-            api.live.check(&api.auth, crate::deliveries::now()).await;
-        }
+        api.live
+            .check(
+                &api.auth,
+                crate::deliveries::now(),
+                &api.remote_control.live(),
+            )
+            .await;
         tokio::time::sleep(api.timing.live).await;
     }
 }

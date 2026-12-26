@@ -907,6 +907,7 @@ export type LiveStream = {
   picture?: string;
   latitude: number;
   longitude: number;
+  platform?: "twitch" | "kick";
   login: string;
   title: string;
   viewers: number;
@@ -1431,6 +1432,11 @@ export const twitchVideoEmbedUrl = (video: string, start: string | undefined, pa
 
 export const twitchChannelEmbedUrl = (channel: string, parent: string) =>
   `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(parent)}&autoplay=false`;
+
+export const liveStreamEmbedUrl = (stream: LiveStream, parent: string) =>
+  stream.platform === "kick"
+    ? `https://player.kick.com/${encodeURIComponent(stream.login)}`
+    : twitchChannelEmbedUrl(stream.login, parent);
 
 export const lastDay = (date: string | undefined, endDate: string | undefined) =>
   date && endDate && endDate > date ? endDate : undefined;

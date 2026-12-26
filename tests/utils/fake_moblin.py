@@ -384,6 +384,7 @@ class FakeMoblin:
                     self.send(websocket, {"event": {"data": {"wheelOfLuck": {"wheel": self.wheel()}}}})
                     self.send(websocket, {"event": {"data": {"icon": {"id": self.icon}}}})
                     self.send(websocket, {"event": {"data": {"mediaShare": {"state": self.media()}}}})
+                    self.send(websocket, {"event": {"data": {"live": {"on": self.state["streaming"]}}}})
             elif "response" in message:
                 response = message["response"]
                 with self._lock:
@@ -514,6 +515,8 @@ class FakeMoblin:
         self.state.update(changes)
         if changes and self._status_requested.is_set():
             self.send_event({"state": {"data": changes}})
+        if "streaming" in changes:
+            self.send_event({"live": {"on": changes["streaming"]}})
 
     def enabled_stream(self) -> dict:
         return next(stream for stream in self.database["streams"] if stream["enabled"])

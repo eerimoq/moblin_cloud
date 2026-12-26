@@ -13,6 +13,7 @@
 - The fake Kick has a page for every clip, with a thumbnail at Kick's clip host made from the clip's id, except ids starting with `clip_Missing`, and lists the clips asked for in `clips`.
 - `utils/fake_youtube.py` is stdlib only and started once per run. Every video exists, titled after its id, except the ids a test adds to `unavailable`.
 - The fake Moblin takes videos once a browser widget is picked for them (`change_media` or `setTipsMediaShareWidget`), and plays the one it was sent last until the test calls `finish_media` or it is skipped, unless `media_seconds` is set.
+- The fake Moblin streams from the start, so a streamer it is connected for is live at their current place until a test ends the stream (`set_live`), which is shared by every test, so the test starts it again in its teardown.
 - The fake Moblin's wheel changes when the widget picked for Moblin Cloud changes, either through the tester's `change_wheel`, `setTipsWheelOfLuckWidget` or the older `setMoblinCloudWheelOfLuckWidget`.
 - The fake Moblin's `request` asks the backend like Moblin does and returns the response. The tester relays both ways without recording them, so `backend_requests` only has what the backend asked.
 - The relay in `utils/moblin.py` closes with 1000 when the tester changes Moblin's settings and 1001 otherwise, so its `disconnect()` acts like a dropped connection.
