@@ -204,7 +204,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         device_tool(
             Control,
-            Changes,
+            Destroys,
             "set_live",
             "End the live stream, or start it if you may go live. Only when the streamer asks for it.",
             on(),
@@ -212,7 +212,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         device_tool(
             Control,
-            Changes,
+            Destroys,
             "set_recording",
             "Start or stop recording.",
             on(),
@@ -290,7 +290,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         device_tool(
             Control,
-            Changes,
+            Destroys,
             "run_macro",
             "Start a macro, or stop it with on false.",
             json!({
@@ -329,7 +329,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         device_tool(
             Control,
-            Changes,
+            Destroys,
             "update_item",
             "Change a scene, widget, stream or macro. Give only the fields to change. A list replaces the whole list.",
             json!({
@@ -349,7 +349,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         device_tool(
             Control,
-            Changes,
+            Destroys,
             "update_chat_settings",
             "Change a Moblin's chat settings. Give only the fields to change. A list replaces the whole list.",
             json!({"changes": {"type": "object"}}),
@@ -357,7 +357,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         tool(
             Edit,
-            Changes,
+            Destroys,
             "update_page_settings",
             "Change the tip page's settings. The message must be the streamer's own words. Give only the fields to change, as get_page_settings shows them. Turn a feature off with enabled false.",
             json!({"changes": {"type": "object"}}),
@@ -373,7 +373,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         tool(
             Edit,
-            Changes,
+            Destroys,
             "update_place",
             "Change a place. Its text must be the streamer's own words. Give only the fields to change, as get_place shows them. A list replaces the whole list.",
             json!({ "place": place, "changes": {"type": "object"} }),
@@ -381,7 +381,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
         tool(
             Edit,
-            Changes,
+            Destroys,
             "publish_place",
             "Show a place to everyone on the public map, or hide it with public false. Ask the streamer first.",
             json!({ "place": place, "public": {"type": "boolean"} }),

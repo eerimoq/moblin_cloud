@@ -140,6 +140,39 @@ async fn only_permitted_tools_are_listed_and_called() {
 }
 
 #[tokio::test]
+async fn tools_that_can_lose_something_are_marked_destructive() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", all());
+    let answer = rpc(&address, &token, "tools/list", json!({})).await;
+    let destructive: Vec<&str> = answer["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|tool| tool["annotations"]["destructiveHint"] == true)
+        .map(|tool| {
+            assert_eq!(tool["annotations"]["readOnlyHint"], false);
+            tool["name"].as_str().unwrap()
+        })
+        .collect();
+    assert_eq!(
+        destructive,
+        [
+            "set_live",
+            "set_recording",
+            "run_macro",
+            "update_item",
+            "delete_item",
+            "update_chat_settings",
+            "update_page_settings",
+            "update_place",
+            "publish_place",
+            "delete_place",
+        ]
+    );
+}
+
+#[tokio::test]
 async fn viewing_is_enough_to_send_chat_messages() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);

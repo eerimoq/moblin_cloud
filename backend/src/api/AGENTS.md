@@ -27,6 +27,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - What an app may do is named and works like an assistant's permissions: `remoteControl`, `goLive` and `editSettings`. Preview and secrets are not offered, since an AI never gets them.
 - An assistant's app needs the streamer's `aiApps` permission, off at first, before it sees anything of the page, since the assistant's AI company gets what it reads. After that it may do what both the assistant and the app may.
 - Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today.
+- A tool that can lose, end or publish something is `Destroys`, also when it only changes a value, since AI apps may use that mark to decide when to ask the user. It is only a hint, never a check.
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
 - Tool calls are logged by name, never with their arguments.
 - rmcp's check of the `Host` header is off: it is against DNS rebinding of servers without sign in, and every call here needs a token.
