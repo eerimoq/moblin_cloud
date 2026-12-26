@@ -1035,7 +1035,7 @@ function SignIn(props: {
   return (
     <div class="flex flex-col gap-5">
       <div class={[cardClass, "flex-row! flex-wrap items-center justify-between gap-4! p-5!"]}>
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
+        <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
           <span class="font-display text-xl font-bold">
             {props.access.restricted ? "Only allowed accounts" : "Everyone"}
           </span>
