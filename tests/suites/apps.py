@@ -79,6 +79,10 @@ class AppsControl(AppsTestCase):
             events.close()
             client.call("switch_scene", {"id": scenes[0]["id"]})
         self.assert_tool_error(
+            lambda: client.call("update_chat_settings", {"changes": {"fontSiz": 30}}),
+            "There is no chat setting named fontSiz.",
+        )
+        self.assert_tool_error(
             lambda: client.call("set_live", {"on": True}),
             "This app may not go live. The streamer can allow it on Moblin Cloud's Account page.",
         )

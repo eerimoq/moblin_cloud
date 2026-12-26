@@ -322,6 +322,87 @@ async fn the_status_has_no_whereabouts() {
 }
 
 #[tokio::test]
+async fn an_unknown_setting_is_refused_instead_of_dropped_by_moblin() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let item = json!({"id": SCENE, "name": "Old", "type": "Text", "text": {"fontSize": 20}});
+    for (tool, kind, read) in [
+        (
+            "update_chat_settings",
+            "chat",
+            json!({"getChat": {"chat": item}}),
+        ),
+        (
+            "update_item",
+            "stream",
+            json!({"getStream": {"stream": item}}),
+        ),
+        (
+            "update_item",
+            "scene",
+            json!({"getScenes": {"scenes": [item]}}),
+        ),
+        (
+            "update_item",
+            "widget",
+            json!({"getWidgets": {"widgets": [item]}}),
+        ),
+        (
+            "update_item",
+            "macro",
+            json!({"getMacros": {"macros": [item]}}),
+        ),
+    ] {
+        let mut arguments = json!({"changes": {"name": "New", "fontSiz": 30}});
+        if tool == "update_item" {
+            arguments["kind"] = json!(kind);
+            arguments["id"] = json!(SCENE);
+        }
+        let (result, ()) = tokio::join!(call(&address, &token, tool, arguments), async {
+            let request = receive(&mut socket).await;
+            answer(&mut socket, &request, read).await;
+        });
+        assert_eq!(
+            result,
+            Err(format!("There is no {kind} setting named fontSiz."))
+        );
+    }
+    let scene = json!({"id": SCENE, "cameraPosition": "Back", "backCameraId": "back"});
+    let changes = json!({"cameraPosition": "Front", "frontCameraId": "front"});
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "update_item",
+            json!({"kind": "scene", "id": SCENE, "changes": changes})
+        ),
+        async {
+            expect(
+                &mut socket,
+                json!({"getScenes": {}}),
+                json!({"getScenes": {"scenes": [scene]}}),
+            )
+            .await;
+            let changed = json!({
+                "id": SCENE,
+                "cameraPosition": "Front",
+                "backCameraId": "back",
+                "frontCameraId": "front",
+            });
+            expect(
+                &mut socket,
+                json!({"updateScene": {"scene": changed}}),
+                Value::Null,
+            )
+            .await;
+        }
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+}
+
+#[tokio::test]
 async fn a_changed_macro_keeps_the_others_and_its_other_fields() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);

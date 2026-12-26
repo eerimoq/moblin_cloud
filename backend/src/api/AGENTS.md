@@ -33,6 +33,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - An app's client id is its signed registration, so registering stores nothing. A client id that is an address is fetched, only over https from public addresses, without redirects and pinned to the address that was checked, or anyone could make the backend ask its own network.
 - The connect page shows the address the code is sent to, since an app picks its own name.
 - A refresh token used again within a minute answers, since apps retry a lost answer. Later it means the token leaked, so the app is disconnected.
+- Moblin drops settings it does not know and answers ok, which an app would believe, so `check_settings` compares the names with the settings just read. A scene only has the id of the camera it uses, so the ids of other cameras are let through.
 
 ## Twitch extension
 

@@ -432,6 +432,25 @@ fn merge(current: &mut Value, changes: &Value) {
     }
 }
 
+fn check_settings(
+    kind: &str,
+    current: &Value,
+    changes: &Map<String, Value>,
+) -> Result<(), Failure> {
+    let camera = |key: &str| {
+        kind == Kind::Scene.name() && (key.ends_with("CameraId") || key == "externalCameraName")
+    };
+    let unknown = current.as_object().and_then(|current| {
+        changes
+            .keys()
+            .find(|key| !current.contains_key(*key) && !camera(key))
+    });
+    match unknown {
+        Some(key) => Err(invalid(&format!("There is no {kind} setting named {key}."))),
+        None => Ok(()),
+    }
+}
+
 fn keep(value: &Value, keys: &[&str]) -> Value {
     keys.iter()
         .filter_map(|key| Some((key.to_string(), value.get(key)?.clone())))
@@ -743,7 +762,6 @@ impl Call<'_> {
         let target: ItemId = self.args()?;
         let Changes { mut changes } = self.args()?;
         changes.remove("id");
-        let changes = Value::Object(changes);
         let ItemId { kind, id } = target;
         let control = if let Kind::Macro = kind {
             let mut macros = self.items(kind).await?;
@@ -751,13 +769,15 @@ impl Call<'_> {
                 .iter_mut()
                 .find(|item| is_item(item, id))
                 .ok_or_else(|| missing(kind.name()))?;
-            merge(item, &changes);
+            check_settings(kind.name(), item, &changes)?;
+            merge(item, &Value::Object(changes));
             Control::UpdateMacros {
                 macros: Value::Array(macros),
             }
         } else {
             let mut item = self.item(target).await?;
-            merge(&mut item, &changes);
+            check_settings(kind.name(), &item, &changes)?;
+            merge(&mut item, &Value::Object(changes));
             match kind {
                 Kind::Scene => Control::UpdateScene { scene: item },
                 Kind::Widget => Control::UpdateWidget {
@@ -797,6 +817,7 @@ impl Call<'_> {
     async fn update_chat(&self) -> Result<Value, Failure> {
         let Changes { changes } = self.args()?;
         let mut chat = self.send(Control::GetChat { secrets: false }).await?;
+        check_settings("chat", &chat, &changes)?;
         merge(&mut chat, &Value::Object(changes));
         self.send(Control::UpdateChat {
             chat,
