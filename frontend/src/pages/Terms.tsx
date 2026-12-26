@@ -103,8 +103,8 @@ const sections = (): { title: string; body: JSX.Element[] }[] => [
       <>
         You can connect AI apps to your account and choose what each may do. What such an app reads
         is sent to the app and to whoever runs its AI, under their terms, not Moblin's. That can
-        include what viewers wrote with their tips, and the pages you assist when the streamer lets
-        you use AI apps there.
+        include what viewers wrote with their tips, pictures of your stream when you let the app see
+        it, and the pages you assist when the streamer lets you use AI apps there.
       </>,
       <>
         You are responsible for what the apps you connect do, as if you did it yourself. So are you

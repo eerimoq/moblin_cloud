@@ -27,7 +27,7 @@ pub(super) async fn handle_protected_resource(State(api): State<Arc<Api>>) -> Js
         "resource": mcp_url(&api),
         "resource_name": "Moblin Cloud",
         "authorization_servers": [api.auth.backend_url],
-        "scopes_supported": ["read", "view", "control", "go_live", "edit_settings"],
+        "scopes_supported": ["read", "view", "control", "go_live", "preview", "edit_settings"],
         "bearer_methods_supported": ["header"],
     }))
 }
@@ -40,7 +40,7 @@ pub(super) async fn handle_authorization_server(State(api): State<Arc<Api>>) -> 
         "token_endpoint": format!("{url}/oauth/token"),
         "registration_endpoint": format!("{url}/oauth/register"),
         "revocation_endpoint": format!("{url}/oauth/revoke"),
-        "scopes_supported": ["read", "view", "control", "go_live", "edit_settings"],
+        "scopes_supported": ["read", "view", "control", "go_live", "preview", "edit_settings"],
         "response_types_supported": ["code"],
         "response_modes_supported": ["query"],
         "grant_types_supported": ["authorization_code", "refresh_token"],

@@ -138,19 +138,23 @@ fn redirects_are_exact_but_for_the_port_on_this_computer() {
 }
 
 #[test]
-fn going_live_needs_control() {
+fn going_live_needs_control_and_seeing_the_stream_needs_view() {
     let scope = |remote_control| {
         Permissions {
             remote_control,
             go_live: true,
             edit_settings: true,
+            preview: true,
         }
         .normalize()
         .scope()
     };
     assert_eq!(scope(Access::None), "read edit_settings");
-    assert_eq!(scope(Access::View), "read view edit_settings");
-    assert_eq!(scope(Access::Control), "read control go_live edit_settings");
+    assert_eq!(scope(Access::View), "read view preview edit_settings");
+    assert_eq!(
+        scope(Access::Control),
+        "read control go_live preview edit_settings"
+    );
 }
 
 #[test]

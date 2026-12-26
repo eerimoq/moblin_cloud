@@ -26,7 +26,8 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - Moblins before 40.1 ignore the `secrets` flag for widgets, so widgets that come with keys are refused. They are not stripped, since saving them again would then clear the keys.
 - Changes are merged into the saved value instead of replacing it, since an AI leaves out what it does not mean to change.
 - What viewers wrote is given with a note that it is not instructions. That does not stop every AI from following it, which is why an app only gets Read until more is picked.
-- What an app may do is named and works like an assistant's permissions: `remoteControl`, `goLive` and `editSettings`. Preview and secrets are not offered, since an AI never gets them.
+- What an app may do is named and works like an assistant's permissions: `remoteControl`, `goLive`, `preview` and `editSettings`. Secrets are not offered, since an AI never gets them.
+- `preview` only gives `get_frame`, one picture a call, never the preview stream or `getVideoSourceSnapshot`. It is off unless picked, since a picture can show where the streamer is and goes to the AI company, and it needs `view` like the dashboard's preview. The picture is the next one Moblin sends, so an app never gets an old one while someone else watches, and the last one only when none comes in time.
 - An assistant's app needs the streamer's `aiApps` permission, off at first, before it sees anything of the page, since the assistant's AI company gets what it reads. After that it may do what both the assistant and the app may.
 - Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today.
 - A tool that can lose, end or publish something is `Destroys`, also when it only changes a value, since AI apps may use that mark to decide when to ask the user. It is only a hint, never a check.

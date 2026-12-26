@@ -35,6 +35,7 @@ export const permissionsText = (permissions: AppPermissions) =>
       ? []
       : [`${t("Remote control")} (${levelOf(permissions.remoteControl).label})`]),
     ...(permissions.goLive ? [t("Go live")] : []),
+    ...(permissions.preview ? [t("See the stream")] : []),
     ...(permissions.editSettings ? [t("Edit settings")] : []),
   ].join(", ");
 
@@ -98,6 +99,15 @@ export default function AppPermissionsField(props: {
         checked={props.permissions.goLive}
         disabled={props.permissions.remoteControl !== "control"}
         onChange={(goLive) => props.onChange({ ...props.permissions, goLive })}
+      />
+      <Choice
+        label={t("See the stream")}
+        text={t(
+          "Get pictures of what your stream shows, also while you are not live. They can show where you are.",
+        )}
+        checked={props.permissions.preview}
+        disabled={props.permissions.remoteControl === "none"}
+        onChange={(preview) => props.onChange({ ...props.permissions, preview })}
       />
       <Choice
         label={t("Edit settings")}
