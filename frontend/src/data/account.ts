@@ -259,7 +259,10 @@ type EditorControl =
   | { getChat: object }
   | { updateChat: { chat: object } }
   | { getMacros: object }
-  | { updateMacros: { macros: object[] } };
+  | { createMacro: { macro: object } }
+  | { updateMacro: { macro: object } }
+  | { deleteMacro: { id: string } }
+  | { setMacrosOrder: { ids: string[] } };
 
 export type MoblinFilter =
   | "pixellate"

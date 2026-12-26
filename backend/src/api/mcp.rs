@@ -904,13 +904,7 @@ impl Call<'_> {
                 stream: item,
                 secrets: false,
             },
-            Kind::Macro => {
-                let mut macros = self.items(kind).await?;
-                macros.push(item);
-                Control::UpdateMacros {
-                    macros: Value::Array(macros),
-                }
-            }
+            Kind::Macro => Control::CreateMacro { item },
         };
         self.send(control).await?;
         Ok(json!({ "id": id }))
@@ -921,31 +915,20 @@ impl Call<'_> {
         let Changes { mut changes } = self.args()?;
         changes.remove("id");
         let changes = Value::Object(changes);
-        let ItemId { kind, id } = target;
-        let control = if let Kind::Macro = kind {
-            let mut macros = self.items(kind).await?;
-            let item = macros
-                .iter_mut()
-                .find(|item| is_item(item, id))
-                .ok_or_else(|| missing(kind.name()))?;
-            merge(item, &changes);
-            Control::UpdateMacros {
-                macros: Value::Array(macros),
-            }
-        } else {
-            let mut item = self.item(target).await?;
-            merge(&mut item, &changes);
-            match kind {
-                Kind::Scene => Control::UpdateScene { scene: item },
-                Kind::Widget => Control::UpdateWidget {
-                    widget: item,
-                    secrets: false,
-                },
-                _ => Control::UpdateStream {
-                    stream: item,
-                    secrets: false,
-                },
-            }
+        let kind = target.kind;
+        let mut item = self.item(target).await?;
+        merge(&mut item, &changes);
+        let control = match kind {
+            Kind::Scene => Control::UpdateScene { scene: item },
+            Kind::Widget => Control::UpdateWidget {
+                widget: item,
+                secrets: false,
+            },
+            Kind::Stream => Control::UpdateStream {
+                stream: item,
+                secrets: false,
+            },
+            Kind::Macro => Control::UpdateMacro { item },
         };
         self.send(control).await
     }
@@ -956,17 +939,7 @@ impl Call<'_> {
             Kind::Scene => Control::DeleteScene { id },
             Kind::Widget => Control::DeleteWidget { id },
             Kind::Stream => Control::DeleteStream { id },
-            Kind::Macro => {
-                let mut macros = self.items(kind).await?;
-                let count = macros.len();
-                macros.retain(|item| !is_item(item, id));
-                if macros.len() == count {
-                    return Err(missing(kind.name()));
-                }
-                Control::UpdateMacros {
-                    macros: Value::Array(macros),
-                }
-            }
+            Kind::Macro => Control::DeleteMacro { id },
         };
         self.send(control).await
     }

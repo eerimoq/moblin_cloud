@@ -4,6 +4,7 @@ import argparse
 import base64
 import copy
 import io
+import itertools
 import json
 import logging
 import random
@@ -531,7 +532,10 @@ class FakeMoblin:
                 self.kept(CHAT_SECRETS, body["chat"], self.database["chat"], body)
             ),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
-            "updateMacros": lambda: self.update_macros(body["macros"]),
+            "createMacro": lambda: self.create_macro(body["macro"]),
+            "updateMacro": lambda: self.update_macro(body["macro"]),
+            "deleteMacro": lambda: self.delete_macro(body["id"]),
+            "setMacrosOrder": lambda: self.set_macros_order(body["ids"]),
         }
         handler = handlers.get(kind)
         return handler() if handler is not None else None
@@ -747,7 +751,45 @@ class FakeMoblin:
                 return False
         return True
 
-    def update_macros(self, macros: list[dict]) -> tuple[dict, dict | None]:
+    def create_macro(self, macro: dict) -> tuple[dict, dict | None]:
+        macros = self.database["macros"]["macros"]
+        if find(macros, macro["id"]) is not None:
+            return ERROR, None
+        if not macro.get("name", "My macro"):
+            names = [other.get("name") for other in macros]
+            macro = {
+                **macro,
+                "name": next(
+                    name
+                    for name in itertools.chain(
+                        ["My macro"], (f"My macro {number}" for number in itertools.count(1))
+                    )
+                    if name not in names
+                ),
+            }
+        return self.set_macros([*macros, macro])
+
+    def update_macro(self, macro: dict) -> tuple[dict, dict | None]:
+        macros = self.database["macros"]["macros"]
+        index = index_of(macros, macro["id"])
+        if index is None:
+            return ERROR, None
+        return self.set_macros([*macros[:index], macro, *macros[index + 1 :]])
+
+    def delete_macro(self, macro_id: str) -> tuple[dict, dict | None]:
+        macros = self.database["macros"]["macros"]
+        if find(macros, macro_id) is None:
+            return ERROR, None
+        return self.set_macros([macro for macro in macros if not same_id(macro["id"], macro_id)])
+
+    def set_macros_order(self, ids: list[str]) -> tuple[dict, dict | None]:
+        macros = {macro["id"].upper(): macro for macro in self.database["macros"]["macros"]}
+        ids = [macro_id.upper() for macro_id in ids]
+        if len(ids) != len(macros) or set(ids) != set(macros):
+            return ERROR, None
+        return self.set_macros([macros[macro_id] for macro_id in ids])
+
+    def set_macros(self, macros: list[dict]) -> tuple[dict, dict | None]:
         if not self.valid_macros(macros):
             return ERROR, None
         self.database["macros"]["macros"] = macros

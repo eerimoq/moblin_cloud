@@ -14,5 +14,5 @@ export const createChat = (
     readOnly,
     async () =>
       normalizeChat((await request<{ chat: Record<string, unknown> }>({ getChat: {} })).chat),
-    (chat) => ({ updateChat: { chat } }),
+    (chat) => [{ control: { updateChat: { chat } }, synced: chat }],
   );

@@ -381,8 +381,19 @@ pub enum Control {
         secrets: bool,
     },
     GetMacros {},
-    UpdateMacros {
-        macros: Value,
+    CreateMacro {
+        #[serde(rename = "macro")]
+        item: Value,
+    },
+    UpdateMacro {
+        #[serde(rename = "macro")]
+        item: Value,
+    },
+    DeleteMacro {
+        id: Uuid,
+    },
+    SetMacrosOrder {
+        ids: Vec<Uuid>,
     },
     CreateWidget {
         widget: Value,
@@ -533,7 +544,10 @@ impl Control {
             Self::GetChat { .. } => "getChat",
             Self::UpdateChat { .. } => "updateChat",
             Self::GetMacros {} => "getMacros",
-            Self::UpdateMacros { .. } => "updateMacros",
+            Self::CreateMacro { .. } => "createMacro",
+            Self::UpdateMacro { .. } => "updateMacro",
+            Self::DeleteMacro { .. } => "deleteMacro",
+            Self::SetMacrosOrder { .. } => "setMacrosOrder",
             Self::CreateWidget { .. } => "createWidget",
             Self::UpdateWidget { .. } => "updateWidget",
             Self::DeleteWidget { .. } => "deleteWidget",
@@ -561,9 +575,10 @@ impl Control {
             | Self::CreateStream { stream: object, .. }
             | Self::UpdateStream { stream: object, .. }
             | Self::CreateWidget { widget: object, .. }
-            | Self::UpdateWidget { widget: object, .. } => has_uuid_id(object),
-            Self::SetScoreboardPlayers { players: items }
-            | Self::UpdateMacros { macros: items } => items
+            | Self::UpdateWidget { widget: object, .. }
+            | Self::CreateMacro { item: object }
+            | Self::UpdateMacro { item: object } => has_uuid_id(object),
+            Self::SetScoreboardPlayers { players: items } => items
                 .as_array()
                 .is_some_and(|items| items.iter().all(has_uuid_id)),
             _ => true,
@@ -603,7 +618,10 @@ impl Control {
                 | Self::GetChat { .. }
                 | Self::UpdateChat { .. }
                 | Self::GetMacros {}
-                | Self::UpdateMacros { .. }
+                | Self::CreateMacro { .. }
+                | Self::UpdateMacro { .. }
+                | Self::DeleteMacro { .. }
+                | Self::SetMacrosOrder { .. }
                 | Self::CreateWidget { .. }
                 | Self::UpdateWidget { .. }
                 | Self::DeleteWidget { .. }
@@ -647,7 +665,11 @@ impl Control {
             | Self::UpdateStream { .. }
             | Self::DeleteStream { .. } => "streams",
             Self::GetChat { .. } | Self::UpdateChat { .. } => "chat settings",
-            Self::GetMacros {} | Self::UpdateMacros { .. } => "macros",
+            Self::GetMacros {}
+            | Self::CreateMacro { .. }
+            | Self::UpdateMacro { .. }
+            | Self::DeleteMacro { .. }
+            | Self::SetMacrosOrder { .. } => "macros",
             _ => "scenes",
         }
     }

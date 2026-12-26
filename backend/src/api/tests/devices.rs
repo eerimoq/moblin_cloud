@@ -476,11 +476,11 @@ async fn scene_editor_requests_answer_moblins_data() {
         json!({"chat": chat})
     );
     let macros = json!([{"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Intro"}]);
-    let call = tokio::spawn(control(json!({"updateMacros": {"macros": macros}})));
+    let call = tokio::spawn(control(json!({"updateMacro": {"macro": macros[0]}})));
     let request = receive(&mut socket).await;
     assert_eq!(
         request["request"]["data"],
-        json!({"updateMacros": {"macros": macros}})
+        json!({"updateMacro": {"macro": macros[0]}})
     );
     socket
         .send(Message::text(
@@ -588,10 +588,15 @@ async fn scene_editor_requests_answer_moblins_data() {
     let request = receive(&mut socket).await;
     answer(&mut socket, &request, json!({"getChat": {"chat": {}}})).await;
     assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
-    let response = as_viewer(json!({"updateMacros": {"macros": []}}))
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    for change in [
+        json!({"createMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
+        json!({"updateMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
+        json!({"deleteMacro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}),
+        json!({"setMacrosOrder": {"ids": []}}),
+    ] {
+        let response = as_viewer(change).await.unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
     let call = tokio::spawn(as_viewer(json!({"getMacros": {}})));
     let request = receive(&mut socket).await;
     answer(&mut socket, &request, json!({"getMacros": {"macros": []}})).await;

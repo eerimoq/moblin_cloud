@@ -161,10 +161,28 @@ fn messages_to_streamer_match_moblin() {
         r#"{"request":{"id":20,"data":{"getMacros":{}}}}"#
     );
     assert_eq!(
-        editor(Control::UpdateMacros {
-            macros: serde_json::json!([{"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Intro"}]),
+        editor(Control::CreateMacro {
+            item: serde_json::json!({"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Intro"}),
         }),
-        r#"{"request":{"id":20,"data":{"updateMacros":{"macros":[{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}]}}}}"#
+        r#"{"request":{"id":20,"data":{"createMacro":{"macro":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateMacro {
+            item: serde_json::json!({"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B", "name": "Intro"}),
+        }),
+        r#"{"request":{"id":20,"data":{"updateMacro":{"macro":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}}}}}"#
+    );
+    assert_eq!(
+        editor(Control::DeleteMacro {
+            id: "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B".parse().unwrap(),
+        }),
+        r#"{"request":{"id":20,"data":{"deleteMacro":{"id":"3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b"}}}}"#
+    );
+    assert_eq!(
+        editor(Control::SetMacrosOrder {
+            ids: vec!["3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B".parse().unwrap()],
+        }),
+        r#"{"request":{"id":20,"data":{"setMacrosOrder":{"ids":["3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b"]}}}}"#
     );
     assert_eq!(
         editor(Control::CreateStream {
@@ -732,11 +750,16 @@ fn editor_controls_are_checked() {
     assert!(!valid(
         r#"{"setScoreboardPlayers":{"players":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}"#
     ));
-    assert!(valid(
-        r#"{"updateMacros":{"macros":[{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}]}}"#
-    ));
-    assert!(!valid(r#"{"updateMacros":{"macros":[{"name":"No id"}]}}"#));
-    assert!(!valid(r#"{"updateMacros":{"macros":{}}}"#));
+    for kind in ["createMacro", "updateMacro"] {
+        assert!(valid(&format!(
+            r#"{{"{kind}":{{"macro":{{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","name":"Intro"}}}}}}"#
+        )));
+        assert!(!valid(&format!(
+            r#"{{"{kind}":{{"macro":{{"name":"No id"}}}}}}"#
+        )));
+        assert!(!valid(&format!(r#"{{"{kind}":{{"macro":[]}}}}"#)));
+    }
+    assert!(serde_json::from_str::<Control>(r#"{"updateMacros":{"macros":[]}}"#).is_err());
 }
 
 #[test]

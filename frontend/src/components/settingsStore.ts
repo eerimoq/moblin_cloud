@@ -20,11 +20,13 @@ export type SettingsStore<T> = {
   dispose: () => void;
 };
 
+export type SettingsStep<T> = { control: Control; synced: T };
+
 export function createSettingsStore<T extends object>(
   request: <Answer>(control: Control) => Promise<Answer>,
   readOnly: Accessor<boolean>,
   fetchValue: () => Promise<T>,
-  update: (value: T) => Control,
+  steps: (value: T, synced: T) => SettingsStep<T>[],
 ): SettingsStore<T> {
   return runWithOwner(null, () =>
     createRoot((dispose) => {
@@ -94,7 +96,10 @@ export function createSettingsStore<T extends object>(
         const value = state.value ? clone(state.value) : null;
         if (value && synced && !same(value, synced)) {
           try {
-            await request(update(value));
+            for (const step of steps(value, synced)) {
+              await request(step.control);
+              synced = step.synced;
+            }
             synced = value;
           } catch (error) {
             if (!refused(error)) {

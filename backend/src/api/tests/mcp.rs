@@ -587,7 +587,7 @@ async fn the_status_has_no_whereabouts() {
 }
 
 #[tokio::test]
-async fn a_changed_macro_keeps_the_others_and_its_other_fields() {
+async fn a_changed_macro_keeps_its_other_fields() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "control"}));
@@ -605,10 +605,9 @@ async fn a_changed_macro_keeps_the_others_and_its_other_fields() {
         .await;
         expect(
             &mut socket,
-            json!({"updateMacros": {"macros": [
-                {"id": MACRO, "name": "Outro", "actions": [{"id": "x"}], "repeat": {"mode": "count", "count": 3}},
-                {"id": SCENE, "name": "Other", "actions": []},
-            ]}}),
+            json!({"updateMacro": {"macro": {
+                "id": MACRO, "name": "Outro", "actions": [{"id": "x"}], "repeat": {"mode": "count", "count": 3},
+            }}}),
             Value::Null,
         )
         .await;
