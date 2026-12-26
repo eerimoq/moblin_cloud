@@ -4,6 +4,7 @@ use anyhow::Result;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::routing::MethodRouter;
 use log::info;
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +58,14 @@ impl Perk {
         }
     }
 
+    fn tiers(self, settings: &Settings) -> Option<&Tiers> {
+        match self {
+            Perk::Spin => settings.sub_spins(),
+            Perk::Effect => settings.sub_effects(),
+            Perk::Media => settings.sub_media(),
+        }
+    }
+
     fn doing(self) -> &'static str {
         match self {
             Perk::Spin => "spin the wheel",
@@ -91,10 +100,9 @@ fn allowance_response(
     headers: &HeaderMap,
     id: &str,
     perk: Perk,
-    tiers: impl FnOnce(&Settings) -> Option<&Tiers>,
 ) -> Result<Json<AllowanceResponse>, Failure> {
     let (account, settings) = page_settings(api, id);
-    let tiers = linked_tiers(api, account.as_ref(), tiers(&settings));
+    let tiers = linked_tiers(api, account.as_ref(), perk.tiers(&settings));
     let viewer = viewer(api, headers, id, account.as_ref())?;
     let allowance = tiers.map_or(0, |tiers| tiers.allowance(viewer.tier));
     Ok(Json(AllowanceResponse {
@@ -109,34 +117,12 @@ fn allowance_response(
     }))
 }
 
-pub(super) async fn handle_subscriber_spin_allowance(
-    State(api): State<Arc<Api>>,
-    Path(page_id): Path<String>,
-    headers: HeaderMap,
-) -> Result<Json<AllowanceResponse>, Failure> {
-    allowance_response(&api, &headers, &page_id, Perk::Spin, Settings::sub_spins)
-}
-
-pub(super) async fn handle_subscriber_effect_allowance(
-    State(api): State<Arc<Api>>,
-    Path(page_id): Path<String>,
-    headers: HeaderMap,
-) -> Result<Json<AllowanceResponse>, Failure> {
-    allowance_response(
-        &api,
-        &headers,
-        &page_id,
-        Perk::Effect,
-        Settings::sub_effects,
+pub(super) fn allowance(perk: Perk) -> MethodRouter<Arc<Api>> {
+    get(
+        move |State(api): State<Arc<Api>>, Path(page_id): Path<String>, headers: HeaderMap| async move {
+            allowance_response(&api, &headers, &page_id, perk)
+        },
     )
-}
-
-pub(super) async fn handle_subscriber_media_allowance(
-    State(api): State<Arc<Api>>,
-    Path(page_id): Path<String>,
-    headers: HeaderMap,
-) -> Result<Json<AllowanceResponse>, Failure> {
-    allowance_response(&api, &headers, &page_id, Perk::Media, Settings::sub_media)
 }
 
 #[derive(Deserialize)]
@@ -163,27 +149,11 @@ async fn subscriber_media(
     request: SubscriberMediaRequest,
 ) -> Result<(StatusCode, Json<LeftResponse>), Failure> {
     let (account, settings) = page_settings(api, &id);
-    let subscriber = subscriber(
-        api,
-        headers,
-        &id,
-        Perk::Media,
-        account.as_ref(),
-        settings.sub_media(),
-    )?;
+    let subscriber = subscriber(api, headers, &id, Perk::Media, account.as_ref(), &settings)?;
     media_available(api, &id)?;
     let message = viewer_message(request.message)?;
     let video = video(api, settings.media_rules().seconds, &request.video).await?;
-    let order = Order {
-        streamer: id,
-        item: video.item(message),
-        user: user_name(Some(subscriber.viewer.name.clone())),
-        payee: subscriber.payee(),
-        price: 0,
-        currency: settings.currency().to_string(),
-    };
-    let left = queue_for_subscriber(api, &subscriber, &order)?;
-    Ok((StatusCode::ACCEPTED, Json(LeftResponse { left })))
+    queue_for_subscriber(api, &subscriber, id, video.item(message), &settings)
 }
 
 #[derive(Deserialize)]
@@ -244,10 +214,10 @@ pub(super) fn subscriber(
     id: &str,
     perk: Perk,
     account: Option<&Account>,
-    tiers: Option<&Tiers>,
+    settings: &Settings,
 ) -> Result<Subscriber, Failure> {
     let doing = perk.doing();
-    let tiers = linked_tiers(api, account, tiers).ok_or(failure(
+    let tiers = linked_tiers(api, account, perk.tiers(settings)).ok_or(failure(
         "feature-off",
         StatusCode::BAD_REQUEST,
         &format!("The streamer no longer lets subscribers {doing}. Reload the page."),
@@ -280,7 +250,21 @@ pub(super) fn subscriber(
     })
 }
 
-fn queue_for_subscriber(api: &Api, subscriber: &Subscriber, order: &Order) -> Result<u32, Failure> {
+fn queue_for_subscriber(
+    api: &Api,
+    subscriber: &Subscriber,
+    streamer: String,
+    item: Item,
+    settings: &Settings,
+) -> Result<(StatusCode, Json<LeftResponse>), Failure> {
+    let order = &Order {
+        streamer,
+        item,
+        user: user_name(Some(subscriber.viewer.name.clone())),
+        payee: subscriber.payee(),
+        price: 0,
+        currency: settings.currency().to_string(),
+    };
     let request_id = new_request_id(api)?;
     let item = delivery_item(order);
     let held = held(api, order);
@@ -311,7 +295,7 @@ fn queue_for_subscriber(api: &Api, subscriber: &Subscriber, order: &Order) -> Re
         order.user,
         order.streamer
     );
-    Ok(left)
+    Ok((StatusCode::ACCEPTED, Json(LeftResponse { left })))
 }
 
 fn subscriber_spin(
@@ -321,28 +305,13 @@ fn subscriber_spin(
     request: SubscriberSpinRequest,
 ) -> Result<(StatusCode, Json<LeftResponse>), Failure> {
     let (account, settings) = page_settings(api, &id);
-    let subscriber = subscriber(
-        api,
-        headers,
-        &id,
-        Perk::Spin,
-        account.as_ref(),
-        settings.sub_spins(),
-    )?;
+    let subscriber = subscriber(api, headers, &id, Perk::Spin, account.as_ref(), &settings)?;
     wheel_available(api, &id)?;
-    let order = Order {
-        streamer: id,
-        item: Item::Spin {
-            spins: 1,
-            message: viewer_message(request.message)?,
-        },
-        user: user_name(Some(subscriber.viewer.name.clone())),
-        payee: subscriber.payee(),
-        price: 0,
-        currency: settings.currency().to_string(),
+    let item = Item::Spin {
+        spins: 1,
+        message: viewer_message(request.message)?,
     };
-    let left = queue_for_subscriber(api, &subscriber, &order)?;
-    Ok((StatusCode::ACCEPTED, Json(LeftResponse { left })))
+    queue_for_subscriber(api, &subscriber, id, item, &settings)
 }
 
 fn subscriber_effect(
@@ -352,27 +321,12 @@ fn subscriber_effect(
     request: SubscriberEffectRequest,
 ) -> Result<(StatusCode, Json<LeftResponse>), Failure> {
     let (account, settings) = page_settings(api, &id);
-    let subscriber = subscriber(
-        api,
-        headers,
-        &id,
-        Perk::Effect,
-        account.as_ref(),
-        settings.sub_effects(),
-    )?;
-    let order = Order {
-        streamer: id,
-        item: Item::Effect {
-            effect: viewer_effect(&request.effect)?,
-            message: viewer_message(request.message)?,
-        },
-        user: user_name(Some(subscriber.viewer.name.clone())),
-        payee: subscriber.payee(),
-        price: 0,
-        currency: settings.currency().to_string(),
+    let subscriber = subscriber(api, headers, &id, Perk::Effect, account.as_ref(), &settings)?;
+    let item = Item::Effect {
+        effect: viewer_effect(&request.effect)?,
+        message: viewer_message(request.message)?,
     };
-    let left = queue_for_subscriber(api, &subscriber, &order)?;
-    Ok((StatusCode::ACCEPTED, Json(LeftResponse { left })))
+    queue_for_subscriber(api, &subscriber, id, item, &settings)
 }
 
 #[cfg(test)]

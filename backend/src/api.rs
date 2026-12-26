@@ -406,7 +406,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/share/{*path}", get(handle_share))
         .route(
             "/pages/{id}/spin/subscriber",
-            get(handle_subscriber_spin_allowance).post(handle_subscriber_spin),
+            allowance(Perk::Spin).post(handle_subscriber_spin),
         )
         .route("/pages/{id}/tips", get(handle_tips))
         .route("/pages/{id}/tips/orders", post(handle_tip_order))
@@ -414,7 +414,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/pages/{id}/effects", get(handle_effects))
         .route(
             "/pages/{id}/effects/subscriber",
-            get(handle_subscriber_effect_allowance).post(handle_subscriber_effect),
+            allowance(Perk::Effect).post(handle_subscriber_effect),
         )
         .route("/pages/{id}/effects/orders", post(handle_effect_order))
         .route(
@@ -424,7 +424,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/pages/{id}/media", get(handle_media))
         .route(
             "/pages/{id}/media/subscriber",
-            get(handle_subscriber_media_allowance).post(handle_subscriber_media),
+            allowance(Perk::Media).post(handle_subscriber_media),
         )
         .route("/pages/{id}/media/orders", post(handle_media_order))
         .route(
