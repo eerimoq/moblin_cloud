@@ -16,6 +16,7 @@ use rmcp::{RoleServer, ServerHandler};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, json};
+use tokio::sync::OwnedMutexGuard;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -1038,7 +1039,34 @@ impl Call<'_> {
         .await
     }
 
-    async fn run(&self, name: &str) -> Result<Value, Failure> {
+    async fn turn(&self, device: String) -> Result<OwnedMutexGuard<()>, Failure> {
+        let turn = {
+            let page_id = self.user()?.streamer.page_id;
+            let mut turns = self.api.tool_turns.lock().unwrap();
+            turns.retain(|_, turn| Arc::strong_count(turn) > 1);
+            turns.entry((page_id, device)).or_default().clone()
+        };
+        timeout(4 * self.api.timing.moblin_answer, turn.lock_owned())
+            .await
+            .map_err(|_| {
+                failure(
+                    "busy",
+                    StatusCode::CONFLICT,
+                    "Other changes are still being made. Try again.",
+                )
+            })
+    }
+
+    async fn run(mut self, name: &str) -> Result<Value, Failure> {
+        let _turn = match name {
+            "create_item" | "update_item" | "delete_item" | "update_chat_settings" => {
+                let (_, device) = self.device()?;
+                self.arguments["device"] = json!(device);
+                Some(self.turn(device).await?)
+            }
+            "update_page_settings" | "update_place" => Some(self.turn(String::new()).await?),
+            _ => None,
+        };
         match name {
             "list_pages" => self.pages(),
             "get_status" => self.status().await,

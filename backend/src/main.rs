@@ -395,6 +395,7 @@ async fn main() -> Result<()> {
         tests: Mutex::default(),
         lookups: Mutex::default(),
         tool_calls: Mutex::default(),
+        tool_turns: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),

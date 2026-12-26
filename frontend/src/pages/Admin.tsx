@@ -93,6 +93,7 @@ const reasonLabels: Record<string, string> = {
   "no-go-live": "The app was not allowed to go live",
   "old-moblin": "Moblin too old to leave out the keys in its widgets",
   "too-many-calls": "Over 60 calls in a minute",
+  busy: "Waited too long for other changes",
   "not-found": "Nothing with that id",
   refused: "Moblin refused the change",
 };
@@ -1770,6 +1771,7 @@ function Loaded(props: {
                     "no-go-live",
                     "no-ai-apps",
                     "too-many-calls",
+                    "busy",
                     "old-moblin",
                     "not-found",
                     "offline",

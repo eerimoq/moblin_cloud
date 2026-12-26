@@ -28,6 +28,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - An assistant's app needs the streamer's `aiApps` permission, off at first, before it sees anything of the page, since the assistant's AI company gets what it reads. After that it may do what both the assistant and the app may.
 - Starting a stream is only behind Go live as long as no macro action can start one. Moblin has none today.
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
+- Changes that read, merge and save wait for each other per Moblin, or per page for the page's own settings, or the later one would save what it read before the earlier one was saved. The Moblin is picked before the wait, or a change could end up on another one that connected meanwhile. The wait is limited, since 60 calls a minute would pile up behind a Moblin that does not answer.
 - Tool calls are logged by name, never with their arguments.
 - rmcp's check of the `Host` header is off: it is against DNS rebinding of servers without sign in, and every call here needs a token.
 - An app's client id is its signed registration, so registering stores nothing. A client id that is an address is fetched, only over https from public addresses, without redirects and pinned to the address that was checked, or anyone could make the backend ask its own network.
