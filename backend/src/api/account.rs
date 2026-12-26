@@ -302,9 +302,7 @@ pub(super) async fn handle_account_device_name(
         .rename_device(&account.page_id, &device, name)
         .map_err(account_error)?;
     info!("{} renamed Moblin device {device}", account.id);
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Account);
+    api.changed(&account.page_id, Change::Account);
     Ok(account_response(&api, account))
 }
 
@@ -330,9 +328,7 @@ pub(super) async fn handle_account_device_remove(
         .map_err(account_error)?;
     api.deliveries.notify();
     info!("{} removed Moblin device {device}", account.id);
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Account);
+    api.changed(&account.page_id, Change::Account);
     Ok(account_response(&api, account))
 }
 
@@ -379,9 +375,7 @@ pub(super) async fn handle_account_names(
         "{id} is now named {handle} and shown as {}",
         account.shown_name()
     );
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Page);
+    api.changed(&account.page_id, Change::Page);
     Ok(account_response(&api, account))
 }
 

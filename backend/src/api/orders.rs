@@ -161,7 +161,6 @@ async fn create_order(api: &Api, order: Order) -> Result<OrderResponse, Failure>
 pub(super) struct PaidRequest {
     user: Option<String>,
     message: Option<String>,
-    #[serde(default)]
     provider: Option<String>,
 }
 
@@ -615,13 +614,9 @@ fn record_capture(api: &Api, order_id: &str, order: &Order) {
         Ok(false) => {}
         Ok(true) => {
             api.deliveries.notify();
-            api.remote_control
-                .changes
-                .notify(&order.streamer, Change::Recent);
+            api.changed(&order.streamer, Change::Recent);
             if held {
-                api.remote_control
-                    .changes
-                    .notify(&order.streamer, Change::Media);
+                api.changed(&order.streamer, Change::Media);
             }
             info!(
                 "queued {:?} in order {order_id} for remote control streamer {}",

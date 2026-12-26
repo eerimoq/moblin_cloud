@@ -50,9 +50,7 @@ pub(super) async fn handle_account_paypal_connect(
         "{} started connecting PayPal with tracking ID {tracking_id}",
         signed_in.account.id
     );
-    api.remote_control
-        .changes
-        .notify(&signed_in.account.page_id, Change::Account);
+    api.changed(&signed_in.account.page_id, Change::Account);
     Ok(Json(SignUpResponse { url }))
 }
 
@@ -83,7 +81,7 @@ fn disconnect(
     let account = forget(&api.accounts, &signed_in.account.id).map_err(account_error)?;
     let page_id = &account.page_id;
     info!("{} disconnected {provider}", account.id);
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(settings_response(api, &account, api.pages.look(page_id)))
 }
 
@@ -147,9 +145,7 @@ fn finish_onboarding(
         .connect_paypal(id, tracking_id, seller.merchant_id.clone())
         .map_err(account_error)?;
     info!("{id} connected PayPal merchant {}", seller.merchant_id);
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Page);
+    api.changed(&account.page_id, Change::Page);
     Ok(account)
 }
 
@@ -267,9 +263,7 @@ pub(super) async fn handle_account_stripe_connect(
                 .start_stripe(id, stripe_account_id.clone())
                 .map_err(account_error)?;
             info!("{id} got Stripe account {stripe_account_id}");
-            api.remote_control
-                .changes
-                .notify(&account.page_id, Change::Account);
+            api.changed(&account.page_id, Change::Account);
             stripe_account_id
         }
     };
@@ -309,9 +303,7 @@ pub(super) async fn handle_account_stripe_check(
             .map_err(account_error)?;
         if ready != was_ready {
             info!("Stripe account {stripe_account_id} of {id} takes payments: {ready}");
-            api.remote_control
-                .changes
-                .notify(&account.page_id, Change::Page);
+            api.changed(&account.page_id, Change::Page);
         }
         if !ready {
             return Err((

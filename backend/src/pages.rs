@@ -327,9 +327,11 @@ pub enum SettingsError {
     NotSaved,
 }
 
-fn not_saved(error: rusqlite::Error) -> SettingsError {
-    warn!("failed to save page settings: {error:#}");
-    SettingsError::NotSaved
+impl From<rusqlite::Error> for SettingsError {
+    fn from(error: rusqlite::Error) -> Self {
+        warn!("failed to save page settings: {error:#}");
+        Self::NotSaved
+    }
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -373,27 +375,21 @@ pub fn saved(database: &Connection, id: &str) -> rusqlite::Result<Settings> {
 
 pub fn store(database: &Connection, id: &str, new: &Settings) -> Result<(), SettingsError> {
     if *new == Settings::default() {
-        database
-            .execute("DELETE FROM pages WHERE id = ?1", [id])
-            .map_err(not_saved)?;
+        database.execute("DELETE FROM pages WHERE id = ?1", [id])?;
         return Ok(());
     }
-    let full = database
-        .query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND count(*) >= 10000 FROM pages",
-            [id],
-            |row| row.get(0),
-        )
-        .map_err(not_saved)?;
+    let full = database.query_row(
+        "SELECT NOT EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND count(*) >= 10000 FROM pages",
+        [id],
+        |row| row.get(0),
+    )?;
     if full {
         return Err(SettingsError::Full);
     }
-    database
-        .execute(
-            "INSERT OR REPLACE INTO pages (id, settings) VALUES (?1, ?2)",
-            params![id, serde_json::to_string(new).unwrap()],
-        )
-        .map_err(not_saved)?;
+    database.execute(
+        "INSERT OR REPLACE INTO pages (id, settings) VALUES (?1, ?2)",
+        params![id, serde_json::to_string(new).unwrap()],
+    )?;
     Ok(())
 }
 
@@ -457,13 +453,10 @@ impl Pages {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>();
-        self.database
-            .lock()
-            .execute(
-                "INSERT OR REPLACE INTO page_images (id, version, data) VALUES (?1, ?2, ?3)",
-                params![id, version, data],
-            )
-            .map_err(not_saved)?;
+        self.database.lock().execute(
+            "INSERT OR REPLACE INTO page_images (id, version, data) VALUES (?1, ?2, ?3)",
+            params![id, version, data],
+        )?;
         Ok(version)
     }
 
@@ -490,8 +483,7 @@ impl Pages {
     pub fn remove_image(&self, id: &str) -> Result<(), SettingsError> {
         self.database
             .lock()
-            .execute("DELETE FROM page_images WHERE id = ?1", [id])
-            .map_err(not_saved)?;
+            .execute("DELETE FROM page_images WHERE id = ?1", [id])?;
         Ok(())
     }
 }

@@ -6,7 +6,7 @@ use log::warn;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
-use crate::database::{Database, query_all};
+use crate::database::{Database, query_all, query_one};
 use crate::deliveries::now;
 use crate::pages::Look;
 use crate::places::cell;
@@ -606,9 +606,11 @@ fn account_of_identity(
         .optional()
 }
 
-fn not_saved(error: rusqlite::Error) -> AccountError {
-    warn!("failed to save accounts: {error:#}");
-    AccountError::NotSaved
+impl From<rusqlite::Error> for AccountError {
+    fn from(error: rusqlite::Error) -> Self {
+        warn!("failed to save accounts: {error:#}");
+        Self::NotSaved
+    }
 }
 
 pub struct Accounts {
@@ -667,82 +669,66 @@ impl Accounts {
         moblin_cloud_key: String,
     ) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let existing = account_of_identity(&transaction, identity.platform, &identity.user_id)
-            .map_err(not_saved)?;
+        let transaction = database.transaction()?;
+        let existing = account_of_identity(&transaction, identity.platform, &identity.user_id)?;
         let id = match existing {
             Some(id) => id,
             None => {
                 let id = new_id;
-                if count(&transaction).map_err(not_saved)? >= 10000 {
+                if count(&transaction)? >= 10000 {
                     return Err(AccountError::Full);
                 }
-                let handle = free_handle(&transaction, &identity.login).map_err(not_saved)?;
+                let handle = free_handle(&transaction, &identity.login)?;
                 transaction
                     .execute(
                         &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0, 0)"),
                         params![id, page_id, moblin_cloud_key, handle],
-                    )
-                    .map_err(not_saved)?;
-                transaction
-                    .execute(
-                        "INSERT OR IGNORE INTO pages (id, settings) VALUES (?1, '{}')",
-                        [&page_id],
-                    )
-                    .map_err(not_saved)?;
+                    )?;
+                transaction.execute(
+                    "INSERT OR IGNORE INTO pages (id, settings) VALUES (?1, '{}')",
+                    [&page_id],
+                )?;
                 id
             }
         };
-        save_identity(&transaction, &id, identity).map_err(not_saved)?;
-        let account = read(&transaction, &id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
-        transaction.commit().map_err(not_saved)?;
+        save_identity(&transaction, &id, identity)?;
+        let account = read(&transaction, &id)?.ok_or(AccountError::Unknown)?;
+        transaction.commit()?;
         Ok(account)
     }
 
     pub fn link(&self, id: &str, identity: &Identity) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
-        if let Some(other) = account_of_identity(&transaction, identity.platform, &identity.user_id)
-            .map_err(not_saved)?
+        let transaction = database.transaction()?;
+        read(&transaction, id)?.ok_or(AccountError::Unknown)?;
+        if let Some(other) =
+            account_of_identity(&transaction, identity.platform, &identity.user_id)?
             && other != id
         {
             return Err(AccountError::IdentityTaken(identity.platform));
         }
-        save_identity(&transaction, id, identity).map_err(not_saved)?;
-        let account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
-        transaction.commit().map_err(not_saved)?;
+        save_identity(&transaction, id, identity)?;
+        let account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
+        transaction.commit()?;
         Ok(account)
     }
 
     pub fn unlink(&self, id: &str, platform: Platform) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
+        let transaction = database.transaction()?;
+        let account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
         if account.identity(platform).is_none() {
             return Err(AccountError::UnknownIdentity);
         }
         if account.identities.len() < 2 {
             return Err(AccountError::LastIdentity);
         }
-        transaction
-            .execute(
-                "DELETE FROM identities WHERE account = ?1 AND platform = ?2",
-                [id, platform.name()],
-            )
-            .map_err(not_saved)?;
-        let account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
-        transaction.commit().map_err(not_saved)?;
+        transaction.execute(
+            "DELETE FROM identities WHERE account = ?1 AND platform = ?2",
+            [id, platform.name()],
+        )?;
+        let account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
+        transaction.commit()?;
         Ok(account)
     }
 
@@ -754,51 +740,32 @@ impl Accounts {
     }
 
     pub fn page_of_login(&self, platform: Platform, login: &str) -> Option<String> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
+        query_one(&self.database.read(), "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
                  WHERE platform = ?1 AND identities.login != '' AND identities.login = lower(trim(?2))
                  AND NOT banned",
                 [platform.name(), login],
-                |row| row.get(0),
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read identities: {error:#}");
-                None
-            })
+                |row| row.get(0), "read identities")
     }
 
     pub fn page_of_twitch_id(&self, user_id: &str) -> Option<String> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
+        query_one(
+            &self.database.read(),
+            "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
                  WHERE platform = 'twitch' AND user_id = ?1 AND NOT banned",
-                [user_id],
-                |row| row.get(0),
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read identities: {error:#}");
-                None
-            })
+            [user_id],
+            |row| row.get(0),
+            "read identities",
+        )
     }
 
     pub fn page_of_handle(&self, handle: &str) -> Option<String> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT page_id FROM accounts WHERE handle = lower(trim(?1)) AND NOT banned",
-                [handle],
-                |row| row.get(0),
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read accounts: {error:#}");
-                None
-            })
+        query_one(
+            &self.database.read(),
+            "SELECT page_id FROM accounts WHERE handle = lower(trim(?1)) AND NOT banned",
+            [handle],
+            |row| row.get(0),
+            "read accounts",
+        )
     }
 
     pub fn set_names(
@@ -808,34 +775,29 @@ impl Accounts {
         display_name: Option<&str>,
     ) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let taken = transaction
             .query_row(
                 "SELECT 1 FROM accounts WHERE handle = ?1 AND id != ?2",
                 params![handle, id],
                 |_| Ok(()),
             )
-            .optional()
-            .map_err(not_saved)?;
+            .optional()?;
         if taken.is_some() {
             return Err(AccountError::HandleTaken);
         }
-        transaction
-            .execute(
-                "UPDATE accounts SET handle = ?2, display_name = ?3, display_name_key = ?4
+        transaction.execute(
+            "UPDATE accounts SET handle = ?2, display_name = ?3, display_name_key = ?4
                  WHERE id = ?1",
-                params![
-                    id,
-                    handle,
-                    display_name,
-                    display_name.map(str::to_lowercase)
-                ],
-            )
-            .map_err(not_saved)?;
-        let account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
-        transaction.commit().map_err(not_saved)?;
+            params![
+                id,
+                handle,
+                display_name,
+                display_name.map(str::to_lowercase)
+            ],
+        )?;
+        let account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
+        transaction.commit()?;
         Ok(account)
     }
 
@@ -942,18 +904,13 @@ impl Accounts {
     }
 
     pub fn page_of_moblin_cloud_key(&self, moblin_cloud_key: &str) -> Option<String> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT page_id FROM accounts WHERE moblin_key = ?1 AND NOT banned",
-                [moblin_cloud_key],
-                |row| row.get(0),
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read accounts: {error:#}");
-                None
-            })
+        query_one(
+            &self.database.read(),
+            "SELECT page_id FROM accounts WHERE moblin_key = ?1 AND NOT banned",
+            [moblin_cloud_key],
+            |row| row.get(0),
+            "read accounts",
+        )
     }
 
     pub fn replace_moblin_cloud_key(
@@ -963,7 +920,6 @@ impl Accounts {
     ) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.moblin_cloud_key = moblin_cloud_key;
-            Ok(())
         })
     }
 
@@ -1021,16 +977,10 @@ impl Accounts {
         device: &str,
         name: &str,
     ) -> Result<(), AccountError> {
-        let renamed = self
-            .database
-            .lock()
-            .execute(
-                &format!(
-                    "UPDATE devices SET name = ?3 WHERE account = {ACCOUNT_OF_PAGE} AND id = ?2"
-                ),
-                params![page_id, device, name],
-            )
-            .map_err(not_saved)?;
+        let renamed = self.database.lock().execute(
+            &format!("UPDATE devices SET name = ?3 WHERE account = {ACCOUNT_OF_PAGE} AND id = ?2"),
+            params![page_id, device, name],
+        )?;
         if renamed == 0 {
             return Err(AccountError::UnknownDevice);
         }
@@ -1038,14 +988,10 @@ impl Accounts {
     }
 
     pub fn remove_device(&self, page_id: &str, device: &str) -> Result<(), AccountError> {
-        let removed = self
-            .database
-            .lock()
-            .execute(
-                &format!("DELETE FROM devices WHERE account = {ACCOUNT_OF_PAGE} AND id = ?2"),
-                params![page_id, device],
-            )
-            .map_err(not_saved)?;
+        let removed = self.database.lock().execute(
+            &format!("DELETE FROM devices WHERE account = {ACCOUNT_OF_PAGE} AND id = ?2"),
+            params![page_id, device],
+        )?;
         if removed == 0 {
             return Err(AccountError::UnknownDevice);
         }
@@ -1074,16 +1020,13 @@ impl Accounts {
         page_id: &str,
         layout: &str,
     ) -> Result<(), AccountError> {
-        self.database
-            .lock()
-            .execute(
-                "INSERT INTO monitor_layouts (account, page, layout, updated_at)
+        self.database.lock().execute(
+            "INSERT INTO monitor_layouts (account, page, layout, updated_at)
                  VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (account, page) DO UPDATE
                  SET layout = excluded.layout, updated_at = excluded.updated_at",
-                params![id, page_id, layout, now()],
-            )
-            .map_err(not_saved)?;
+            params![id, page_id, layout, now()],
+        )?;
         Ok(())
     }
 
@@ -1121,7 +1064,6 @@ impl Accounts {
     pub fn start_paypal(&self, id: &str, tracking_id: String) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.paypal_tracking_id = Some(tracking_id);
-            Ok(())
         })
     }
 
@@ -1136,23 +1078,17 @@ impl Accounts {
                 account.merchant_id = Some(merchant_id);
                 account.paypal_tracking_id = None;
             }
-            Ok(())
         })
     }
 
     pub fn of_paypal_tracking_id(&self, tracking_id: &str) -> Option<String> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT id FROM accounts WHERE paypal_tracking_id = ?1",
-                [tracking_id],
-                |row| row.get(0),
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read accounts: {error:#}");
-                None
-            })
+        query_one(
+            &self.database.read(),
+            "SELECT id FROM accounts WHERE paypal_tracking_id = ?1",
+            [tracking_id],
+            |row| row.get(0),
+            "read accounts",
+        )
     }
 
     pub fn disconnect_paypal(&self, merchant_id: &str) -> Vec<String> {
@@ -1169,7 +1105,6 @@ impl Accounts {
         self.change(id, |account| {
             account.merchant_id = None;
             account.paypal_tracking_id = None;
-            Ok(())
         })
     }
 
@@ -1179,7 +1114,6 @@ impl Accounts {
                 account.stripe_account_id = Some(account_id);
                 account.stripe_ready = false;
             }
-            Ok(())
         })
     }
 
@@ -1193,21 +1127,18 @@ impl Accounts {
             if account.stripe_account_id.as_deref() == Some(account_id) {
                 account.stripe_ready = ready;
             }
-            Ok(())
         })
     }
 
     pub fn set_premium(&self, id: &str, premium: bool) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.premium = premium;
-            Ok(())
         })
     }
 
     pub fn set_auto_clips(&self, id: &str, auto_clips: bool) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.auto_clips = auto_clips;
-            Ok(())
         })
     }
 
@@ -1220,26 +1151,20 @@ impl Accounts {
 
     pub fn set_banned(&self, id: &str, banned: bool) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let old = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
+        let transaction = database.transaction()?;
+        let old = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
         if old.banned == banned {
             return Ok(old);
         }
-        transaction
-            .execute(
-                "UPDATE accounts SET banned = ?2, sessions = sessions + 1 WHERE id = ?1",
-                params![id, banned],
-            )
-            .map_err(not_saved)?;
+        transaction.execute(
+            "UPDATE accounts SET banned = ?2, sessions = sessions + 1 WHERE id = ?1",
+            params![id, banned],
+        )?;
         if banned {
-            transaction
-                .execute(
-                    "UPDATE places SET cell = -1 WHERE page = ?1",
-                    [&old.page_id],
-                )
-                .map_err(not_saved)?;
+            transaction.execute(
+                "UPDATE places SET cell = -1 WHERE page = ?1",
+                [&old.page_id],
+            )?;
         } else {
             let places: Vec<(String, f64, f64)> = transaction
                 .prepare("SELECT id, latitude, longitude FROM places WHERE page = ?1 AND public")
@@ -1249,28 +1174,21 @@ impl Accounts {
                             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
                         })?
                         .collect()
-                })
-                .map_err(not_saved)?;
+                })?;
             for (place, latitude, longitude) in places {
-                transaction
-                    .execute(
-                        "UPDATE places SET cell = ?2 WHERE id = ?1",
-                        params![place, cell(latitude, longitude)],
-                    )
-                    .map_err(not_saved)?;
+                transaction.execute(
+                    "UPDATE places SET cell = ?2 WHERE id = ?1",
+                    params![place, cell(latitude, longitude)],
+                )?;
             }
         }
-        transaction
-            .execute(
-                "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
+        transaction.execute(
+            "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
                  WHERE place IN (SELECT id FROM places WHERE page = ?1)",
-                [&old.page_id],
-            )
-            .map_err(not_saved)?;
-        let account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
-        transaction.commit().map_err(not_saved)?;
+            [&old.page_id],
+        )?;
+        let account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
+        transaction.commit()?;
         Ok(account)
     }
 
@@ -1280,26 +1198,20 @@ impl Accounts {
 
     pub fn set_verified(&self, id: &str, verified: bool) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let mut account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
+        let transaction = database.transaction()?;
+        let mut account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
         if account.verified == verified {
             return Ok(account);
         }
-        transaction
-            .execute(
-                "UPDATE accounts SET verified = ?2 WHERE id = ?1",
-                params![id, verified],
-            )
-            .map_err(not_saved)?;
-        transaction
-            .execute(
-                "UPDATE places SET verified = ?2 WHERE page = ?1",
-                params![account.page_id, verified],
-            )
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)?;
+        transaction.execute(
+            "UPDATE accounts SET verified = ?2 WHERE id = ?1",
+            params![id, verified],
+        )?;
+        transaction.execute(
+            "UPDATE places SET verified = ?2 WHERE page = ?1",
+            params![account.page_id, verified],
+        )?;
+        transaction.commit()?;
         account.verified = verified;
         Ok(account)
     }
@@ -1337,7 +1249,6 @@ impl Accounts {
         self.change(id, |account| {
             account.stripe_account_id = None;
             account.stripe_ready = false;
-            Ok(())
         })
     }
 
@@ -1349,14 +1260,12 @@ impl Accounts {
     ) -> Result<(), AccountError> {
         let table = assistants_table(platform);
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let listed: u32 = transaction
-            .query_row(
-                &format!("SELECT count(*) FROM {table} WHERE broadcaster = ?1 AND assistant != ?2"),
-                [broadcaster, &assistant.user_id],
-                |row| row.get(0),
-            )
-            .map_err(not_saved)?;
+        let transaction = database.transaction()?;
+        let listed: u32 = transaction.query_row(
+            &format!("SELECT count(*) FROM {table} WHERE broadcaster = ?1 AND assistant != ?2"),
+            [broadcaster, &assistant.user_id],
+            |row| row.get(0),
+        )?;
         if listed >= 50 {
             return Err(AccountError::TooManyAssistants);
         }
@@ -1367,9 +1276,8 @@ impl Accounts {
                      ON CONFLICT (broadcaster, assistant) DO UPDATE SET login = excluded.login, name = excluded.name"
                 ),
                 [broadcaster, &assistant.user_id, &assistant.login, &assistant.name],
-            )
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)
+            )?;
+        Ok(transaction.commit()?)
     }
 
     pub fn remove_assistant(
@@ -1379,14 +1287,10 @@ impl Accounts {
         assistant: &str,
     ) -> Result<(), AccountError> {
         let table = assistants_table(platform);
-        let removed = self
-            .database
-            .lock()
-            .execute(
-                &format!("DELETE FROM {table} WHERE broadcaster = ?1 AND assistant = ?2"),
-                [broadcaster, assistant],
-            )
-            .map_err(not_saved)?;
+        let removed = self.database.lock().execute(
+            &format!("DELETE FROM {table} WHERE broadcaster = ?1 AND assistant = ?2"),
+            [broadcaster, assistant],
+        )?;
         if removed == 0 {
             return Err(AccountError::UnknownAssistant);
         }
@@ -1435,16 +1339,10 @@ impl Accounts {
         value: u8,
     ) -> Result<(), AccountError> {
         let table = assistants_table(platform);
-        let changed = self
-            .database
-            .lock()
-            .execute(
-                &format!(
-                    "UPDATE {table} SET {column} = ?3 WHERE broadcaster = ?1 AND assistant = ?2"
-                ),
-                (broadcaster, assistant, value),
-            )
-            .map_err(not_saved)?;
+        let changed = self.database.lock().execute(
+            &format!("UPDATE {table} SET {column} = ?3 WHERE broadcaster = ?1 AND assistant = ?2"),
+            (broadcaster, assistant, value),
+        )?;
         if changed == 0 {
             return Err(AccountError::UnknownAssistant);
         }
@@ -1569,19 +1467,14 @@ impl Accounts {
     }
 
     pub fn page_of_identity(&self, platform: Platform, user_id: &str) -> Option<String> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
+        query_one(
+            &self.database.read(),
+            "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
                  WHERE platform = ?1 AND user_id = ?2",
-                [platform.name(), user_id],
-                |row| row.get(0),
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read identities: {error:#}");
-                None
-            })
+            [platform.name(), user_id],
+            |row| row.get(0),
+            "read identities",
+        )
     }
 
     pub fn pages_of_logins(
@@ -1630,16 +1523,13 @@ impl Accounts {
     pub fn sign_out(&self, id: &str) -> Result<Account, AccountError> {
         self.change(id, |account| {
             account.sessions += 1;
-            Ok(())
         })
     }
 
     pub fn delete(&self, id: &str) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let account = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
+        let transaction = database.transaction()?;
+        let account = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
         let page_id = account.page_id.as_str();
         let statements = [
             ("DELETE FROM accounts WHERE id = ?1", id),
@@ -1668,20 +1558,18 @@ impl Accounts {
             ("DELETE FROM subscriber_allowances WHERE page = ?1", page_id),
         ];
         for (statement, key) in statements {
-            transaction.execute(statement, [key]).map_err(not_saved)?;
+            transaction.execute(statement, [key])?;
         }
         for identity in &account.identities {
-            transaction
-                .execute(
-                    &format!(
-                        "DELETE FROM {} WHERE broadcaster = ?1 OR assistant = ?1",
-                        assistants_table(identity.platform)
-                    ),
-                    [&identity.user_id],
-                )
-                .map_err(not_saved)?;
+            transaction.execute(
+                &format!(
+                    "DELETE FROM {} WHERE broadcaster = ?1 OR assistant = ?1",
+                    assistants_table(identity.platform)
+                ),
+                [&identity.user_id],
+            )?;
         }
-        transaction.commit().map_err(not_saved)?;
+        transaction.commit()?;
         Ok(account)
     }
 
@@ -1721,18 +1609,12 @@ impl Accounts {
             })
     }
 
-    fn change(
-        &self,
-        id: &str,
-        change: impl FnOnce(&mut Account) -> Result<(), AccountError>,
-    ) -> Result<Account, AccountError> {
+    fn change(&self, id: &str, change: impl FnOnce(&mut Account)) -> Result<Account, AccountError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let old = read(&transaction, id)
-            .map_err(not_saved)?
-            .ok_or(AccountError::Unknown)?;
+        let transaction = database.transaction()?;
+        let old = read(&transaction, id)?.ok_or(AccountError::Unknown)?;
         let mut account = old.clone();
-        change(&mut account)?;
+        change(&mut account);
         if old == account {
             return Ok(account);
         }
@@ -1756,9 +1638,8 @@ impl Accounts {
                     account.auto_clips,
                     account.display_name.as_deref().map(str::to_lowercase),
                 ],
-            )
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)?;
+            )?;
+        transaction.commit()?;
         Ok(account)
     }
 }

@@ -143,7 +143,6 @@ pub(super) async fn handle_subscriber_media_allowance(
 pub(super) struct SubscriberMediaRequest {
     #[serde(flatten)]
     video: VideoRequest,
-    #[serde(default)]
     message: Option<String>,
 }
 
@@ -189,7 +188,6 @@ async fn subscriber_media(
 
 #[derive(Deserialize)]
 pub(super) struct SubscriberSpinRequest {
-    #[serde(default)]
     message: Option<String>,
 }
 
@@ -211,7 +209,6 @@ pub(super) async fn handle_subscriber_spin(
 #[derive(Deserialize)]
 pub(super) struct SubscriberEffectRequest {
     effect: String,
-    #[serde(default)]
     message: Option<String>,
 }
 
@@ -302,13 +299,9 @@ fn queue_for_subscriber(api: &Api, subscriber: &Subscriber, order: &Order) -> Re
         .map_err(not_saved)?
         .ok_or_else(|| subscriber.perk.used_up())?;
     api.deliveries.notify();
-    api.remote_control
-        .changes
-        .notify(&order.streamer, Change::Recent);
+    api.changed(&order.streamer, Change::Recent);
     if held {
-        api.remote_control
-            .changes
-            .notify(&order.streamer, Change::Media);
+        api.changed(&order.streamer, Change::Media);
     }
     info!(
         "queued {:?} for {} tier {} subscriber {:?} in request {request_id} for remote control streamer {}",

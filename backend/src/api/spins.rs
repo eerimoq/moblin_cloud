@@ -13,7 +13,6 @@ use super::*;
 #[derive(Deserialize)]
 pub(super) struct SpinRequest {
     spins: u32,
-    #[serde(default)]
     price: Option<u32>,
     #[serde(flatten)]
     paid: PaidRequest,

@@ -418,9 +418,7 @@ pub(super) async fn handle_account_link(
         .accounts
         .link(&signed_in.account.id, &identity)
         .map_err(account_error)?;
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Page);
+    api.changed(&account.page_id, Change::Page);
     info!(
         "{} linked {} user {} ({})",
         account.id,
@@ -450,9 +448,7 @@ pub(super) async fn handle_account_unlink(
         .accounts
         .unlink(&account.id, platform)
         .map_err(account_error)?;
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Page);
+    api.changed(&account.page_id, Change::Page);
     info!("{} unlinked {}", account.id, platform.title());
     Ok(account_response(&api, account))
 }

@@ -93,8 +93,8 @@ pub(super) async fn handle_backup_restore(
         .restore(page_id, &id, allowed(&api, &account))
         .map_err(backup_error)?;
     info!("{} restored a backup of page {page_id}", account.id);
-    api.remote_control.changes.notify(page_id, Change::Page);
-    api.remote_control.changes.notify(page_id, Change::Account);
+    api.changed(page_id, Change::Page);
+    api.changed(page_id, Change::Account);
     Ok(StatusCode::NO_CONTENT)
 }
 

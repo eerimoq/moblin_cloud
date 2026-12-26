@@ -74,7 +74,7 @@ async fn save_image(
         "{id} uploaded banner image {version} of {} bytes for page {page_id}",
         image.len()
     );
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(settings_response(api, account, api.pages.look(page_id)))
 }
 
@@ -101,7 +101,7 @@ fn remove_image(
         )
     })?;
     info!("{id} removed the banner image of page {page_id}");
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(settings_response(api, account, api.pages.look(page_id)))
 }
 

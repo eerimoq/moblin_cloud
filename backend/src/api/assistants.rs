@@ -192,9 +192,9 @@ fn set_assistant(
 }
 
 fn assistants_changed(api: &Api, page_id: &str, platform: Platform, assistant: &str) {
-    api.remote_control.changes.notify(page_id, Change::Account);
+    api.changed(page_id, Change::Account);
     if let Some(own) = api.accounts.page_of_identity(platform, assistant) {
-        api.remote_control.changes.notify(&own, Change::Account);
+        api.changed(&own, Change::Account);
     }
 }
 

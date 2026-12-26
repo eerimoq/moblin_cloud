@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::auto_clips::hand_over;
 use crate::clips::{is_https, is_kick_thumbnail, kick_clip, twitch_slug};
-use crate::database::{Database, query_all};
+use crate::database::{Database, query_all, query_one};
 use crate::deliveries::now;
 use crate::youtube;
 
@@ -355,9 +355,11 @@ pub struct Published {
     pub undated: usize,
 }
 
-fn not_saved(error: rusqlite::Error) -> PlaceError {
-    warn!("failed to save a place: {error:#}");
-    PlaceError::NotSaved
+impl From<rusqlite::Error> for PlaceError {
+    fn from(error: rusqlite::Error) -> Self {
+        warn!("failed to save a place: {error:#}");
+        Self::NotSaved
+    }
 }
 
 fn text(text: Option<String>, max: usize) -> Result<Option<String>, PlaceError> {
@@ -1376,25 +1378,20 @@ impl Places {
     }
 
     pub fn public(&self, page: &str, id: &str) -> Option<NewPlace> {
-        self.database
-            .read()
-            .query_row(
-                "SELECT name, picture, spots FROM places WHERE id = ?1 AND page = ?2 AND public",
-                [id, page],
-                |row| {
-                    Ok(NewPlace {
-                        name: row.get(0)?,
-                        picture: row.get(1)?,
-                        spots: serde_json::from_str(row.get_ref(2)?.as_str()?).unwrap_or_default(),
-                        ..NewPlace::default()
-                    })
-                },
-            )
-            .optional()
-            .unwrap_or_else(|error| {
-                warn!("failed to read places: {error:#}");
-                None
-            })
+        query_one(
+            &self.database.read(),
+            "SELECT name, picture, spots FROM places WHERE id = ?1 AND page = ?2 AND public",
+            [id, page],
+            |row| {
+                Ok(NewPlace {
+                    name: row.get(0)?,
+                    picture: row.get(1)?,
+                    spots: serde_json::from_str(row.get_ref(2)?.as_str()?).unwrap_or_default(),
+                    ..NewPlace::default()
+                })
+            },
+            "read places",
+        )
     }
 
     pub fn thumbnails(&self, page: &str, id: &str) -> HashMap<String, String> {
@@ -1602,7 +1599,7 @@ impl Places {
     ) -> Result<(), PlaceError> {
         let details = place.normalize()?;
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let banned: bool = transaction
             .query_row(
                 "SELECT coalesce((SELECT banned FROM accounts WHERE page_id = ?1), 0)
@@ -1610,8 +1607,7 @@ impl Places {
                 [page, id],
                 |row| row.get(0),
             )
-            .optional()
-            .map_err(not_saved)?
+            .optional()?
             .ok_or(PlaceError::Unknown)?;
         if public && details.date.is_none() {
             return Err(PlaceError::Undated);
@@ -1621,30 +1617,26 @@ impl Places {
         } else {
             -1
         };
-        transaction
-            .execute(
-                "UPDATE places SET latitude = ?2, longitude = ?3, name = ?4, date = ?5,
+        transaction.execute(
+            "UPDATE places SET latitude = ?2, longitude = ?3, name = ?4, date = ?5,
                  end_date = ?6, public = ?7, cell = ?8, updated_at = ?9 WHERE id = ?1",
-                params![
-                    id,
-                    details.latitude,
-                    details.longitude,
-                    details.name,
-                    details.date,
-                    details.end_date,
-                    public,
-                    cell,
-                    now()
-                ],
-            )
-            .map_err(not_saved)?;
-        transaction
-            .execute(
-                "UPDATE place_tags SET cell = ?2 WHERE place = ?1",
-                params![id, cell],
-            )
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)
+            params![
+                id,
+                details.latitude,
+                details.longitude,
+                details.name,
+                details.date,
+                details.end_date,
+                public,
+                cell,
+                now()
+            ],
+        )?;
+        transaction.execute(
+            "UPDATE place_tags SET cell = ?2 WHERE place = ?1",
+            params![id, cell],
+        )?;
+        Ok(transaction.commit()?)
     }
 
     pub fn add_all(
@@ -1668,11 +1660,11 @@ impl Places {
         public: bool,
     ) -> Result<Vec<Place>, PlaceError> {
         let mut database = self.database.lock();
-        let (count, limit, banned) = limits(&database, page).map_err(not_saved)?;
+        let (count, limit, banned) = limits(&database, page)?;
         if count + places.len() > limit {
             return Err(PlaceError::Full(limit));
         }
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let updated_at = now();
         let mut added = Vec::new();
         for details in places {
@@ -1686,30 +1678,28 @@ impl Places {
                 public && !banned,
                 public,
                 updated_at,
-            )
-            .map_err(not_saved)?;
+            )?;
             added.push(Place {
                 id,
                 public,
                 details,
             });
         }
-        transaction.commit().map_err(not_saved)?;
+        transaction.commit()?;
         Ok(added)
     }
 
     pub fn update(&self, page: &str, id: &str, place: NewPlace) -> Result<Place, PlaceError> {
         let details = place.normalize()?;
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let public = transaction
             .query_row(
                 "SELECT public FROM places WHERE page = ?1 AND id = ?2",
                 [page, id],
                 |row| row.get(0),
             )
-            .optional()
-            .map_err(not_saved)?
+            .optional()?
             .ok_or(PlaceError::Unknown)?;
         if public && details.date.is_none() {
             return Err(PlaceError::Undated);
@@ -1719,34 +1709,30 @@ impl Places {
         } else {
             -1
         };
-        transaction
-            .execute(
-                "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
+        transaction.execute(
+            "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
                  links = ?8, cell = ?9, picture = ?10, end_date = ?11, spots = ?12, updated_at = ?13
                  WHERE page = ?1 AND id = ?2",
-                params![
-                    page,
-                    id,
-                    details.latitude,
-                    details.longitude,
-                    details.name,
-                    details.date,
-                    details.text,
-                    serde_json::to_string(&details.links).unwrap(),
-                    cell,
-                    details.picture,
-                    details.end_date,
-                    serde_json::to_string(&details.spots).unwrap(),
-                    now()
-                ],
-            )
-            .map_err(not_saved)?;
-        set_tags(&transaction, id, &details.tags, cell).map_err(not_saved)?;
-        hand_over(&transaction, id, &details.links).map_err(not_saved)?;
-        transaction
-            .execute("DELETE FROM unpictured_places WHERE place = ?1", [id])
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)?;
+            params![
+                page,
+                id,
+                details.latitude,
+                details.longitude,
+                details.name,
+                details.date,
+                details.text,
+                serde_json::to_string(&details.links).unwrap(),
+                cell,
+                details.picture,
+                details.end_date,
+                serde_json::to_string(&details.spots).unwrap(),
+                now()
+            ],
+        )?;
+        set_tags(&transaction, id, &details.tags, cell)?;
+        hand_over(&transaction, id, &details.links)?;
+        transaction.execute("DELETE FROM unpictured_places WHERE place = ?1", [id])?;
+        transaction.commit()?;
         Ok(Place {
             id: id.to_string(),
             public,
@@ -1761,7 +1747,7 @@ impl Places {
         public: bool,
     ) -> Result<Published, PlaceError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let updated_at = now();
         let mut published = Published::default();
         for id in ids {
@@ -1772,8 +1758,7 @@ impl Places {
                     params![page, id, public],
                     |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
                 )
-                .optional()
-                .map_err(not_saved)?;
+                .optional()?;
             let Some((latitude, longitude, dated)) = place else {
                 continue;
             };
@@ -1786,55 +1771,48 @@ impl Places {
             } else {
                 -1
             };
-            transaction
-                .execute(
-                    "UPDATE places SET public = ?2, cell = ?3,
+            transaction.execute(
+                "UPDATE places SET public = ?2, cell = ?3,
                      updated_at = CASE WHEN ?2 THEN ?4 ELSE updated_at END WHERE id = ?1",
-                    params![id, public, cell, updated_at],
-                )
-                .map_err(not_saved)?;
-            transaction
-                .execute(
-                    "UPDATE place_tags SET cell = ?2 WHERE place = ?1",
-                    params![id, cell],
-                )
-                .map_err(not_saved)?;
+                params![id, public, cell, updated_at],
+            )?;
+            transaction.execute(
+                "UPDATE place_tags SET cell = ?2 WHERE place = ?1",
+                params![id, cell],
+            )?;
             published.changed += 1;
         }
-        transaction.commit().map_err(not_saved)?;
+        transaction.commit()?;
         Ok(published)
     }
 
     pub fn remove(&self, page: &str, id: &str) -> Result<(), PlaceError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        let removed = transaction
-            .execute("DELETE FROM places WHERE page = ?1 AND id = ?2", [page, id])
-            .map_err(not_saved)?;
+        let transaction = database.transaction()?;
+        let removed =
+            transaction.execute("DELETE FROM places WHERE page = ?1 AND id = ?2", [page, id])?;
         if removed == 0 {
             return Err(PlaceError::Unknown);
         }
-        set_tags(&transaction, id, &[], 0).map_err(not_saved)?;
-        forget_clips(&transaction, id).map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)
+        set_tags(&transaction, id, &[], 0)?;
+        forget_clips(&transaction, id)?;
+        Ok(transaction.commit()?)
     }
 
     pub fn remove_all(&self, page: &str, ids: &[String]) -> Result<usize, PlaceError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let mut removed = 0;
         for id in ids {
-            if transaction
-                .execute("DELETE FROM places WHERE page = ?1 AND id = ?2", [page, id])
-                .map_err(not_saved)?
+            if transaction.execute("DELETE FROM places WHERE page = ?1 AND id = ?2", [page, id])?
                 > 0
             {
-                set_tags(&transaction, id, &[], 0).map_err(not_saved)?;
-                forget_clips(&transaction, id).map_err(not_saved)?;
+                set_tags(&transaction, id, &[], 0)?;
+                forget_clips(&transaction, id)?;
                 removed += 1;
             }
         }
-        transaction.commit().map_err(not_saved)?;
+        transaction.commit()?;
         Ok(removed)
     }
 }

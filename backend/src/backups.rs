@@ -113,9 +113,11 @@ pub enum BackupError {
     NotSaved,
 }
 
-fn not_saved(error: rusqlite::Error) -> BackupError {
-    warn!("failed to save a backup: {error:#}");
-    BackupError::NotSaved
+impl From<rusqlite::Error> for BackupError {
+    fn from(error: rusqlite::Error) -> Self {
+        warn!("failed to save a backup: {error:#}");
+        Self::NotSaved
+    }
 }
 
 const FIELDS: [(&str, &str); 11] = [
@@ -229,8 +231,8 @@ fn current(database: &Connection, page: &str) -> Result<Backup, BackupError> {
     Ok(Backup {
         version: VERSION,
         saved_at: now(),
-        places: places::saved(database, page).map_err(not_saved)?,
-        settings: pages::saved(database, page).map_err(not_saved)?,
+        places: places::saved(database, page)?,
+        settings: pages::saved(database, page)?,
     })
 }
 
@@ -258,26 +260,22 @@ fn hash(backup: &Backup) -> Vec<u8> {
 }
 
 fn due(database: &Connection, page: &str) -> Result<bool, BackupError> {
-    let newest: Option<u64> = database
-        .query_row(
-            "SELECT max(at) FROM backups WHERE page = ?1",
-            [page],
-            |row| row.get(0),
-        )
-        .map_err(not_saved)?;
+    let newest: Option<u64> = database.query_row(
+        "SELECT max(at) FROM backups WHERE page = ?1",
+        [page],
+        |row| row.get(0),
+    )?;
     Ok(newest.is_none_or(|at| now().saturating_sub(at) >= 24 * 60 * 60))
 }
 
 fn take(database: &Connection, page: &str, cause: Cause) -> Result<Option<Summary>, BackupError> {
     let backup = current(database, page)?;
     let hash = hash(&backup);
-    let known: bool = database
-        .query_row(
-            "SELECT EXISTS (SELECT 1 FROM backups WHERE page = ?1 AND hash = ?2)",
-            params![page, hash],
-            |row| row.get(0),
-        )
-        .map_err(not_saved)?;
+    let known: bool = database.query_row(
+        "SELECT EXISTS (SELECT 1 FROM backups WHERE page = ?1 AND hash = ?2)",
+        params![page, hash],
+        |row| row.get(0),
+    )?;
     if known || backup.empty() {
         return Ok(None);
     }
@@ -287,39 +285,34 @@ fn take(database: &Connection, page: &str, cause: Cause) -> Result<Option<Summar
         cause,
         places: backup.places.len(),
     };
-    database
-        .execute(
-            "INSERT INTO backups (id, page, at, cause, places, hash, data)
+    database.execute(
+        "INSERT INTO backups (id, page, at, cause, places, hash, data)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                summary.id,
-                page,
-                summary.at,
-                cause.name(),
-                summary.places,
-                hash,
-                packed(&backup)
-            ],
-        )
-        .map_err(not_saved)?;
-    database
-        .execute(
-            "DELETE FROM backups WHERE page = ?1 AND rowid NOT IN (
+        params![
+            summary.id,
+            page,
+            summary.at,
+            cause.name(),
+            summary.places,
+            hash,
+            packed(&backup)
+        ],
+    )?;
+    database.execute(
+        "DELETE FROM backups WHERE page = ?1 AND rowid NOT IN (
                  SELECT rowid FROM backups WHERE page = ?1 ORDER BY at DESC, rowid DESC LIMIT ?2
              )",
-            params![
-                page,
-                database
-                    .query_row(
-                        "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0)",
-                        [page],
-                        |row| row.get(0),
-                    )
-                    .map(kept)
-                    .map_err(not_saved)?
-            ],
-        )
-        .map_err(not_saved)?;
+        params![
+            page,
+            database
+                .query_row(
+                    "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0)",
+                    [page],
+                    |row| row.get(0),
+                )
+                .map(kept)?
+        ],
+    )?;
     Ok(Some(summary))
 }
 
@@ -335,8 +328,7 @@ fn checked(
             [page, id],
             |row| row.get(0),
         )
-        .optional()
-        .map_err(not_saved)?
+        .optional()?
         .ok_or(BackupError::Unknown)?;
     let backup = unpacked(&data).ok_or_else(|| {
         warn!("failed to read backup {id}");
@@ -373,12 +365,12 @@ impl Backups {
         let mut database = self.database.lock();
         let taken = database
             .transaction()
-            .map_err(not_saved)
+            .map_err(BackupError::from)
             .and_then(|transaction| {
                 if due(&transaction, page)? {
                     take(&transaction, page, cause)?;
                 }
-                transaction.commit().map_err(not_saved)
+                transaction.commit().map_err(BackupError::from)
             });
         if taken.is_err() {
             warn!("no backup of page {page} before a change");
@@ -410,14 +402,14 @@ impl Backups {
 
     pub fn restore(&self, page: &str, id: &str, may: Allowed) -> Result<(), BackupError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let (now, target) = checked(&transaction, page, id, may)?;
         if now.same(&target) {
             return Ok(());
         }
-        places::replace(&transaction, page, &target.places).map_err(not_saved)?;
+        places::replace(&transaction, page, &target.places)?;
         pages::store(&transaction, page, &target.settings).map_err(|_| BackupError::NotSaved)?;
-        transaction.commit().map_err(not_saved)
+        Ok(transaction.commit()?)
     }
 
     pub fn prune(&self) {

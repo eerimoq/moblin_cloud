@@ -310,9 +310,7 @@ async fn add_clips(api: &Api, target: &Target) {
         }
     }
     if changed {
-        api.remote_control
-            .changes
-            .notify(&target.page, Change::Page);
+        api.changed(&target.page, Change::Page);
     }
 }
 
@@ -355,7 +353,7 @@ pub(super) async fn handle_place_auto_clips(
                 "This is unavailable right now. Try again later.",
             )
         })?;
-    api.remote_control.changes.notify(&page_id, Change::Account);
+    api.changed(&page_id, Change::Account);
     if account.auto_clips
         && api.auth.has(Platform::Twitch)
         && within_limit(&api.lookups, &page_id, 10)
@@ -551,7 +549,7 @@ pub(super) async fn add_place(
 ) -> Result<Place, Failure> {
     add_thumbnails(api, page_id, None, &mut request.links).await;
     let place = api.places.add(page_id, request).map_err(place_error)?;
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(place)
 }
 
@@ -574,7 +572,7 @@ pub(super) async fn handle_place_import(
         .add_all(&page_id, request.places, request.public)
         .map_err(place_error)?;
     if !places.is_empty() {
-        api.remote_control.changes.notify(&page_id, Change::Page);
+        api.changed(&page_id, Change::Page);
     }
     Ok(Json(json!({ "places": places })))
 }
@@ -602,7 +600,7 @@ pub(super) async fn update_place(
         .places
         .update(page_id, place_id, request)
         .map_err(place_error)?;
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(place)
 }
 
@@ -618,7 +616,7 @@ pub(super) async fn handle_place_remove(
 
 pub(super) fn remove_place(api: &Api, page_id: &str, place_id: &str) -> Result<(), Failure> {
     api.places.remove(page_id, place_id).map_err(place_error)?;
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(())
 }
 
@@ -647,7 +645,7 @@ pub(super) async fn handle_places_remove(
         .remove_all(&page_id, &request.places)
         .map_err(place_error)?;
     if removed > 0 {
-        api.remote_control.changes.notify(&page_id, Change::Page);
+        api.changed(&page_id, Change::Page);
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -703,7 +701,7 @@ pub(super) fn publish_places(
         });
     }
     if published.changed > 0 {
-        api.remote_control.changes.notify(page_id, Change::Page);
+        api.changed(page_id, Change::Page);
     }
     Ok(published.undated)
 }

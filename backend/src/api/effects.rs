@@ -14,7 +14,6 @@ use super::*;
 #[derive(Deserialize)]
 pub(super) struct EffectRequest {
     effect: String,
-    #[serde(default)]
     price: Option<u32>,
     #[serde(flatten)]
     paid: PaidRequest,

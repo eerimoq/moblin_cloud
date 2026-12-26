@@ -236,9 +236,11 @@ pub enum AppError {
     NotSaved,
 }
 
-fn not_saved(error: rusqlite::Error) -> AppError {
-    warn!("failed to save an app: {error:#}");
-    AppError::NotSaved
+impl From<rusqlite::Error> for AppError {
+    fn from(error: rusqlite::Error) -> Self {
+        warn!("failed to save an app: {error:#}");
+        Self::NotSaved
+    }
 }
 
 pub fn hash(secret: &str) -> String {
@@ -334,20 +336,16 @@ impl Apps {
 
     pub fn add(&self, account: &str, sessions: u64, new: NewApp) -> Result<App, AppError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
-        transaction
-            .execute(
-                "DELETE FROM app_grants WHERE account = ?1 AND sessions != ?2",
-                params![account, sessions],
-            )
-            .map_err(not_saved)?;
-        let count: usize = transaction
-            .query_row(
-                "SELECT count(*) FROM app_grants WHERE account = ?1",
-                [account],
-                |row| row.get(0),
-            )
-            .map_err(not_saved)?;
+        let transaction = database.transaction()?;
+        transaction.execute(
+            "DELETE FROM app_grants WHERE account = ?1 AND sessions != ?2",
+            params![account, sessions],
+        )?;
+        let count: usize = transaction.query_row(
+            "SELECT count(*) FROM app_grants WHERE account = ?1",
+            [account],
+            |row| row.get(0),
+        )?;
         if count >= MAX_APPS {
             return Err(AppError::TooMany);
         }
@@ -381,9 +379,8 @@ impl Apps {
                     hash(new.secret),
                     app.permissions.preview,
                 ],
-            )
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)?;
+            )?;
+        transaction.commit()?;
         Ok(app)
     }
 
@@ -415,7 +412,7 @@ impl Apps {
         new: &str,
     ) -> Result<Option<App>, AppError> {
         let mut database = self.database.lock();
-        let transaction = database.transaction().map_err(not_saved)?;
+        let transaction = database.transaction()?;
         let secret = hash(secret);
         let found = transaction
             .query_row(
@@ -426,16 +423,13 @@ impl Apps {
                 [&secret, &hash(client_id)],
                 |row| Ok((app(row)?, row.get::<_, String>(12)?, row.get::<_, u64>(13)?)),
             )
-            .optional()
-            .map_err(not_saved)?;
+            .optional()?;
         let Some((app, current, rotated_at)) = found else {
             return Ok(None);
         };
         if current != secret && rotated_at + 60 < now() {
-            transaction
-                .execute("DELETE FROM app_grants WHERE id = ?1", [&app.id])
-                .map_err(not_saved)?;
-            transaction.commit().map_err(not_saved)?;
+            transaction.execute("DELETE FROM app_grants WHERE id = ?1", [&app.id])?;
+            transaction.commit()?;
             warn!(
                 "a used refresh token of app {} of {} came back, disconnected it",
                 app.id, app.account
@@ -443,13 +437,11 @@ impl Apps {
             return Ok(None);
         }
         let rotated_at = if current == secret { now() } else { rotated_at };
-        transaction
-            .execute(
-                "UPDATE app_grants SET secret = ?2, previous = ?3, rotated_at = ?4 WHERE id = ?1",
-                params![app.id, hash(new), secret, rotated_at],
-            )
-            .map_err(not_saved)?;
-        transaction.commit().map_err(not_saved)?;
+        transaction.execute(
+            "UPDATE app_grants SET secret = ?2, previous = ?3, rotated_at = ?4 WHERE id = ?1",
+            params![app.id, hash(new), secret, rotated_at],
+        )?;
+        transaction.commit()?;
         Ok(Some(app))
     }
 
@@ -501,7 +493,7 @@ impl Apps {
                 ],
             )
             .map(|changed| changed > 0)
-            .map_err(not_saved)
+            .map_err(AppError::from)
     }
 
     pub fn remove(&self, account: &str, id: &str) -> Result<bool, AppError> {
@@ -512,7 +504,7 @@ impl Apps {
                 [account, id],
             )
             .map(|removed| removed > 0)
-            .map_err(not_saved)
+            .map_err(AppError::from)
     }
 
     pub fn revoke(&self, secret: &str) -> Result<(), AppError> {
@@ -523,7 +515,7 @@ impl Apps {
                 [hash(secret)],
             )
             .map(|_| ())
-            .map_err(not_saved)
+            .map_err(AppError::from)
     }
 }
 

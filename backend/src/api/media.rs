@@ -20,9 +20,7 @@ use super::*;
 #[derive(Deserialize)]
 pub(super) struct VideoRequest {
     url: String,
-    #[serde(default)]
     start: Option<u32>,
-    #[serde(default)]
     seconds: Option<u32>,
 }
 
@@ -223,7 +221,6 @@ pub(super) fn held(api: &Api, order: &Order) -> bool {
 pub(super) struct MediaRequest {
     #[serde(flatten)]
     video: VideoRequest,
-    #[serde(default)]
     price: Option<u32>,
     #[serde(flatten)]
     paid: PaidRequest,
@@ -442,8 +439,8 @@ pub(super) async fn handle_media_approve(
             "{} approved video request {request_id} of page {page_id}",
             user.signed_in.account.id
         );
-        api.remote_control.changes.notify(&page_id, Change::Recent);
-        api.remote_control.changes.notify(&page_id, Change::Media);
+        api.changed(&page_id, Change::Recent);
+        api.changed(&page_id, Change::Media);
     }
     counted(&api, "mediaApprovals", result)
 }
@@ -491,8 +488,8 @@ async fn reject(api: &Api, page_id: &str, request_id: &str) -> Result<(), Failur
     api.deliveries
         .reject(page_id, request_id)
         .map_err(|error| not_saved(error.into()))?;
-    api.remote_control.changes.notify(page_id, Change::Recent);
-    api.remote_control.changes.notify(page_id, Change::Media);
+    api.changed(page_id, Change::Recent);
+    api.changed(page_id, Change::Media);
     Ok(())
 }
 

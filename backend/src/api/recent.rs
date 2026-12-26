@@ -308,9 +308,9 @@ pub(super) fn resend(
         order.description(),
         order.streamer
     );
-    api.remote_control.changes.notify(page_id, Change::Recent);
+    api.changed(page_id, Change::Recent);
     if matches!(order.item, Item::Media { .. }) {
-        api.remote_control.changes.notify(page_id, Change::Media);
+        api.changed(page_id, Change::Media);
     }
     Ok(accepted())
 }

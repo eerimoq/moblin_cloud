@@ -610,11 +610,6 @@ impl Kind {
 }
 
 #[derive(Deserialize)]
-struct On {
-    on: bool,
-}
-
-#[derive(Deserialize)]
 struct ItemId {
     kind: Kind,
     id: Uuid,
@@ -639,6 +634,11 @@ struct Call<'a> {
 impl Call<'_> {
     fn args<T: DeserializeOwned>(&self) -> Result<T, Failure> {
         parse(&self.arguments)
+    }
+
+    fn arg<T: DeserializeOwned>(&self, name: &str) -> Result<T, Failure> {
+        T::deserialize(&self.arguments[name])
+            .map_err(|error| invalid(&format!("The arguments are not valid: {name}: {error}.")))
     }
 
     fn page_user(&self, page_id: &str) -> Result<PageUser, Failure> {
@@ -1125,46 +1125,18 @@ impl Call<'_> {
 
     async fn control(&self, name: &str) -> Result<Value, Failure> {
         #[derive(Deserialize)]
-        struct Id<T> {
-            id: T,
-        }
-        #[derive(Deserialize)]
-        struct Zoom {
-            zoom: f32,
-        }
-        #[derive(Deserialize)]
         struct RunMacro {
             id: Uuid,
             on: Option<bool>,
-        }
-        #[derive(Deserialize)]
-        struct Message {
-            text: String,
         }
         #[derive(Deserialize)]
         struct SetFilter {
             filter: String,
             on: bool,
         }
-        #[derive(Deserialize)]
-        struct Options {
-            kind: String,
-        }
-        #[derive(Deserialize)]
-        struct Switcher {
-            id: Option<Uuid>,
-        }
-        #[derive(Deserialize)]
-        struct TriggerReaction {
-            reaction: String,
-        }
-        #[derive(Deserialize)]
-        struct SetTally {
-            tally: String,
-        }
         self.send(match name {
             "set_live" => {
-                let On { on } = self.args()?;
+                let on = self.arg("on")?;
                 if on && !self.caller.app.permissions.go_live {
                     return Err(failure(
                         "no-go-live",
@@ -1175,52 +1147,52 @@ impl Call<'_> {
                 Control::SetLive { on }
             }
             "set_recording" => Control::SetRecord {
-                on: self.args::<On>()?.on,
+                on: self.arg("on")?,
             },
             "set_mute" => Control::SetMute {
-                on: self.args::<On>()?.on,
+                on: self.arg("on")?,
             },
             "set_torch" => Control::SetTorch {
-                on: self.args::<On>()?.on,
+                on: self.arg("on")?,
             },
             "switch_scene" => Control::SetScene {
-                id: self.args::<Id<Uuid>>()?.id,
+                id: self.arg("id")?,
             },
             "set_mic" => Control::SetMic {
-                id: self.args::<Id<String>>()?.id,
+                id: self.arg("id")?,
             },
             "set_bitrate" => Control::SetBitratePreset {
-                id: self.args::<Id<Uuid>>()?.id,
+                id: self.arg("id")?,
             },
             "select_stream" => Control::SetStream {
-                id: self.args::<Id<Uuid>>()?.id,
+                id: self.arg("id")?,
             },
             "set_zoom" => Control::SetZoom {
-                x: self.args::<Zoom>()?.zoom,
+                x: self.arg("zoom")?,
             },
             "set_zoom_preset" => Control::SetZoomPreset {
-                id: self.args::<Id<Uuid>>()?.id,
+                id: self.arg("id")?,
             },
             "set_stealth_mode" => Control::SetStealthMode {
-                on: self.args::<On>()?.on,
+                on: self.arg("on")?,
             },
             "set_gimbal_tracking" => Control::SetGimbalTracking {
-                on: self.args::<On>()?.on,
+                on: self.arg("on")?,
             },
             "set_auto_scene_switcher" => Control::SetAutoSceneSwitcher {
-                id: self.args::<Switcher>()?.id,
+                id: self.arg("id")?,
             },
             "instant_replay" => Control::InstantReplay {},
             "reload_browser_widgets" => Control::ReloadBrowserWidgets {},
             "trigger_reaction" => {
-                let TriggerReaction { reaction } = self.args()?;
+                let reaction: String = self.arg("reaction")?;
                 Control::TriggerReaction {
                     reaction: parse(&json!({ reaction: {} }))?,
                 }
             }
             "set_tally" => {
                 let color = |red, green, blue| RgbColor { red, green, blue };
-                let (message, background, foreground) = match self.args::<SetTally>()?.tally.as_str()
+                let (message, background, foreground) = match self.arg::<String>("tally")?.as_str()
                 {
                     "live" => ("LIVE", color(255, 0, 0), color(255, 255, 255)),
                     "preview" => ("PREVIEW", color(0, 160, 0), color(255, 255, 255)),
@@ -1250,11 +1222,11 @@ impl Call<'_> {
                 }
             }
             "send_chat_message" => Control::SendMessage {
-                text: self.args::<Message>()?.text,
+                text: self.arg("text")?,
                 name: None,
             },
             "get_chat_settings" => Control::GetChat { secrets: false },
-            "get_editor_options" => match self.args::<Options>()?.kind.as_str() {
+            "get_editor_options" => match self.arg::<String>("kind")?.as_str() {
                 "options" => Control::GetEditorOptions {},
                 "videoSources" => Control::GetVideoSources {},
                 "alertsMedia" => Control::GetAlertsMediaGallery {},
@@ -1286,13 +1258,9 @@ impl Call<'_> {
             }
             "get_recent_activity" => self.recent(),
             "list_places" => self.places(),
-            "get_place" => self.place(&self.args::<PlaceId>()?.place),
+            "get_place" => self.place(&self.arg::<String>("place")?),
             "list_items" => {
-                #[derive(Deserialize)]
-                struct List {
-                    kind: Kind,
-                }
-                let items = self.items(self.args::<List>()?.kind).await?;
+                let items = self.items(self.arg("kind")?).await?;
                 let items: Vec<Value> = items
                     .iter()
                     .map(|item| keep(item, &["id", "name", "type", "enabled"]))

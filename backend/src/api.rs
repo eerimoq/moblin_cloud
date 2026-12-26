@@ -483,9 +483,15 @@ pub(super) fn signed_in(api: &Api, headers: &HeaderMap) -> Result<SignedIn, (Sta
     Ok(SignedIn { fresh, account })
 }
 
+impl Api {
+    pub(super) fn changed(&self, page_id: &str, change: Change) {
+        self.remote_control.changes.notify(page_id, change);
+    }
+}
+
 pub(super) fn account_changed(api: &Api, id: &str, change: Change) {
     if let Some(account) = api.accounts.get(id) {
-        api.remote_control.changes.notify(&account.page_id, change);
+        api.changed(&account.page_id, change);
     }
 }
 
@@ -629,7 +635,7 @@ fn active(api: &Api, user: &PageUser, remote_control: bool) {
             .accounts
             .active(&user.signed_in.account.id, page_id, remote_control)
     {
-        api.remote_control.changes.notify(page_id, Change::Account);
+        api.changed(page_id, Change::Account);
     }
 }
 

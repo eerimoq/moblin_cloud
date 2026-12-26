@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use crate::accounts::{Identity, Platform};
-use crate::database::Database;
+use crate::database::{Database, query_one};
 use crate::deliveries::now;
 
 const RESTRICTED: &str = "restrictSignIn";
@@ -142,18 +142,14 @@ impl SignInAccess {
     pub fn allows(&self, identities: &[Identity]) -> bool {
         let database = self.database.read();
         identities.iter().any(|identity| {
-            database
-                .query_row(
-                    "SELECT 1 FROM allowed_identities WHERE platform = ?1 AND user_id = ?2",
-                    [identity.platform.name(), &identity.user_id],
-                    |_| Ok(()),
-                )
-                .optional()
-                .unwrap_or_else(|error| {
-                    warn!("failed to read the allowed identities: {error:#}");
-                    None
-                })
-                .is_some()
+            query_one(
+                &database,
+                "SELECT 1 FROM allowed_identities WHERE platform = ?1 AND user_id = ?2",
+                [identity.platform.name(), &identity.user_id],
+                |_| Ok(()),
+                "read the allowed identities",
+            )
+            .is_some()
         })
     }
 

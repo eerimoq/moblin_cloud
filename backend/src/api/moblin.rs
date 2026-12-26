@@ -50,7 +50,7 @@ pub(super) async fn handle_remote_control_streamer(
             )
             .await;
         api.accounts.left_device(&page_id, &device);
-        api.remote_control.changes.notify(&page_id, Change::Page);
+        api.changed(&page_id, Change::Page);
     }))
 }
 
@@ -123,7 +123,7 @@ fn handle_request(
         StreamerRequest::DeletePlace { id } => api.places.remove(page_id, &id),
     };
     changed.map_err(places::moblin_place_error)?;
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(None)
 }
 

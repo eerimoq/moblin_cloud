@@ -426,9 +426,7 @@ pub(super) async fn handle_admin_account_premium(
         admin.account.id,
         if request.premium { "made" } else { "stopped" }
     );
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Account);
+    api.changed(&account.page_id, Change::Account);
     Ok(Json(premium_accounts(&api)))
 }
 
@@ -470,12 +468,8 @@ pub(super) async fn handle_admin_account_banned(
     );
     api.remote_control.disconnect(&account.page_id);
     api.places.forget_tiles();
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Page);
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Account);
+    api.changed(&account.page_id, Change::Page);
+    api.changed(&account.page_id, Change::Account);
     Ok(Json(banned_accounts(&api)))
 }
 
@@ -508,9 +502,7 @@ pub(super) async fn handle_admin_account_verified(
         }
     );
     api.places.forget_tiles();
-    api.remote_control
-        .changes
-        .notify(&account.page_id, Change::Page);
+    api.changed(&account.page_id, Change::Page);
     Ok(Json(verified_accounts(&api)))
 }
 

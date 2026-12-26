@@ -18,15 +18,10 @@ use super::*;
 
 #[derive(Deserialize)]
 pub(super) struct TestRequest {
-    #[serde(default)]
     message: Option<String>,
-    #[serde(default)]
     effect: Option<String>,
-    #[serde(default)]
     url: Option<String>,
-    #[serde(default)]
     start: Option<u32>,
-    #[serde(default)]
     seconds: Option<u32>,
 }
 
@@ -281,7 +276,7 @@ pub(super) async fn send_test_media(
     };
     info!("queued a test video in request {request_id} for remote control streamer {page_id}");
     api.deliveries.add_test(page_id.clone(), request_id, item);
-    api.remote_control.changes.notify(page_id, Change::Media);
+    api.changed(page_id, Change::Media);
     Ok(())
 }
 

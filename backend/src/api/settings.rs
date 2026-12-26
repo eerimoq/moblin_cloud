@@ -114,27 +114,19 @@ pub(super) fn without_payments(response: &mut SettingsResponse) {
 
 #[derive(Deserialize)]
 pub(super) struct SettingsRequest {
-    #[serde(default)]
     currency: Option<String>,
-    #[serde(default)]
     tips: Option<Feature<Tips>>,
-    #[serde(default)]
     spin: Option<Feature<Spin>>,
-    #[serde(default)]
     effects: Option<Feature<Effects>>,
     #[serde(default, rename = "subSpins")]
     sub_spins: Option<Feature<Tiers>>,
     #[serde(default, rename = "subEffects")]
     sub_effects: Option<Feature<Tiers>>,
-    #[serde(default)]
     media: Option<Feature<Media>>,
     #[serde(default, rename = "subMedia")]
     sub_media: Option<Feature<Tiers>>,
-    #[serde(default)]
     message: Option<String>,
-    #[serde(default)]
     accent: Option<String>,
-    #[serde(default)]
     font: Option<String>,
 }
 
@@ -246,7 +238,7 @@ async fn update_settings(
         settings.accent,
         settings.font
     );
-    api.remote_control.changes.notify(page_id, Change::Page);
+    api.changed(page_id, Change::Page);
     Ok(settings_response(api, account, Look { settings, ..look }))
 }
 

@@ -42,68 +42,43 @@ impl Drop for Reader<'_> {
     }
 }
 
+fn has_column(connection: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
+    connection
+        .prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2")?
+        .exists([table, column])
+}
+
+fn add_column(
+    connection: &Connection,
+    table: &str,
+    column: &str,
+    definition: &str,
+) -> rusqlite::Result<bool> {
+    if has_column(connection, table, column)? {
+        return Ok(false);
+    }
+    connection.execute(
+        &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
+        [],
+    )?;
+    Ok(true)
+}
+
+fn exists(connection: &Connection, name: &str) -> rusqlite::Result<bool> {
+    connection
+        .prepare("SELECT 1 FROM sqlite_master WHERE name = ?1")?
+        .exists([name])
+}
+
 fn migrate(connection: &Connection) -> rusqlite::Result<()> {
-    let premium = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'premium'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if premium.is_none() {
-        connection.execute(
-            "ALTER TABLE accounts ADD COLUMN premium INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
-    let banned = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'banned'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if banned.is_none() {
-        connection.execute(
-            "ALTER TABLE accounts ADD COLUMN banned INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
-    let verified = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'verified'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if verified.is_none() {
-        connection.execute(
-            "ALTER TABLE accounts ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
-    let auto_clips = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'auto_clips'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if auto_clips.is_none() {
-        connection.execute(
-            "ALTER TABLE accounts ADD COLUMN auto_clips INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
-    let handle = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'handle'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if handle.is_none() {
-        connection.execute("ALTER TABLE accounts ADD COLUMN handle TEXT", [])?;
+    for (column, definition) in [
+        ("premium", "INTEGER NOT NULL DEFAULT 0"),
+        ("banned", "INTEGER NOT NULL DEFAULT 0"),
+        ("verified", "INTEGER NOT NULL DEFAULT 0"),
+        ("auto_clips", "INTEGER NOT NULL DEFAULT 0"),
+        ("handle", "TEXT"),
+    ] {
+        add_column(connection, "accounts", column, definition)?;
     }
     connection.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS accounts_handle ON accounts (handle)",
@@ -135,25 +110,8 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             }
         }
     }
-    let display_name = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'display_name'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if display_name.is_none() {
-        connection.execute("ALTER TABLE accounts ADD COLUMN display_name TEXT", [])?;
-    }
-    let display_name_key = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'display_name_key'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if display_name_key.is_none() {
-        connection.execute("ALTER TABLE accounts ADD COLUMN display_name_key TEXT", [])?;
+    add_column(connection, "accounts", "display_name", "TEXT")?;
+    if add_column(connection, "accounts", "display_name_key", "TEXT")? {
         let named: Vec<(String, String)> = connection
             .prepare("SELECT id, display_name FROM accounts WHERE display_name IS NOT NULL")?
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -169,82 +127,28 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         "CREATE INDEX IF NOT EXISTS accounts_display_name_key ON accounts (display_name_key)",
         [],
     )?;
-    let held = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('deliveries') WHERE name = 'held'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if held.is_none() {
-        connection.execute(
-            "ALTER TABLE deliveries ADD COLUMN held INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
-    let outcome = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('deliveries') WHERE name = 'outcome'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if outcome.is_none() {
-        connection.execute("ALTER TABLE deliveries ADD COLUMN outcome TEXT", [])?;
-    }
-    let preview = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('app_grants') WHERE name = 'preview'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if preview.is_none() {
-        connection.execute(
-            "ALTER TABLE app_grants ADD COLUMN preview INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
+    add_column(
+        connection,
+        "deliveries",
+        "held",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    add_column(connection, "deliveries", "outcome", "TEXT")?;
+    add_column(
+        connection,
+        "app_grants",
+        "preview",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     for table in ["twitch_assistants", "kick_assistants"] {
-        let edit_tips = connection
-            .query_row(
-                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'edit_tips'"),
-                [],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if edit_tips.is_some() {
+        if has_column(connection, table, "edit_tips")? {
             connection.execute(
                 &format!("ALTER TABLE {table} RENAME COLUMN edit_tips TO edit_settings"),
                 [],
             )?;
         }
-        let secrets = connection
-            .query_row(
-                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'secrets'"),
-                [],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if secrets.is_none() {
-            connection.execute(
-                &format!("ALTER TABLE {table} ADD COLUMN secrets INTEGER NOT NULL DEFAULT 0"),
-                [],
-            )?;
-        }
-        let ai_apps = connection
-            .query_row(
-                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = 'ai_apps'"),
-                [],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if ai_apps.is_none() {
-            connection.execute(
-                &format!("ALTER TABLE {table} ADD COLUMN ai_apps INTEGER NOT NULL DEFAULT 0"),
-                [],
-            )?;
-        }
+        add_column(connection, table, "secrets", "INTEGER NOT NULL DEFAULT 0")?;
+        add_column(connection, table, "ai_apps", "INTEGER NOT NULL DEFAULT 0")?;
     }
     connection.execute(
         "UPDATE places SET links = (
@@ -257,28 +161,9 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          WHERE EXISTS (SELECT 1 FROM json_each(places.links) WHERE type = 'text')",
         [],
     )?;
-    for (table, column) in [("places", "cell"), ("place_tags", "cell")] {
-        let found = connection
-            .query_row(
-                &format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = '{column}'"),
-                [],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if found.is_none() {
-            connection
-                .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} INTEGER;"))?;
-        }
-    }
-    let pictured = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'picture'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if pictured.is_none() {
-        connection.execute_batch("ALTER TABLE places ADD COLUMN picture TEXT;")?;
+    add_column(connection, "places", "cell", "INTEGER")?;
+    add_column(connection, "place_tags", "cell", "INTEGER")?;
+    if add_column(connection, "places", "picture", "TEXT")? {
         let linked: Vec<(String, String)> = connection
             .prepare("SELECT id, links FROM places")?
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -292,39 +177,15 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             }
         }
     }
-    let ended = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'end_date'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if ended.is_none() {
-        connection.execute_batch("ALTER TABLE places ADD COLUMN end_date TEXT;")?;
-    }
-    let spotted = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'spots'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if spotted.is_none() {
-        connection
-            .execute_batch("ALTER TABLE places ADD COLUMN spots TEXT NOT NULL DEFAULT '[]';")?;
-    }
-    let handed_over = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('place_auto_clips') WHERE name = 'removed'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if handed_over.is_none() {
-        connection.execute_batch(
-            "ALTER TABLE place_auto_clips ADD COLUMN description TEXT;
-             ALTER TABLE place_auto_clips ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;",
-        )?;
+    add_column(connection, "places", "end_date", "TEXT")?;
+    add_column(connection, "places", "spots", "TEXT NOT NULL DEFAULT '[]'")?;
+    add_column(connection, "place_auto_clips", "description", "TEXT")?;
+    if add_column(
+        connection,
+        "place_auto_clips",
+        "removed",
+        "INTEGER NOT NULL DEFAULT 0",
+    )? {
         let places: Vec<(String, String)> = query_all(
             connection,
             "SELECT id, links FROM places WHERE id IN (SELECT place FROM place_auto_clips)",
@@ -341,58 +202,34 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          DROP INDEX IF EXISTS place_tags_tag;",
     )?;
     for column in ["x", "y"] {
-        let found = connection
-            .query_row(
-                &format!("SELECT 1 FROM pragma_table_info('places') WHERE name = '{column}'"),
-                [],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if found.is_some() {
+        if has_column(connection, "places", column)? {
             connection.execute_batch(&format!("ALTER TABLE places DROP COLUMN {column};"))?;
         }
     }
-    let verified = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'verified'",
+    if add_column(
+        connection,
+        "places",
+        "verified",
+        "INTEGER NOT NULL DEFAULT 0",
+    )? {
+        connection.execute(
+            "UPDATE places SET verified = 1
+             WHERE page IN (SELECT page_id FROM accounts WHERE verified)",
             [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if verified.is_none() {
-        connection.execute_batch(
-            "ALTER TABLE places ADD COLUMN verified INTEGER NOT NULL DEFAULT 0;
-             UPDATE places SET verified = 1
-             WHERE page IN (SELECT page_id FROM accounts WHERE verified);",
         )?;
     }
-    let updated = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'updated_at'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if updated.is_none() {
-        connection.execute_batch(
-            "ALTER TABLE places ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;",
-        )?;
+    if add_column(
+        connection,
+        "places",
+        "updated_at",
+        "INTEGER NOT NULL DEFAULT 0",
+    )? {
         connection.execute(
             "UPDATE places SET updated_at = ?1 - ((SELECT max(rowid) FROM places) - rowid)",
             [now()],
         )?;
     }
-    let public = connection
-        .query_row(
-            "SELECT 1 FROM pragma_table_info('places') WHERE name = 'public'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if public.is_none() {
-        connection
-            .execute_batch("ALTER TABLE places ADD COLUMN public INTEGER NOT NULL DEFAULT 1;")?;
-    }
+    add_column(connection, "places", "public", "INTEGER NOT NULL DEFAULT 1")?;
     let unplaced: Vec<(String, f64, f64)> = connection
         .prepare("SELECT id, latitude, longitude FROM places WHERE cell IS NULL")?
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
@@ -417,14 +254,7 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
          CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
          CREATE INDEX IF NOT EXISTS place_tags_cell ON place_tags (cell, tag);",
     )?;
-    let counted = connection
-        .query_row(
-            "SELECT 1 FROM sqlite_master WHERE name = 'tag_counts'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if counted.is_none() {
+    if !exists(connection, "tag_counts")? {
         connection.execute_batch(
             "CREATE TABLE tag_counts (
                  tag TEXT PRIMARY KEY,
@@ -433,14 +263,7 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
              INSERT INTO tag_counts SELECT tag, count(*) FROM place_tags GROUP BY tag;",
         )?;
     }
-    let moved = connection
-        .query_row(
-            "SELECT 1 FROM sqlite_master WHERE name = 'place_tags_placed'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if moved.is_none() {
+    if !exists(connection, "place_tags_placed")? {
         connection.execute_batch(
             "BEGIN;
              DROP TRIGGER IF EXISTS place_tags_added;
@@ -468,14 +291,7 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
              COMMIT;",
         )?;
     }
-    let queued = connection
-        .query_row(
-            "SELECT 1 FROM sqlite_master WHERE name = 'unpictured_places'",
-            [],
-            |_| Ok(()),
-        )
-        .optional()?;
-    if queued.is_none() {
+    if !exists(connection, "unpictured_places")? {
         connection.execute_batch(
             "BEGIN;
              CREATE TABLE unpictured_places (place TEXT PRIMARY KEY);
@@ -501,6 +317,22 @@ pub fn query_all<T, C: FromIterator<T> + Default>(
         .unwrap_or_else(|error| {
             warn!("failed to {what}: {error:#}");
             C::default()
+        })
+}
+
+pub fn query_one<T>(
+    connection: &Connection,
+    sql: &str,
+    params: impl Params,
+    map: impl FnOnce(&Row) -> rusqlite::Result<T>,
+    what: impl Display,
+) -> Option<T> {
+    connection
+        .query_row(sql, params, map)
+        .optional()
+        .unwrap_or_else(|error| {
+            warn!("failed to {what}: {error:#}");
+            None
         })
 }
 
