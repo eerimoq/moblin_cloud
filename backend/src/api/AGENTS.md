@@ -33,6 +33,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
 - Tool calls are logged by name, never with their arguments.
 - rmcp's check of the `Host` header is off: it is against DNS rebinding of servers without sign in, and every call here needs a token.
+- An argument that is not in a tool's schema is refused, except by tools that take none, like `list_pages`. Ignoring `pageId` instead of `page` would do it to the streamer's own Moblin and answer that it is done.
 - An app's client id is its signed registration, so registering stores nothing. A client id that is an address is fetched, only over https from public addresses, without redirects and pinned to the address that was checked, or anyone could make the backend ask its own network.
 - The connect page shows the address the code is sent to, since an app picks its own name.
 - A refresh token used again within a minute answers, since apps retry a lost answer. Later it means the token leaked, so the app is disconnected.

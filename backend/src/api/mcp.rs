@@ -415,6 +415,26 @@ fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, Failure> {
         .map_err(|error| invalid(&format!("The arguments are not valid: {error}.")))
 }
 
+fn check_names(tool: &Tool, arguments: &Value) -> Result<(), Failure> {
+    let known = tool.input_schema["properties"].as_object().unwrap();
+    let unknown = arguments
+        .as_object()
+        .into_iter()
+        .flat_map(Map::keys)
+        .find(|name| !known.contains_key(*name));
+    match unknown {
+        Some(unknown) if !known.is_empty() => {
+            let known: Vec<&str> = known.keys().map(String::as_str).collect();
+            Err(invalid(&format!(
+                "There is no argument named {unknown}. {} takes {}.",
+                tool.name,
+                known.join(", ")
+            )))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn merge(current: &mut Value, changes: &Value) {
     let Value::Object(changes) = changes else {
         *current = changes.clone();
@@ -1123,17 +1143,17 @@ impl Mcp {
                 "Too many calls. Wait a minute and try again.",
             ));
         }
-        let allowed = TOOLS
+        let Some((_, tool)) = TOOLS
             .iter()
-            .find(|(_, tool)| tool.name == name)
-            .is_some_and(|(needs, _)| needs.met(&caller.app.permissions));
-        if !allowed {
+            .find(|(needs, tool)| tool.name == name && needs.met(&caller.app.permissions))
+        else {
             return Err(failure(
                 "no-permission",
                 StatusCode::FORBIDDEN,
                 "This app may not do this. The streamer can allow it on Moblin Cloud's Account page.",
             ));
-        }
+        };
+        check_names(tool, &arguments)?;
         info!(
             "app {} of {} called {name}",
             caller.app.id, caller.account.id
