@@ -40,7 +40,7 @@ export const links = {
   website: "https://moblin.app",
   docs: "https://moblin.app/docs/",
   discord: "https://discord.gg/kh3KMng4JV",
-  discordPremium: "https://discord.gg/YzpsZfNSZ",
+  discordPremium: "https://discord.gg/nt3UwHqbMM",
   github: "https://github.com/eerimoq/moblin",
   cloudGithub: "https://github.com/eerimoq/moblin_cloud",
   privacyPolicy: "https://eerimoq.github.io/moblin/privacy-policy/en.html",
