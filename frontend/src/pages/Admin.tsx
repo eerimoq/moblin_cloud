@@ -936,7 +936,7 @@ function Row(props: {
   return (
     <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
       <Avatar picked={{ name: props.name, avatar: props.avatar }} />
-      <span class="flex min-w-0 flex-1 flex-col">
+      <span class="flex min-w-0 flex-[1_1_10rem] flex-col">
         <span class="truncate font-semibold">{props.name}</span>
         <span class="truncate text-[13px] text-muted">{props.detail}</span>
       </span>
