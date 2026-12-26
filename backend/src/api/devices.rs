@@ -241,6 +241,38 @@ pub(super) async fn send_control(
     Ok(Some((key, answer.get(key).cloned().unwrap_or(Value::Null))))
 }
 
+pub(super) async fn choices(
+    api: &Api,
+    user: &PageUser,
+    device: &str,
+    list: &str,
+) -> Result<Option<Vec<String>>, Failure> {
+    let device = (user.streamer.page_id.as_str(), device);
+    let wait = api.timing.moblin_answer;
+    let answer = if list == "macros" {
+        let control = Control::GetMacros {};
+        api.remote_control.control(device, control, wait).await
+    } else {
+        api.remote_control.settings(device, wait).await
+    };
+    let data = match answer {
+        Ok(data) => data.unwrap_or_default(),
+        Err(RequestError::Failed) => return Ok(None),
+        Err(error) => return Err(request_failure(error)),
+    };
+    let choices = if list == "macros" {
+        &data["getMacros"][list]
+    } else {
+        &data["getSettings"]["data"][list]
+    };
+    Ok(choices.as_array().and_then(|choices| {
+        choices
+            .iter()
+            .map(|choice| choice["id"].as_str().map(str::to_string))
+            .collect()
+    }))
+}
+
 #[cfg(test)]
 #[path = "tests/devices.rs"]
 mod tests;

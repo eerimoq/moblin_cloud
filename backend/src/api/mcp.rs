@@ -432,6 +432,25 @@ fn merge(current: &mut Value, changes: &Value) {
     }
 }
 
+fn check_settings(
+    kind: &str,
+    current: &Value,
+    changes: &Map<String, Value>,
+) -> Result<(), Failure> {
+    let camera = |key: &str| {
+        kind == Kind::Scene.name() && (key.ends_with("CameraId") || key == "externalCameraName")
+    };
+    let unknown = current.as_object().and_then(|current| {
+        changes
+            .keys()
+            .find(|key| !current.contains_key(*key) && !camera(key))
+    });
+    match unknown {
+        Some(key) => Err(invalid(&format!("There is no {kind} setting named {key}."))),
+        None => Ok(()),
+    }
+}
+
 fn keep(value: &Value, keys: &[&str]) -> Value {
     keys.iter()
         .filter_map(|key| Some((key.to_string(), value.get(key)?.clone())))
@@ -713,7 +732,7 @@ impl Call<'_> {
             mut item,
             scene_ids,
         } = self.args()?;
-        let id = Uuid::new_v4().to_string().to_uppercase();
+        let id = moblin_id(&Uuid::new_v4());
         item.insert("id".to_string(), json!(id));
         let item = Value::Object(item);
         let control = match kind {
@@ -743,7 +762,6 @@ impl Call<'_> {
         let target: ItemId = self.args()?;
         let Changes { mut changes } = self.args()?;
         changes.remove("id");
-        let changes = Value::Object(changes);
         let ItemId { kind, id } = target;
         let control = if let Kind::Macro = kind {
             let mut macros = self.items(kind).await?;
@@ -751,13 +769,15 @@ impl Call<'_> {
                 .iter_mut()
                 .find(|item| is_item(item, id))
                 .ok_or_else(|| missing(kind.name()))?;
-            merge(item, &changes);
+            check_settings(kind.name(), item, &changes)?;
+            merge(item, &Value::Object(changes));
             Control::UpdateMacros {
                 macros: Value::Array(macros),
             }
         } else {
             let mut item = self.item(target).await?;
-            merge(&mut item, &changes);
+            check_settings(kind.name(), &item, &changes)?;
+            merge(&mut item, &Value::Object(changes));
             match kind {
                 Kind::Scene => Control::UpdateScene { scene: item },
                 Kind::Widget => Control::UpdateWidget {
@@ -797,6 +817,7 @@ impl Call<'_> {
     async fn update_chat(&self) -> Result<Value, Failure> {
         let Changes { changes } = self.args()?;
         let mut chat = self.send(Control::GetChat { secrets: false }).await?;
+        check_settings("chat", &chat, &changes)?;
         merge(&mut chat, &Value::Object(changes));
         self.send(Control::UpdateChat {
             chat,
@@ -940,6 +961,27 @@ impl Call<'_> {
         Ok(json!({"done": true}))
     }
 
+    async fn choose(&self, control: Control) -> Result<Value, Failure> {
+        let (list, what, id) = match &control {
+            Control::SetScene { id } => ("scenes", "enabled scene", moblin_id(id)),
+            Control::SetMic { id } => ("mics", "mic", id.clone()),
+            Control::SetBitratePreset { id } => ("bitratePresets", "bitrate preset", moblin_id(id)),
+            Control::SetStream { id } => ("streams", "stream", moblin_id(id)),
+            Control::StartMacro { id } | Control::StopMacro { id } => {
+                ("macros", "macro", moblin_id(id))
+            }
+            _ => return self.send(control).await,
+        };
+        let (user, device) = self.device()?;
+        if let Some(choices) = choices(self.api, &user, &device, list).await?
+            && !choices.contains(&id)
+        {
+            return Err(missing(what));
+        }
+        send_control(self.api, &user, &device, Some(control)).await?;
+        Ok(json!({"done": true}))
+    }
+
     async fn control(&self, name: &str) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct Id<T> {
@@ -967,7 +1009,7 @@ impl Call<'_> {
         struct Options {
             kind: String,
         }
-        self.send(match name {
+        self.choose(match name {
             "set_live" => {
                 let On { on } = self.args()?;
                 if on && !self.caller.app.permissions.go_live {
@@ -1089,6 +1131,10 @@ const PAGE_SETTINGS: [&str; 11] = [
     "accent",
     "font",
 ];
+
+fn moblin_id(id: &Uuid) -> String {
+    id.to_string().to_uppercase()
+}
 
 fn is_item(item: &Value, id: Uuid) -> bool {
     item["id"]
