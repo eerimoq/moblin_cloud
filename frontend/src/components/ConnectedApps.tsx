@@ -7,12 +7,15 @@ import {
   fetchApps,
   readOnly,
   removeApp,
+  withRemoteControl,
 } from "../data/apps";
 import { backendErrorText, isSignedOut } from "../data/backend";
 import { t } from "../i18n";
-import AppPermissionsField, { permissionsText } from "./AppPermissionsField";
+import AppPermissionsField, { accessText } from "./AppPermissionsField";
+import Icon from "./Icon";
 import { timeAgo } from "./Latest";
 import { ask } from "./Modal";
+import { AccessPicker, PermissionBox, PermissionRow } from "./PermissionParts";
 import { cardClass, inputClass, leaveOnEnter, Notice, smallButtonClass, Value } from "./PageParts";
 
 export default function ConnectedApps(props: { session: string; onSignOut: () => void }) {
@@ -20,17 +23,24 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
   const [token, setToken] = createSignal<string | null>(null);
   const [name, setName] = createSignal("");
   const [permissions, setPermissions] = createSignal(readOnly);
-  const [editing, setEditing] = createSignal<{ id: string; permissions: AppPermissions } | null>(
-    null,
-  );
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+
+  let queue = Promise.resolve();
+  const queued = <T,>(action: () => Promise<T>) => {
+    const result = queue.then(action);
+    queue = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  };
 
   const run = async (change: () => Promise<Apps>) => {
     setBusy(true);
     setError(null);
     try {
-      const answer = await change();
+      const answer = await queued(change);
       setApps(answer);
       return answer;
     } catch (error) {
@@ -57,11 +67,24 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
     }
   };
 
-  const savePermissions = async (edited: { id: string; permissions: AppPermissions }) => {
-    if (await run(() => changeAppPermissions(props.session, edited.id, edited.permissions))) {
-      setEditing(null);
-    }
-  };
+  const change = (id: string, edit: (permissions: AppPermissions) => AppPermissions) =>
+    queued(async () => {
+      const app = apps()?.apps.find((app) => app.id === id);
+      if (!app) {
+        return false;
+      }
+      setError(null);
+      try {
+        setApps(await changeAppPermissions(props.session, id, edit(app.permissions)));
+        return true;
+      } catch (error) {
+        if (isSignedOut(error)) {
+          props.onSignOut();
+        }
+        setError(backendErrorText(error));
+        return false;
+      }
+    });
 
   const remove = async (id: string, name: string) => {
     if (await ask(t("{name} can't use your Moblin Cloud any more.", { name }), t("Disconnect"))) {
@@ -93,71 +116,95 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
         )}
       </Show>
       <Show when={apps()?.apps.length}>
-        <ul class="flex flex-col gap-3">
-          <For each={apps()?.apps}>
+        <ul class="rounded-2xl border border-line">
+          <For keyed={false} each={apps()?.apps}>
             {(app) => (
-              <li class="flex flex-col gap-4 rounded-2xl border border-line bg-well px-4 py-3">
-                <div class="flex flex-wrap items-center gap-3">
-                  <div class="min-w-40 flex-1">
-                    <div class="truncate font-semibold">{app.name}</div>
-                    <div class="text-[15px] break-words text-ink-2">
-                      {app.address ?? t("App token")} · {permissionsText(app.permissions)}
+              <li class="flex items-start gap-3 border-line px-4 py-3 not-first:border-t first:rounded-t-[14px] last:rounded-b-[14px] odd:bg-well even:bg-card">
+                <div class="flex min-w-0 flex-1 flex-col gap-3">
+                  <div class="min-w-0">
+                    <div class="truncate font-semibold">{app().name}</div>
+                    <div class="text-[14px] break-words text-ink-2">
+                      {app().address ?? t("App token")}
                     </div>
-                    <div class="text-[15px] text-muted">
-                      {app.lastUsed === null
+                    <div class="truncate text-[14px] text-muted">
+                      {app().lastUsed === null
                         ? t("Never used")
-                        : t("Last used {time}", { time: timeAgo(app.lastUsed) })}
+                        : t("Last used {time}", { time: timeAgo(app().lastUsed ?? 0) })}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    class={smallButtonClass}
-                    disabled={busy()}
-                    aria-expanded={editing()?.id === app.id ? "true" : "false"}
-                    onClick={() =>
-                      setEditing(
-                        editing()?.id === app.id
-                          ? null
-                          : { id: app.id, permissions: app.permissions },
-                      )
-                    }
-                  >
-                    {editing()?.id === app.id ? t("Cancel") : t("Edit")}
-                  </button>
-                  <button
-                    type="button"
-                    class={smallButtonClass}
-                    disabled={busy()}
-                    onClick={() => void remove(app.id, app.name)}
-                  >
-                    {t("Disconnect")}
-                  </button>
-                </div>
-                <Show when={editing()?.id === app.id ? editing() : null}>
-                  {(edited) => (
-                    <>
-                      <AppPermissionsField
-                        permissions={edited().permissions}
-                        onChange={(permissions) => setEditing({ id: app.id, permissions })}
+                  <PermissionRow title={t("Dashboard")}>
+                    <PermissionBox
+                      checked
+                      disabled
+                      text={t("Read")}
+                      label={t("Read")}
+                      help={t("See your pages, tips, page settings and published places.")}
+                      onChange={() => Promise.resolve(false)}
+                    />
+                    <PermissionBox
+                      checked={app().permissions.editSettings}
+                      text={t("Edit settings")}
+                      label={t("Let {name} edit your settings", { name: app().name })}
+                      help={t("Change page settings and places, and see unpublished places.")}
+                      onChange={(editSettings) =>
+                        change(app().id, (permissions) => ({ ...permissions, editSettings }))
+                      }
+                    />
+                  </PermissionRow>
+                  <PermissionRow title={t("Remote control")}>
+                    <AccessPicker
+                      access={app().permissions.remoteControl}
+                      label={t("What {name} may do with the remote control", {
+                        name: app().name,
+                      })}
+                      help={`${accessText("view")} ${accessText("control")}`}
+                      onChange={(access) =>
+                        change(app().id, (permissions) => withRemoteControl(permissions, access))
+                      }
+                    />
+                    <div class="flex basis-full flex-wrap items-center gap-x-5 gap-y-2">
+                      <PermissionBox
+                        checked={app().permissions.preview}
+                        disabled={app().permissions.remoteControl === "none"}
+                        text={t("Preview")}
+                        label={t("Let {name} see the stream preview", { name: app().name })}
+                        help={t(
+                          "See the stream preview, one picture at a time. It can show where you are.",
+                        )}
+                        onChange={(preview) =>
+                          change(app().id, (permissions) => ({ ...permissions, preview }))
+                        }
                       />
-                      <p class="text-[15px] text-muted">
-                        {t("If the app does not notice the change, restart it.")}
-                      </p>
-                      <button
-                        type="button"
-                        class={[smallButtonClass, "self-start"]}
-                        disabled={busy()}
-                        onClick={() => void savePermissions(edited())}
-                      >
-                        {t("Save")}
-                      </button>
-                    </>
-                  )}
-                </Show>
+                      <PermissionBox
+                        checked={app().permissions.goLive}
+                        disabled={app().permissions.remoteControl !== "control"}
+                        text={t("Go live")}
+                        label={t("Let {name} go live", { name: app().name })}
+                        help={t("Start the stream. Ending it is always allowed.")}
+                        onChange={(goLive) =>
+                          change(app().id, (permissions) => ({ ...permissions, goLive }))
+                        }
+                      />
+                    </div>
+                  </PermissionRow>
+                </div>
+                <button
+                  type="button"
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg disabled:opacity-50"
+                  disabled={busy()}
+                  aria-label={t("Remove {name}", { name: app().name })}
+                  title={t("Disconnect")}
+                  onClick={() => void remove(app().id, app().name)}
+                >
+                  <Icon name="trash" class="size-5" />
+                </button>
               </li>
             )}
           </For>
         </ul>
+        <p class="text-[15px] text-muted">
+          {t("If the app does not notice the change, restart it.")}
+        </p>
       </Show>
       <Show when={token()}>
         {(token) => (

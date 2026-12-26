@@ -28,16 +28,7 @@ const levels: { access: Access; label: string; text: string }[] = [
 
 const levelOf = (access: Access) => levels.find((level) => level.access === access)!;
 
-export const permissionsText = (permissions: AppPermissions) =>
-  [
-    t("Read"),
-    ...(permissions.remoteControl === "none"
-      ? []
-      : [`${t("Remote control")} (${levelOf(permissions.remoteControl).label})`]),
-    ...(permissions.goLive ? [t("Go live")] : []),
-    ...(permissions.preview ? [t("Preview")] : []),
-    ...(permissions.editSettings ? [t("Edit settings")] : []),
-  ].join(", ");
+export const accessText = (access: Access) => levelOf(access).text;
 
 const boxClass = "flex items-start gap-3 rounded-2xl border border-line bg-well px-4 py-3";
 
