@@ -241,6 +241,47 @@ async fn controls_reach_the_only_connected_moblin() {
 }
 
 #[tokio::test]
+async fn an_unknown_argument_is_refused_instead_of_ignored() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let token = app_token(&api, "1", all());
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(
+        call(
+            &address,
+            &token,
+            "set_mute",
+            json!({"pageId": page_id, "on": true})
+        )
+        .await,
+        Err("There is no argument named pageId. set_mute takes device, on, page.".to_string())
+    );
+    assert_eq!(
+        call(
+            &address,
+            &token,
+            "get_page_settings",
+            json!({"device": "A"})
+        )
+        .await,
+        Err("There is no argument named device. get_page_settings takes page.".to_string())
+    );
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "set_mute",
+            json!({"page": page_id, "device": "A", "on": true})
+        ),
+        expect(&mut socket, json!({"setMute": {"on": true}}), Value::Null)
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+    call(&address, &token, "list_pages", json!({"any": "thing"}))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn going_live_is_its_own_permission_but_ending_is_not() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
@@ -517,24 +558,24 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
     create_account(&api, "2", "Mod", "mod");
     let token = app_token(&api, "2", all());
     let settings = json!({"page": page_id, "changes": {"message": "Hi"}});
+    let page = json!({"page": page_id});
     let mute = json!({"page": page_id, "on": true});
     assert!(
-        call(
-            &address,
-            &token,
-            "get_page_settings",
-            json!({"page": page_id})
-        )
-        .await
-        .is_err()
+        call(&address, &token, "get_page_settings", page.clone())
+            .await
+            .is_err()
     );
     api.accounts
         .add_assistant(Platform::Twitch, "1", &twitch_assistant("2", "mod", "Mod"))
         .unwrap();
     let refused = "The streamer has not let you use AI apps on their page.";
-    for tool in ["get_page_settings", "get_recent_activity", "set_mute"] {
+    for (tool, arguments) in [
+        ("get_page_settings", &page),
+        ("get_recent_activity", &page),
+        ("set_mute", &mute),
+    ] {
         assert!(
-            call(&address, &token, tool, mute.clone())
+            call(&address, &token, tool, arguments.clone())
                 .await
                 .unwrap_err()
                 .starts_with(refused)
