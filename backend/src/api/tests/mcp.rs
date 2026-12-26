@@ -771,7 +771,7 @@ async fn a_frame_is_an_image_for_apps_that_may_see_the_stream() {
     let seen = async || {
         call(&address, &assistant, "list_pages", json!({}))
             .await
-            .unwrap()["pages"][1]["maySeeStream"]
+            .unwrap()["pages"][1]["mayPreview"]
             .clone()
     };
     assert_eq!(seen().await, false);
