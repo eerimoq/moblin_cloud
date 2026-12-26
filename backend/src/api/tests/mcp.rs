@@ -376,6 +376,79 @@ async fn controls_reach_the_only_connected_moblin() {
         )
     );
     assert_eq!(result, Ok(json!({"done": true})));
+    for (tool, arguments, sent) in [
+        (
+            "set_zoom_preset",
+            json!({"id": SCENE}),
+            json!({"setZoomPreset": {"id": SCENE.to_lowercase()}}),
+        ),
+        (
+            "set_stealth_mode",
+            json!({"on": true}),
+            json!({"setStealthMode": {"on": true}}),
+        ),
+        (
+            "set_gimbal_tracking",
+            json!({"on": false}),
+            json!({"setGimbalTracking": {"on": false}}),
+        ),
+        (
+            "set_auto_scene_switcher",
+            json!({"id": SCENE}),
+            json!({"setAutoSceneSwitcher": {"id": SCENE.to_lowercase()}}),
+        ),
+        (
+            "set_auto_scene_switcher",
+            json!({}),
+            json!({"setAutoSceneSwitcher": {}}),
+        ),
+        ("instant_replay", json!({}), json!({"instantReplay": {}})),
+        (
+            "reload_browser_widgets",
+            json!({}),
+            json!({"reloadBrowserWidgets": {}}),
+        ),
+        (
+            "trigger_reaction",
+            json!({"reaction": "pizzaChef"}),
+            json!({"triggerReaction": {"reaction": {"pizzaChef": {}}}}),
+        ),
+        (
+            "set_tally",
+            json!({"tally": "standby"}),
+            json!({"showTally": {
+                "message": "STANDBY",
+                "background": {"red": 255, "green": 200, "blue": 0},
+                "foreground": {"red": 0, "green": 0, "blue": 0},
+            }}),
+        ),
+        (
+            "set_tally",
+            json!({"tally": "off"}),
+            json!({"hideTally": {}}),
+        ),
+    ] {
+        let (result, ()) = tokio::join!(
+            call(&address, &token, tool, arguments),
+            expect(&mut socket, sent, Value::Null)
+        );
+        assert_eq!(result, Ok(json!({"done": true})), "{tool}");
+    }
+    for (tool, arguments, error) in [
+        (
+            "trigger_reaction",
+            json!({"reaction": "applause"}),
+            "The arguments are not valid",
+        ),
+        (
+            "set_tally",
+            json!({"tally": "ON AIR"}),
+            "The tally must be live, preview, standby or off.",
+        ),
+    ] {
+        let failed = call(&address, &token, tool, arguments).await.unwrap_err();
+        assert!(failed.starts_with(error), "{failed}");
+    }
     assert!(
         call(&address, &token, "switch_scene", json!({"id": "Main"}))
             .await

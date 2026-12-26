@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::apps::App;
 use crate::effects::{self, EFFECTS};
 use crate::places::NewPlace;
-use crate::remote_control::{Control, Snapshot};
+use crate::remote_control::{Control, RgbColor, Snapshot, Tally};
 
 use super::*;
 
@@ -140,7 +140,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             View,
             Reads,
             "get_status",
-            "Get what a Moblin is doing now: live, recording, muted, bitrate, viewers, battery, scene. Also lists the scenes, mics, bitrate presets, streams, zoom presets and macros with their ids. Its scenes are only the enabled ones. list_items has the disabled ones too.",
+            "Get what a Moblin is doing now: live, recording, muted, bitrate, viewers, battery, scene. Also lists the scenes, mics, bitrate presets, streams, zoom presets, auto scene switchers and macros with their ids. Its scenes are only the enabled ones. list_items has the disabled ones too.",
             json!({}),
             &[],
         ),
@@ -285,6 +285,73 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             "Set the camera's zoom.",
             json!({"zoom": {"type": "number", "description": "1 is no zoom, 2 is twice as close. Between minX and maxX of zoomCamera in get_status."}}),
             &["zoom"],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "set_zoom_preset",
+            "Use one of the zoom presets.",
+            id("Zoom preset id from get_status."),
+            &["id"],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "set_stealth_mode",
+            "Turn stealth mode on or off. It makes the phone's screen black while the stream goes on.",
+            on(),
+            &["on"],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "set_gimbal_tracking",
+            "Turn the gimbal's tracking on or off.",
+            on(),
+            &["on"],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "set_auto_scene_switcher",
+            "Use an auto scene switcher, or none when id is left out.",
+            id("Auto scene switcher id from get_status."),
+            &[],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "instant_replay",
+            "Play an instant replay on the stream. Every viewer sees it.",
+            json!({}),
+            &[],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "reload_browser_widgets",
+            "Reload the browser widgets.",
+            json!({}),
+            &[],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "trigger_reaction",
+            "Show a reaction on the stream. Every viewer sees it. fireworks, balloons, hearts, confetti, lasers and rain only work with the front camera, and the others only on faces in video sources with face effects enabled.",
+            json!({"reaction": {"type": "string", "enum": [
+                "fireworks", "balloons", "hearts", "confetti", "lasers", "rain", "glasses", "sparkle",
+                "pope", "pizzaChef", "clown", "poop", "dragon", "megaCook", "swarmIt",
+            ]}}),
+            &["reaction"],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "set_tally",
+            "Show a tally light on the streamer's phone, like the Tally panel in the dashboard, or take it away with off.",
+            json!({"tally": {"type": "string", "enum": ["live", "preview", "standby", "off"]}}),
+            &["tally"],
         ),
         device_tool(
             Control,
@@ -771,6 +838,7 @@ impl Call<'_> {
             "state": snapshot.state,
             "choices": keep(&snapshot.settings.unwrap_or_default(), &[
                 "scenes", "mics", "bitratePresets", "streams", "currentStreamId", "zoomPresets",
+                "autoSceneSwitchers",
             ]),
         }))
     }
@@ -1111,6 +1179,18 @@ impl Call<'_> {
         struct Options {
             kind: String,
         }
+        #[derive(Deserialize)]
+        struct Switcher {
+            id: Option<Uuid>,
+        }
+        #[derive(Deserialize)]
+        struct TriggerReaction {
+            reaction: String,
+        }
+        #[derive(Deserialize)]
+        struct SetTally {
+            tally: String,
+        }
         self.send(match name {
             "set_live" => {
                 let On { on } = self.args()?;
@@ -1147,6 +1227,42 @@ impl Call<'_> {
             "set_zoom" => Control::SetZoom {
                 x: self.args::<Zoom>()?.zoom,
             },
+            "set_zoom_preset" => Control::SetZoomPreset {
+                id: self.args::<Id<Uuid>>()?.id,
+            },
+            "set_stealth_mode" => Control::SetStealthMode {
+                on: self.args::<On>()?.on,
+            },
+            "set_gimbal_tracking" => Control::SetGimbalTracking {
+                on: self.args::<On>()?.on,
+            },
+            "set_auto_scene_switcher" => Control::SetAutoSceneSwitcher {
+                id: self.args::<Switcher>()?.id,
+            },
+            "instant_replay" => Control::InstantReplay {},
+            "reload_browser_widgets" => Control::ReloadBrowserWidgets {},
+            "trigger_reaction" => {
+                let TriggerReaction { reaction } = self.args()?;
+                Control::TriggerReaction {
+                    reaction: parse(&json!({ reaction: {} }))?,
+                }
+            }
+            "set_tally" => {
+                let color = |red, green, blue| RgbColor { red, green, blue };
+                let (message, background, foreground) = match self.args::<SetTally>()?.tally.as_str()
+                {
+                    "live" => ("LIVE", color(255, 0, 0), color(255, 255, 255)),
+                    "preview" => ("PREVIEW", color(0, 160, 0), color(255, 255, 255)),
+                    "standby" => ("STANDBY", color(255, 200, 0), color(0, 0, 0)),
+                    "off" => return self.send(Control::HideTally {}).await,
+                    _ => return Err(invalid("The tally must be live, preview, standby or off.")),
+                };
+                Control::ShowTally(Tally {
+                    message: message.to_string(),
+                    background,
+                    foreground,
+                })
+            }
             "set_filter" => {
                 let SetFilter { filter, on } = self.args()?;
                 Control::SetFilter {
