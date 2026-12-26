@@ -8,6 +8,12 @@ pub fn temporary_path(name: &str) -> std::path::PathBuf {
     path
 }
 
+fn old(name: &str, sql: &str) -> PathBuf {
+    let path = temporary_path(name);
+    Connection::open(&path).unwrap().execute_batch(sql).unwrap();
+    path
+}
+
 pub fn remove(path: &Path) {
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
@@ -38,15 +44,9 @@ fn files_are_the_files_on_disk() {
 
 #[test]
 fn the_old_page_id_index_is_dropped() {
-    let path = temporary_path("index");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL DEFAULT 0, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0);
+    let path = old("index", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL DEFAULT 0, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0);
              CREATE INDEX accounts_page_id ON accounts (page_id);
-             INSERT INTO accounts (id, page_id) VALUES ('1', 'p'), ('2', 'p');",
-        )
-        .unwrap();
+             INSERT INTO accounts (id, page_id) VALUES ('1', 'p'), ('2', 'p');");
     assert!(Database::open(&path).is_err());
     Connection::open(&path)
         .unwrap()
@@ -76,14 +76,8 @@ fn the_old_page_id_index_is_dropped() {
 
 #[test]
 fn accounts_get_the_premium_column() {
-    let path = temporary_path("premium");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0);
-             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('1', 'p', 'k', 0);",
-        )
-        .unwrap();
+    let path = old("premium", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('1', 'p', 'k', 0);");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let premium: bool = database
@@ -99,14 +93,8 @@ fn accounts_get_the_premium_column() {
 
 #[test]
 fn accounts_get_the_verified_column() {
-    let path = temporary_path("verified");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0);
-             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');",
-        )
-        .unwrap();
+    let path = old("verified", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');");
     for verified in [false, true] {
         let database = Database::open(&path).unwrap();
         let connection = database.lock();
@@ -125,16 +113,10 @@ fn accounts_get_the_verified_column() {
 
 #[test]
 fn places_get_the_verified_column_from_their_account() {
-    let path = temporary_path("verified-places");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0);
+    let path = old("verified-places", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0);
              INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, verified) VALUES ('1', 'p', 'k', 0, 'erik', 1), ('2', 'q', 'l', 0, 'adam', 0);
              CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT);
-             INSERT INTO places (id, page, latitude, longitude, name, links) VALUES ('a', 'p', 1, 2, 'Home', '[]'), ('b', 'q', 1, 2, 'Away', '[]');",
-        )
-        .unwrap();
+             INSERT INTO places (id, page, latitude, longitude, name, links) VALUES ('a', 'p', 1, 2, 'Home', '[]'), ('b', 'q', 1, 2, 'Away', '[]');");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let verified: Vec<(String, bool)> = query_all(
@@ -154,14 +136,8 @@ fn places_get_the_verified_column_from_their_account() {
 
 #[test]
 fn accounts_get_the_banned_column() {
-    let path = temporary_path("banned");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT);
-             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');",
-        )
-        .unwrap();
+    let path = old("banned", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');");
     for banned in [false, true] {
         let database = Database::open(&path).unwrap();
         let connection = database.lock();
@@ -180,14 +156,8 @@ fn accounts_get_the_banned_column() {
 
 #[test]
 fn accounts_get_the_display_name_column() {
-    let path = temporary_path("display-name");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT);
-             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');",
-        )
-        .unwrap();
+    let path = old("display-name", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');");
     for shown in [None, Some("Erik")] {
         let database = Database::open(&path).unwrap();
         let connection = database.lock();
@@ -211,15 +181,9 @@ fn accounts_get_the_display_name_column() {
 
 #[test]
 fn accounts_get_the_display_name_key_column() {
-    let path = temporary_path("display-name-key");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT);
+    let path = old("display-name-key", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT);
              INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, display_name) VALUES ('1', 'p', 'k', 0, 'erik', 'Åsa The WANDERER');
-             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('2', 'q', 'l', 0, 'other');",
-        )
-        .unwrap();
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('2', 'q', 'l', 0, 'other');");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let connection = database.lock();
@@ -237,15 +201,9 @@ fn accounts_get_the_display_name_key_column() {
 
 #[test]
 fn accounts_get_the_handle_column() {
-    let path = temporary_path("handle");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0);
+    let path = old("handle", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0);
              INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('1', 'p', 'k', 0);
-             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('2', 'q', 'l', 0);",
-        )
-        .unwrap();
+             INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES ('2', 'q', 'l', 0);");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let handles: Vec<String> = database
@@ -263,11 +221,7 @@ fn accounts_get_the_handle_column() {
 
 #[test]
 fn accounts_without_a_name_are_named_after_their_login_or_close_to_it() {
-    let path = temporary_path("handles-given");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0);
+    let path = old("handles-given", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0);
              CREATE TABLE identities (platform TEXT NOT NULL, user_id TEXT NOT NULL, account TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, avatar TEXT, PRIMARY KEY (platform, user_id));
              INSERT INTO accounts (id, page_id, moblin_key, sessions) VALUES
                  ('1', 'p1', 'k1', 0), ('2', 'p2', 'k2', 0), ('3', 'p3', 'k3', 0),
@@ -281,9 +235,7 @@ fn accounts_without_a_name_are_named_after_their_login_or_close_to_it() {
                  ('twitch', 'e', '3', 'Streamer_3', 'Streamer'),
                  ('twitch', 'f', '4', 'admin', 'Admin'),
                  ('twitch', 'g', '5', '', 'Renamed'),
-                 ('kick', 'h', '6', 'with-dash', 'Dash');",
-        )
-        .unwrap();
+                 ('kick', 'h', '6', 'with-dash', 'Dash');");
     let handles = |database: &Database| -> Vec<String> {
         database
             .lock()
@@ -367,16 +319,13 @@ fn place_links_get_their_own_objects() {
 
 #[test]
 fn places_get_their_first_linked_image_as_their_picture() {
-    let path = temporary_path("place-pictures");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            r#"CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL);
+    let path = old(
+        "place-pictures",
+        r#"CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL);
                INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '["https://youtu.be/dQw4w9WgXcQ","https://example.com/a.jpg"]');
                INSERT INTO places VALUES ('2', 'p', 0, 0, 'None', NULL, NULL, '[{"url":"https://example.com"}]');
                INSERT INTO places VALUES ('3', 'p', 0, 0, 'New', NULL, NULL, '[{"url":"https://example.com/b.png"},{"url":"https://example.com/c.png"}]');"#,
-        )
-        .unwrap();
+    );
     let pictures = || -> Vec<Option<String>> {
         query_all(
             &Database::open(&path).unwrap().lock(),
@@ -407,14 +356,8 @@ fn places_get_their_first_linked_image_as_their_picture() {
 
 #[test]
 fn places_get_a_last_day() {
-    let path = temporary_path("place-end-dates");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT);
-             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', '2025-06-01', NULL, '[]', 0, NULL);",
-        )
-        .unwrap();
+    let path = old("place-end-dates", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', '2025-06-01', NULL, '[]', 0, NULL);");
     let days = || -> Vec<(Option<String>, Option<String>)> {
         query_all(
             &Database::open(&path).unwrap().lock(),
@@ -441,14 +384,8 @@ fn places_get_a_last_day() {
 
 #[test]
 fn places_get_no_spots() {
-    let path = temporary_path("place-spots");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0);
-             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '[]', 0, NULL, NULL, 0);",
-        )
-        .unwrap();
+    let path = old("place-spots", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '[]', 0, NULL, NULL, 0);");
     let spots = || -> Vec<String> {
         query_all(
             &Database::open(&path).unwrap().lock(),
@@ -469,15 +406,9 @@ fn places_get_no_spots() {
 
 #[test]
 fn places_get_the_day_they_were_updated_in_the_order_they_were_added() {
-    let path = temporary_path("place-updated");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0, spots TEXT NOT NULL DEFAULT '[]');
+    let path = old("place-updated", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0, spots TEXT NOT NULL DEFAULT '[]');
              INSERT INTO places (id, page, latitude, longitude, name, links) VALUES ('c', 'p', 0, 0, 'First', '[]'), ('a', 'p', 0, 0, 'Second', '[]'), ('b', 'q', 0, 0, 'Third', '[]');
-             DELETE FROM places WHERE id = 'a';",
-        )
-        .unwrap();
+             DELETE FROM places WHERE id = 'a';");
     let before = now();
     let updated = || -> Vec<(String, u64)> {
         query_all(
@@ -500,19 +431,13 @@ fn places_get_the_day_they_were_updated_in_the_order_they_were_added() {
 
 #[test]
 fn places_and_their_tags_get_their_cells() {
-    let path = temporary_path("place-cells");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, x REAL, y REAL);
+    let path = old("place-cells", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, x REAL, y REAL);
              CREATE INDEX places_x_y ON places (x, y);
              CREATE TABLE place_tags (place TEXT NOT NULL, tag TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (place, tag));
              CREATE INDEX place_tags_tag ON place_tags (tag);
              INSERT INTO places VALUES ('1', 'p', 0, 0, 'Null Island', NULL, NULL, '[]', 0.5, 0.5);
              INSERT INTO places VALUES ('2', 'p', 0, 90, 'East', NULL, NULL, '[]', 0.75, 0.5);
-             INSERT INTO place_tags VALUES ('2', 'sea', 0);",
-        )
-        .unwrap();
+             INSERT INTO place_tags VALUES ('2', 'sea', 0);");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let cells: Vec<i64> = query_all(
@@ -545,11 +470,7 @@ fn places_and_their_tags_get_their_cells() {
 
 #[test]
 fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
-    let path = temporary_path("public-places");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER);
+    let path = old("public-places", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER);
              CREATE TABLE place_tags (place TEXT NOT NULL, tag TEXT NOT NULL, position INTEGER NOT NULL, cell INTEGER, PRIMARY KEY (place, tag));
              CREATE TABLE tag_counts (tag TEXT PRIMARY KEY, count INTEGER NOT NULL) WITHOUT ROWID;
              CREATE TRIGGER place_tags_added AFTER INSERT ON place_tags BEGIN
@@ -564,9 +485,7 @@ fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
              INSERT INTO places VALUES ('2', 'q', 0, 0, 'Banned', NULL, NULL, '[]', -1);
              INSERT INTO place_tags VALUES ('1', 'sea', 0, 5);
              INSERT INTO place_tags VALUES ('2', 'sea', 0, -1);
-             INSERT INTO place_tags VALUES ('2', 'gone', 1, -1);",
-        )
-        .unwrap();
+             INSERT INTO place_tags VALUES ('2', 'gone', 1, -1);");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let public: Vec<bool> = query_all(
@@ -616,16 +535,10 @@ fn old_places_stay_public_and_only_tags_on_the_map_are_counted() {
 
 #[test]
 fn assistants_get_the_secrets_and_ai_apps_columns() {
-    let path = temporary_path("secrets");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE twitch_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
+    let path = old("secrets", "CREATE TABLE twitch_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
              CREATE TABLE kick_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
              INSERT INTO twitch_assistants (broadcaster, assistant, login, name) VALUES ('1', '2', 'bob', 'Bob');
-             INSERT INTO kick_assistants (broadcaster, assistant, login, name) VALUES ('1', '2', 'bob', 'Bob');",
-        )
-        .unwrap();
+             INSERT INTO kick_assistants (broadcaster, assistant, login, name) VALUES ('1', '2', 'bob', 'Bob');");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         for table in ["twitch_assistants", "kick_assistants"] {
@@ -645,14 +558,8 @@ fn assistants_get_the_secrets_and_ai_apps_columns() {
 
 #[test]
 fn apps_get_the_preview_column() {
-    let path = temporary_path("app-preview");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE app_grants (id TEXT PRIMARY KEY, account TEXT NOT NULL, sessions INTEGER NOT NULL, name TEXT NOT NULL, address TEXT, control INTEGER NOT NULL, edit INTEGER NOT NULL, go_live INTEGER NOT NULL, token INTEGER NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER, client TEXT, secret TEXT NOT NULL, previous TEXT, rotated_at INTEGER NOT NULL DEFAULT 0);
-             INSERT INTO app_grants (id, account, sessions, name, control, edit, go_live, token, created_at, secret) VALUES ('a', '1', 0, 'Test', 2, 1, 1, 1, 0, 's');",
-        )
-        .unwrap();
+    let path = old("app-preview", "CREATE TABLE app_grants (id TEXT PRIMARY KEY, account TEXT NOT NULL, sessions INTEGER NOT NULL, name TEXT NOT NULL, address TEXT, control INTEGER NOT NULL, edit INTEGER NOT NULL, go_live INTEGER NOT NULL, token INTEGER NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER, client TEXT, secret TEXT NOT NULL, previous TEXT, rotated_at INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO app_grants (id, account, sessions, name, control, edit, go_live, token, created_at, secret) VALUES ('a', '1', 0, 'Test', 2, 1, 1, 1, 0, 's');");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         let preview: bool = database
@@ -668,16 +575,10 @@ fn apps_get_the_preview_column() {
 
 #[test]
 fn assistants_keep_who_may_edit_the_settings() {
-    let path = temporary_path("edit-settings");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE twitch_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
+    let path = old("edit-settings", "CREATE TABLE twitch_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
              CREATE TABLE kick_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
              INSERT INTO twitch_assistants (broadcaster, assistant, login, name, edit_tips) VALUES ('1', '2', 'bob', 'Bob', 1), ('1', '3', 'eve', 'Eve', 0);
-             INSERT INTO kick_assistants (broadcaster, assistant, login, name, edit_tips) VALUES ('1', '2', 'bob', 'Bob', 1), ('1', '3', 'eve', 'Eve', 0);",
-        )
-        .unwrap();
+             INSERT INTO kick_assistants (broadcaster, assistant, login, name, edit_tips) VALUES ('1', '2', 'bob', 'Bob', 1), ('1', '3', 'eve', 'Eve', 0);");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
         for table in ["twitch_assistants", "kick_assistants"] {

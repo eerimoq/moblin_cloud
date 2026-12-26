@@ -28,6 +28,7 @@ import {
   inputClass,
   Notice,
   TermsLink,
+  ErrorNotice,
 } from "../components/PageParts";
 import {
   Avatar,
@@ -506,13 +507,7 @@ function StripeCard(props: {
       <Show when={payment()}>
         {(current) => (
           <>
-            <Show when={cardError()}>
-              {(error) => (
-                <Notice error onClose={() => setCardError(null)}>
-                  {error()}
-                </Notice>
-              )}
-            </Show>
+            <ErrorNotice text={cardError()} onClose={() => setCardError(null)} />
             <div class="flex flex-wrap items-center gap-3">
               <button
                 type="button"

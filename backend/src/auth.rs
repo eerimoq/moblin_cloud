@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
@@ -16,6 +16,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::accounts::{Assistant, Identity, Platform};
 use crate::auto_clips::{ChannelClip, ranked};
 use crate::clips::{self, Clip, KickClip};
+use crate::deliveries::now;
 use crate::pictures::{self, PlaceClip, Window};
 use crate::rate_limit::RateLimit;
 
@@ -473,17 +474,13 @@ impl Auth {
             )
             .await?;
         #[derive(Deserialize)]
-        struct Users {
-            data: Vec<TwitchUser>,
-        }
-        #[derive(Deserialize)]
         struct TwitchUser {
             id: String,
             login: String,
             display_name: Option<String>,
             profile_image_url: Option<String>,
         }
-        let users: Users = self
+        let users: Data<TwitchUser> = self
             .client
             .get(&app.users_url)
             .bearer_auth(&token)
@@ -527,10 +524,6 @@ impl Auth {
             )
             .await?;
         #[derive(Deserialize)]
-        struct Users {
-            data: Vec<KickUser>,
-        }
-        #[derive(Deserialize)]
         struct KickUser {
             #[serde(deserialize_with = "id_text")]
             user_id: String,
@@ -538,16 +531,12 @@ impl Auth {
             profile_picture: Option<String>,
         }
         #[derive(Deserialize)]
-        struct Channels {
-            data: Vec<KickChannel>,
-        }
-        #[derive(Deserialize)]
         struct KickChannel {
             #[serde(deserialize_with = "id_text")]
             broadcaster_user_id: String,
             slug: String,
         }
-        let users: Users = self
+        let users: Data<KickUser> = self
             .client
             .get(&app.users_url)
             .bearer_auth(&token)
@@ -557,7 +546,7 @@ impl Auth {
         if user.user_id.is_empty() {
             bail!("no user id");
         }
-        let channels: Channels = self
+        let channels: Data<KickChannel> = self
             .client
             .get(&app.channels_url)
             .bearer_auth(&token)
@@ -611,14 +600,10 @@ impl Auth {
             return Ok(None);
         }
         #[derive(Deserialize)]
-        struct Subscriptions {
-            data: Vec<Subscription>,
-        }
-        #[derive(Deserialize)]
         struct Subscription {
             tier: String,
         }
-        let subscriptions: Subscriptions = response.answer("the subscription").await?;
+        let subscriptions: Data<Subscription> = response.answer("the subscription").await?;
         Ok(subscriptions
             .data
             .first()
@@ -687,16 +672,12 @@ impl Auth {
     pub async fn twitch_clip(&self, slug: &str) -> Result<Option<Clip>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
         #[derive(Deserialize)]
-        struct Clips {
-            data: Vec<Found>,
-        }
-        #[derive(Deserialize)]
         struct Found {
             title: Option<String>,
             duration: f64,
             thumbnail_url: Option<String>,
         }
-        let clips: Clips = self
+        let clips: Data<Found> = self
             .twitch_get(app, &app.clips_url, &[("id", slug)], "the clip")
             .await?;
         Ok(clips.data.into_iter().next().map(|clip| Clip {
@@ -754,14 +735,10 @@ impl Auth {
 
     pub async fn twitch_streams(&self, user_ids: &[&str]) -> Result<Vec<TwitchStream>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
-        #[derive(Deserialize)]
-        struct Streams {
-            data: Vec<TwitchStream>,
-        }
         let mut query: Vec<(&str, &str)> = user_ids.iter().map(|id| ("user_id", *id)).collect();
         query.push(("type", "live"));
         query.push(("first", "100"));
-        let streams: Streams = self
+        let streams: Data<TwitchStream> = self
             .twitch_get(app, &app.streams_url, &query, "the live streams")
             .await?;
         Ok(streams.data)
@@ -822,11 +799,7 @@ impl Auth {
 
     async fn found_clips(&self, query: &[(&str, &str)]) -> Result<Vec<FoundClip>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
-        #[derive(Deserialize)]
-        struct Clips {
-            data: Vec<FoundClip>,
-        }
-        let clips: Clips = self
+        let clips: Data<FoundClip> = self
             .twitch_get(app, &app.clips_url, query, "the clips")
             .await?;
         Ok(clips
@@ -917,16 +890,12 @@ impl Auth {
             .app_token(&app.token_url, &app.client_id, &app.client_secret)
             .await?;
         #[derive(Deserialize)]
-        struct Channels {
-            data: Vec<Channel>,
-        }
-        #[derive(Deserialize)]
         struct Channel {
             #[serde(deserialize_with = "id_text")]
             broadcaster_user_id: String,
             slug: String,
         }
-        let channels: Channels = self
+        let channels: Data<Channel> = self
             .client
             .get(&app.channels_url)
             .query(&[("slug", username)])
@@ -950,16 +919,12 @@ impl Auth {
     async fn twitch_user(&self, username: &str) -> Result<Option<Assistant>> {
         let app = self.twitch.as_ref().context("Twitch not configured")?;
         #[derive(Deserialize)]
-        struct Users {
-            data: Vec<User>,
-        }
-        #[derive(Deserialize)]
         struct User {
             id: String,
             login: String,
             display_name: Option<String>,
         }
-        let users: Users = self
+        let users: Data<User> = self
             .twitch_get(app, &app.users_url, &[("login", username)], "the user")
             .await?;
         Ok(users
@@ -1109,11 +1074,9 @@ fn id_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Erro
     })
 }
 
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or_default()
+#[derive(Deserialize)]
+struct Data<T> {
+    data: Vec<T>,
 }
 
 trait Fetch {

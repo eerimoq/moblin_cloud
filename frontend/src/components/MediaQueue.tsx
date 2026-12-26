@@ -3,7 +3,14 @@ import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import { timeAgo, VideoLink } from "./Latest";
 import { ask } from "./Modal";
-import { buttonClass, cardClass, ghostButtonClass, Notice, Spinner } from "./PageParts";
+import {
+  buttonClass,
+  cardClass,
+  ghostButtonClass,
+  Notice,
+  Spinner,
+  ErrorNotice,
+} from "./PageParts";
 import {
   controlDevice,
   decideMedia,
@@ -179,13 +186,7 @@ export default function MediaQueue(props: {
                 )}
               </Notice>
             </Show>
-            <Show when={error()}>
-              {(error) => (
-                <Notice error onClose={() => setError(null)}>
-                  {error()}
-                </Notice>
-              )}
-            </Show>
+            <ErrorNotice text={error()} onClose={() => setError(null)} />
             <div class="flex flex-col gap-3">
               <h3 class="font-title text-sm font-bold tracking-wider text-muted uppercase">
                 {t("Waiting for approval")}

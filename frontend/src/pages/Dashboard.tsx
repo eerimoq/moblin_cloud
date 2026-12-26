@@ -62,6 +62,7 @@ import {
   Value,
   leaveOnEnter,
   smallButtonClass,
+  ErrorNotice,
 } from "../components/PageParts";
 import {
   addAssistant,
@@ -540,13 +541,7 @@ function PayPalAccount(props: {
             {t("Disconnect")}
           </button>
         </Show>
-        <Show when={error()}>
-          {(error) => (
-            <Notice status onClose={() => setError(null)}>
-              {error()}
-            </Notice>
-          )}
-        </Show>
+        <ErrorNotice text={error()} status onClose={() => setError(null)} />
         <Show when={signInAgain()}>
           <SignInAgain />
         </Show>
@@ -714,13 +709,7 @@ function StripeAccount(props: {
             {t("Disconnect")}
           </button>
         </Show>
-        <Show when={error()}>
-          {(error) => (
-            <Notice status onClose={() => setError(null)}>
-              {error()}
-            </Notice>
-          )}
-        </Show>
+        <ErrorNotice text={error()} status onClose={() => setError(null)} />
         <Show when={signInAgain()}>
           <SignInAgain />
         </Show>
@@ -823,13 +812,7 @@ function BannerImage(props: {
             {t("Remove")}
           </button>
         </Show>
-        <Show when={error()}>
-          {(error) => (
-            <Notice status onClose={() => setError(null)}>
-              {error()}
-            </Notice>
-          )}
-        </Show>
+        <ErrorNotice text={error()} status onClose={() => setError(null)} />
       </div>
     </div>
   );
@@ -1267,6 +1250,9 @@ function AssistantList(props: {
       setBusy(false);
     }
   };
+  const permit =
+    (id: string, permission: Parameters<typeof setAssistantPermission>[3]) => (on: boolean) =>
+      call(() => setAssistantPermission(props.session, props.platform, id, permission, on));
   const add = async (event: Event) => {
     event.preventDefault();
     const name = username().trim();
@@ -1329,17 +1315,7 @@ function AssistantList(props: {
                       help={t(
                         "Change the page, tip, wheel of luck, effect, media share and travels settings.",
                       )}
-                      onChange={(on) =>
-                        call(() =>
-                          setAssistantPermission(
-                            props.session,
-                            props.platform,
-                            assistant().id,
-                            "edit-settings",
-                            on,
-                          ),
-                        )
-                      }
+                      onChange={permit(assistant().id, "edit-settings")}
                     />
                   </PermissionRow>
                   <PermissionRow title={t("Remote control")}>
@@ -1369,17 +1345,7 @@ function AssistantList(props: {
                         text={t("Preview")}
                         label={t("Let {name} see the stream preview", { name: assistant().name })}
                         help={t("See the stream preview.")}
-                        onChange={(on) =>
-                          call(() =>
-                            setAssistantPermission(
-                              props.session,
-                              props.platform,
-                              assistant().id,
-                              "preview",
-                              on,
-                            ),
-                          )
-                        }
+                        onChange={permit(assistant().id, "preview")}
                       />
                       <PermissionBox
                         checked={assistant().goLive}
@@ -1387,17 +1353,7 @@ function AssistantList(props: {
                         text={t("Go live")}
                         label={t("Let {name} go live", { name: assistant().name })}
                         help={t("Start the stream. Ending it is always allowed.")}
-                        onChange={(on) =>
-                          call(() =>
-                            setAssistantPermission(
-                              props.session,
-                              props.platform,
-                              assistant().id,
-                              "go-live",
-                              on,
-                            ),
-                          )
-                        }
+                        onChange={permit(assistant().id, "go-live")}
                       />
                       <PermissionBox
                         checked={assistant().secrets}
@@ -1407,17 +1363,7 @@ function AssistantList(props: {
                         help={t(
                           "See and change stream URLs, keys, passwords, webhooks and API keys in Moblin's settings.",
                         )}
-                        onChange={(on) =>
-                          call(() =>
-                            setAssistantPermission(
-                              props.session,
-                              props.platform,
-                              assistant().id,
-                              "secrets",
-                              on,
-                            ),
-                          )
-                        }
+                        onChange={permit(assistant().id, "secrets")}
                       />
                     </div>
                   </PermissionRow>
@@ -1429,17 +1375,7 @@ function AssistantList(props: {
                       help={t(
                         "Let the AI apps they connect do what they may do here. What an AI reads, like your tips, is sent to whoever runs it.",
                       )}
-                      onChange={(on) =>
-                        call(() =>
-                          setAssistantPermission(
-                            props.session,
-                            props.platform,
-                            assistant().id,
-                            "ai-apps",
-                            on,
-                          ),
-                        )
-                      }
+                      onChange={permit(assistant().id, "ai-apps")}
                     />
                   </PermissionRow>
                 </div>
@@ -1479,13 +1415,7 @@ function AssistantList(props: {
           </button>
         </form>
       </Show>
-      <Show when={error()}>
-        {(error) => (
-          <Notice status onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} status onClose={() => setError(null)} />
     </>
   );
 }
@@ -1950,13 +1880,7 @@ function SendForm(props: {
             {sending() ? t("Sending…") : sent() ? t("Queued for Moblin") : props.label}
           </span>
         </button>
-        <Show when={error()}>
-          {(error) => (
-            <Notice status onClose={() => setError(null)}>
-              {error()}
-            </Notice>
-          )}
-        </Show>
+        <ErrorNotice text={error()} status onClose={() => setError(null)} />
       </div>
     </form>
   );
@@ -2740,13 +2664,7 @@ function MoblinSettings(props: {
           {copied() ? t("Copied") : t("Copy deep link")}
         </button>
       </div>
-      <Show when={error()}>
-        {(error) => (
-          <Notice status onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} status onClose={() => setError(null)} />
       <div class="flex flex-col gap-2">
         <h3 class="text-[15px] font-semibold text-ink-2">{t("Devices")}</h3>
         <Show

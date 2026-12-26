@@ -46,11 +46,7 @@ fn app_error(error: AppError) -> Failure {
             StatusCode::CONFLICT,
             "You have too many apps. Disconnect one first.",
         ),
-        AppError::NotSaved => failure(
-            "not-saved",
-            StatusCode::SERVICE_UNAVAILABLE,
-            "This is unavailable right now. Try again later.",
-        ),
+        AppError::NotSaved => unavailable(),
     }
 }
 

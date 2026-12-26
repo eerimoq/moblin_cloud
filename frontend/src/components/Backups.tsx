@@ -11,7 +11,7 @@ import {
   restoreBackup,
 } from "../data/backups";
 import { t } from "../i18n";
-import { cardClass, dangerButtonClass, Notice, smallButtonClass } from "./PageParts";
+import { cardClass, dangerButtonClass, Notice, smallButtonClass, ErrorNotice } from "./PageParts";
 
 type Restoring = {
   name: string;
@@ -96,13 +96,7 @@ export default function Backups(props: {
       <p class="text-[15px] text-muted">
         {t("Your banner, payment accounts and what is set up in Moblin are not in a backup.")}
       </p>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
       <Show when={restored()}>
         <Notice status onClose={() => setRestored(false)}>
           {t("The backup is restored.")}

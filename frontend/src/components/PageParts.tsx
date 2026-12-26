@@ -74,6 +74,22 @@ export function Notice(props: {
   );
 }
 
+export function ErrorNotice(props: {
+  text: string | null | undefined;
+  status?: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Show when={props.text}>
+      {(text) => (
+        <Notice error={!props.status} status={props.status} onClose={props.onClose}>
+          {text()}
+        </Notice>
+      )}
+    </Show>
+  );
+}
+
 export function TermsLink(props: { leaf?: boolean }) {
   return (
     <Show

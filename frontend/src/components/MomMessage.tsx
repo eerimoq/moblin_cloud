@@ -1,6 +1,6 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal } from "solid-js";
 import Icon from "./Icon";
-import { buttonClass, inputClass, Notice } from "./PageParts";
+import { buttonClass, inputClass, ErrorNotice } from "./PageParts";
 import { controlDevice } from "../data/account";
 import { BackendError, isSignedOut } from "../data/backend";
 import { t } from "../i18n";
@@ -80,13 +80,7 @@ export default function MomMessage(props: {
           {t("Send")}
         </button>
       </form>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
     </div>
   );
 }

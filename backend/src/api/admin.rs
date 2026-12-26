@@ -78,28 +78,15 @@ fn account_summary(account: Account) -> AccountSummary {
     }
 }
 
-fn premium_accounts(api: &Api) -> Vec<AccountSummary> {
-    api.accounts
-        .premium()
-        .into_iter()
-        .map(account_summary)
-        .collect()
+fn summaries(accounts: Vec<Account>) -> Vec<AccountSummary> {
+    accounts.into_iter().map(account_summary).collect()
 }
 
-fn banned_accounts(api: &Api) -> Vec<AccountSummary> {
-    api.accounts
-        .banned()
-        .into_iter()
-        .map(account_summary)
-        .collect()
-}
-
-fn verified_accounts(api: &Api) -> Vec<AccountSummary> {
-    api.accounts
-        .verified()
-        .into_iter()
-        .map(account_summary)
-        .collect()
+fn flag_error(error: AccountError) -> (StatusCode, String) {
+    match error {
+        AccountError::Unknown => (StatusCode::NOT_FOUND, "No such account.".to_string()),
+        error => account_error(error),
+    }
 }
 
 #[derive(Serialize)]
@@ -277,9 +264,9 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         database: database_stats(&api.database),
         counters: api.counters.all(),
         sign_in: api.access.state(),
-        premium: premium_accounts(api),
-        banned: banned_accounts(api),
-        verified: verified_accounts(api),
+        premium: summaries(api.accounts.premium()),
+        banned: summaries(api.accounts.banned()),
+        verified: summaries(api.accounts.verified()),
         admins: admins(api),
     }
 }
@@ -417,17 +404,14 @@ pub(super) async fn handle_admin_account_premium(
     let account = api
         .accounts
         .set_premium(&id, request.premium)
-        .map_err(|error| match error {
-            AccountError::Unknown => (StatusCode::NOT_FOUND, "No such account.".to_string()),
-            error => account_error(error),
-        })?;
+        .map_err(flag_error)?;
     info!(
         "account {} {} account {id} premium",
         admin.account.id,
         if request.premium { "made" } else { "stopped" }
     );
     api.changed(&account.page_id, Change::Account);
-    Ok(Json(premium_accounts(&api)))
+    Ok(Json(summaries(api.accounts.premium())))
 }
 
 #[derive(Deserialize)]
@@ -442,8 +426,10 @@ pub(super) async fn handle_admin_account_banned(
     Json(request): Json<BannedRequest>,
 ) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
     let admin = admin(&api, &headers)?;
-    let unknown = || (StatusCode::NOT_FOUND, "No such account.".to_string());
-    let account = api.accounts.get(&id).ok_or_else(unknown)?;
+    let account = api
+        .accounts
+        .get(&id)
+        .ok_or_else(|| flag_error(AccountError::Unknown))?;
     if request.banned && is_admin(&api, &account) {
         return Err((
             StatusCode::CONFLICT,
@@ -453,10 +439,7 @@ pub(super) async fn handle_admin_account_banned(
     let account = api
         .accounts
         .set_banned(&id, request.banned)
-        .map_err(|error| match error {
-            AccountError::Unknown => unknown(),
-            error => account_error(error),
-        })?;
+        .map_err(flag_error)?;
     info!(
         "account {} {} account {id}",
         admin.account.id,
@@ -470,7 +453,7 @@ pub(super) async fn handle_admin_account_banned(
     api.places.forget_tiles();
     api.changed(&account.page_id, Change::Page);
     api.changed(&account.page_id, Change::Account);
-    Ok(Json(banned_accounts(&api)))
+    Ok(Json(summaries(api.accounts.banned())))
 }
 
 #[derive(Deserialize)]
@@ -485,13 +468,10 @@ pub(super) async fn handle_admin_account_verified(
     Json(request): Json<VerifiedRequest>,
 ) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
     let admin = admin(&api, &headers)?;
-    let account =
-        api.accounts
-            .set_verified(&id, request.verified)
-            .map_err(|error| match error {
-                AccountError::Unknown => (StatusCode::NOT_FOUND, "No such account.".to_string()),
-                error => account_error(error),
-            })?;
+    let account = api
+        .accounts
+        .set_verified(&id, request.verified)
+        .map_err(flag_error)?;
     info!(
         "account {} {} account {id}",
         admin.account.id,
@@ -503,7 +483,7 @@ pub(super) async fn handle_admin_account_verified(
     );
     api.places.forget_tiles();
     api.changed(&account.page_id, Change::Page);
-    Ok(Json(verified_accounts(&api)))
+    Ok(Json(summaries(api.accounts.verified())))
 }
 
 #[cfg(test)]

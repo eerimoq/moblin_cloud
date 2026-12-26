@@ -561,13 +561,17 @@ pub(super) fn user_name(user: Option<String>) -> String {
         .unwrap_or_else(|| "Someone".to_string())
 }
 
-pub(super) fn not_saved(error: anyhow::Error) -> Failure {
-    warn!("{error:#}");
+pub(super) fn unavailable() -> Failure {
     failure(
         "not-saved",
         StatusCode::SERVICE_UNAVAILABLE,
         "This is unavailable right now. Try again later.",
     )
+}
+
+pub(super) fn not_saved(error: anyhow::Error) -> Failure {
+    warn!("{error:#}");
+    unavailable()
 }
 
 pub(super) fn new_request_id(api: &Api) -> Result<String, Failure> {

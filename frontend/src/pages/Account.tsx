@@ -12,6 +12,7 @@ import {
   Notice,
   leaveOnEnter,
   smallButtonClass,
+  ErrorNotice,
 } from "../components/PageParts";
 import {
   deleteAccount,
@@ -91,13 +92,7 @@ function LinkedAccounts(props: {
           </Notice>
         )}
       </Show>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
       <ul class="flex flex-col gap-3">
         <For each={shown()}>
           {(platform) => (
@@ -189,13 +184,7 @@ function Names(props: {
       }}
     >
       <h2 class="text-xl font-bold">{t("Name")}</h2>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
       <label class="flex flex-col gap-3">
         <span class="text-lg font-semibold">{t("Handle")}</span>
         <span class="text-ink-2">
@@ -311,13 +300,7 @@ function DeleteAccount(props: { session: string; onSignOut: () => void }) {
         <button type="button" class={dangerButtonClass} disabled={working()} onClick={remove}>
           {t("Delete account")}
         </button>
-        <Show when={error()}>
-          {(error) => (
-            <Notice status onClose={() => setError(null)}>
-              {error()}
-            </Notice>
-          )}
-        </Show>
+        <ErrorNotice text={error()} status onClose={() => setError(null)} />
       </div>
     </div>
   );

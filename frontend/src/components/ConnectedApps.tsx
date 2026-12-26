@@ -16,7 +16,15 @@ import Icon from "./Icon";
 import { timeAgo } from "./Latest";
 import { ask } from "./Modal";
 import { AccessPicker, PermissionBox, PermissionRow } from "./PermissionParts";
-import { cardClass, inputClass, leaveOnEnter, Notice, smallButtonClass, Value } from "./PageParts";
+import {
+  cardClass,
+  inputClass,
+  leaveOnEnter,
+  Notice,
+  smallButtonClass,
+  Value,
+  ErrorNotice,
+} from "./PageParts";
 
 export default function ConnectedApps(props: { session: string; onSignOut: () => void }) {
   const [apps, setApps] = createSignal<Apps | null>(null);
@@ -108,13 +116,7 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
           "What an AI reads is sent to whoever runs it. Your key, payment accounts and stream keys are never shared with it.",
         )}
       </p>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
       <Show when={apps()?.apps.length}>
         <ul class="rounded-2xl border border-line">
           <For keyed={false} each={apps()?.apps}>

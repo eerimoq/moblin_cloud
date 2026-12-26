@@ -47,11 +47,7 @@ fn place_error(error: PlaceError) -> Failure {
             StatusCode::NOT_FOUND,
             "This place is no longer on the map.",
         ),
-        PlaceError::NotSaved => failure(
-            "not-saved",
-            StatusCode::SERVICE_UNAVAILABLE,
-            "This is unavailable right now. Try again later.",
-        ),
+        PlaceError::NotSaved => unavailable(),
     }
 }
 
@@ -346,13 +342,7 @@ pub(super) async fn handle_place_auto_clips(
     let account = api
         .accounts
         .set_auto_clips(&streamer.id, request.enabled)
-        .map_err(|_| {
-            failure(
-                "not-saved",
-                StatusCode::SERVICE_UNAVAILABLE,
-                "This is unavailable right now. Try again later.",
-            )
-        })?;
+        .map_err(|_| unavailable())?;
     api.changed(&page_id, Change::Account);
     if account.auto_clips
         && api.auth.has(Platform::Twitch)

@@ -45,14 +45,6 @@ export const applyVideoSource = (fields: VideoSourceFields, source: VideoSource)
   }
 };
 
-export const videoSourceName = (fields: VideoSourceFields, sources: VideoSource[]) => {
-  const id = videoSourceId(fields).toUpperCase();
-  const found = sources.find(
-    (source) => source.position === fields.cameraPosition && source.id.toUpperCase() === id,
-  );
-  return found?.name ?? t("Unknown 😢");
-};
-
 export const videoSourceItems = (sources: VideoSource[]) =>
   sources.map((source) => ({ id: `${source.position}|${source.id}`, name: source.name }));
 

@@ -9,7 +9,7 @@ import MoblinScreen, {
   topRightIcons,
 } from "../components/MoblinScreen";
 import MomMessage, { messageErrorText } from "../components/MomMessage";
-import { Notice, Spinner } from "../components/PageParts";
+import { Spinner, ErrorNotice } from "../components/PageParts";
 import Tiles, {
   type Leaf,
   type LeafActions,
@@ -889,13 +889,7 @@ function ToyboxPanel(props: { session: string; page: string; onSignOut: () => vo
       <div class="flex flex-wrap gap-2">
         <For each={effects}>{(effect) => <EffectButton effect={effect} onSend={send} />}</For>
       </div>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
     </div>
   );
 }
@@ -987,13 +981,7 @@ function TallyPanel(props: {
           )}
         </For>
       </Show>
-      <Show when={error()}>
-        {(error) => (
-          <Notice error onClose={() => setError(null)}>
-            {error()}
-          </Notice>
-        )}
-      </Show>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
     </div>
   );
 }

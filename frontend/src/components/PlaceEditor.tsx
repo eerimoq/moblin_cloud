@@ -42,8 +42,8 @@ import {
   ghostButtonClass,
   inputClass,
   labelClass,
-  Notice,
   leaveOnEnter,
+  ErrorNotice,
 } from "./PageParts";
 import PlaceMap, { type MapControls } from "./PlaceMap";
 import PlaceMediaFields from "./PlaceMediaFields";
@@ -872,13 +872,7 @@ export default function PlaceEditor(props: {
                   )}
                 </p>
               </Show>
-              <Show when={error()}>
-                {(text) => (
-                  <Notice status onClose={() => setError(null)}>
-                    {text()}
-                  </Notice>
-                )}
-              </Show>
+              <ErrorNotice text={error()} status onClose={() => setError(null)} />
               <div class="flex flex-wrap items-center gap-3">
                 <Show when={!props.readOnly}>
                   <button

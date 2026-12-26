@@ -28,11 +28,7 @@ fn backup_error(error: BackupError) -> Failure {
             StatusCode::CONFLICT,
             "This backup has another currency. Turn off tips, the wheel, effects and videos before restoring it.",
         ),
-        BackupError::NotSaved => failure(
-            "not-saved",
-            StatusCode::SERVICE_UNAVAILABLE,
-            "This is unavailable right now. Try again later.",
-        ),
+        BackupError::NotSaved => unavailable(),
     }
 }
 
