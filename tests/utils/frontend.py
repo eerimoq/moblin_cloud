@@ -284,6 +284,17 @@ class Dashboard(Client):
         if not response.ok:
             raise BackendError(response.status_code, response.text)
 
+    def backups(self) -> list:
+        return self.get("/account/backups")["backups"]
+
+    def backup_changes(self, backup_id: str) -> dict:
+        return self.get(f"/account/backups/{backup_id}/changes")
+
+    def restore_backup(self, backup_id: str):
+        response = self.request("POST", f"/account/backups/{backup_id}/restore")
+        if not response.ok:
+            raise BackendError(response.status_code, response.text)
+
     def rename_device(self, device: str, name: str) -> dict:
         return self.post(f"/account/devices/{device}/name", {"name": name})
 

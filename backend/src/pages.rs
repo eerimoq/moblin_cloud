@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use log::warn;
 use ring::digest::{SHA256, digest};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::database::{Database, query_all};
@@ -362,6 +362,41 @@ impl Look {
     }
 }
 
+pub fn saved(database: &Connection, id: &str) -> rusqlite::Result<Settings> {
+    let settings: Option<String> = database
+        .query_row("SELECT settings FROM pages WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(Look::new(id, settings, None, None).settings)
+}
+
+pub fn store(database: &Connection, id: &str, new: &Settings) -> Result<(), SettingsError> {
+    if *new == Settings::default() {
+        database
+            .execute("DELETE FROM pages WHERE id = ?1", [id])
+            .map_err(not_saved)?;
+        return Ok(());
+    }
+    let full = database
+        .query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND count(*) >= 10000 FROM pages",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(not_saved)?;
+    if full {
+        return Err(SettingsError::Full);
+    }
+    database
+        .execute(
+            "INSERT OR REPLACE INTO pages (id, settings) VALUES (?1, ?2)",
+            params![id, serde_json::to_string(new).unwrap()],
+        )
+        .map_err(not_saved)?;
+    Ok(())
+}
+
 pub struct Pages {
     database: Arc<Database>,
 }
@@ -398,29 +433,7 @@ impl Pages {
 
     pub fn set(&self, id: &str, new: Settings) -> Result<Settings, SettingsError> {
         let new = new.normalize()?;
-        let database = self.database.lock();
-        if new == Settings::default() {
-            database
-                .execute("DELETE FROM pages WHERE id = ?1", [id])
-                .map_err(not_saved)?;
-        } else {
-            let full = database
-                .query_row(
-                    "SELECT NOT EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND count(*) >= 10000 FROM pages",
-                    [id],
-                    |row| row.get(0),
-                )
-                .map_err(not_saved)?;
-            if full {
-                return Err(SettingsError::Full);
-            }
-            database
-                .execute(
-                    "INSERT OR REPLACE INTO pages (id, settings) VALUES (?1, ?2)",
-                    params![id, serde_json::to_string(&new).unwrap()],
-                )
-                .map_err(not_saved)?;
-        }
+        store(&self.database.lock(), id, &new)?;
         Ok(new)
     }
 

@@ -544,6 +544,36 @@ async fn unpublished_places_need_edit() {
 }
 
 #[tokio::test]
+async fn a_backup_is_taken_before_an_app_changes_something() {
+    let (address, api) = start_api(None).await;
+    let (_, _, page_id) = streamer(&api);
+    let token = app_token(&api, "1", json!({"editSettings": true}));
+    let place = api
+        .places
+        .add(
+            &page_id,
+            NewPlace {
+                name: "Fika".to_string(),
+                ..NewPlace::default()
+            },
+        )
+        .unwrap();
+    call(&address, &token, "list_places", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(api.backups.list(&page_id), []);
+    call(&address, &token, "delete_place", json!({"place": place.id}))
+        .await
+        .unwrap();
+    let taken = api.backups.list(&page_id);
+    assert_eq!(taken.len(), 1);
+    assert_eq!(
+        (taken[0].cause, taken[0].places),
+        (crate::backups::Cause::App, 1)
+    );
+}
+
+#[tokio::test]
 async fn an_assistants_app_has_no_more_than_the_assistant() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, page_id) = streamer(&api);

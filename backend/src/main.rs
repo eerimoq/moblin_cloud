@@ -4,6 +4,7 @@ mod api;
 mod apps;
 mod auth;
 mod auto_clips;
+mod backups;
 mod changes;
 mod clips;
 mod counters;
@@ -386,6 +387,7 @@ async fn main() -> Result<()> {
         auth,
         accounts,
         apps: Apps::new(database.clone()),
+        backups: backups::Backups::new(database.clone()),
         access,
         counters,
         database,
@@ -395,6 +397,7 @@ async fn main() -> Result<()> {
         tests: Mutex::default(),
         lookups: Mutex::default(),
         tool_calls: Mutex::default(),
+        restores: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
         cpu: Cpu::new(),

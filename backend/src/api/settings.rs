@@ -257,6 +257,7 @@ pub(super) async fn handle_settings(
     Json(request): Json<SettingsRequest>,
 ) -> Result<Json<SettingsResponse>, Failure> {
     let user = editor(&api, &headers, &page_id)?;
+    backup_before(&api, &user);
     save_settings(&api, &user, request).await
 }
 

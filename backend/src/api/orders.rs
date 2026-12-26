@@ -556,6 +556,7 @@ pub async fn settle_orders(api: Arc<Api>) {
         api.orders.prune();
         api.allowances.prune();
         api.deliveries.expire();
+        api.backups.prune();
         tokio::time::sleep(api.timing.settle).await;
     }
 }

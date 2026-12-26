@@ -177,6 +177,113 @@ class PlacesMap(PlacesTestCase):
         self.assert_equal(self.places(again.page_id()), [])
 
 
+class PlacesBackup(PlacesTestCase):
+    """Keep a backup of the places from before they change, at most one a day, tell what restoring it changes, and restore it with the places' ids, also after a restart."""
+
+    def run(self):
+        streamer = self.sign_in("mapbackup")
+        page_id = streamer.page_id()
+        stockholm = streamer.add_place(page_id, STOCKHOLM)
+        self.assert_equal(
+            [[backup["cause"], backup["places"]] for backup in streamer.backups()], [["streamer", 1]]
+        )
+        shown = self.places(page_id)
+        tokyo = streamer.add_place(
+            page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
+        )
+        streamer.update_place(page_id, stockholm["id"], {**STOCKHOLM, "name": "Gamla stan"})
+        saved = streamer.backups()
+        self.assert_equal(len(saved), 1)
+        self.backend.restart()
+        changes = streamer.backup_changes(saved[0]["id"])
+        self.assert_equal(
+            [changes["added"]["count"], changes["removed"]["names"], changes["changed"]],
+            [0, ["Tokyo"], [{"name": "Gamla stan", "fields": ["name", "public"]}]],
+        )
+        self.assert_equal(len(self.places(page_id)), 2)
+        streamer.restore_backup(saved[0]["id"])
+        self.assert_equal(self.places(page_id), [])
+        streamer.publish_places(page_id, [stockholm["id"]])
+        self.assert_equal(self.places(page_id), shown)
+        self.assert_equal(streamer.backups(), saved)
+        self.assert_backend_error(404, lambda: streamer.update_place(page_id, tokyo["id"], STOCKHOLM))
+        other = self.sign_in("mapbackupother")
+        self.assert_equal(other.backups(), [])
+        for call in [other.backup_changes, other.restore_backup]:
+            self.assert_backend_error(
+                404, lambda call=call: call(saved[0]["id"]), "This backup no longer exists."
+            )
+        self.assert_equal(self.places(page_id), shown)
+
+
+class PlacesBackupSettings(PlacesTestCase):
+    """Restore the page settings from a backup, without a premium look for an account that is no longer premium, a paid feature turned on without a payment account or another currency for what is turned on."""
+
+    def run(self):
+        streamer = self.sign_in_premium("mapbackuplook")
+        self.context.page_with_paypal(streamer)
+        tips = {"amounts": [500], "enabled": True}
+        off = {**tips, "enabled": False}
+        streamer.change_settings(accent="#12ab34", font="pixel", message="Hello", tips=tips)
+        self.assert_equal(streamer.backups(), [])
+        streamer.change_settings(accent=None, font=None, message="Bye")
+        saved = streamer.backups()[0]["id"]
+
+        def look() -> list:
+            settings = streamer.account()["settings"]
+            return [settings[field] for field in ["currency", "accent", "font", "message", "tips"]]
+
+        self.assert_equal(streamer.backup_changes(saved)["settings"], ["accent", "font", "message"])
+        streamer.restore_backup(saved)
+        self.assert_equal(look(), ["USD", "#12ab34", "pixel", "Hello", tips])
+        streamer.change_settings(tips=off)
+        streamer.change_settings(currency="SEK")
+        streamer.change_settings(tips=tips)
+        refused = "This backup has another currency. Turn off tips, the wheel, effects and videos before restoring it."
+        self.assert_backend_error(409, lambda: streamer.backup_changes(saved), refused)
+        self.assert_backend_error(409, lambda: streamer.restore_backup(saved), refused)
+        self.assert_equal(look()[0], "SEK")
+        streamer.change_settings(tips=off)
+        streamer.restore_backup(saved)
+        self.assert_equal(look(), ["USD", "#12ab34", "pixel", "Hello", tips])
+        streamer.change_settings(message="Bye", tips=off)
+        streamer.disconnect_paypal()
+        self.assert_equal(streamer.backup_changes(saved)["settings"], ["message"])
+        streamer.restore_backup(saved)
+        self.assert_equal(look(), ["USD", "#12ab34", "pixel", "Hello", off])
+        self.assert_none(self.frontend.viewer(streamer.page_id()).tips())
+        streamer.change_settings(accent="pink", font=None, message="Bye")
+        admin = self.sign_in("admin")
+        admin.set_premium(self.account_id_of(admin, "mapbackuplook"), False)
+        self.assert_equal(streamer.backup_changes(saved)["settings"], ["message"])
+        streamer.restore_backup(saved)
+        self.assert_equal(look(), ["USD", "pink", None, "Hello", off])
+        kept = [backup["id"] for backup in streamer.backups()]
+        self.assert_equal(kept, [saved])
+
+
+class PlacesBackupLimits(PlacesTestCase):
+    """Take 10 restores a minute from an account."""
+
+    def run(self):
+        streamer = self.sign_in("mapbackuplimits")
+        page_id = streamer.page_id()
+        streamer.add_place(page_id, STOCKHOLM)
+        streamer.add_place(page_id, {**STOCKHOLM, "name": "Uppsala"})
+        saved = streamer.backups()[0]["id"]
+        for _ in range(10):
+            streamer.restore_backup(saved)
+        self.assert_backend_error(
+            429, lambda: streamer.restore_backup(saved), "Too many restores. Wait a minute and try again."
+        )
+        self.assert_equal(len(streamer.backups()), 1)
+        other = self.sign_in("mapbackupunlimited")
+        other.add_place(other.page_id(), STOCKHOLM)
+        other.add_place(other.page_id(), {**STOCKHOLM, "name": "Uppsala"})
+        other.restore_backup(other.backups()[0]["id"])
+        self.assert_equal(self.places(other.page_id()), [])
+
+
 class PlacesInvalid(PlacesTestCase):
     """Refuse places without a name, off the map, with days that do not exist or end before they start, links that are not https or in a spot the place does not have, spots off the map, with too long names, with pictures that are not links to images or too many, pictures that are not links to images or too many or too long tags."""
 
@@ -923,6 +1030,9 @@ class PlacesFromMoblin(PlacesTestCase):
 def tests(context: Context):
     return [
         PlacesMap(context),
+        PlacesBackup(context),
+        PlacesBackupSettings(context),
+        PlacesBackupLimits(context),
         PlacesInvalid(context),
         PlacesAssistants(context),
         PlacesShared(context),

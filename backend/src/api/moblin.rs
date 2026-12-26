@@ -63,6 +63,9 @@ fn handle_request(
     page_id: &str,
     request: StreamerRequest,
 ) -> Result<Option<StreamerResponse>, String> {
+    if !matches!(request, StreamerRequest::GetPlaces { .. }) {
+        api.backups.before(page_id, crate::backups::Cause::Moblin);
+    }
     let changed = match request {
         StreamerRequest::GetPlaces { offset } => {
             let feed = api.places.feed(page_id, crate::deliveries::now(), offset);

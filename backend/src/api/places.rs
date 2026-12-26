@@ -540,7 +540,7 @@ pub(super) async fn handle_place_add(
     headers: HeaderMap,
     Json(request): Json<NewPlace>,
 ) -> Result<Json<Place>, Failure> {
-    editor(&api, &headers, &page_id)?;
+    backup_before(&api, &editor(&api, &headers, &page_id)?);
     add_place(&api, &page_id, request).await.map(Json)
 }
 
@@ -568,7 +568,7 @@ pub(super) async fn handle_place_import(
     headers: HeaderMap,
     Json(request): Json<NewPlaces>,
 ) -> Result<Json<Value>, Failure> {
-    editor(&api, &headers, &page_id)?;
+    backup_before(&api, &editor(&api, &headers, &page_id)?);
     let places = api
         .places
         .add_all(&page_id, request.places, request.public)
@@ -585,7 +585,7 @@ pub(super) async fn handle_place_update(
     headers: HeaderMap,
     Json(request): Json<NewPlace>,
 ) -> Result<Json<Place>, Failure> {
-    editor(&api, &headers, &page_id)?;
+    backup_before(&api, &editor(&api, &headers, &page_id)?);
     update_place(&api, &page_id, &place_id, request)
         .await
         .map(Json)
@@ -611,7 +611,7 @@ pub(super) async fn handle_place_remove(
     Path((page_id, place_id)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<StatusCode, Failure> {
-    editor(&api, &headers, &page_id)?;
+    backup_before(&api, &editor(&api, &headers, &page_id)?);
     remove_place(&api, &page_id, &place_id)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -633,7 +633,7 @@ pub(super) async fn handle_places_remove(
     headers: HeaderMap,
     Json(request): Json<RemovedPlaces>,
 ) -> Result<StatusCode, Failure> {
-    editor(&api, &headers, &page_id)?;
+    let user = editor(&api, &headers, &page_id)?;
     if request.places.len() > 2000 {
         return Err(failure(
             "too-many-places",
@@ -641,6 +641,7 @@ pub(super) async fn handle_places_remove(
             "At most 2000 places can be removed at once.",
         ));
     }
+    backup_before(&api, &user);
     let removed = api
         .places
         .remove_all(&page_id, &request.places)
@@ -663,7 +664,7 @@ pub(super) async fn handle_places_publish(
     headers: HeaderMap,
     Json(request): Json<PublishedPlaces>,
 ) -> Result<Json<Value>, Failure> {
-    editor(&api, &headers, &page_id)?;
+    let user = editor(&api, &headers, &page_id)?;
     if request.places.len() > 2000 {
         return Err(failure(
             "too-many-places",
@@ -671,6 +672,7 @@ pub(super) async fn handle_places_publish(
             "At most 2000 places can be published at once.",
         ));
     }
+    backup_before(&api, &user);
     let undated = publish_places(&api, &page_id, &request.places, request.public)?;
     Ok(Json(json!({ "undated": undated })))
 }

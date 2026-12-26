@@ -47,6 +47,31 @@ pub struct NewPlace {
     pub tags: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedClip {
+    pub slug: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub removed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedPlace {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub public: bool,
+    #[serde(rename = "updatedAt", default)]
+    pub updated_at: u64,
+    #[serde(flatten)]
+    pub details: NewPlace,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clips: Vec<SavedClip>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Spot {
     pub latitude: f64,
@@ -835,6 +860,147 @@ fn set_tags(database: &Connection, id: &str, tags: &[String], cell: i64) -> rusq
     Ok(())
 }
 
+pub fn saved(database: &Connection, page: &str) -> rusqlite::Result<Vec<SavedPlace>> {
+    let mut clips: HashMap<String, Vec<SavedClip>> = HashMap::new();
+    let mut statement = database.prepare(
+        "SELECT place, slug, thumbnail, description, removed FROM place_auto_clips
+         WHERE place IN (SELECT id FROM places WHERE page = ?1) ORDER BY place, slug",
+    )?;
+    let rows = statement.query_map([page], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            SavedClip {
+                slug: row.get(1)?,
+                thumbnail: row.get(2)?,
+                description: row.get(3)?,
+                removed: row.get(4)?,
+            },
+        ))
+    })?;
+    for row in rows {
+        let (place, clip) = row?;
+        clips.entry(place).or_default().push(clip);
+    }
+    database
+        .prepare(
+            "SELECT id, public, updated_at, latitude, longitude, name, date, end_date, text, picture,
+                 links, spots, (
+                     SELECT json_group_array(tag) FROM (
+                         SELECT tag FROM place_tags WHERE place = places.id ORDER BY position
+                     )
+                 )
+             FROM places WHERE page = ?1 ORDER BY rowid",
+        )?
+        .query_map([page], |row| {
+            let id: String = row.get(0)?;
+            let list = |index: usize| -> rusqlite::Result<&str> { row.get_ref(index)?.as_str().map_err(Into::into) };
+            Ok(SavedPlace {
+                clips: clips.remove(&id).unwrap_or_default(),
+                id,
+                public: row.get(1)?,
+                updated_at: row.get(2)?,
+                details: NewPlace {
+                    latitude: row.get(3)?,
+                    longitude: row.get(4)?,
+                    name: row.get(5)?,
+                    date: row.get(6)?,
+                    end_date: row.get(7)?,
+                    text: row.get(8)?,
+                    picture: row.get(9)?,
+                    links: serde_json::from_str(list(10)?).unwrap_or_default(),
+                    spots: serde_json::from_str(list(11)?).unwrap_or_default(),
+                    tags: serde_json::from_str(list(12)?).unwrap_or_default(),
+                },
+            })
+        })?
+        .collect()
+}
+
+fn add(
+    database: &Connection,
+    page: &str,
+    id: &str,
+    details: &NewPlace,
+    mapped: bool,
+    public: bool,
+    updated_at: u64,
+) -> rusqlite::Result<()> {
+    let cell = if mapped {
+        cell(details.latitude, details.longitude)
+    } else {
+        -1
+    };
+    database.execute(
+        "INSERT INTO places
+         (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
+          updated_at, verified, public)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?13, ?9, ?10, ?11, ?12,
+                 coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), ?14)",
+        params![
+            id,
+            page,
+            details.latitude,
+            details.longitude,
+            details.name,
+            details.date,
+            details.text,
+            serde_json::to_string(&details.links).unwrap(),
+            details.picture,
+            details.end_date,
+            serde_json::to_string(&details.spots).unwrap(),
+            updated_at,
+            cell,
+            public
+        ],
+    )?;
+    set_tags(database, id, &details.tags, cell)
+}
+
+pub fn replace(database: &Connection, page: &str, places: &[SavedPlace]) -> rusqlite::Result<()> {
+    let (_, _, banned) = limits(database, page)?;
+    for statement in [
+        "DELETE FROM place_tags WHERE place IN (SELECT id FROM places WHERE page = ?1)",
+        "DELETE FROM place_auto_clips WHERE place IN (SELECT id FROM places WHERE page = ?1)",
+        "DELETE FROM places WHERE page = ?1",
+    ] {
+        database.execute(statement, [page])?;
+    }
+    for place in places {
+        add(
+            database,
+            page,
+            &place.id,
+            &place.details,
+            place.public && !banned,
+            place.public,
+            place.updated_at,
+        )?;
+        for clip in &place.clips {
+            database.execute(
+                "INSERT OR REPLACE INTO place_auto_clips (place, slug, thumbnail, description, removed)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![place.id, clip.slug, clip.thumbnail, clip.description, clip.removed],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn limits(database: &Connection, page: &str) -> rusqlite::Result<(usize, usize, bool)> {
+    let count = database.query_row(
+        "SELECT count(*) FROM places WHERE page = ?1",
+        [page],
+        |row| row.get(0),
+    )?;
+    let (premium, banned): (bool, bool) = database.query_row(
+        "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0),
+         coalesce((SELECT banned FROM accounts WHERE page_id = ?1), 0)",
+        [page],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok((count, if premium { 2000 } else { 500 }, banned))
+}
+
 pub struct Places {
     database: Arc<Database>,
     kept: Duration,
@@ -1502,22 +1668,7 @@ impl Places {
         public: bool,
     ) -> Result<Vec<Place>, PlaceError> {
         let mut database = self.database.lock();
-        let count: usize = database
-            .query_row(
-                "SELECT count(*) FROM places WHERE page = ?1",
-                [page],
-                |row| row.get(0),
-            )
-            .map_err(not_saved)?;
-        let (premium, banned): (bool, bool) = database
-            .query_row(
-                "SELECT coalesce((SELECT premium FROM accounts WHERE page_id = ?1), 0),
-                 coalesce((SELECT banned FROM accounts WHERE page_id = ?1), 0)",
-                [page],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .map_err(not_saved)?;
-        let limit = if premium { 2000 } else { 500 };
+        let (count, limit, banned) = limits(&database, page).map_err(not_saved)?;
         if count + places.len() > limit {
             return Err(PlaceError::Full(limit));
         }
@@ -1527,37 +1678,16 @@ impl Places {
         for details in places {
             let id = Uuid::new_v4().to_string();
             let public = public && details.date.is_some();
-            let cell = if public && !banned {
-                cell(details.latitude, details.longitude)
-            } else {
-                -1
-            };
-            transaction
-                .execute(
-                    "INSERT INTO places
-                     (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
-                      updated_at, verified, public)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?13, ?9, ?10, ?11, ?12,
-                             coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), ?14)",
-                    params![
-                        id,
-                        page,
-                        details.latitude,
-                        details.longitude,
-                        details.name,
-                        details.date,
-                        details.text,
-                        serde_json::to_string(&details.links).unwrap(),
-                        details.picture,
-                        details.end_date,
-                        serde_json::to_string(&details.spots).unwrap(),
-                        updated_at,
-                        cell,
-                        public
-                    ],
-                )
-                .map_err(not_saved)?;
-            set_tags(&transaction, &id, &details.tags, cell).map_err(not_saved)?;
+            add(
+                &transaction,
+                page,
+                &id,
+                &details,
+                public && !banned,
+                public,
+                updated_at,
+            )
+            .map_err(not_saved)?;
             added.push(Place {
                 id,
                 public,

@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import BrandIcon from "../components/BrandIcon";
+import Backups from "../components/Backups";
 import ConnectedApps from "../components/ConnectedApps";
 import { ask } from "../components/Modal";
 import {
@@ -354,6 +355,7 @@ export default function AccountView(props: {
         onSignOut={props.onSignOut}
       />
       <ConnectedApps session={props.session} onSignOut={props.onSignOut} />
+      <Backups session={props.session} premium={account().premium} onSignOut={props.onSignOut} />
       <SignOutEverywhere onSignOutEverywhere={props.onSignOutEverywhere} />
       <DeleteAccount session={props.session} onSignOut={props.onSignOut} />
     </div>

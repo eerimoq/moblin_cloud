@@ -556,7 +556,11 @@ impl Call<'_> {
     }
 
     fn editor(&self) -> Result<PageUser, Failure> {
-        editing(self.api, self.user()?)
+        let user = editing(self.api, self.user()?)?;
+        self.api
+            .backups
+            .before(&user.streamer.page_id, crate::backups::Cause::App);
+        Ok(user)
     }
 
     fn device(&self) -> Result<(PageUser, String), Failure> {

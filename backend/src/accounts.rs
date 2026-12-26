@@ -1662,6 +1662,7 @@ impl Accounts {
                 page_id,
             ),
             ("DELETE FROM places WHERE page = ?1", page_id),
+            ("DELETE FROM backups WHERE page = ?1", page_id),
             ("DELETE FROM orders WHERE streamer = ?1", page_id),
             ("DELETE FROM deliveries WHERE streamer = ?1", page_id),
             ("DELETE FROM subscriber_allowances WHERE page = ?1", page_id),

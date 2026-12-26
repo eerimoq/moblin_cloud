@@ -579,6 +579,16 @@ impl Database {
                      public INTEGER NOT NULL DEFAULT 1
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
+                 CREATE TABLE IF NOT EXISTS backups (
+                     id TEXT PRIMARY KEY,
+                     page TEXT NOT NULL,
+                     at INTEGER NOT NULL,
+                     cause TEXT NOT NULL,
+                     places INTEGER NOT NULL,
+                     hash BLOB NOT NULL,
+                     data BLOB NOT NULL
+                 );
+                 CREATE INDEX IF NOT EXISTS backups_page ON backups (page);
                  CREATE TABLE IF NOT EXISTS place_tags (
                      place TEXT NOT NULL,
                      tag TEXT NOT NULL,

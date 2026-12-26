@@ -39,6 +39,7 @@ mod account;
 mod admin;
 mod apps;
 mod assistants;
+mod backups;
 mod banner;
 mod devices;
 mod effects;
@@ -69,6 +70,7 @@ use account::*;
 use admin::*;
 use apps::*;
 use assistants::*;
+use backups::*;
 use banner::*;
 use devices::*;
 use effects::*;
@@ -132,6 +134,7 @@ pub struct Api {
     pub auth: Auth,
     pub accounts: Accounts,
     pub apps: Apps,
+    pub backups: crate::backups::Backups,
     pub access: SignInAccess,
     pub counters: Counters,
     pub database: Arc<Database>,
@@ -141,6 +144,7 @@ pub struct Api {
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
     pub tool_calls: Mutex<HashMap<String, Vec<Instant>>>,
+    pub restores: Mutex<HashMap<String, Vec<Instant>>>,
     pub kick_thumbnails: Mutex<HashMap<String, String>>,
     pub requests: Requests,
     pub cpu: Cpu,
@@ -242,6 +246,9 @@ pub fn router(api: Arc<Api>) -> Router {
             "/.well-known/oauth-authorization-server",
             get(handle_authorization_server),
         )
+        .route("/account/backups", get(handle_backups))
+        .route("/account/backups/{id}/changes", get(handle_backup_changes))
+        .route("/account/backups/{id}/restore", post(handle_backup_restore))
         .route("/account/delete", post(handle_account_delete))
         .route(
             "/account/assistants/{platform}",
