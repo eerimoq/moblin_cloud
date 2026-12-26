@@ -111,9 +111,20 @@ async fn test_spin(
     page_id: &str,
     request: TestRequest,
 ) -> Result<(StatusCode, Json<Value>), Failure> {
-    let (page_id, account, request_id) = test_page(api, headers, page_id)?;
-    if api.remote_control.wheel(&page_id).is_none() {
-        return Err(if api.remote_control.is_connected(&page_id) {
+    let user = assistant(api, headers, page_id)?;
+    send_test_spin(api, &user, request.message)?;
+    Ok(accepted())
+}
+
+pub(super) fn send_test_spin(
+    api: &Api,
+    user: &PageUser,
+    message: Option<String>,
+) -> Result<(), Failure> {
+    let page_id = &user.streamer.page_id;
+    let request_id = test_request(api, page_id)?;
+    if api.remote_control.wheel(page_id).is_none() {
+        return Err(if api.remote_control.is_connected(page_id) {
             failure(
                 "no-wheel",
                 StatusCode::CONFLICT,
@@ -125,21 +136,21 @@ async fn test_spin(
     }
     let spins = api
         .pages
-        .get(&page_id)
+        .get(page_id)
         .spin()
         .and_then(|spin| spin.options.first().map(|option| option.spins))
         .unwrap_or(1);
     info!("queued a test spin in request {request_id} for remote control streamer {page_id}");
     api.deliveries.add_test(
-        page_id,
+        page_id.clone(),
         request_id,
         deliveries::Item::Spin {
-            user: account.name().to_string(),
-            message: viewer_message(request.message)?.unwrap_or_default(),
+            user: user.signed_in.account.name().to_string(),
+            message: viewer_message(message)?.unwrap_or_default(),
             spins,
         },
     );
-    Ok(accepted())
+    Ok(())
 }
 
 pub(super) async fn handle_test_effect(
@@ -203,9 +214,32 @@ async fn test_media(
     page_id: &str,
     request: TestRequest,
 ) -> Result<(StatusCode, Json<Value>), Failure> {
-    let (page_id, account, request_id) = test_page(api, headers, page_id)?;
-    if api.remote_control.media_device(&page_id).is_none() {
-        return Err(if api.remote_control.is_connected(&page_id) {
+    let user = assistant(api, headers, page_id)?;
+    send_test_media(api, &user, request).await?;
+    Ok(accepted())
+}
+
+impl TestRequest {
+    pub(super) fn video(url: String, start: Option<u32>, seconds: Option<u32>) -> Self {
+        Self {
+            message: None,
+            effect: None,
+            url: Some(url),
+            start,
+            seconds,
+        }
+    }
+}
+
+pub(super) async fn send_test_media(
+    api: &Api,
+    user: &PageUser,
+    request: TestRequest,
+) -> Result<(), Failure> {
+    let page_id = &user.streamer.page_id;
+    let request_id = test_request(api, page_id)?;
+    if api.remote_control.media_device(page_id).is_none() {
+        return Err(if api.remote_control.is_connected(page_id) {
             failure(
                 "no-media",
                 StatusCode::CONFLICT,
@@ -217,7 +251,7 @@ async fn test_media(
     }
     let message = viewer_message(request.message)?.unwrap_or_default();
     let link = request.url.as_deref().unwrap_or("dQw4w9WgXcQ");
-    let user = account.name().to_string();
+    let user = user.signed_in.account.name().to_string();
     let item = match youtube::video_id(link) {
         Some(video) => {
             let start = request.start.or_else(|| youtube::start(link)).unwrap_or(0);
@@ -247,8 +281,8 @@ async fn test_media(
     };
     info!("queued a test video in request {request_id} for remote control streamer {page_id}");
     api.deliveries.add_test(page_id.clone(), request_id, item);
-    api.remote_control.changes.notify(&page_id, Change::Media);
-    Ok(accepted())
+    api.remote_control.changes.notify(page_id, Change::Media);
+    Ok(())
 }
 
 #[cfg(test)]

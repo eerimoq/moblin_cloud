@@ -327,6 +327,26 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             json!({"effect": {"type": "string", "enum": effects}}),
             &["effect"],
         ),
+        tool(
+            Control,
+            Changes,
+            "spin_wheel",
+            "Spin the wheel of luck on the stream, like the test spin in the dashboard. Every viewer sees it.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            Control,
+            Destroys,
+            "play_video",
+            "Play a video on the stream with media share, like the test video in the dashboard. Every viewer sees it at once, without approval, so only play a video the streamer asked for.",
+            json!({
+                "url": {"type": "string", "description": "A YouTube video or a Twitch clip."},
+                "start": {"type": "integer", "minimum": 0, "description": "Seconds into a YouTube video to start at."},
+                "seconds": {"type": "integer", "minimum": 1, "maximum": 600, "description": "How long to play a YouTube video. 600 when left out."},
+            }),
+            &["url"],
+        ),
         device_tool(
             View,
             Reads,
@@ -1042,6 +1062,28 @@ impl Call<'_> {
         Ok(json!({"done": true}))
     }
 
+    fn spin_wheel(&self) -> Result<Value, Failure> {
+        send_test_spin(self.api, &self.reader()?, None)?;
+        Ok(json!({"done": true}))
+    }
+
+    async fn play_video(&self) -> Result<Value, Failure> {
+        #[derive(Deserialize)]
+        struct Play {
+            url: String,
+            start: Option<u32>,
+            seconds: Option<u32>,
+        }
+        let Play {
+            url,
+            start,
+            seconds,
+        } = self.args()?;
+        let request = TestRequest::video(url, start, seconds);
+        send_test_media(self.api, &self.reader()?, request).await?;
+        Ok(json!({"done": true}))
+    }
+
     async fn control(&self, name: &str) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct Id<T> {
@@ -1181,6 +1223,8 @@ impl Call<'_> {
             "publish_place" => self.publish_place(),
             "delete_place" => self.delete_place(),
             "play_effect" => self.play_effect(),
+            "spin_wheel" => self.spin_wheel(),
+            "play_video" => self.play_video().await,
             _ => self.control(name).await,
         }
     }

@@ -113,6 +113,7 @@ async fn only_permitted_tools_are_listed_and_called() {
             (["list_pages", "get_recent_activity", "list_places"], true),
             (["get_status", "get_item", "send_chat_message"], may_view),
             (["switch_scene", "update_item", "play_effect"], may_control),
+            (["spin_wheel", "play_video", "run_macro"], may_control),
             (
                 ["update_page_settings", "add_place", "publish_place"],
                 may_edit,
@@ -160,6 +161,7 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "set_live",
             "set_recording",
             "run_macro",
+            "play_video",
             "update_item",
             "delete_item",
             "update_chat_settings",
@@ -217,6 +219,93 @@ async fn an_app_that_may_control_plays_the_toybox_sounds() {
         call(&address, &token, "play_effect", json!({"effect": "boing"})).await,
         Err("Too many tests. Try again in a minute.".to_string())
     );
+}
+
+#[tokio::test]
+async fn an_app_that_may_control_spins_the_wheel_and_plays_a_video() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let video = json!({"url": "https://youtu.be/aaaaaaaaaaa?t=9", "seconds": 20});
+    for (tool, arguments) in [("spin_wheel", json!({})), ("play_video", video.clone())] {
+        assert_eq!(
+            call(&address, &token, tool, arguments).await,
+            Err("Connect Moblin first.".to_string())
+        );
+    }
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    assert_eq!(
+        call(&address, &token, "spin_wheel", json!({})).await,
+        Err("Pick a wheel of luck in Moblin's Moblin Cloud settings first.".to_string())
+    );
+    assert_eq!(
+        call(&address, &token, "play_video", video.clone()).await,
+        Err(
+            "Pick a browser widget for media share in Moblin's Moblin Cloud settings first."
+                .to_string()
+        )
+    );
+    send_event(
+        &mut socket,
+        json!({"wheelOfLuck": {"wheel": {"options": [{"text": "A", "weight": 1}]}}}),
+    )
+    .await;
+    send_event(&mut socket, json!({"mediaShare": {"state": {"idle": {}}}})).await;
+    ponged(&mut socket).await;
+    assert_eq!(
+        call(&address, &token, "spin_wheel", json!({"message": "Hi"})).await,
+        Err("There is no argument named message. spin_wheel takes page.".to_string())
+    );
+    assert_eq!(
+        call(&address, &token, "spin_wheel", json!({})).await,
+        Ok(json!({"done": true}))
+    );
+    let request = receive(&mut socket).await;
+    let spin = &request["request"]["data"]["tip"];
+    assert_eq!(spin["name"], "Erik");
+    assert_eq!(spin["message"], "");
+    assert_eq!(spin["kind"]["wheelOfLuck"]["count"], 1);
+    answer(&mut socket, &request, Value::Null).await;
+    assert!(
+        call(&address, &token, "play_video", json!({}))
+            .await
+            .unwrap_err()
+            .starts_with("The arguments are not valid")
+    );
+    assert_eq!(
+        call(
+            &address,
+            &token,
+            "play_video",
+            json!({"url": "https://youtu.be/aaaaaaaaaaa", "seconds": 601})
+        )
+        .await,
+        Err(
+            "Enter a start time in the first 24 hours and a length from 1 to 600 seconds."
+                .to_string()
+        )
+    );
+    assert_eq!(
+        call(&address, &token, "play_video", video).await,
+        Ok(json!({"done": true}))
+    );
+    let request = receive(&mut socket).await;
+    let tip = &request["request"]["data"]["tip"];
+    assert_eq!(tip["message"], "");
+    assert_eq!(
+        tip["kind"],
+        json!({"mediaShare": {"source": {"youTube": {"videoId": "aaaaaaaaaaa", "start": 9}}, "duration": 20}})
+    );
+    answer(&mut socket, &request, Value::Null).await;
+    let view = app_token(&api, "1", json!({"remoteControl": "view"}));
+    for tool in ["spin_wheel", "play_video"] {
+        assert!(
+            call(&address, &view, tool, json!({}))
+                .await
+                .unwrap_err()
+                .starts_with("This app may not do this.")
+        );
+    }
 }
 
 #[tokio::test]
