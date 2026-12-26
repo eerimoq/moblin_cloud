@@ -319,7 +319,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "create_item",
-            "Create a scene, widget, stream or macro. Get a similar one with get_item first and copy its shape.",
+            "Create a scene, widget, stream or macro. Get a similar one with get_item first and copy its shape. get_item leaves out a stream's addresses and keys, so give a new stream its own url. Only the streamer can set the others, in Moblin. An assistant's app needs the assistant to have the Secrets permission, or the url is not saved.",
             json!({
                 "kind": kind,
                 "item": {"type": "object", "description": "Its settings, with a name. The id is made for you."},
@@ -331,7 +331,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "update_item",
-            "Change a scene, widget, stream or macro. Give only the fields to change. A list replaces the whole list.",
+            "Change a scene, widget, stream or macro. Give only the fields to change. A list replaces the whole list. Addresses and keys that get_item leaves out keep their values.",
             json!({
                 "kind": kind,
                 "id": {"type": "string", "description": "Id from list_items."},
@@ -440,6 +440,35 @@ fn keep(value: &Value, keys: &[&str]) -> Value {
         .into()
 }
 
+fn remove_secrets_but_url(stream: &mut Map<String, Value>) {
+    for key in [
+        "obsWebSocketUrl",
+        "obsWebSocketPassword",
+        "realtimeIrlBaseUrl",
+        "realtimeIrlPushKey",
+        "discordSnapshotWebhook",
+        "discordChatBotSnapshotWebhook",
+        "goLiveNotificationDiscordWebhookUrl",
+    ] {
+        stream.remove(key);
+    }
+    let remove = |settings: Option<&mut Value>, key: &str| {
+        if let Some(Value::Object(settings)) = settings {
+            settings.remove(key);
+        }
+    };
+    remove(stream.get_mut("whip"), "headers");
+    remove(stream.get_mut("previewStream"), "url");
+    if let Some(Value::Array(destinations)) = stream
+        .get_mut("multiStreaming")
+        .and_then(|multi_streaming| multi_streaming.get_mut("destinations"))
+    {
+        for destination in destinations {
+            remove(Some(destination), "url");
+        }
+    }
+}
+
 fn has_keys(widget: &Value) -> bool {
     ["/alerts/ai/apiKey", "/alerts/ttsMonster/apiToken"]
         .iter()
@@ -532,7 +561,6 @@ impl Call<'_> {
         }
         let permissions = self.caller.app.permissions;
         let rights = &mut user.rights;
-        rights.secrets = false;
         rights.preview = false;
         rights.go_live &= permissions.go_live;
         rights.edit_settings &= permissions.edit_settings;
@@ -582,7 +610,8 @@ impl Call<'_> {
     }
 
     async fn send(&self, control: Control) -> Result<Value, Failure> {
-        let (user, device) = self.device()?;
+        let (mut user, device) = self.device()?;
+        user.rights.secrets &= matches!(control, Control::CreateStream { .. });
         let answer = send_control(self.api, &user, &device, Some(control)).await?;
         Ok(answer.map_or_else(|| json!({"done": true}), |(_, answer)| answer))
     }
@@ -700,6 +729,19 @@ impl Call<'_> {
             .ok_or_else(|| missing(kind.name()))
     }
 
+    fn check_auto_go_live(&self, stream: &Map<String, Value>) -> Result<(), Failure> {
+        if stream.get("autoGoLive") == Some(&json!(true))
+            && !self.user()?.rights.permits(Permission::GoLive)
+        {
+            return Err(failure(
+                "no-go-live",
+                StatusCode::FORBIDDEN,
+                "Turning on autoGoLive needs the Go live permission.",
+            ));
+        }
+        Ok(())
+    }
+
     async fn create_item(&self) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct New {
@@ -715,6 +757,10 @@ impl Call<'_> {
         } = self.args()?;
         let id = Uuid::new_v4().to_string().to_uppercase();
         item.insert("id".to_string(), json!(id));
+        if let Kind::Stream = kind {
+            self.check_auto_go_live(&item)?;
+            remove_secrets_but_url(&mut item);
+        }
         let item = Value::Object(item);
         let control = match kind {
             Kind::Scene => Control::CreateScene { scene: item },
@@ -743,7 +789,6 @@ impl Call<'_> {
         let target: ItemId = self.args()?;
         let Changes { mut changes } = self.args()?;
         changes.remove("id");
-        let changes = Value::Object(changes);
         let ItemId { kind, id } = target;
         let control = if let Kind::Macro = kind {
             let mut macros = self.items(kind).await?;
@@ -751,13 +796,16 @@ impl Call<'_> {
                 .iter_mut()
                 .find(|item| is_item(item, id))
                 .ok_or_else(|| missing(kind.name()))?;
-            merge(item, &changes);
+            merge(item, &Value::Object(changes));
             Control::UpdateMacros {
                 macros: Value::Array(macros),
             }
         } else {
             let mut item = self.item(target).await?;
-            merge(&mut item, &changes);
+            if let Kind::Stream = kind {
+                self.check_auto_go_live(&changes)?;
+            }
+            merge(&mut item, &Value::Object(changes));
             match kind {
                 Kind::Scene => Control::UpdateScene { scene: item },
                 Kind::Widget => Control::UpdateWidget {
