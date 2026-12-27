@@ -53,10 +53,16 @@ class MacrosSettingsChanges(MacrosSettingsTestCase):
         intro = macros[0]
         delay = {"id": new_id(), "function": "Delay", "delay": 10}
         renamed = {**intro, "name": "Outro", "actions": [*intro["actions"], delay]}
-        created = {"id": new_id(), "name": "My macro", "actions": [], "repeatMode": "count", "repeatCount": 3}
+        created: dict = {
+            "id": new_id(),
+            "name": "My macro",
+            "actions": [],
+            "repeatMode": "count",
+            "repeatCount": 3,
+        }
         self.update(renamed)
         self.create(created)
-        unnamed = {"id": new_id(), "name": "", "actions": []}
+        unnamed: dict = {"id": new_id(), "name": "", "actions": []}
         self.create(unnamed)
         macros = self.macros()
         self.assert_equal(
