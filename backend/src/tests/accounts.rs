@@ -1099,7 +1099,13 @@ fn accounts_are_searched() {
         .unwrap();
     assert_eq!(ids("Wand"), ["4"]);
     assert_eq!(ids("anderer"), ["4"]);
-    assert!(ids("trotter").is_empty());
+    assert_eq!(ids("trotter"), ["4"]);
+    assert_eq!(ids(" GLOBE "), ["4"]);
+    accounts
+        .set_names("2", "derik", Some("Wander Åsa"))
+        .unwrap();
+    assert_eq!(ids("wand"), ["4", "2"]);
+    assert_eq!(ids("ÅSA"), ["2"]);
     assert!(ids("per").is_empty());
     for id in 10..40 {
         let id = id.to_string();

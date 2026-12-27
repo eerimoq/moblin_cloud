@@ -1226,11 +1226,16 @@ impl Accounts {
             return Vec::new();
         }
         let escaped = text
+            .to_lowercase()
             .replace('\\', "\\\\")
             .replace('%', "\\%")
             .replace('_', "\\_");
         self.list(
-            "handle LIKE ?1 ESCAPE '\\' ORDER BY handle NOT LIKE ?2 ESCAPE '\\', handle LIMIT 20",
+            "handle LIKE ?1 ESCAPE '\\' OR display_name_key LIKE ?1 ESCAPE '\\'
+                 ORDER BY handle NOT LIKE ?2 ESCAPE '\\',
+                     display_name_key IS NULL OR display_name_key NOT LIKE ?2 ESCAPE '\\',
+                     handle
+                 LIMIT 20",
             [format!("%{escaped}%"), format!("{escaped}%")],
         )
     }

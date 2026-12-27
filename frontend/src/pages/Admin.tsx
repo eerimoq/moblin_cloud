@@ -1165,8 +1165,8 @@ function Accounts(props: {
           type="search"
           value={text()}
           onInput={(event) => setText(event.currentTarget.value)}
-          placeholder="Handle"
-          aria-label="Handle"
+          placeholder="Handle or display name"
+          aria-label="Handle or display name"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -1181,7 +1181,7 @@ function Accounts(props: {
         {(searched) => (
           <Rows
             title="Found"
-            hint="Accounts whose handle contains the text. At most 20 are shown."
+            hint="Accounts whose handle or display name contains the text. At most 20 are shown."
             empty={`No account matches ${searched()}.`}
             items={found()}
           >
