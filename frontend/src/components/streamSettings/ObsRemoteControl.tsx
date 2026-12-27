@@ -1,7 +1,6 @@
-import { Show } from "solid-js";
 import { Secret, Section, TextRow, setter } from "../sceneEditor/Form";
 import { cleanUrl, isValidWebSocketUrl } from "../../data/streamUrls";
-import { type StreamFormProps, showAllSettings, StreamToggle } from "./shared";
+import { type StreamFormProps, StreamToggle } from "./shared";
 import { t } from "../../i18n";
 
 export function ObsRemoteControlSettings(props: StreamFormProps) {
@@ -55,20 +54,18 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
           field="streamingDirectlyToObs"
         />
       </Section>
-      <Show when={showAllSettings(props)}>
-        <Section
-          footer={t(
-            "Moblin will switch to the BRB scene configured above when the current scene's SRT(LA) or RTMP video source is disconnected. Typically enable when using Moblin as SRT(LA) server at home, streaming to OBS on the same computer.",
-          )}
-        >
-          <StreamToggle
-            form={props}
-            label={t("BRB scene when video source is broken")}
-            field="obsBrbSceneVideoSourceBroken"
-            disabled={props.stream.obsBrbScene === ""}
-          />
-        </Section>
-      </Show>
+      <Section
+        footer={t(
+          "Moblin will switch to the BRB scene configured above when the current scene's SRT(LA) or RTMP video source is disconnected. Typically enable when using Moblin as SRT(LA) server at home, streaming to OBS on the same computer.",
+        )}
+      >
+        <StreamToggle
+          form={props}
+          label={t("BRB scene when video source is broken")}
+          field="obsBrbSceneVideoSourceBroken"
+          disabled={props.stream.obsBrbScene === ""}
+        />
+      </Section>
       <Section footer={t("The name of the Source in OBS that receives the stream from Moblin.")}>
         <TextRow
           stack={props.stack}
@@ -77,32 +74,30 @@ export function ObsRemoteControlSettings(props: StreamFormProps) {
           onSubmit={setter(props.edit, "obsSourceName")}
         />
       </Section>
-      <Show when={showAllSettings(props)}>
-        <Section>
-          <StreamToggle
-            form={props}
-            label={t("Auto start streaming when going live")}
-            field="obsAutoStartStream"
-          />
-          <StreamToggle
-            form={props}
-            label={t("Auto stop streaming when ending stream")}
-            field="obsAutoStopStream"
-          />
-        </Section>
-        <Section>
-          <StreamToggle
-            form={props}
-            label={t("Auto start recording when going live")}
-            field="obsAutoStartRecording"
-          />
-          <StreamToggle
-            form={props}
-            label={t("Auto stop recording when ending stream")}
-            field="obsAutoStopRecording"
-          />
-        </Section>
-      </Show>
+      <Section>
+        <StreamToggle
+          form={props}
+          label={t("Auto start streaming when going live")}
+          field="obsAutoStartStream"
+        />
+        <StreamToggle
+          form={props}
+          label={t("Auto stop streaming when ending stream")}
+          field="obsAutoStopStream"
+        />
+      </Section>
+      <Section>
+        <StreamToggle
+          form={props}
+          label={t("Auto start recording when going live")}
+          field="obsAutoStartRecording"
+        />
+        <StreamToggle
+          form={props}
+          label={t("Auto stop recording when ending stream")}
+          field="obsAutoStopRecording"
+        />
+      </Section>
     </>
   );
 }

@@ -339,6 +339,12 @@ export const chatBotCommands = (): ChatBotCommand[] => [
     key: "location",
     title: "!moblin location ...",
     footers: [
+      "!moblin location on",
+      t("Enables location tracking."),
+      "",
+      "!moblin location off",
+      t("Disables location tracking."),
+      "",
       "!moblin location data reset",
       t("Resets distances, average speed and slope."),
       "",

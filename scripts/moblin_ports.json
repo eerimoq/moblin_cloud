@@ -12,7 +12,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/Various/Utils/Utils.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -32,7 +32,7 @@
       "moblin": [
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -58,7 +58,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorView.swift",
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -84,7 +84,7 @@
         "Moblin/Various/Model/ModelRemoteControlMacros.swift",
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -105,7 +105,7 @@
         "Moblin/View/Settings/Scenes/Scene/SceneWizardSettingsView.swift",
         "Moblin/View/Settings/Scenes/ScenesSettingsView.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -127,7 +127,7 @@
         "Moblin/View/Settings/Scenes/Widgets/Widget/WidgetSettingsView.swift",
         "Moblin/View/Settings/Scenes/Widgets/WidgetsSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -186,7 +186,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Browser"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -195,7 +195,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Chat"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -203,15 +203,6 @@
       ],
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/ChatEmoteCombo"
-      ],
-      "commit": "8333e986e"
-    },
-    {
-      "files": [
-        "frontend/src/components/sceneEditor/settings/widgets/Crop.tsx"
-      ],
-      "moblin": [
-        "Moblin/View/Settings/Scenes/Widgets/Widget/Crop"
       ],
       "commit": "8333e986e"
     },
@@ -231,7 +222,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Map"
       ],
-      "commit": "8333e986e"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -331,7 +322,7 @@
       "moblin": [
         "Moblin/Various/Settings/SettingsStream.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -342,7 +333,7 @@
         "Common/Various/Validate.swift",
         "Common/Various/CommonUtils.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -353,7 +344,7 @@
         "Moblin/Various/Model/ModelStreamWizard.swift",
         "Moblin/Various/Model/ModelStream.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -365,16 +356,17 @@
         "Moblin/View/Settings/Streams/StreamsSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlStreams.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
-        "frontend/src/components/streamSettings/StreamSettings.tsx"
+        "frontend/src/components/streamSettings/StreamSettings.tsx",
+        "frontend/src/components/streamSettings/shared.tsx"
       ],
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/StreamSettingsView.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -440,7 +432,7 @@
         "Moblin/View/Settings/Streams/Stream/MultiStreaming/StreamMultiStreamingSettingsView.swift",
         "Moblin/View/Utils/CreateNameUrlSheetView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -449,7 +441,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Video/StreamVideoSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -495,7 +487,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Replay/StreamReplaySettingsView.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -549,7 +541,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/ObsRemoteControl/StreamObsRemoteControlSettingsView.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -652,7 +644,7 @@
         "Moblin/Various/Settings/SettingsChat.swift",
         "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -664,7 +656,7 @@
         "Moblin/View/Settings/Chat/ChatSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlChat.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -673,7 +665,7 @@
       "moblin": [
         "Moblin/View/Settings/Chat/ChatSettingsAppearanceView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -682,7 +674,7 @@
       "moblin": [
         "Moblin/View/Settings/Chat/ChatSettingsLayoutView.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [
@@ -719,7 +711,7 @@
         "Moblin/View/Settings/Chat/ChatBotSettingsView.swift",
         "Moblin/View/Utils/OpenAiSettingsView.swift"
       ],
-      "commit": "36cfa94d1"
+      "commit": "1ccc9129b"
     },
     {
       "files": [

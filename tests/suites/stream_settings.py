@@ -103,6 +103,42 @@ class StreamSettingsCurrentStream(StreamSettingsTestCase):
         self.control({"setLive": {"on": True}})
 
 
+class StreamSettingsUnknownIds(StreamSettingsTestCase):
+    """Answer 502 when Moblin answers error: an unknown or disabled scene, an unknown mic, bitrate preset,
+    stream or macro, and another stream while live."""
+
+    def run(self):
+        settings = self.settings()
+        night = next(scene["id"] for scene in self.scenes() if scene["name"] == "Night")
+        kick = next(stream["id"] for stream in settings["streams"] if stream["name"] == "Kick")
+        macro = self.control({"getMacros": {}})["macros"][0]["id"]
+        for known in [
+            {"setScene": {"id": settings["scenes"][0]["id"]}},
+            {"setMic": {"id": settings["mics"][0]["id"]}},
+            {"setBitratePreset": {"id": settings["bitratePresets"][0]["id"]}},
+            {"setStream": {"id": settings["currentStreamId"]}},
+            {"startMacro": {"id": macro}},
+            {"stopMacro": {"id": macro}},
+        ]:
+            self.assert_equal(self.control(known), {}, f"{known}")
+        for unknown in [
+            {"setScene": {"id": night}},
+            {"setScene": {"id": new_id()}},
+            {"setMic": {"id": "unknown"}},
+            {"setBitratePreset": {"id": new_id()}},
+            {"setStream": {"id": new_id()}},
+            {"setStream": {"id": kick}},
+            {"startMacro": {"id": new_id()}},
+            {"stopMacro": {"id": new_id()}},
+        ]:
+            self.assert_backend_error(
+                502,
+                lambda unknown=unknown: self.control(unknown),
+                "Moblin could not answer. Try again.",
+            )
+        self.assert_equal(self.settings()["currentStreamId"], settings["currentStreamId"])
+
+
 class StreamSettingsSecrets(StreamSettingsTestCase):
     """Assistants only see and change the streams' secrets when the streamer lets them."""
 
@@ -190,5 +226,6 @@ def tests(context: Context):
     return [
         StreamSettingsChanges(context),
         StreamSettingsCurrentStream(context),
+        StreamSettingsUnknownIds(context),
         StreamSettingsSecrets(context),
     ]

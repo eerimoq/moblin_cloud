@@ -382,7 +382,7 @@ export function SrtAdaptiveBitrateSettings(props: StreamFormProps) {
   );
 }
 
-const protocolName = (stream: SettingsStream) => {
+export const protocolName = (stream: SettingsStream) => {
   const protocol = streamProtocol(stream);
   if (protocol === "SRT" && isSrtla(stream)) {
     return "SRTLA";

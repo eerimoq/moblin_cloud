@@ -30,7 +30,6 @@ import {
   type StreamFormProps,
   sensitive,
   parseFloat32,
-  showAllSettings,
   liveOrRecordingDisabled,
   StreamToggle,
   ToggleLinkRow,
@@ -83,51 +82,49 @@ export function StreamSettings(props: StreamFormProps) {
             onClick={() => push(t("URL"), () => <StreamUrlSettings {...props} />)}
           />
         </Secret>
-        <Show when={showAllSettings(props)}>
-          <Show when={protocol() === "SRT"}>
-            {link(t("SRT(LA)"), () => (
-              <SrtSettings {...props} />
-            ))}
-          </Show>
-          <Show when={protocol() === "RTMP"}>
-            {link(t("RTMP"), () => (
-              <RtmpSettings {...props} />
-            ))}
-            <MultiStreamingRow {...props} />
-          </Show>
-          <Show when={protocol() === "RIST"}>
-            {link(t("RIST"), () => (
-              <RistSettings {...props} />
-            ))}
-          </Show>
-          <Show when={protocol() === "WHIP"}>
-            {link(t("WHIP"), () => (
-              <WhipSettings {...props} />
-            ))}
-          </Show>
-          <Show when={protocol() === "Mobcam"}>
-            {link(t("Mobcam"), () => (
-              <MobcamSettings {...props} />
-            ))}
-          </Show>
+        <Show when={protocol() === "SRT"}>
+          {link(t("SRT(LA)"), () => (
+            <SrtSettings {...props} />
+          ))}
+        </Show>
+        <Show when={protocol() === "RTMP"}>
+          {link(t("RTMP"), () => (
+            <RtmpSettings {...props} />
+          ))}
+        </Show>
+        <Show when={protocol() === "RIST"}>
+          {link(t("RIST"), () => (
+            <RistSettings {...props} />
+          ))}
+        </Show>
+        <Show when={protocol() === "WHIP"}>
+          {link(t("WHIP"), () => (
+            <WhipSettings {...props} />
+          ))}
+        </Show>
+        <Show when={protocol() === "Mobcam"}>
+          {link(t("Mobcam"), () => (
+            <MobcamSettings {...props} />
+          ))}
+        </Show>
+        <Show when={protocol() !== "Mobcam"}>
+          <MultiStreamingRow {...props} />
         </Show>
       </Section>
       <Section header={t("Media")}>
         {link(t("Video"), () => (
           <VideoSettings {...props} />
         ))}
-        <Show when={showAllSettings(props)}>
-          {link(t("Audio"), () => (
-            <AudioSettings {...props} />
-          ))}
-          {link(
-            t("Recording"),
-            () => (
-              <RecordingSettings {...props} />
-            ),
-            "record",
-          )}
-        </Show>
+        {link(t("Audio"), () => (
+          <AudioSettings {...props} />
+        ))}
+        {link(
+          t("Recording"),
+          () => (
+            <RecordingSettings {...props} />
+          ),
+          "record",
+        )}
         {link(
           t("Replay"),
           () => (
@@ -135,22 +132,20 @@ export function StreamSettings(props: StreamFormProps) {
           ),
           "play",
         )}
-        <Show when={showAllSettings(props)}>
-          {link(
-            t("Snapshot"),
-            () => (
-              <SnapshotSettings {...props} />
-            ),
-            "camera-aperture",
-          )}
-          {link(
-            t("Preview stream"),
-            () => (
-              <PreviewStreamSettings {...props} />
-            ),
-            "video-circle",
-          )}
-        </Show>
+        {link(
+          t("Snapshot"),
+          () => (
+            <SnapshotSettings {...props} />
+          ),
+          "camera-aperture",
+        )}
+        {link(
+          t("Preview stream"),
+          () => (
+            <PreviewStreamSettings {...props} />
+          ),
+          "video-circle",
+        )}
         <StreamToggle
           form={props}
           label={t("Portrait")}
@@ -210,44 +205,40 @@ export function StreamSettings(props: StreamFormProps) {
             push(t("OBS remote control"), () => <ObsRemoteControlSettings {...props} />)
           }
         />
-        <Show when={showAllSettings(props)}>
-          {link(t("Go live notification"), () => (
-            <GoLiveNotificationSettings {...props} />
-          ))}
-          <ToggleLinkRow
-            label={t("RealtimeIRL")}
-            on={props.stream.realtimeIrlEnabled}
-            onToggle={setter(props.edit, "realtimeIrlEnabled")}
-            onClick={() => push(t("RealtimeIRL"), () => <RealtimeIrlSettings {...props} />)}
-          />
-        </Show>
+        {link(t("Go live notification"), () => (
+          <GoLiveNotificationSettings {...props} />
+        ))}
+        <ToggleLinkRow
+          label={t("RealtimeIRL")}
+          on={props.stream.realtimeIrlEnabled}
+          onToggle={setter(props.edit, "realtimeIrlEnabled")}
+          onClick={() => push(t("RealtimeIRL"), () => <RealtimeIrlSettings {...props} />)}
+        />
         {link(t("Emotes"), () => (
           <EmotesSettings {...props} />
         ))}
       </Section>
-      <Show when={showAllSettings(props)}>
-        <Section
-          footer={t(
-            "Estimated viewer delay, for example used to make it easier to take snapshots using the chat bot. It does not delay the stream.",
-          )}
-        >
-          <TextRow
-            stack={props.stack}
-            label={t("Estimated viewer delay")}
-            value={props.stream.estimatedViewerDelay.toFixed(1)}
-            display={t("{count} sec", { count: Math.trunc(props.stream.estimatedViewerDelay) })}
-            onSubmit={(value) => {
-              const delay = parseFloat32(value);
-              if (delay === null || delay < 0 || delay > 15) {
-                return;
-              }
-              props.edit((draft) => {
-                draft.estimatedViewerDelay = delay;
-              });
-            }}
-          />
-        </Section>
-      </Show>
+      <Section
+        footer={t(
+          "Estimated viewer delay, for example used to make it easier to take snapshots using the chat bot. It does not delay the stream.",
+        )}
+      >
+        <TextRow
+          stack={props.stack}
+          label={t("Estimated viewer delay")}
+          value={props.stream.estimatedViewerDelay.toFixed(1)}
+          display={t("{count} sec", { count: Math.trunc(props.stream.estimatedViewerDelay) })}
+          onSubmit={(value) => {
+            const delay = parseFloat32(value);
+            if (delay === null || delay < 0 || delay > 15) {
+              return;
+            }
+            props.edit((draft) => {
+              draft.estimatedViewerDelay = delay;
+            });
+          }}
+        />
+      </Section>
     </>
   );
 }

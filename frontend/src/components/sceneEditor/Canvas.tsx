@@ -225,7 +225,7 @@ export default function Canvas(props: {
     );
   };
   const isResizable = (outline: WidgetOutline) =>
-    outline.sized && (hasSize(outline.widget.type) || hasWidthAndHeight(outline.widget.type));
+    outline.sized && (hasSize(outline.widget) || hasWidthAndHeight(outline.widget));
   const snapTargetsX = (outline: WidgetOutline) =>
     outline.sized
       ? [outline.rect.x, rectMidX(outline.rect), rectMaxX(outline.rect)]
@@ -386,7 +386,7 @@ export default function Canvas(props: {
     const fixed = sceneEditorFixedPoint(current.rect, current.alignment, started.anchor);
     const start = sceneEditorHandlePoint(current.rect, started.anchor);
     const point = { x: start.x + delta.width, y: start.y + delta.height };
-    if (hasWidthAndHeight(current.widget.type)) {
+    if (hasWidthAndHeight(current.widget)) {
       resizeWidthAndHeight(started, start, point);
       return;
     }

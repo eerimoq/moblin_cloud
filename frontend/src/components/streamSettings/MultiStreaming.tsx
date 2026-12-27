@@ -9,10 +9,12 @@ import {
 } from "../sceneEditor/Form";
 import { NameRow } from "../sceneEditor/settings/SceneSettings";
 import { Examples, MultiStreamingUrlSettings, rtmpExamples } from "./Url";
+import { protocolName } from "./Srt";
 import { CreatePage } from "../sceneEditor/wizards/Sheet";
 import { makeUniqueName, sameId, editById } from "../../data/moblinSettings";
 import {
   defaultDestination,
+  supportsMultiStreaming,
   type MultiStreamingDestination,
 } from "../../data/moblinStreamSettings";
 import { cleanUrl, isValidUrl } from "../../data/streamUrls";
@@ -73,6 +75,7 @@ function DestinationSettings(props: DestinationProps) {
 
 function MultiStreamingSettings(props: StreamFormProps) {
   const destinations = () => props.stream.multiStreaming.destinations;
+  const disabled = () => !supportsMultiStreaming(props.stream) || liveOrRecordingDisabled(props);
   const create = () => {
     const [name, setName] = createSignal("");
     const [url, setUrl] = createSignal("");
@@ -149,6 +152,15 @@ function MultiStreamingSettings(props: StreamFormProps) {
           />
         </TextBlock>
       </Section>
+      <Show when={!supportsMultiStreaming(props.stream)}>
+        <Section>
+          <TextBlock>
+            {t("Only RTMP streams can have additional destinations. This stream uses {protocol}.", {
+              protocol: protocolName(props.stream),
+            })}
+          </TextBlock>
+        </Section>
+      </Show>
       <Section>
         <ReorderableList
           items={destinations()}
@@ -156,7 +168,7 @@ function MultiStreamingSettings(props: StreamFormProps) {
             <ToggleLinkRow
               label={destination.name}
               on={destination.enabled}
-              disabled={liveOrRecordingDisabled(props)}
+              disabled={disabled()}
               onToggle={(on) =>
                 editDestination(props, destination.id, (draft) => {
                   draft.enabled = on;
@@ -181,7 +193,7 @@ function MultiStreamingSettings(props: StreamFormProps) {
         />
         <ButtonRow
           label={t("Create")}
-          disabled={liveOrRecordingDisabled(props) || !props.remote.secrets}
+          disabled={disabled() || !props.remote.secrets}
           onClick={create}
         />
       </Section>
@@ -194,10 +206,14 @@ export function MultiStreamingRow(props: StreamFormProps) {
     <PageRow
       stack={props.stack}
       label={t("Multi streaming")}
-      value={String(
-        props.stream.multiStreaming.destinations.filter((destination) => destination.enabled)
-          .length,
-      )}
+      value={
+        supportsMultiStreaming(props.stream)
+          ? String(
+              props.stream.multiStreaming.destinations.filter((destination) => destination.enabled)
+                .length,
+            )
+          : undefined
+      }
       render={() => <MultiStreamingSettings {...props} />}
     />
   );

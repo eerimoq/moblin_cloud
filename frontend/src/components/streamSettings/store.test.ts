@@ -61,7 +61,7 @@ const setUp = (readOnly = false) => {
         return { stream: structuredClone(stream) } as T;
       }
       case "getEditorOptions":
-        return { options: { showAllSettings: true } } as T;
+        return { options: {} } as T;
       case "createStream":
       case "updateStream": {
         const stream = body.stream as Record<string, unknown>;

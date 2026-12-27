@@ -7,7 +7,6 @@ import { BingoCardForm } from "./widgets/BingoCard";
 import { BrowserForm } from "./widgets/Browser";
 import { ChatEmoteComboForm } from "./widgets/ChatEmoteCombo";
 import { ChatForm } from "./widgets/Chat";
-import { CropForm } from "./widgets/Crop";
 import { ImageForm } from "./widgets/Image";
 import { MapForm } from "./widgets/Map";
 import { PngTuberForm } from "./widgets/PngTuber";
@@ -64,9 +63,6 @@ export function WidgetSettings(props: { editor: Editor; stack: Stack; widgetId: 
               </Match>
               <Match when={current().type === "Browser"}>
                 <BrowserForm {...form} />
-              </Match>
-              <Match when={current().type === "Crop"}>
-                <CropForm {...form} />
               </Match>
               <Match when={current().type === "Map"}>
                 <MapForm {...form} />

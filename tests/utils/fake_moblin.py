@@ -1166,6 +1166,8 @@ class FakeMoblin:
             "setGimbalTracking": lambda: {"gimbalTracking": body["on"]},
             "setPreviewStream": lambda: {"previewStream": body["on"]},
         }
+        if not self.known(kind, body):
+            return {"error": {}}, None
         if kind in changes:
             self.change_state(**changes[kind]())
         elif kind in (
@@ -1196,7 +1198,10 @@ class FakeMoblin:
             self.finish_media(reason="skipped")
         elif kind == "setStream":
             stream = find(self.database["streams"], body["id"])
-            if stream is not None and not self.state["streaming"] and not self.state["recording"]:
+            assert stream is not None
+            if not stream["enabled"]:
+                if self.state["streaming"] or self.state["recording"]:
+                    return {"error": {}}, None
                 for item in self.database["streams"]:
                     item["enabled"] = item is stream
         elif kind == "setSrtConnectionPrioritiesEnabled":
@@ -1232,6 +1237,18 @@ class FakeMoblin:
             ]
             self.change_state(macros=macros)
         return {"ok": {}}, None
+
+    def known(self, kind: str, body: dict) -> bool:
+        settings = self.settings()
+        items = {
+            "setStream": settings["streams"],
+            "setScene": settings["scenes"],
+            "setMic": settings["mics"],
+            "setBitratePreset": settings["bitratePresets"],
+            "startMacro": self.database["macros"]["macros"],
+            "stopMacro": self.database["macros"]["macros"],
+        }
+        return kind not in items or find(items[kind], body["id"]) is not None
 
     def zoom_preset(self, preset: str) -> dict:
         zoom = next((item["x"] for item in self.database["zoom"]["back"] if item["id"] == preset), 1.0)

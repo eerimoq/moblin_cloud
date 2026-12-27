@@ -20,7 +20,6 @@ const symbols: Record<string, IconName> = {
   "rectangle.split.2x1": "rectangle-split",
   burn: "wheel",
   "square.grid.3x3.square": "grid",
-  crop: "crop",
   timer: "timer",
   "sun.max": "sparkles",
   "bolt.circle": "bolt",

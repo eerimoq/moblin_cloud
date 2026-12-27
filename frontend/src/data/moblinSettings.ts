@@ -151,7 +151,6 @@ export type SettingsWidgetType =
   | "Scoreboard"
   | "Wheel of luck"
   | "Bingo card"
-  | "Crop"
   | "Pomodoro timer";
 
 export const widgetTypes: SettingsWidgetType[] = [
@@ -172,7 +171,6 @@ export const widgetTypes: SettingsWidgetType[] = [
   "Scoreboard",
   "Wheel of luck",
   "Bingo card",
-  "Crop",
   "Pomodoro timer",
 ];
 
@@ -208,7 +206,6 @@ export const widgetTypeName = (type: SettingsWidgetType): string =>
     Scoreboard: t("Scoreboard"),
     "Wheel of luck": t("Wheel of luck"),
     "Bingo card": t("Bingo card"),
-    Crop: t("Crop"),
     "Pomodoro timer": t("Pomodoro timer"),
   })[type];
 
@@ -233,7 +230,6 @@ export const widgetTypeDescription = (type: SettingsWidgetType): string =>
     Scoreboard: t("A scoreboard widget shows a sports scoreboard, controlled with an Apple Watch."),
     "Wheel of luck": t("A wheel of luck widget shows a wheel of luck that you can spin."),
     "Bingo card": t("A bingo card widget shows an interactive bingo card."),
-    Crop: t("A crop widget shows parts of a browser widget."),
     "Pomodoro timer": t("A Pomodoro timer widget shows a focus and break timer."),
   })[type];
 
@@ -256,7 +252,6 @@ export const widgetTypeSymbol = (type: SettingsWidgetType): string =>
     Scoreboard: "rectangle.split.2x1",
     "Wheel of luck": "burn",
     "Bingo card": "square.grid.3x3.square",
-    Crop: "crop",
     "Pomodoro timer": "timer",
   })[type];
 
@@ -265,11 +260,14 @@ export const hasPosition = (type: SettingsWidgetType) => type !== "Scene";
 export const hasCrop = (type: SettingsWidgetType) =>
   ["Image", "Browser", "Map", "QR code", "Video source", "Snapshot"].includes(type);
 
-export const hasSize = (type: SettingsWidgetType) =>
+const isBrowserWithSceneSize = (widget: SettingsWidget) =>
+  widget.type === "Browser" && widget.browser.matchSceneSize;
+
+export const hasSize = (widget: SettingsWidget) =>
+  !isBrowserWithSceneSize(widget) &&
   [
     "Image",
     "Browser",
-    "Crop",
     "Map",
     "QR code",
     "Video source",
@@ -281,10 +279,10 @@ export const hasSize = (type: SettingsWidgetType) =>
     "Bingo card",
     "Scoreboard",
     "Wheel of luck",
-  ].includes(type);
+  ].includes(widget.type);
 
-export const hasWidthAndHeight = (type: SettingsWidgetType) =>
-  ["Chat", "Pomodoro timer"].includes(type);
+export const hasWidthAndHeight = (widget: SettingsWidget) =>
+  isBrowserWithSceneSize(widget) || ["Chat", "Pomodoro timer"].includes(widget.type);
 
 export const hasQuickButtonControls = (widget: SettingsWidget) => {
   switch (widget.type) {
@@ -357,20 +355,13 @@ export type SettingsWidgetBrowser = {
   fileName: string;
   width: number;
   height: number;
+  matchSceneSize: boolean;
   mode: BrowserMode;
   fps: number;
   styleSheet: string;
   moblinAccess: boolean;
   speechToText: boolean;
   localOnly: boolean;
-};
-
-export type SettingsWidgetCrop = {
-  sourceWidgetId: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 };
 
 export type SettingsWidgetMap = { northUp: boolean; delay: number; scale: number };
@@ -711,7 +702,6 @@ export type SettingsWidget = {
   type: SettingsWidgetType;
   text: SettingsWidgetText;
   browser: SettingsWidgetBrowser;
-  crop: SettingsWidgetCrop;
   map: SettingsWidgetMap;
   scene: SettingsWidgetScene;
   qrCode: SettingsWidgetQrCode;
@@ -752,7 +742,6 @@ export type EditorOptions = {
     language: string;
     voices: { name: string; identifier: string; language: string }[];
   }[];
-  showAllSettings: boolean;
   isPhone: boolean;
   forceSceneSwitchTransition: boolean;
   workoutActive: boolean;
@@ -1061,6 +1050,7 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     fileName: "",
     width: 500,
     height: 500,
+    matchSceneSize: false,
     mode: "periodicAudioAndVideo",
     fps: 5,
     styleSheet: "",
@@ -1068,7 +1058,6 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     speechToText: false,
     localOnly: false,
   },
-  crop: { sourceWidgetId: derivedId(`${id}:crop`), x: 0, y: 0, width: 200, height: 200 },
   map: { northUp: false, delay: 0, scale: 1000 },
   scene: { sceneId: null },
   qrCode: { message: "" },
@@ -1471,7 +1460,6 @@ const widgetSubObjects: Partial<Record<SettingsWidgetType, keyof SettingsWidget>
   Scoreboard: "scoreboard",
   "Wheel of luck": "wheelOfLuck",
   "Bingo card": "bingoCard",
-  Crop: "crop",
   "Pomodoro timer": "pomodoroTimer",
 };
 

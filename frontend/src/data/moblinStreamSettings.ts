@@ -493,4 +493,6 @@ export const streamProtocol = (stream: SettingsStream): StreamProtocol => {
   }
 };
 
+export const supportsMultiStreaming = (stream: SettingsStream) => streamProtocol(stream) === "RTMP";
+
 export const isSrtla = (stream: SettingsStream) => urlScheme(stream.url) === "srtla";

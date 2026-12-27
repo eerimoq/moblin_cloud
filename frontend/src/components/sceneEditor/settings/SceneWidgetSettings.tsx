@@ -188,7 +188,7 @@ export function SceneWidgetSettings(props: {
               when={
                 hasAlignment(current().widget.type) ||
                 hasPosition(current().widget.type) ||
-                hasSize(current().widget.type)
+                hasSize(current().widget)
               }
             >
               <Section
@@ -253,7 +253,7 @@ export function SceneWidgetSettings(props: {
                     onChange={setter(edit, "y")}
                   />
                 </Show>
-                <Show when={hasSize(current().widget.type)}>
+                <Show when={hasSize(current().widget)}>
                   <ValueEditCompact
                     title={t("Size")}
                     value={current().layout.size}
@@ -267,7 +267,7 @@ export function SceneWidgetSettings(props: {
                     onChange={setter(edit, "size")}
                   />
                 </Show>
-                <Show when={hasWidthAndHeight(current().widget.type)}>
+                <Show when={hasWidthAndHeight(current().widget)}>
                   <ValueEditCompact
                     title={t("Width")}
                     value={current().layout.width}

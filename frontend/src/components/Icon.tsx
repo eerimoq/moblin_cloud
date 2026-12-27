@@ -135,7 +135,6 @@ export type IconName =
   | "person-circle-dashed"
   | "qrcode"
   | "rectangle-split"
-  | "crop"
   | "timer"
   | "resize-up"
   | "resize-down"
@@ -989,11 +988,6 @@ const drawings: Record<IconName, () => JSX.Element> = {
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M12 5v14" />
-    </>
-  ),
-  crop: () => (
-    <>
-      <path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" />
     </>
   ),
   timer: () => (

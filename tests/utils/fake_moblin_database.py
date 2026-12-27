@@ -79,7 +79,7 @@ def database(ids: dict[str, str], icon: str) -> dict:
                 ids["W3"],
                 "Overlay",
                 "Browser",
-                browser={"url": "https://example.com", "width": 500, "height": 500},
+                browser={"url": "https://example.com", "width": 500, "height": 500, "matchSceneSize": False},
             ),
             widget(
                 ids["W4"],

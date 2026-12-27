@@ -1,4 +1,3 @@
-import { Show } from "solid-js";
 import {
   ColorRow,
   MenuRow,
@@ -15,7 +14,6 @@ import { t } from "../../../../i18n";
 
 export function ChatForm(props: WidgetFormProps) {
   const chat = () => props.widget.chat;
-  const showAll = () => props.editor.state.options?.showAllSettings ?? true;
   return (
     <>
       <Section header={t("Font")}>
@@ -28,30 +26,28 @@ export function ChatForm(props: WidgetFormProps) {
           format={(value) => String(Math.round(value))}
           onChange={setter(props.edit, "chat", "fontSize")}
         />
-        <Show when={showAll()}>
-          <FontRows
-            fonts={props.editor.state.options?.fonts ?? []}
-            stack={props.stack}
-            family={chat().fontFamily}
-            style={chat().fontStyle}
-            onChange={(family, style) =>
-              props.edit((draft) => {
-                draft.chat.fontFamily = family;
-                draft.chat.fontStyle = style;
-              })
-            }
-          />
-          <ToggleRow
-            label={t("Bold name")}
-            on={chat().boldUsername}
-            onToggle={setter(props.edit, "chat", "boldUsername")}
-          />
-          <ToggleRow
-            label={t("Bold message")}
-            on={chat().boldMessage}
-            onToggle={setter(props.edit, "chat", "boldMessage")}
-          />
-        </Show>
+        <FontRows
+          fonts={props.editor.state.options?.fonts ?? []}
+          stack={props.stack}
+          family={chat().fontFamily}
+          style={chat().fontStyle}
+          onChange={(family, style) =>
+            props.edit((draft) => {
+              draft.chat.fontFamily = family;
+              draft.chat.fontStyle = style;
+            })
+          }
+        />
+        <ToggleRow
+          label={t("Bold name")}
+          on={chat().boldUsername}
+          onToggle={setter(props.edit, "chat", "boldUsername")}
+        />
+        <ToggleRow
+          label={t("Bold message")}
+          on={chat().boldMessage}
+          onToggle={setter(props.edit, "chat", "boldMessage")}
+        />
       </Section>
       <Section header={t("General")}>
         <MenuRow
@@ -79,43 +75,39 @@ export function ChatForm(props: WidgetFormProps) {
             onSubmit={setter(props.edit, "chat", "maximumAge")}
           />
         </ToggleLink>
-        <Show when={showAll()}>
-          <MenuRow
-            label={t("Display style")}
-            items={displayStyleItems()}
-            selected={chat().displayStyle}
-            onPick={setter(props.edit, "chat", "displayStyle")}
-          />
-          <ToggleRow
-            label={t("Badges")}
-            on={chat().badges}
-            onToggle={setter(props.edit, "chat", "badges")}
-          />
-          <ToggleRow
-            label={t("Animated emotes")}
-            on={chat().animatedEmotes}
-            onToggle={setter(props.edit, "chat", "animatedEmotes")}
-          />
-          <ToggleRow
-            label={t("Shared chat icons")}
-            on={chat().sharedChatIcons}
-            onToggle={setter(props.edit, "chat", "sharedChatIcons")}
-          />
-        </Show>
+        <MenuRow
+          label={t("Display style")}
+          items={displayStyleItems()}
+          selected={chat().displayStyle}
+          onPick={setter(props.edit, "chat", "displayStyle")}
+        />
+        <ToggleRow
+          label={t("Badges")}
+          on={chat().badges}
+          onToggle={setter(props.edit, "chat", "badges")}
+        />
+        <ToggleRow
+          label={t("Animated emotes")}
+          on={chat().animatedEmotes}
+          onToggle={setter(props.edit, "chat", "animatedEmotes")}
+        />
+        <ToggleRow
+          label={t("Shared chat icons")}
+          on={chat().sharedChatIcons}
+          onToggle={setter(props.edit, "chat", "sharedChatIcons")}
+        />
       </Section>
       <Section header={t("Colors")}>
-        <Show when={showAll()}>
-          <ColorRow
-            label={t("Name")}
-            color={chat().usernameColor}
-            onChange={setter(props.edit, "chat", "usernameColor")}
-          />
-          <ColorRow
-            label={t("Message")}
-            color={chat().messageColor}
-            onChange={setter(props.edit, "chat", "messageColor")}
-          />
-        </Show>
+        <ColorRow
+          label={t("Name")}
+          color={chat().usernameColor}
+          onChange={setter(props.edit, "chat", "usernameColor")}
+        />
+        <ColorRow
+          label={t("Message")}
+          color={chat().messageColor}
+          onChange={setter(props.edit, "chat", "messageColor")}
+        />
         <div class="flex items-center">
           <div class="min-w-0 flex-1">
             <ColorRow

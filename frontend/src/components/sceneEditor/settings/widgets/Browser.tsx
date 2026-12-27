@@ -11,7 +11,8 @@ import {
 } from "../../Form";
 import { EffectsSection } from "./effects";
 import { PhoneFileSection, validUrl, type WidgetFormProps } from "./shared";
-import { type BrowserMode, type BrowserSource } from "../../../../data/moblinSettings";
+import { sameId, type BrowserMode, type BrowserSource } from "../../../../data/moblinSettings";
+import { browserMatchSceneSizeLayout } from "../../../../data/widgetOutlines";
 import { t } from "../../../../i18n";
 
 export const browserSources = (): { id: BrowserSource; name: string }[] => [
@@ -40,6 +41,28 @@ export function BrowserForm(props: WidgetFormProps) {
     { id: "audioAndVideoOnly", name: t("Audio and video only") },
     { id: "audioOnly", name: t("Audio only") },
   ];
+  const matchSceneSizeChanged = (on: boolean) => {
+    props.edit((draft) => {
+      draft.browser.matchSceneSize = on;
+    });
+    if (!on) {
+      return;
+    }
+    const canvas = props.editor.state.options?.canvasSize ?? { width: 1920, height: 1080 };
+    const size = { width: browser().width, height: browser().height };
+    const widgetId = props.widget.id;
+    for (const scene of props.editor.state.scenes) {
+      if (scene.widgets.some((sceneWidget) => sameId(sceneWidget.widgetId, widgetId))) {
+        props.editor.editScene(scene.id, (draft) => {
+          for (const sceneWidget of draft.widgets) {
+            if (sameId(sceneWidget.widgetId, widgetId)) {
+              Object.assign(sceneWidget, browserMatchSceneSizeLayout(sceneWidget, size, canvas));
+            }
+          }
+        });
+      }
+    }
+  };
   return (
     <>
       <Section>
@@ -62,7 +85,11 @@ export function BrowserForm(props: WidgetFormProps) {
       <Show when={browser().source === "Files"}>
         <BrowserFilesSection fileName={browser().fileName} />
       </Show>
-      <Section>
+      <Section
+        footer={t(
+          'When "Match size in scene" is enabled, the webpage is rendered in the width and height the widget has in each scene, without scaling.',
+        )}
+      >
         <TextRow
           stack={props.stack}
           label={t("Style sheet")}
@@ -78,24 +105,31 @@ export function BrowserForm(props: WidgetFormProps) {
           ]}
           onSubmit={setter(props.edit, "browser", "styleSheet")}
         />
-        <NumberRow
-          stack={props.stack}
-          label={t("Width")}
-          value={browser().width}
-          minimum={1}
-          maximum={3999}
-          integer
-          onSubmit={setter(props.edit, "browser", "width")}
+        <ToggleRow
+          label={t("Match size in scene")}
+          on={browser().matchSceneSize}
+          onToggle={matchSceneSizeChanged}
         />
-        <NumberRow
-          stack={props.stack}
-          label={t("Height")}
-          value={browser().height}
-          minimum={1}
-          maximum={3999}
-          integer
-          onSubmit={setter(props.edit, "browser", "height")}
-        />
+        <Show when={!browser().matchSceneSize}>
+          <NumberRow
+            stack={props.stack}
+            label={t("Width")}
+            value={browser().width}
+            minimum={1}
+            maximum={3999}
+            integer
+            onSubmit={setter(props.edit, "browser", "width")}
+          />
+          <NumberRow
+            stack={props.stack}
+            label={t("Height")}
+            value={browser().height}
+            minimum={1}
+            maximum={3999}
+            integer
+            onSubmit={setter(props.edit, "browser", "height")}
+          />
+        </Show>
       </Section>
       <Section
         footer={

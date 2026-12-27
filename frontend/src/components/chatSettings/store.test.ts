@@ -68,7 +68,6 @@ describe("chat store", () => {
     const { moblin, chat } = setUp();
     await chat.load();
     expect([chat.state.value?.fontSize, chat.state.value?.height]).toEqual([19, 0.7]);
-    expect(chat.state.options?.showAllSettings).toBe(true);
     await chat.flush();
     expect(kinds(moblin)).toEqual(["getChat", "getEditorOptions"]);
   });

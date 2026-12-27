@@ -18,6 +18,7 @@ import {
 import { SceneResolver } from "../../data/sceneResolver";
 import { widgetLayoutWidthAndHeightRange } from "../../data/moblinSettings";
 import {
+  layoutCrop,
   widgetOutlines,
   type Rect,
   type Size,
@@ -129,9 +130,10 @@ export default function SceneEditor(props: {
         (candidate) => candidate.id === outline.sceneWidget.id,
       );
       if (sceneWidget) {
+        const crop = layoutCrop(sceneWidget);
         Object.assign(sceneWidget, sceneEditorLayout(sceneWidget, rect, canvas()), {
-          width: clamped((100 * rect.width) / canvas().width, minimum, maximum),
-          height: clamped((100 * rect.height) / canvas().height, minimum, maximum),
+          width: clamped((100 * rect.width) / crop.width / canvas().width, minimum, maximum),
+          height: clamped((100 * rect.height) / crop.height / canvas().height, minimum, maximum),
         });
       }
     });

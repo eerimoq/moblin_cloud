@@ -1,13 +1,6 @@
-import { Show } from "solid-js";
 import { PickerRow, Section, ToggleLink, setter } from "../sceneEditor/Form";
 import { FontRows, displayStyleItems } from "../sceneEditor/settings/widgets/shared";
-import {
-  ChatColor,
-  ChatSlider,
-  ChatToggle,
-  showAllSettings,
-  type ChatFormProps,
-} from "./ChatSettings";
+import { ChatColor, ChatSlider, ChatToggle, type ChatFormProps } from "./ChatSettings";
 import type {} from "../../data/moblinSettings";
 import { t } from "../../i18n";
 
@@ -26,59 +19,49 @@ export function AppearanceSettings(props: ChatFormProps) {
           step={1}
           format={whole}
         />
-        <Show when={showAllSettings(props)}>
-          <FontRows
-            fonts={props.options?.fonts ?? []}
-            stack={props.stack}
-            family={props.chat.fontFamily}
-            style={props.chat.fontStyle}
-            onChange={(family, style) =>
-              props.edit((draft) => {
-                draft.fontFamily = family;
-                draft.fontStyle = style;
-              })
-            }
-          />
-          <ChatToggle form={props} label={t("Bold name")} field="boldUsername" />
-          <ChatToggle form={props} label={t("Bold message")} field="boldMessage" />
-        </Show>
+        <FontRows
+          fonts={props.options?.fonts ?? []}
+          stack={props.stack}
+          family={props.chat.fontFamily}
+          style={props.chat.fontStyle}
+          onChange={(family, style) =>
+            props.edit((draft) => {
+              draft.fontFamily = family;
+              draft.fontStyle = style;
+            })
+          }
+        />
+        <ChatToggle form={props} label={t("Bold name")} field="boldUsername" />
+        <ChatToggle form={props} label={t("Bold message")} field="boldMessage" />
       </Section>
-      <Show when={showAllSettings(props)}>
-        <Section header={t("General")}>
-          <ChatSlider
-            form={props}
-            label={t("Big GIF scale")}
-            field="bigGifScale"
-            minimum={1}
-            maximum={10}
-            step={1}
-            format={whole}
-          />
-          <PickerRow
-            stack={props.stack}
-            label={t("Display style")}
-            items={displayStyleItems()}
-            selected={props.chat.displayStyle}
-            onPick={setter(props.edit, "displayStyle")}
-          />
-          <ChatToggle form={props} label={t("Timestamp")} field="timestampColorEnabled" />
-          <ChatToggle form={props} label={t("Badges")} field="badges" />
-          <ChatToggle form={props} label={t("Animated emotes")} field="animatedEmotes" />
-          <ChatToggle form={props} label={t("Shared chat icons")} field="sharedChatIcons" />
-          <ChatToggle form={props} label={t("Compact events")} field="compactEvents" />
-        </Section>
-      </Show>
+      <Section header={t("General")}>
+        <ChatSlider
+          form={props}
+          label={t("Big GIF scale")}
+          field="bigGifScale"
+          minimum={1}
+          maximum={10}
+          step={1}
+          format={whole}
+        />
+        <PickerRow
+          stack={props.stack}
+          label={t("Display style")}
+          items={displayStyleItems()}
+          selected={props.chat.displayStyle}
+          onPick={setter(props.edit, "displayStyle")}
+        />
+        <ChatToggle form={props} label={t("Timestamp")} field="timestampColorEnabled" />
+        <ChatToggle form={props} label={t("Badges")} field="badges" />
+        <ChatToggle form={props} label={t("Animated emotes")} field="animatedEmotes" />
+        <ChatToggle form={props} label={t("Shared chat icons")} field="sharedChatIcons" />
+        <ChatToggle form={props} label={t("Compact events")} field="compactEvents" />
+      </Section>
       <Section header={t("Colors")}>
-        <Show when={showAllSettings(props)}>
-          <ChatColor form={props} label={t("Timestamp")} field="timestampColor" />
-          <ChatColor form={props} label={t("Name")} field="usernameColor" />
-          <ChatToggle
-            form={props}
-            label={t("Same color for all names")}
-            field="sameUsernameColor"
-          />
-          <ChatColor form={props} label={t("Message")} field="messageColor" />
-        </Show>
+        <ChatColor form={props} label={t("Timestamp")} field="timestampColor" />
+        <ChatColor form={props} label={t("Name")} field="usernameColor" />
+        <ChatToggle form={props} label={t("Same color for all names")} field="sameUsernameColor" />
+        <ChatColor form={props} label={t("Message")} field="messageColor" />
         <ToggleLink
           label={t("Background")}
           on={props.chat.backgroundColorEnabled}
@@ -93,9 +76,7 @@ export function AppearanceSettings(props: ChatFormProps) {
         >
           <ChatColor form={props} label={t("Border")} field="shadowColor" />
         </ToggleLink>
-        <Show when={showAllSettings(props)}>
-          <ChatToggle form={props} label={t("Me in name color")} field="meInUsernameColor" />
-        </Show>
+        <ChatToggle form={props} label={t("Me in name color")} field="meInUsernameColor" />
       </Section>
     </>
   );

@@ -1,11 +1,13 @@
 import {
   hasCrop,
+  hasWidthAndHeight,
   isHorizontalCenter,
   isLeft,
   isTop,
   isVerticalCenter,
   hasPosition,
   sameId,
+  widgetLayoutWidthAndHeightRange,
   type SettingsAlignment,
   type SettingsScene,
   type SettingsSceneWidget,
@@ -139,6 +141,12 @@ export const widgetOutlineSize = (
   if (!hasCrop(widget.type) || isFullCrop(crop)) {
     return widgetContentOutlineSize(widget, layout, canvas);
   }
+  if (hasWidthAndHeight(widget)) {
+    return {
+      width: crop.width * toPixels(layout.width ?? 100, canvas.width),
+      height: crop.height * toPixels(layout.height ?? 100, canvas.height),
+    };
+  }
   const size = widgetContentOutlineSize(widget, { ...layout, size: 100 }, canvas);
   if (!size) {
     return null;
@@ -165,6 +173,12 @@ const widgetContentOutlineSize = (
     case "Bingo card":
       return { width: side + 10, height: side + 10 };
     case "Browser":
+      if (widget.browser.matchSceneSize) {
+        return {
+          width: toPixels(layout.width ?? 100, canvas.width),
+          height: toPixels(layout.height ?? 100, canvas.height),
+        };
+      }
       return (
         fitInLayout(
           { width: widget.browser.width, height: widget.browser.height },
@@ -197,6 +211,21 @@ const widgetContentOutlineSize = (
     default:
       return null;
   }
+};
+
+export const browserMatchSceneSizeLayout = <T extends Layout>(
+  layout: T,
+  size: Size,
+  canvas: Size,
+): T => {
+  const cropped = cropRegion(layoutCrop(layout), { x: 0, y: 0, ...size });
+  const scale = layoutScale(layout, cropped, canvas);
+  const [minimum, maximum] = widgetLayoutWidthAndHeightRange;
+  return {
+    ...layout,
+    width: Math.min(Math.max((100 * size.width * scale) / canvas.width, minimum), maximum),
+    height: Math.min(Math.max((100 * size.height * scale) / canvas.height, minimum), maximum),
+  };
 };
 
 export const sceneEditorWidgetWidth = (

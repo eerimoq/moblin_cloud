@@ -18,6 +18,9 @@ import {
   type SceneEditorEdge,
 } from "./sceneEditorGeometry";
 import {
+  browserMatchSceneSizeLayout,
+  cropFields,
+  fullCrop,
   layoutCrop,
   layoutPosition,
   layoutScale,
@@ -451,5 +454,60 @@ describe("widgetOutlineSize", () => {
     expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 303.75, height: 540 });
     widget.videoSource.trackFaceEnabled = true;
     expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 540, height: 540 });
+  });
+});
+
+describe("BrowserEffectSuite", () => {
+  test.each<[string, number, LayoutCrop, Size, Size]>([
+    [
+      "Square limited by height",
+      50,
+      fullCrop,
+      { width: 500, height: 500 },
+      { width: 28.125, height: 50 },
+    ],
+    [
+      "Wide limited by width",
+      50,
+      fullCrop,
+      { width: 1000, height: 100 },
+      { width: 50, height: (5 * 16) / 9 },
+    ],
+    [
+      "Cropped to left half",
+      50,
+      { x: 0, y: 0, width: 0.5, height: 1 },
+      { width: 1000, height: 500 },
+      { width: 56.25, height: 50 },
+    ],
+    [
+      "Limited to the canvas",
+      100,
+      { x: 0, y: 0, width: 0.5, height: 0.5 },
+      { width: 500, height: 500 },
+      { width: 100, height: 100 },
+    ],
+  ])("matchSceneSizeLayoutKeepsSizeInScene %s", (_, size, crop, browserSize, expected) => {
+    const layout = browserMatchSceneSizeLayout(
+      { x: 0, y: 0, size, width: 100, height: 100, alignment: "TopLeft", ...cropFields(crop) },
+      browserSize,
+      canvasSize,
+    );
+    expect(layout.width).toBeCloseTo(expected.width, 4);
+    expect(layout.height).toBeCloseTo(expected.height, 4);
+  });
+
+  test("matchSceneSizeOutlineIsWidthAndHeight", () => {
+    const widget = defaultWidget("5D4B7A3E-0000-4000-8000-000000000001", "Browser");
+    widget.browser.matchSceneSize = true;
+    const layout = { x: 0, y: 0, size: 10, width: 50, height: 25, alignment: "TopLeft" as const };
+    expect(widgetOutlineSize(widget, layout, canvasSize)).toEqual({ width: 960, height: 270 });
+    expect(
+      widgetOutlineSize(
+        widget,
+        { ...layout, ...cropFields({ x: 0, y: 0, width: 0.5, height: 1 }) },
+        canvasSize,
+      ),
+    ).toEqual({ width: 480, height: 270 });
   });
 });

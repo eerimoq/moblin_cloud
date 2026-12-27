@@ -5,6 +5,7 @@ import {
   encodeStream,
   normalizeStream,
   streamProtocol,
+  supportsMultiStreaming,
 } from "./moblinStreamSettings";
 
 const streamId = "2B3C4D5E-6F7A-4B8C-9D0E-1F2A3B4C5D6E";
@@ -98,5 +99,19 @@ describe("streamProtocol", () => {
     ["mobcam://localhost:7790", "Mobcam"],
   ])("%s", (url, expected) => {
     expect(streamProtocol({ ...defaultStream(streamId), url })).toBe(expected);
+  });
+});
+
+describe("supportsMultiStreaming", () => {
+  test.each([
+    ["rtmp://a/b/c", true],
+    ["rtmps://a/b/c", true],
+    ["srt://a:1", false],
+    ["srtla://a:1", false],
+    ["rist://a:1", false],
+    ["whip://a", false],
+    ["mobcam://localhost:7790", false],
+  ])("%s", (url, expected) => {
+    expect(supportsMultiStreaming({ ...defaultStream(streamId), url })).toBe(expected);
   });
 });

@@ -14,7 +14,7 @@ import { mirrorPositionHorizontally, mirrorPositionVertically } from "../../data
 import { sceneEditorAlignedLayout } from "../../data/sceneEditorGeometry";
 import type { Size } from "../../data/widgetOutlines";
 import type { ReplayTransitionType, SettingsStreamReplay } from "../../data/moblinStreamSettings";
-import { type StreamFormProps, showAllSettings } from "./shared";
+import { type StreamFormProps } from "./shared";
 import { t } from "../../i18n";
 
 const transitionTypes = (): { id: ReplayTransitionType; name: string }[] => [
@@ -99,39 +99,35 @@ export function ReplaySettings(props: StreamFormProps) {
           onToggle={setter(props.edit, "replay", "enabled")}
         />
       </Section>
-      <Show when={showAllSettings(props)}>
-        <LayoutSection {...props} />
-        <Section
-          footer={
-            replay().transitionType === "stingers" ? t("Pick videos on the phone.") : undefined
+      <LayoutSection {...props} />
+      <Section
+        footer={replay().transitionType === "stingers" ? t("Pick videos on the phone.") : undefined}
+      >
+        <MenuRow
+          label={t("Transition")}
+          items={transitionTypes()}
+          selected={replay().transitionType}
+          onPick={setter(props.edit, "replay", "transitionType")}
+        />
+        <Show when={replay().transitionType === "stingers"}>
+          <ValueRow label={t("In video")} value={replay().inStinger.name} />
+          <ValueRow label={t("Out video")} value={replay().outStinger.name} />
+        </Show>
+      </Section>
+      <Section
+        footer={t("Seconds to record after the Instant replay/Save replay button is pressed.")}
+      >
+        <MenuRow
+          label={t("Post trigger delay")}
+          items={secondsItems([2, 3, 4, 5])}
+          selected={String(replay().postTriggerDelay)}
+          onPick={(id) =>
+            props.edit((draft) => {
+              draft.replay.postTriggerDelay = Number(id);
+            })
           }
-        >
-          <MenuRow
-            label={t("Transition")}
-            items={transitionTypes()}
-            selected={replay().transitionType}
-            onPick={setter(props.edit, "replay", "transitionType")}
-          />
-          <Show when={replay().transitionType === "stingers"}>
-            <ValueRow label={t("In video")} value={replay().inStinger.name} />
-            <ValueRow label={t("Out video")} value={replay().outStinger.name} />
-          </Show>
-        </Section>
-        <Section
-          footer={t("Seconds to record after the Instant replay/Save replay button is pressed.")}
-        >
-          <MenuRow
-            label={t("Post trigger delay")}
-            items={secondsItems([2, 3, 4, 5])}
-            selected={String(replay().postTriggerDelay)}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.replay.postTriggerDelay = Number(id);
-              })
-            }
-          />
-        </Section>
-      </Show>
+        />
+      </Section>
     </>
   );
 }

@@ -105,7 +105,6 @@ export function SceneSettings(props: {
   });
   const widgetOf = (widgetId: string) =>
     editor.state.widgets.find((widget) => sameId(widget.id, widgetId));
-  const showAll = () => editor.state.options?.showAllSettings ?? true;
   const addWidget = () =>
     props.stack.push({
       title: t("Add widget"),
@@ -210,13 +209,9 @@ export function SceneSettings(props: {
           </Section>
           <Section
             header={t("Video source")}
-            footer={
-              showAll()
-                ? t(
-                    "Enable Override video stabilization to override Settings → Camera → Video stabilization in this scene.",
-                  )
-                : undefined
-            }
+            footer={t(
+              "Enable Override video stabilization to override Settings → Camera → Video stabilization in this scene.",
+            )}
           >
             <PickerRow
               stack={props.stack}
@@ -239,6 +234,9 @@ export function SceneSettings(props: {
                 t(
                   "Auto cameras use more energy as multiple cameras are powered on, even if only one is used at a time. This allows the phone to quickly change camera when zooming.",
                 ),
+                ...((editor.state.options?.isPhone ?? true)
+                  ? ["", t("iPhone does not support USB cameras.")]
+                  : []),
               ]}
               onPick={(id) => {
                 const source = videoSourceOf(editor.state.videoSources, id);
@@ -247,7 +245,7 @@ export function SceneSettings(props: {
                 }
               }}
             />
-            <Show when={showAll() && current().cameraPosition !== "None"}>
+            <Show when={current().cameraPosition !== "None"}>
               <MenuRow
                 label={t("Rotation")}
                 items={[0, 90, 180, 270].map((degrees) => ({
@@ -262,19 +260,17 @@ export function SceneSettings(props: {
                 }
               />
             </Show>
-            <Show when={showAll()}>
-              <ToggleRow
-                label={t("Mirror")}
-                on={current().mirror}
-                onToggle={setter(edit, "mirror")}
-              />
-              <ToggleRow
-                label={t("Override video stabilization")}
-                on={current().overrideVideoStabilizationMode}
-                onToggle={setter(edit, "overrideVideoStabilizationMode")}
-              />
-            </Show>
-            <Show when={showAll() && current().overrideVideoStabilizationMode}>
+            <ToggleRow
+              label={t("Mirror")}
+              on={current().mirror}
+              onToggle={setter(edit, "mirror")}
+            />
+            <ToggleRow
+              label={t("Override video stabilization")}
+              on={current().overrideVideoStabilizationMode}
+              onToggle={setter(edit, "overrideVideoStabilizationMode")}
+            />
+            <Show when={current().overrideVideoStabilizationMode}>
               <MenuRow
                 label={t("Video stabilization")}
                 items={stabilizationModes()}
@@ -282,7 +278,7 @@ export function SceneSettings(props: {
                 onPick={setter(edit, "videoStabilizationMode")}
               />
             </Show>
-            <Show when={showAll() && current().cameraPosition !== "None"}>
+            <Show when={current().cameraPosition !== "None"}>
               <ToggleRow
                 label={t("Fill frame")}
                 on={current().fillFrame}
@@ -326,30 +322,28 @@ export function SceneSettings(props: {
               }
             />
           </Section>
-          <Show when={showAll()}>
-            <Section
-              header={t("Mic")}
-              footer={t(
-                "Enable Override to automatically switch to selected mic (if available) when switching to this scene.",
-              )}
-            >
-              <ToggleRow
-                label={t("Override")}
-                on={current().overrideMic}
-                onToggle={setter(edit, "overrideMic")}
+          <Section
+            header={t("Mic")}
+            footer={t(
+              "Enable Override to automatically switch to selected mic (if available) when switching to this scene.",
+            )}
+          >
+            <ToggleRow
+              label={t("Override")}
+              on={current().overrideMic}
+              onToggle={setter(edit, "overrideMic")}
+            />
+            <Show when={current().overrideMic}>
+              <DefaultMic editor={editor} micId={current().micId} edit={edit} />
+              <PickerRow
+                stack={props.stack}
+                label={t("Mic")}
+                items={props.settings?.mics ?? []}
+                selected={current().micId}
+                onPick={setter(edit, "micId")}
               />
-              <Show when={current().overrideMic}>
-                <DefaultMic editor={editor} micId={current().micId} edit={edit} />
-                <PickerRow
-                  stack={props.stack}
-                  label={t("Mic")}
-                  items={props.settings?.mics ?? []}
-                  selected={current().micId}
-                  onPick={setter(edit, "micId")}
-                />
-              </Show>
-            </Section>
-          </Show>
+            </Show>
+          </Section>
           <Section
             header={t("Color")}
             footer={t("Background color of the scene button when selected.")}

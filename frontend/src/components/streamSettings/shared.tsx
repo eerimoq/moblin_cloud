@@ -45,10 +45,6 @@ export function parseFloat32(text: string) {
   return Number.isNaN(value) ? null : value;
 }
 
-export function showAllSettings(props: StreamFormProps) {
-  return props.streams.state.options?.showAllSettings ?? false;
-}
-
 export function liveDisabled(props: StreamFormProps) {
   return inUse(props) && isLive(props.remote);
 }

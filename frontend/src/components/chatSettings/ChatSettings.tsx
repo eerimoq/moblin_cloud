@@ -38,8 +38,6 @@ type FieldsOf<T> = {
   [Key in keyof SettingsChat]: SettingsChat[Key] extends T ? Key : never;
 }[keyof SettingsChat];
 
-export const showAllSettings = (props: ChatFormProps) => props.options?.showAllSettings ?? false;
-
 export function ChatToggle(props: {
   form: ChatFormProps;
   label: string;
@@ -141,48 +139,44 @@ function ChatRoot(props: ChatFormProps) {
             <TextToSpeechSettings {...props} />
           ))}
         </ToggleLink>
-        <Show when={showAllSettings(props)}>
-          {link(
-            t("Filters"),
-            () => (
-              <FiltersSettings {...props} />
-            ),
-            String(props.chat.usernamesToIgnore.length),
-          )}
-          {link(
-            t("Nicknames"),
-            () => (
-              <NicknamesSettings {...props} />
-            ),
-            String(props.chat.nicknames.nicknames.length),
-          )}
-          <ToggleLink
-            label={t("Maximum age")}
-            on={props.chat.maximumAgeEnabled}
-            onToggle={setter(props.edit, "maximumAgeEnabled")}
-          >
-            <NumberRow
-              stack={props.stack}
-              label={t("Maximum age")}
-              value={props.chat.maximumAge}
-              minimum={1}
-              integer
-              footers={[t("Maximum message age in seconds.")]}
-              onSubmit={setter(props.edit, "maximumAge")}
-            />
-          </ToggleLink>
-          <ChatToggle form={props} label={t("Show deleted messages")} field="showDeletedMessages" />
-        </Show>
-      </Section>
-      <Show when={showAllSettings(props)}>
-        <Section
-          footer={t(
-            "Enable to keep chat alive when the app is in background mode, even if not streaming.",
-          )}
+        {link(
+          t("Filters"),
+          () => (
+            <FiltersSettings {...props} />
+          ),
+          String(props.chat.usernamesToIgnore.length),
+        )}
+        {link(
+          t("Nicknames"),
+          () => (
+            <NicknamesSettings {...props} />
+          ),
+          String(props.chat.nicknames.nicknames.length),
+        )}
+        <ToggleLink
+          label={t("Maximum age")}
+          on={props.chat.maximumAgeEnabled}
+          onToggle={setter(props.edit, "maximumAgeEnabled")}
         >
-          <ChatToggle form={props} label={t("Background chat")} field="background" />
-        </Section>
-      </Show>
+          <NumberRow
+            stack={props.stack}
+            label={t("Maximum age")}
+            value={props.chat.maximumAge}
+            minimum={1}
+            integer
+            footers={[t("Maximum message age in seconds.")]}
+            onSubmit={setter(props.edit, "maximumAge")}
+          />
+        </ToggleLink>
+        <ChatToggle form={props} label={t("Show deleted messages")} field="showDeletedMessages" />
+      </Section>
+      <Section
+        footer={t(
+          "Enable to keep chat alive when the app is in background mode, even if not streaming.",
+        )}
+      >
+        <ChatToggle form={props} label={t("Background chat")} field="background" />
+      </Section>
     </>
   );
 }

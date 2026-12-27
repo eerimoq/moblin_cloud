@@ -5,7 +5,6 @@ import { streamFpss, streamProtocol, streamResolutions } from "../../data/moblin
 import {
   type StreamFormProps,
   parseInt32,
-  showAllSettings,
   liveDisabled,
   liveOrRecordingDisabled,
   StreamToggle,
@@ -141,124 +140,122 @@ export function VideoSettings(props: StreamFormProps) {
           />
         </Show>
       </Section>
-      <Show when={showAllSettings(props)}>
-        <Section>
-          <MenuRow
-            label={t("Rate control")}
-            items={[
-              { id: "ABR", name: t("ABR (Average)") },
-              { id: "CBR", name: t("CBR (Constant)") },
-              { id: "VBR", name: t("VBR (Variable)") },
-            ]}
-            selected={props.stream.bitrateRateControl}
-            disabled={liveDisabled(props)}
-            onPick={setter(props.edit, "bitrateRateControl")}
-          />
-        </Section>
-        <Section footer={t("About 5-8 Mbps is usually enough for decent image quality.")}>
-          <MenuRow
-            label={t("Bitrate")}
-            items={bitrateItems()}
-            selected={String(props.stream.bitrate)}
-            onPick={(id) =>
-              props.edit((draft) => {
-                draft.bitrate = Number(id);
-              })
-            }
-          />
-        </Section>
-        <Section>
-          <TextRow
-            stack={props.stack}
-            label={t("Key frame interval")}
-            value={String(props.stream.maxKeyFrameInterval)}
-            display={
-              props.stream.maxKeyFrameInterval === 0
-                ? t("Auto")
-                : t("{count} sec", { count: props.stream.maxKeyFrameInterval })
-            }
-            footers={[t("Maximum key frame interval in seconds. Set to 0 for automatic.")]}
-            disabled={liveDisabled(props)}
-            onSubmit={(value) => {
-              const interval = parseInt32(value);
-              if (interval === null || interval < 0 || interval > 10) {
-                return;
-              }
-              props.edit((draft) => {
-                draft.maxKeyFrameInterval = interval;
-              });
-            }}
-          />
-        </Section>
-        <Section>
-          <StreamToggle
-            form={props}
-            label={t("B-frames")}
-            field="bFrames"
-            disabled={liveDisabled(props)}
-          />
-        </Section>
-        <Section
-          footer={t(
-            "Color range of streams and recordings. Full range uses all levels, while limited range is the broadcast standard expected by some servers and players. Color space is configured in Settings → Camera.",
-          )}
-        >
-          <MenuRow
-            label={t("Color range")}
-            items={[
-              { id: "Full", name: t("Full") },
-              { id: "Limited", name: t("Limited") },
-            ]}
-            selected={props.stream.colorRange}
-            disabled={liveOrRecordingDisabled(props)}
-            onPick={setter(props.edit, "colorRange")}
-          />
-        </Section>
-        <Section
-          footer={
-            <FooterLines
-              lines={[
-                t(
-                  "Automatically lower resolution when the available bandwidth is low. Generally gives better image quality at low (< 750 Kbps) bitrates.",
-                ),
-                "",
-                t("Warning: OBS typically requires hardware decoding not to crash when enabled."),
-              ]}
-            />
+      <Section>
+        <MenuRow
+          label={t("Rate control")}
+          items={[
+            { id: "ABR", name: t("ABR (Average)") },
+            { id: "CBR", name: t("CBR (Constant)") },
+            { id: "VBR", name: t("VBR (Variable)") },
+          ]}
+          selected={props.stream.bitrateRateControl}
+          disabled={liveDisabled(props)}
+          onPick={setter(props.edit, "bitrateRateControl")}
+        />
+      </Section>
+      <Section footer={t("About 5-8 Mbps is usually enough for decent image quality.")}>
+        <MenuRow
+          label={t("Bitrate")}
+          items={bitrateItems()}
+          selected={String(props.stream.bitrate)}
+          onPick={(id) =>
+            props.edit((draft) => {
+              draft.bitrate = Number(id);
+            })
           }
-        >
-          <ToggleLinkRow
-            label={t("Adaptive resolution")}
-            on={props.stream.adaptiveEncoderResolution}
-            disabled={liveDisabled(props)}
-            onToggle={setter(props.edit, "adaptiveEncoderResolution")}
-            onClick={() =>
-              props.stack.push({
-                title: t("Adaptive resolution"),
-                render: () => <AdaptiveResolutionSettings {...props} />,
-              })
+        />
+      </Section>
+      <Section>
+        <TextRow
+          stack={props.stack}
+          label={t("Key frame interval")}
+          value={String(props.stream.maxKeyFrameInterval)}
+          display={
+            props.stream.maxKeyFrameInterval === 0
+              ? t("Auto")
+              : t("{count} sec", { count: props.stream.maxKeyFrameInterval })
+          }
+          footers={[t("Maximum key frame interval in seconds. Set to 0 for automatic.")]}
+          disabled={liveDisabled(props)}
+          onSubmit={(value) => {
+            const interval = parseInt32(value);
+            if (interval === null || interval < 0 || interval > 10) {
+              return;
             }
+            props.edit((draft) => {
+              draft.maxKeyFrameInterval = interval;
+            });
+          }}
+        />
+      </Section>
+      <Section>
+        <StreamToggle
+          form={props}
+          label={t("B-frames")}
+          field="bFrames"
+          disabled={liveDisabled(props)}
+        />
+      </Section>
+      <Section
+        footer={t(
+          "Color range of streams and recordings. Full range uses all levels, while limited range is the broadcast standard expected by some servers and players. Color space is configured in Settings → Camera.",
+        )}
+      >
+        <MenuRow
+          label={t("Color range")}
+          items={[
+            { id: "Full", name: t("Full") },
+            { id: "Limited", name: t("Limited") },
+          ]}
+          selected={props.stream.colorRange}
+          disabled={liveOrRecordingDisabled(props)}
+          onPick={setter(props.edit, "colorRange")}
+        />
+      </Section>
+      <Section
+        footer={
+          <FooterLines
+            lines={[
+              t(
+                "Automatically lower resolution when the available bandwidth is low. Generally gives better image quality at low (< 750 Kbps) bitrates.",
+              ),
+              "",
+              t("Warning: OBS typically requires hardware decoding not to crash when enabled."),
+            ]}
           />
-        </Section>
-        <Section
-          footer={t(
-            "Synchronize multiple streams on your server using timecodes. Timecodes are in UTC and requires H.265/HEVC codec and SRT(LA) or RIST.",
-          )}
-        >
-          <ToggleLinkRow
-            label={t("Timecodes")}
-            on={props.stream.timecodesEnabled}
-            disabled={timecodesDisabled()}
-            onToggle={setter(props.edit, "timecodesEnabled")}
-            onClick={() =>
-              props.stack.push({
-                title: t("Timecodes"),
-                render: () => <TimecodesSettings {...props} />,
-              })
-            }
-          />
-        </Section>
-      </Show>
+        }
+      >
+        <ToggleLinkRow
+          label={t("Adaptive resolution")}
+          on={props.stream.adaptiveEncoderResolution}
+          disabled={liveDisabled(props)}
+          onToggle={setter(props.edit, "adaptiveEncoderResolution")}
+          onClick={() =>
+            props.stack.push({
+              title: t("Adaptive resolution"),
+              render: () => <AdaptiveResolutionSettings {...props} />,
+            })
+          }
+        />
+      </Section>
+      <Section
+        footer={t(
+          "Synchronize multiple streams on your server using timecodes. Timecodes are in UTC and requires H.265/HEVC codec and SRT(LA) or RIST.",
+        )}
+      >
+        <ToggleLinkRow
+          label={t("Timecodes")}
+          on={props.stream.timecodesEnabled}
+          disabled={timecodesDisabled()}
+          onToggle={setter(props.edit, "timecodesEnabled")}
+          onClick={() =>
+            props.stack.push({
+              title: t("Timecodes"),
+              render: () => <TimecodesSettings {...props} />,
+            })
+          }
+        />
+      </Section>
     </>
   );
 }

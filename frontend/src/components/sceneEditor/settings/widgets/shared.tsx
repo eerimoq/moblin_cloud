@@ -157,6 +157,11 @@ export function VideoSourceRow(props: {
       label={t("Video source")}
       items={videoSourceItems(props.editor.state.videoSources)}
       selected={videoSourceItemId(props.fields)}
+      footers={
+        (props.editor.state.options?.isPhone ?? true)
+          ? [t("iPhone does not support USB cameras.")]
+          : []
+      }
       onPick={(id) => {
         const source = videoSourceOf(props.editor.state.videoSources, id);
         if (source) {
