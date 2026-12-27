@@ -1074,6 +1074,7 @@ struct Session {
     live: Option<u64>,
     reconnecting: bool,
     status_requested: bool,
+    status_pushed: bool,
     preview_requested: bool,
     socket_traffic: Arc<SocketTraffic>,
     tally: Option<Tally>,
@@ -1100,7 +1101,9 @@ impl Session {
                 interval: 1,
                 filter: StatusFilter { top_right: true },
             });
-            self.send(Request::GetStatus {});
+            if !self.status_pushed {
+                self.send(Request::GetStatus {});
+            }
         }
         self.send(Request::GetSettings {});
     }
@@ -1241,6 +1244,7 @@ async fn poll_status(sessions: Arc<Mutex<Sessions>>, page_id: String, device: St
         let mut sessions = sessions.lock().unwrap();
         if let Some(session) = sessions.get_mut(&page_id, &device, None)
             && !session.reconnecting
+            && !session.status_pushed
         {
             session.send(Request::GetStatus {});
         }
@@ -1499,6 +1503,7 @@ impl Streamers {
             live: None,
             reconnecting: false,
             status_requested: false,
+            status_pushed: false,
             preview_requested: false,
             socket_traffic,
             tally: None,
@@ -1670,6 +1675,11 @@ impl Streamers {
                     },
             } => {
                 let mut sessions = self.sessions.lock().unwrap();
+                if (general.is_some() || top_left.is_some())
+                    && let Some(session) = sessions.get_mut(page_id, device, Some(number))
+                {
+                    session.status_pushed = true;
+                }
                 if let Some((traffic, monitor)) = sessions.monitor_of(page_id, device, number) {
                     monitor.merge_status(general, top_left, top_right, true, traffic);
                 }

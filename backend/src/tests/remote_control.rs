@@ -995,6 +995,52 @@ async fn a_disconnect_forgets_the_status_and_state() {
     drop(watch);
 }
 
+#[tokio::test(start_paused = true)]
+async fn status_is_only_asked_for_until_moblin_pushes_all_of_it() {
+    let streamers = Streamers::new(Duration::ZERO);
+    let mut connection = streamers.connect("page", "device", Arc::default()).unwrap();
+    let watch = streamers.watch(("page", "device"), None);
+    let mut asked = || {
+        let mut count = 0;
+        while let Ok(message) = connection.receiver.try_recv() {
+            if let MessageToStreamer::Request {
+                data: Request::GetStatus {},
+                ..
+            } = message
+            {
+                count += 1;
+            }
+        }
+        count
+    };
+    let on_icon = |_: &'static Icon| {};
+    let no_requests = |_: StreamerRequest| Ok(None);
+    assert_eq!(asked(), 1);
+    sleep(Duration::from_secs(6)).await;
+    assert_eq!(asked(), 1);
+    streamers.handle(
+        ("page", "device", connection.number),
+        decode(r#"{"event":{"data":{"status":{"topRight":{}}}}}"#),
+        &on_icon,
+        &no_requests,
+    );
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(asked(), 1);
+    streamers.handle(
+        ("page", "device", connection.number),
+        decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
+        &on_icon,
+        &no_requests,
+    );
+    sleep(Duration::from_secs(11)).await;
+    assert_eq!(asked(), 0);
+    let snapshot = streamers.watch(("page", "device"), None).snapshot;
+    assert_eq!(snapshot.status["general"]["batteryLevel"], 50);
+    drop(watch);
+    let _watch = streamers.watch(("page", "device"), None);
+    assert_eq!(asked(), 0);
+}
+
 #[test]
 fn keys_and_page_ids_are_random() {
     let streamers = Streamers::new(Duration::ZERO);

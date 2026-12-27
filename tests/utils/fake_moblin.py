@@ -307,6 +307,7 @@ class FakeMoblin:
         self.refuse_tips = False
         self._status_requested = threading.Event()
         self._status_thread: threading.Thread | None = None
+        self._status_sent: dict = {}
         self._preview_requested = threading.Event()
         self._preview_thread: threading.Thread | None = None
         self.handled_request_ids: set[str] = set()
@@ -999,7 +1000,13 @@ class FakeMoblin:
 
     def run_status(self):
         while self._status_requested.is_set() and not self._stopped.is_set():
-            self.send_event({"status": {"topRight": self.status()["topRight"]}})
+            status = self.status()
+            sent = self._status_sent
+            event = {"topRight": status["topRight"]}
+            for part in ("general", "topLeft"):
+                if sent.get(part) != status[part]:
+                    event[part] = sent[part] = status[part]
+            self.send_event({"status": event})
             self._stopped.wait(1)
 
     def frame(self) -> bytes:
@@ -1116,6 +1123,7 @@ class FakeMoblin:
             return {"ok": {}}, {"getSettings": {"data": self.settings()}}
         elif kind == "startStatus":
             self.send_event({"state": {"data": self.state}})
+            self._status_sent = {}
             self._status_requested.set()
             if self._status_thread is None or not self._status_thread.is_alive():
                 self._status_thread = threading.Thread(target=self.run_status, daemon=True)
