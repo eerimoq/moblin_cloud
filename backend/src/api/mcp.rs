@@ -275,7 +275,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "select_stream",
-            "Use another of the configured streams.",
+            "Use another of the configured streams. Only if you may go live, since a stream can start by itself.",
             id("Stream id from get_status."),
             &["id"],
         ),

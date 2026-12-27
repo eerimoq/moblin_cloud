@@ -716,6 +716,54 @@ async fn assistants_view_and_send_messages_but_control_the_device_only_when_allo
 }
 
 #[tokio::test]
+async fn assistants_turn_on_auto_go_live_only_when_they_may_go_live() {
+    let (address, api) = start_api(None).await;
+    let client = reqwest::Client::new();
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    create_account(&api, "21", "Mod 21", "mod21");
+    add_assistant(&api, "21", "mod21", "Mod 21");
+    api.accounts
+        .set_assistant_access(Platform::Twitch, "1", "21", Access::Control)
+        .unwrap();
+    let assistant = api.auth.session("21", 0);
+    let url = format!("http://{address}/account/pages/{page_id}/devices/A/control");
+    let control = |body: Value| client.post(&url).bearer_auth(&assistant).json(&body).send();
+    let id = "7f5e2b0a-0000-4000-8000-000000000001";
+    let stream = |on: bool| json!({"id": id, "name": "Mobcam", "autoGoLive": on});
+    let get = json!({"getStream": {"id": id, "secrets": false}});
+    let saved = |on: bool| json!({"getStream": {"stream": stream(on)}});
+    let refused = "The streamer has not let you go live, so you can't turn on auto go live.";
+    for body in [
+        json!({"createStream": {"stream": stream(true)}}),
+        json!({"patchStream": {"id": id, "patch": {"autoGoLive": true}}}),
+    ] {
+        let response = control(body).await.unwrap();
+        assert_answer(response, StatusCode::FORBIDDEN, refused).await;
+    }
+    let update = json!({"updateStream": {"stream": stream(true), "secrets": false}});
+    let call = tokio::spawn(control(update.clone()));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], get);
+    answer(&mut socket, &request, saved(false)).await;
+    assert_answer(call.await.unwrap().unwrap(), StatusCode::FORBIDDEN, refused).await;
+    let call = tokio::spawn(control(update.clone()));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], get);
+    answer(&mut socket, &request, saved(true)).await;
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], update);
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::ACCEPTED);
+    let off = json!({"updateStream": {"stream": stream(false), "secrets": false}});
+    let call = tokio::spawn(control(off.clone()));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], off);
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::ACCEPTED);
+}
+
+#[tokio::test]
 async fn assistants_go_live_only_when_allowed_but_always_end_the_stream() {
     let (address, api) = start_api(None).await;
     let client = reqwest::Client::new();
@@ -753,6 +801,19 @@ async fn assistants_go_live_only_when_allowed_but_always_end_the_stream() {
         "The streamer has not let you go live.",
     )
     .await;
+    let stream = json!({"setStream": {"id": "7f5e2b0a-0000-4000-8000-000000000001"}});
+    let response = control(&assistant, stream.clone()).await.unwrap();
+    assert_answer(
+        response,
+        StatusCode::FORBIDDEN,
+        "The streamer has not let you go live, so you can't use another stream.",
+    )
+    .await;
+    let call = tokio::spawn(control(&session, stream.clone()));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], stream);
+    answer(&mut socket, &request, Value::Null).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::ACCEPTED);
     let call = tokio::spawn(control(&assistant, json!({"setLive": {"on": false}})));
     let request = receive(&mut socket).await;
     assert_eq!(

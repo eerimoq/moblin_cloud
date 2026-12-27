@@ -522,10 +522,72 @@ async fn going_live_is_its_own_permission_but_ending_is_not() {
             .unwrap_err()
             .starts_with("This app may not go live.")
     );
+    assert_eq!(
+        call(&address, &control, "select_stream", json!({"id": SCENE})).await,
+        Err("The streamer has not let you go live, so you can't use another stream.".to_string())
+    );
+    let (result, ()) = tokio::join!(
+        call(&address, &live, "select_stream", json!({"id": SCENE})),
+        expect(
+            &mut socket,
+            json!({"setStream": {"id": SCENE.to_lowercase()}}),
+            Value::Null
+        )
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
     for (token, on) in [(&control, false), (&live, true)] {
         let (result, ()) = tokio::join!(
             call(&address, token, "set_live", json!({"on": on})),
             expect(&mut socket, json!({"setLive": {"on": on}}), Value::Null)
+        );
+        assert_eq!(result, Ok(json!({"done": true})));
+    }
+}
+
+#[tokio::test]
+async fn a_stream_that_goes_live_by_itself_needs_go_live() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let control = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let live = app_token(
+        &api,
+        "1",
+        json!({"remoteControl": "control", "goLive": true}),
+    );
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let refused =
+        Err("The streamer has not let you go live, so you can't turn on auto go live.".to_string());
+    let update = |token, changes: Value| {
+        call(
+            &address,
+            token,
+            "update_item",
+            json!({"kind": "stream", "id": SCENE, "changes": changes}),
+        )
+    };
+    assert_eq!(
+        call(
+            &address,
+            &control,
+            "create_item",
+            json!({"kind": "stream", "item": {"name": "Mobcam", "autoGoLive": true}}),
+        )
+        .await,
+        refused
+    );
+    assert_eq!(update(&control, json!({"autoGoLive": true})).await, refused);
+    for (token, changes) in [
+        (&control, json!({"name": "New", "autoGoLive": false})),
+        (&live, json!({"autoGoLive": true})),
+    ] {
+        let patch = json!({"patchStream": {
+            "id": SCENE.to_lowercase(),
+            "patch": changes,
+            "secrets": false,
+        }});
+        let (result, ()) = tokio::join!(
+            update(token, changes),
+            expect(&mut socket, patch, Value::Null)
         );
         assert_eq!(result, Ok(json!({"done": true})));
     }

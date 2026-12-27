@@ -19,6 +19,11 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - An assistant's answers go through `without_payments`, and items in their recent list have no `provider`. `payable` is kept, so the dashboard can tell whether the page takes payments.
 - An assistant saving settings keeps the page's currency, whatever the request says.
 
+## Going live
+
+- A Mobcam stream with `autoGoLive` starts by itself, so turning it on needs Go live like `setLive`, in `send_control` for the dashboard and the AI apps alike. `updateStream` carries the whole stream, so the saved one is asked for first: one that already had it on is still changed without Go live.
+- `setStream` needs Go live too, since the stream switched to may be one that starts by itself.
+
 ## AI apps
 
 - `mcp.rs` is the MCP server and `oauth.rs` the sign in to it. A tool goes through the same functions as the dashboard's route, never around their checks, with the caller's `Rights` narrowed by what the app was allowed. `secrets` is always false there, also for the owner.

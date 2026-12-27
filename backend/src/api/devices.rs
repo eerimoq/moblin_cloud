@@ -178,6 +178,32 @@ pub(super) async fn handle_device_control(
     })
 }
 
+async fn turns_on_auto_go_live(
+    api: &Api,
+    device: (&str, &str),
+    control: &Control,
+) -> Result<bool, Failure> {
+    let on = |stream: &Value| stream["autoGoLive"] == true;
+    let stream = match control {
+        Control::CreateStream { stream, .. } => return Ok(on(stream)),
+        Control::PatchStream { patch, .. } => {
+            return Ok(patch.get("autoGoLive") == Some(&json!(true)));
+        }
+        Control::UpdateStream { stream, .. } if on(stream) => stream,
+        _ => return Ok(false),
+    };
+    let Some(id) = stream["id"].as_str().and_then(|id| id.parse().ok()) else {
+        return Ok(true);
+    };
+    let get = Control::GetStream { id, secrets: false };
+    let saved = api
+        .remote_control
+        .control(device, get.clone(), api.timing.moblin_answer)
+        .await
+        .map_err(|error| control_failure(&get, error))?;
+    Ok(!saved.is_some_and(|saved| on(&saved["getStream"]["stream"])))
+}
+
 pub(super) async fn send_control(
     api: &Api,
     user: &PageUser,
@@ -212,6 +238,13 @@ pub(super) async fn send_control(
             "The streamer has not let you go live.",
         ));
     }
+    if matches!(control, Control::SetStream { .. }) && !user.rights.permits(Permission::GoLive) {
+        return Err(failure(
+            "no-go-live",
+            StatusCode::FORBIDDEN,
+            "The streamer has not let you go live, so you can't use another stream.",
+        ));
+    }
     if matches!(control, Control::GetVideoSourceSnapshot { .. })
         && !user.rights.permits(Permission::Preview)
     {
@@ -221,6 +254,15 @@ pub(super) async fn send_control(
         *name = Some(user.signed_in.account.name().to_string()).filter(|name| !name.is_empty());
     }
     known_device(api, page_id, device)?;
+    if !user.rights.permits(Permission::GoLive)
+        && turns_on_auto_go_live(api, (page_id, device), &control).await?
+    {
+        return Err(failure(
+            "no-go-live",
+            StatusCode::FORBIDDEN,
+            "The streamer has not let you go live, so you can't turn on auto go live.",
+        ));
+    }
     secrets_flag(user, &mut control);
     let name = control.name();
     let data = api
