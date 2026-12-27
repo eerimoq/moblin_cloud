@@ -1,0 +1,17 @@
+{
+  "browser": {
+    "id": "uuid, Moblin's own, leave as it is",
+    "source": "URL | Files",
+    "url": "string, the http or https page it shows when source is URL",
+    "fileName": "string, the website picked in Moblin when source is Files, cannot be changed",
+    "width": "integer, pixels from 1 to 3999",
+    "height": "integer, pixels from 1 to 3999",
+    "matchSceneSize": "boolean, true makes it as large as the canvas",
+    "mode": "periodicAudioAndVideo | audioAndVideoOnly | audioOnly",
+    "fps": "number, 1 to 15, how often the page is drawn",
+    "styleSheet": "string, CSS added to the page",
+    "moblinAccess": "boolean, lets the page talk to Moblin",
+    "speechToText": "boolean, gives the page the streamer's speech as text, needs moblinAccess",
+    "localOnly": "boolean, true keeps it out of the stream, shown on the phone only"
+  }
+}

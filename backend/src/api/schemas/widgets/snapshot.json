@@ -1,0 +1,6 @@
+{
+  "snapshot": {
+    "id": "uuid, Moblin's own, leave as it is",
+    "showtime": "integer, seconds a snapshot is shown: 3, 5, 10, 15, 30, 60 or 120"
+  }
+}

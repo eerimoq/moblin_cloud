@@ -763,6 +763,65 @@
         "Moblin/View/Settings/Macros/MacrosSettingsView.swift"
       ],
       "commit": "8333e986e"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/scene.json",
+        "backend/src/api/schemas/widget.json",
+        "backend/src/api/schemas/widgets/alerts.json",
+        "backend/src/api/schemas/widgets/bingoCard.json",
+        "backend/src/api/schemas/widgets/browser.json",
+        "backend/src/api/schemas/widgets/chat.json",
+        "backend/src/api/schemas/widgets/chatEmoteCombo.json",
+        "backend/src/api/schemas/widgets/image.json",
+        "backend/src/api/schemas/widgets/map.json",
+        "backend/src/api/schemas/widgets/pngTuber.json",
+        "backend/src/api/schemas/widgets/pomodoroTimer.json",
+        "backend/src/api/schemas/widgets/qrCode.json",
+        "backend/src/api/schemas/widgets/scene.json",
+        "backend/src/api/schemas/widgets/scoreboard.json",
+        "backend/src/api/schemas/widgets/slideshow.json",
+        "backend/src/api/schemas/widgets/snapshot.json",
+        "backend/src/api/schemas/widgets/text.json",
+        "backend/src/api/schemas/widgets/vTuber.json",
+        "backend/src/api/schemas/widgets/videoSource.json",
+        "backend/src/api/schemas/widgets/wheelOfLuck.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsScene.swift",
+        "Moblin/RemoteControl/RemoteControlSceneConfigValidation.swift"
+      ],
+      "commit": "1ccc9129b"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/stream.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsStream.swift",
+        "Moblin/RemoteControl/RemoteControlStreamConfigValidation.swift"
+      ],
+      "commit": "1ccc9129b"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/chat.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsChat.swift",
+        "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
+      ],
+      "commit": "1ccc9129b"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/macro.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsMacros.swift",
+        "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
+      ],
+      "commit": "1ccc9129b"
     }
   ]
 }

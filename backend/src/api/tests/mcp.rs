@@ -1262,3 +1262,35 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
         );
     }
 }
+
+#[tokio::test]
+async fn the_schemas_have_every_kind_and_widget_type() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "view"}));
+    for kind in ["scene", "stream", "macro", "chat"] {
+        let schema = call(&address, &token, "get_schema", json!({"kind": kind}))
+            .await
+            .unwrap();
+        assert!(schema["id"] == "uuid" || kind == "chat", "{kind}");
+        assert!(schema.as_object().unwrap().len() > 5, "{kind}");
+    }
+    let types = WIDGET_SCHEMAS.map(|(name, _)| name);
+    assert_eq!(
+        call(&address, &token, "get_schema", json!({"kind": "widget"})).await,
+        Err(format!("Give the widget's type: {}.", types.join(", ")))
+    );
+    for name in types {
+        let arguments = json!({"kind": "widget", "type": name});
+        let schema = call(&address, &token, "get_schema", arguments)
+            .await
+            .unwrap();
+        assert_eq!(schema["id"], "uuid", "{name}");
+        assert!(schema["effects"].is_array(), "{name}");
+        assert!(schema["type"].as_str().unwrap().contains(name), "{name}");
+    }
+    assert_eq!(
+        call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
+        Err("The kind must be scene, widget, stream, macro or chat.".to_string())
+    );
+}

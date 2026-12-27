@@ -1,0 +1,5 @@
+{
+  "scene": {
+    "sceneId": "uuid or null, the id from list_items of the scene it shows"
+  }
+}

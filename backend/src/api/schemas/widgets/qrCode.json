@@ -1,0 +1,5 @@
+{
+  "qrCode": {
+    "message": "string, what the QR code holds"
+  }
+}

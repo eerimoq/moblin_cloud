@@ -1,0 +1,30 @@
+{
+  "vTuber": {
+    "id": "uuid",
+    "type": "VRM | Live2D, changes are ignored",
+    "cameraPosition": "Back | Front | RTMP | External | SRT(LA) | SRT client | RIST | RTSP | WHIP | WHEP | Mobcam | Media player | Screen capture | Back triple | Back dual | Back wide dual | None, the camera that tracks the face; only its id field below is present",
+    "backCameraId": "string, a built-in back camera's id, when cameraPosition is Back",
+    "frontCameraId": "string, a built-in front camera's id, when cameraPosition is Front",
+    "rtmpCameraId": "uuid, an RTMP server stream's id, when cameraPosition is RTMP",
+    "srtlaCameraId": "uuid, an SRT(LA) server stream's id, when cameraPosition is SRT(LA)",
+    "srtClientCameraId": "uuid, an SRT client stream's id, when cameraPosition is SRT client",
+    "ristCameraId": "uuid, a RIST server stream's id, when cameraPosition is RIST",
+    "rtspCameraId": "uuid, an RTSP client stream's id, when cameraPosition is RTSP",
+    "whipCameraId": "uuid, a WHIP server stream's id, when cameraPosition is WHIP",
+    "whepCameraId": "uuid, a WHEP client stream's id, when cameraPosition is WHEP",
+    "mobcamCameraId": "uuid, a Mobcam camera's id, when cameraPosition is Mobcam",
+    "mediaPlayerCameraId": "uuid, a media player's id, when cameraPosition is Media player",
+    "screenCaptureCameraId": "uuid, when cameraPosition is Screen capture",
+    "externalCameraId": "string, an external camera's id, when cameraPosition is External",
+    "externalCameraName": "string, the external camera's name, when cameraPosition is External",
+    "cameraPositionY": "number, 1 to 2, vertical position, VRM only",
+    "cameraFieldOfView": "number, 10 to 30, VRM only",
+    "modelName": "string, the model file's name, changes are ignored",
+    "mirror": "boolean",
+    "sensitivity": {
+      "mouth": "number, 0.05 to 3",
+      "eyes": "number, 0.05 to 5"
+    },
+    "armsAngle": "number, 20 to 90, VRM only"
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "fontSize": "number, 10 to 30",
+  "fontFamily": "string or null, a family from get_editor_options fonts, null for the system font",
+  "fontStyle": "string, a style of the family from get_editor_options fonts",
+  "usernameColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255"
+  },
+  "sameUsernameColor": "boolean, usernameColor for everyone instead of each user's own color",
+  "messageColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255"
+  },
+  "backgroundColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255"
+  },
+  "backgroundColorEnabled": "boolean",
+  "shadowColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255"
+  },
+  "shadowColorEnabled": "boolean",
+  "boldUsername": "boolean",
+  "boldMessage": "boolean",
+  "animatedEmotes": "boolean",
+  "timestampColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255"
+  },
+  "timestampColorEnabled": "boolean, shows the timestamps",
+  "height": "number, 0.2 to 1, part of the screen",
+  "width": "number, 0.2 to 1, part of the screen",
+  "activityFeed": "boolean",
+  "activityFeedHeight": "number, only changed on the phone, a change here is ignored",
+  "maximumAge": "integer, seconds, above 0, used when maximumAgeEnabled",
+  "maximumAgeEnabled": "boolean",
+  "meInUsernameColor": "boolean, /me messages in the user's color",
+  "enabled": "boolean",
+  "usernamesToIgnore": [
+    {
+      "id": "uuid, unique, a new one for a new filter, the first matching filter is used",
+      "enabled": "boolean",
+      "value": "string, the user's name, empty for any user",
+      "messageWords": ["string, the words the message starts with, none for any message"],
+      "showOnScreen": "boolean, show matching messages in the chat",
+      "showInActivityFeed": "boolean",
+      "textToSpeech": "boolean, say matching messages",
+      "chatBot": "boolean, let matching messages run bot commands",
+      "poll": "boolean, count matching messages in polls",
+      "print": "boolean, print matching messages"
+    }
+  ],
+  "textToSpeechEnabled": "boolean",
+  "textToSpeechDefaultLanguage": "string or null, a language code",
+  "textToSpeechDetectLanguagePerMessage": "boolean",
+  "textToSpeechSayUsername": "boolean",
+  "textToSpeechSayEmotes": "boolean",
+  "textToSpeechRate": "number, 0.3 to 0.6",
+  "textToSpeechSayVolume": "number, 0.3 to 1",
+  "textToSpeechLanguageVoices": {
+    "<language code>": {
+      "type": "apple | ttsMonster | elevenLabs",
+      "apple": {
+        "voice": "string, a voice's identifier from get_editor_options voices"
+      },
+      "ttsMonster": {
+        "name": "string",
+        "voiceId": "string"
+      },
+      "elevenLabs": {
+        "name": "string",
+        "voiceId": "string"
+      }
+    }
+  },
+  "textToSpeechSubscribersOnly": "boolean",
+  "textToSpeechFilter": "boolean, do not say messages that are likely spam or bot commands",
+  "textToSpeechFilterMentions": "boolean, do not say messages with mentions, except of the streamer",
+  "textToSpeechBluetoothSpeakerOnly": "boolean, only say messages on a Bluetooth speaker or headset",
+  "mirrored": "boolean",
+  "botEnabled": "boolean",
+  "botCommandPermissions": {
+    "tts": {
+      "moderatorsEnabled": "boolean",
+      "subscribersEnabled": "boolean",
+      "minimumSubscriberTier": "integer, 1 to 3, used when subscribersEnabled",
+      "othersEnabled": "boolean, every viewer",
+      "sendChatMessages": "boolean, answer in the chat",
+      "cooldown": "integer or null, seconds, one of 1, 2, 3, 5, 10, 15, 30, 60"
+    },
+    "fix": "same as botCommandPermissions.tts",
+    "map": "same as botCommandPermissions.tts",
+    "alert": "same as botCommandPermissions.tts",
+    "fax": "same as botCommandPermissions.tts",
+    "snapshot": "same as botCommandPermissions.tts",
+    "filter": "same as botCommandPermissions.tts",
+    "zoom": "same as botCommandPermissions.tts",
+    "tesla": "same as botCommandPermissions.tts",
+    "audio": "same as botCommandPermissions.tts",
+    "reaction": "same as botCommandPermissions.tts",
+    "scene": "same as botCommandPermissions.tts",
+    "stream": "same as botCommandPermissions.tts",
+    "widget": "same as botCommandPermissions.tts",
+    "location": "same as botCommandPermissions.tts",
+    "ai": "same as botCommandPermissions.tts",
+    "twitch": "same as botCommandPermissions.tts",
+    "gimbal": "same as botCommandPermissions.tts",
+    "macro": "same as botCommandPermissions.tts",
+    "send": "same as botCommandPermissions.tts",
+    "music": "same as botCommandPermissions.tts",
+    "torch": "same as botCommandPermissions.tts",
+    "vibrate": "same as botCommandPermissions.tts"
+  },
+  "botSendLowBatteryWarning": "boolean",
+  "botCommandAi": {
+    "model": "string",
+    "role": "string, the personality the AI command answers with"
+  },
+  "botCommandSnapshot": {
+    "source": "This device | Web remote control",
+    "webRemoteControlUrl": "string, an http or https URL or empty, for source Web remote control",
+    "webRemoteControlMode": "fallbackWhenNotLive | always, for source Web remote control"
+  },
+  "badges": "boolean",
+  "showFirstTimeChatterMessage": "boolean, only changed on the phone, a change here is ignored",
+  "showNewFollowerMessage": "boolean, only changed on the phone, a change here is ignored",
+  "bottomPoints": "number, 0 to 200, points from the bottom of the screen",
+  "newMessagesAtTop": "boolean",
+  "textToSpeechPauseBetweenMessages": "number, seconds, 0.5 to 15",
+  "showDeletedMessages": "boolean",
+  "aliases": [
+    {
+      "id": "uuid, unique, a new one for a new alias",
+      "alias": "string, one word that starts with ! but not with !moblin",
+      "replacement": "string, starts with !moblin and has at least two words"
+    }
+  ],
+  "customCommands": [
+    {
+      "id": "uuid, unique, a new one for a new command",
+      "name": "string, not empty",
+      "formatString": "string, the answer, may hold text variables",
+      "permissions": "same as botCommandPermissions.tts"
+    }
+  ],
+  "predefinedMessages": [
+    {
+      "id": "uuid",
+      "text": "string",
+      "blueTag": "boolean",
+      "greenTag": "boolean",
+      "yellowTag": "boolean",
+      "orangeTag": "boolean",
+      "redTag": "boolean"
+    }
+  ],
+  "predefinedMessagesFilter": {
+    "redTag": "boolean",
+    "greenTag": "boolean",
+    "blueTag": "boolean",
+    "yellowTag": "boolean",
+    "orangeTag": "boolean"
+  },
+  "nicknames": {
+    "nicknames": [
+      {
+        "id": "uuid, unique, a new one for a new nickname",
+        "user": "string, the user's name",
+        "nickname": "string, shown and said instead of the name"
+      }
+    ]
+  },
+  "displayStyle": "internationalName | internationalNameAndUsername | username",
+  "background": "boolean, keep the chat alive when Moblin is in the background",
+  "sharedChatIcons": "boolean",
+  "bigGifScale": "number, 1 to 10",
+  "compactEvents": "boolean"
+}

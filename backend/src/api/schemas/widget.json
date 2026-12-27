@@ -1,0 +1,74 @@
+{
+  "name": "string, unique among the widgets",
+  "id": "uuid",
+  "type": "Text | Browser | Video source | Image | Alerts | Map | Snapshot | Chat | Chat emote combo | Scene | Slideshow | VTuber | PNGTuber | QR code | Scoreboard | Wheel of luck | Bingo card | Pomodoro timer, can't be changed",
+  "enabled": "boolean",
+  "effects": [
+    {
+      "id": "uuid, keep it to change the effect",
+      "enabled": "boolean",
+      "type": "shape | grayScale | sepia | whirlpool | pinch | removeBackground | dewarp360 | anamorphicLens | lut | opacity | mask, can't be changed",
+      "removeBackground": {
+        "from": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        },
+        "to": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        }
+      },
+      "shape": {
+        "cornerRadius": "number, 0 to 1, 1 rounds the shorter side fully",
+        "borderWidth": "number, 0 to 1",
+        "borderColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        }
+      },
+      "dewarp360": {
+        "pan": "number, degrees, -180 to 180",
+        "tilt": "number, degrees, -90 to 90",
+        "zoom": "number, 0.268 to 11.43, the field of view is 2 * atan(1 / zoom)"
+      },
+      "anamorphicLens": {
+        "scale": "number, above 0, at most 10"
+      },
+      "lut": {
+        "lut": "uuid or null, a LUT's id from get_editor_options"
+      },
+      "opacity": {
+        "opacity": "number, 0 to 1"
+      },
+      "mask": {
+        "points": [
+          {
+            "x": "number, percent of the widget's width, 0 to 100",
+            "y": "number, percent of the widget's height, 0 to 100"
+          }
+        ],
+        "inverted": "boolean",
+        "tension": "number, 0 to 0.5, how round the outline between the points is",
+        "backgroundType": "Transparent | Solid | Checkerboard",
+        "backgroundColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        },
+        "backgroundColor2": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        }
+      }
+    }
+  ]
+}

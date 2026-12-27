@@ -1,0 +1,24 @@
+{
+  "videoSource": {
+    "cameraPosition": "Back | Front | RTMP | External | SRT(LA) | SRT client | RIST | RTSP | WHIP | WHEP | Mobcam | Media player | Screen capture | Back triple | Back dual | Back wide dual | None, a video source's position from get_editor_options with kind videoSources",
+    "backCameraId": "string, the video source's id, only there when cameraPosition is Back",
+    "frontCameraId": "string, the video source's id, only there when cameraPosition is Front",
+    "rtmpCameraId": "uuid, the video source's id, only there when cameraPosition is RTMP",
+    "srtlaCameraId": "uuid, the video source's id, only there when cameraPosition is SRT(LA)",
+    "srtClientCameraId": "uuid, the video source's id, only there when cameraPosition is SRT client",
+    "ristCameraId": "uuid, the video source's id, only there when cameraPosition is RIST",
+    "rtspCameraId": "uuid, the video source's id, only there when cameraPosition is RTSP",
+    "whipCameraId": "uuid, the video source's id, only there when cameraPosition is WHIP",
+    "whepCameraId": "uuid, the video source's id, only there when cameraPosition is WHEP",
+    "mobcamCameraId": "uuid, the video source's id, only there when cameraPosition is Mobcam",
+    "mediaPlayerCameraId": "uuid, the video source's id, only there when cameraPosition is Media player",
+    "screenCaptureCameraId": "uuid, the video source's id, only there when cameraPosition is Screen capture",
+    "externalCameraId": "string, the video source's id, only there when cameraPosition is External",
+    "externalCameraName": "string, the video source's name, only there when cameraPosition is External",
+    "rotation": "number, degrees: 0, 90, 180 or 270",
+    "trackFaceEnabled": "boolean, crops the video to follow a face",
+    "trackFaceZoom": "number, 0 to 1, used when trackFaceEnabled",
+    "faceEffectsEnabled": "boolean, applies Moblin's face effects to this video",
+    "mirror": "boolean"
+  }
+}

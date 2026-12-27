@@ -1,0 +1,38 @@
+{
+  "pomodoroTimer": {
+    "focusDuration": "integer, minutes, one of 1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120",
+    "breakDuration": "integer, minutes, one of 1, 2, 3, 5, 7, 10, 15, 20, 25, 30",
+    "focusName": "string",
+    "breakName": "string",
+    "focusIcon": "sun.max | bolt.circle | graduationcap | text.book.closed | arrowtriangle.right.circle | brain.head.profile | pencil | flame | timer | target",
+    "breakIcon": "cup.and.saucer | figure.dance | figure.walk | music.note | leaf | gamecontroller | fork.knife",
+    "backgroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "foregroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "focusColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "breakColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "focusToBreakSoundId": "uuid or null, a sound's id, played when a break starts",
+    "breakToFocusSoundId": "uuid or null, a sound's id, played when focus starts",
+    "focusToBreakChatMessage": "string, sent to chat when a break starts, empty for none",
+    "breakToFocusChatMessage": "string, sent to chat when focus starts, empty for none"
+  }
+}

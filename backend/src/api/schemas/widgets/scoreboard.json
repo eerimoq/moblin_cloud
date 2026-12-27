@@ -1,0 +1,118 @@
+{
+  "scoreboard": {
+    "type": "generic | padel | golf | golfFullScorecard | basketball | generic2 | genericSets | hockey | football | tennis | volleyball, the sport; generic and padel use their own section, golf and golfFullScorecard use golf, the rest use modular",
+    "textColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "primaryBackgroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "secondaryBackgroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "padel": {
+      "type": "Double | Single",
+      "homePlayer1": "uuid, a scoreboard player's id from get_editor_options options",
+      "homePlayer2": "uuid, a scoreboard player's id from get_editor_options options, for Double",
+      "awayPlayer1": "uuid, a scoreboard player's id from get_editor_options options",
+      "awayPlayer2": "uuid, a scoreboard player's id from get_editor_options options, for Double",
+      "score": [
+        {
+          "home": "integer, live state, games won in this set, changes are ignored",
+          "away": "integer, live state, games won in this set, changes are ignored"
+        }
+      ]
+    },
+    "golf": {
+      "eventName": "string, the title",
+      "numberOfHoles": "integer, 9 or 18, changing it resets currentHole",
+      "currentHole": "integer, live state, zero based hole index, changes are ignored",
+      "pars": [
+        "integer, 1 to 9, one per hole, always 18 entries"
+      ],
+      "players": [
+        {
+          "id": "uuid, at most 4 players",
+          "name": "string",
+          "scores": [
+            "integer, live state, strokes per hole, -1 when not played, changes are ignored"
+          ],
+          "color": {
+            "red": "integer, 0 to 255, changes to the color are ignored",
+            "green": "integer, 0 to 255",
+            "blue": "integer, 0 to 255",
+            "opacity": "number or null, 0 to 1"
+          }
+        }
+      ],
+      "playerColors": "boolean, show each player's color, changes are ignored",
+      "showPars": "boolean"
+    },
+    "generic": {
+      "home": "string, the home team's name",
+      "away": "string, the away team's name",
+      "title": "string",
+      "period": "string, live state, changes are ignored",
+      "clock": {
+        "maximum": "integer, minutes, 1 to 180",
+        "direction": "one of {\"up\": {}} | {\"down\": {}}, changing it or maximum resets the clock"
+      }
+    },
+    "modular": {
+      "home": {
+        "name": "string",
+        "textColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        },
+        "backgroundColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        }
+      },
+      "away": {
+        "name": "string",
+        "textColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        },
+        "backgroundColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        }
+      },
+      "title": "string, live state, changes are ignored",
+      "period": "string, live state, changes are ignored",
+      "infoBoxText": "string, live state, changes are ignored",
+      "clock": {
+        "maximum": "integer, minutes, 1 to 180",
+        "direction": "one of {\"up\": {}} | {\"down\": {}}, changing it or maximum resets the clock"
+      },
+      "layout": "one of {\"stacked\": {}} | {\"stackedInline\": {}} | {\"sideBySide\": {}} | {\"stackHistory\": {}}",
+      "width": "number, 100 to 1000",
+      "rowHeight": "number, 10 to 150",
+      "isBold": "boolean",
+      "showTitle": "boolean",
+      "showMoreStats": "boolean",
+      "showGlobalStatsBlock": "boolean",
+      "showClock": "boolean"
+    }
+  }
+}

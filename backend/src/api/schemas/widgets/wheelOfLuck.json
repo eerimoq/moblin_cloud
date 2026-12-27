@@ -1,0 +1,21 @@
+{
+  "wheelOfLuck": {
+    "advanced": "boolean, options have weights and functions when true",
+    "onlyShowWhenSpinning": "boolean",
+    "options": [
+      {
+        "id": "uuid",
+        "text": "string",
+        "weight": "integer, one of 1 to 10, 20, 40, 60, 80, 100",
+        "function": "Unused | Record | Stream | Zoom in | Zoom out | Gimbal up | Gimbal down | Gimbal left | Gimbal right | Gimbal preset | Gimbal animate | Gimbal tracking | Mute | Torch | Black screen | Scene | Switch scene | Widget | Macro | Stream deck layout | Play sound | Instant replay | Stop replay | Snapshot | Pause TTS | Pixellate | Movie | Gray scale | Sepia | Triple | Twin | 4:3 | Pinch | Whirlpool | Poll | Blur faces | Privacy | Beauty | Camera man, run when the option wins; zoom, gimbal direction and gimbal preset are refused",
+        "sceneId": "uuid or null, a scene's id, for function Scene",
+        "widgetId": "uuid or null, a widget's id, for function Widget",
+        "gimbalPresetId": "uuid or null, for function Gimbal preset",
+        "gimbalMotion": "one of {\"kapow\": {}} | {\"yes\": {}} | {\"no\": {}} | {\"wakeup\": {}}, for function Gimbal animate",
+        "macroId": "uuid or null, a macro's id, for function Macro",
+        "streamDeckLayoutId": "uuid or null, for function Stream deck layout",
+        "soundId": "uuid or null, a sound's id, for function Play sound"
+      }
+    ]
+  }
+}

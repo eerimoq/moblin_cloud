@@ -1,0 +1,68 @@
+{
+  "text": {
+    "formatString": "string, text with placeholders Moblin fills in, any letter case, and \\n for a new line: {time} {shortTime} {date} {fullDate} {bitrate} {bitrateAndTotal} {bonding} {resolution} {fps} {debugOverlay} {speed} {averageSpeed} {cyclingSpeed} {wind} (each takes a unit, {speed:km/h}: m/s, km/h or mph) {altitude} {altitudeAscent} {altitudeDescent} {splitAltitudeAscent} {splitAltitudeDescent} {distance} {splitDistance} (each takes a unit, {distance:km}: m, km, ft, yd, mi, nmi or ly) {slope} {conditions} {temperature} {feelsLikeTemperature} (each of the two takes a unit, {temperature:c}: k, c or f) {country} {countryFlag} {state} {area} {city} {neighborhood} {timer} {stopwatch} {checkbox} {rating} {lapTimes} {subtitles} ({subtitles:<language identifier>} for a translation) {muted} {heartRate} {runningPace} {runningCadence} {runningDistance} (each takes a device name, {heartRate:<device name>}) {activeEnergyBurned} {power} {stepCount} {workoutDistance} {cyclingPower} {cyclingCadence} {teslaBatteryLevel} {teslaDrive} {teslaMedia} {browserTitle} {gForce} {gForceRecentMax} {gForceMax} {latestSubscriber} {latestFollower} {systemMonitor}",
+    "backgroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "foregroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    },
+    "fontSize": "integer, 10 to 200",
+    "fontFamily": "string or null, a family from get_editor_options with kind fonts, null for the system font",
+    "fontStyle": "string, one of that family's styles, empty for none",
+    "fontDesign": "Default | Serif | Rounded | Monospaced, used with the system font",
+    "fontWeight": "Regular | Light | Bold, used with the system font",
+    "fontMonospacedDigits": "boolean",
+    "horizontalAlignment": "Leading | Trailing | Center, of the lines in the widget",
+    "delay": "number, seconds from 0 to 10, to match a delayed camera",
+    "timers": [
+      {
+        "id": "uuid",
+        "delta": "integer, minutes its buttons add and remove: 1, 2, 5, 15 or 60",
+        "endTime": "number, seconds since 1970 when it ends, kept by Moblin"
+      }
+    ],
+    "stopwatches": [
+      {
+        "id": "uuid",
+        "totalElapsed": "number, seconds, kept by Moblin",
+        "running": "boolean, kept by Moblin"
+      }
+    ],
+    "subtitles": [
+      {
+        "identifier": "string or null, the language of a {subtitles} placeholder, kept by Moblin"
+      }
+    ],
+    "checkboxes": [
+      {
+        "id": "uuid",
+        "checked": "boolean, kept by Moblin"
+      }
+    ],
+    "ratings": [
+      {
+        "id": "uuid",
+        "rating": "integer, kept by Moblin"
+      }
+    ],
+    "lapTimes": [
+      {
+        "id": "uuid",
+        "currentLapStartTime": "number or null, kept by Moblin",
+        "lapTimes": [
+          "number, seconds, kept by Moblin"
+        ]
+      }
+    ],
+    "widthEnabled": "boolean, false makes the widget as wide as its text",
+    "width": "integer, pixels from 1 to 3999, used when widthEnabled",
+    "cornerRadius": "integer, 0 to 999"
+  }
+}

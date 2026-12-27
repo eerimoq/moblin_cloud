@@ -1,0 +1,106 @@
+{
+  "alerts": {
+    "twitch": {
+      "follows": {
+        "id": "uuid",
+        "enabled": "boolean",
+        "mediaType": "gifAndSound | video",
+        "imageId": "uuid, an image's id from get_editor_options alertsMedia",
+        "imageLoopCount": "integer, times the GIF plays per alert, 1 to 10",
+        "soundId": "uuid or null, a sound's id from get_editor_options alertsMedia",
+        "videoName": "string, file name of the video picked in Moblin, changes are ignored",
+        "textColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        },
+        "accentColor": {
+          "red": "integer, 0 to 255",
+          "green": "integer, 0 to 255",
+          "blue": "integer, 0 to 255",
+          "opacity": "number or null, 0 to 1"
+        },
+        "fontSize": "integer, 10 to 80",
+        "fontDesign": "Default | Serif | Rounded | Monospaced",
+        "fontWeight": "Regular | Light | Bold",
+        "textToSpeechEnabled": "boolean",
+        "textToSpeechDelay": "number, seconds, 0 to 5",
+        "textToSpeechLanguageVoices": {
+          "<language code>": {
+            "type": "apple | ttsMonster | elevenLabs, which of the three below is used",
+            "apple": {
+              "voice": "string, a voice's identifier from get_editor_options voices"
+            },
+            "ttsMonster": {
+              "name": "string",
+              "voiceId": "string"
+            },
+            "elevenLabs": {
+              "name": "string",
+              "voiceId": "string"
+            }
+          }
+        },
+        "positionType": "Scene | Face",
+        "facePosition": {
+          "x": "number, left edge, 0 to 1 across the face, used when positionType is Face",
+          "y": "number, top edge, 0 to 1 down the face",
+          "width": "number, 0 to 1 of the face's width",
+          "height": "number, 0 to 1 of the face's height"
+        }
+      },
+      "subscriptions": "same as alerts.twitch.follows",
+      "raids": "same as alerts.twitch.follows",
+      "cheerBits": [
+        {
+          "id": "uuid",
+          "bits": "integer",
+          "comparisonOperator": "= | >=, how the cheered bits are compared with bits",
+          "alert": "same as alerts.twitch.follows"
+        }
+      ]
+    },
+    "kick": {
+      "subscriptions": "same as alerts.twitch.follows",
+      "giftedSubscriptions": "same as alerts.twitch.follows",
+      "hosts": "same as alerts.twitch.follows",
+      "rewards": "same as alerts.twitch.follows",
+      "kickGifts": [
+        {
+          "id": "uuid",
+          "amount": "integer",
+          "comparisonOperator": "= | >=, how the gift's amount is compared with amount",
+          "alert": "same as alerts.twitch.follows"
+        }
+      ]
+    },
+    "moblinCloud": {
+      "tips": "same as alerts.twitch.follows"
+    },
+    "chatBot": {
+      "commands": [
+        {
+          "id": "uuid",
+          "name": "string, the chat bot command's name, lower case without spaces",
+          "alert": "same as alerts.twitch.follows",
+          "imageType": "File"
+        }
+      ]
+    },
+    "speechToText": {
+      "strings": [
+        {
+          "id": "uuid",
+          "string": "string, the spoken words that show the alert",
+          "alert": "same as alerts.twitch.follows"
+        }
+      ]
+    },
+    "ai": {
+      "model": "string",
+      "role": "string, the AI's personality"
+    },
+    "aiEnabled": "boolean"
+  }
+}

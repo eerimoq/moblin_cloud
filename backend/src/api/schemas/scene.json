@@ -1,0 +1,58 @@
+{
+  "name": "string, unique among the scenes",
+  "id": "uuid",
+  "enabled": "boolean",
+  "cameraPosition": "Back | Front | RTMP | External | SRT(LA) | SRT client | RIST | RTSP | WHIP | WHEP | Mobcam | Media player | Screen capture | Back triple | Back dual | Back wide dual | None, a video source's position from get_editor_options",
+  "backCameraId": "string, a video source's id, only when cameraPosition is Back",
+  "frontCameraId": "string, a video source's id, only when cameraPosition is Front",
+  "rtmpCameraId": "uuid, a video source's id, only when cameraPosition is RTMP",
+  "srtlaCameraId": "uuid, a video source's id, only when cameraPosition is SRT(LA)",
+  "srtClientCameraId": "uuid, a video source's id, only when cameraPosition is SRT client",
+  "ristCameraId": "uuid, a video source's id, only when cameraPosition is RIST",
+  "rtspCameraId": "uuid, a video source's id, only when cameraPosition is RTSP",
+  "whipCameraId": "uuid, a video source's id, only when cameraPosition is WHIP",
+  "whepCameraId": "uuid, a video source's id, only when cameraPosition is WHEP",
+  "mobcamCameraId": "uuid, a video source's id, only when cameraPosition is Mobcam",
+  "mediaPlayerCameraId": "uuid, a video source's id, only when cameraPosition is Media player",
+  "screenCaptureCameraId": "uuid, a video source's id, only when cameraPosition is Screen capture",
+  "externalCameraId": "string, a video source's id, only when cameraPosition is External",
+  "externalCameraName": "string, that video source's name, only when cameraPosition is External",
+  "widgets": [
+    {
+      "widgetId": "uuid, a widget's id from list_items, at most once in a scene",
+      "id": "uuid, this entry's own id, keep it to change the entry",
+      "x": "number, percent of the canvas from the alignment's edge or center, -100 to 100",
+      "y": "number, percent of the canvas from the alignment's edge or center, -100 to 100",
+      "size": "number, percent of the canvas, 1 to 100, for widgets without width and height",
+      "width": "number, percent of the canvas, 1 to 100, Chat and Pomodoro timer widgets",
+      "height": "number, percent of the canvas, 1 to 100, Chat and Pomodoro timer widgets",
+      "alignment": "TopLeft | TopRight | BottomLeft | BottomRight | TopCenter | BottomCenter | LeftCenter | RightCenter | Center",
+      "cropX": "number, fraction of the widget, 0 to 1, see cropWidth",
+      "cropY": "number, fraction of the widget, 0 to 1, see cropWidth",
+      "cropWidth": "number, fraction of the widget, only Image, Browser, Map, QR code, Video source, Snapshot",
+      "cropHeight": "number, fraction of the widget, cropY plus cropHeight at most 1",
+      "centerOffsetMigrated": "boolean, send true in an entry you add, or centered x and y reset",
+      "widthAndHeightMigrated": "boolean, send true in an entry you add, or a chat's size resets"
+    }
+  ],
+  "videoSourceRotation": "number, degrees, 0, 90, 180 or 270",
+  "videoStabilizationMode": "Off | Standard | Cinematic | Cinematic extended enhanced, used when overrideVideoStabilizationMode is true",
+  "overrideVideoStabilizationMode": "boolean",
+  "fillFrame": "boolean",
+  "faceEffectsEnabled": "boolean",
+  "overrideMic": "boolean",
+  "micId": "string, a mic's id from get_status, used when overrideMic is true",
+  "overrideBuiltInMic": "boolean",
+  "builtInMicId": "string, a built-in mic's id or empty, used when overrideBuiltInMic is true",
+  "micModes": {
+    "<a mic's id from get_status, or builtIn for the built-in mics>": "Auto | On | Off"
+  },
+  "quickSwitchGroup": "integer or null, 1 to 4",
+  "mirror": "boolean",
+  "backgroundColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255",
+    "opacity": "number or null, 0 to 1"
+  }
+}

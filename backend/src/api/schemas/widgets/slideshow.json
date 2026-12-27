@@ -1,0 +1,12 @@
+{
+  "slideshow": {
+    "id": "uuid, Moblin's own, leave as it is",
+    "slides": [
+      {
+        "id": "uuid",
+        "widgetId": "uuid or null, the id from list_items of a Text or Image widget",
+        "time": "integer, seconds shown: 5, 10, 15, 30, 45, 60, 90, 120, 180, 240 or 300"
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "chat": {
+    "id": "uuid, Moblin's own, leave as it is",
+    "fontSize": "number, 10 to 50",
+    "fontFamily": "string or null, a family from get_editor_options with kind fonts, null for the system font",
+    "fontStyle": "string, one of that family's styles, empty for none",
+    "usernameColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1, not used here"
+    },
+    "messageColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1, not used here"
+    },
+    "backgroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1, not used here"
+    },
+    "backgroundColorEnabled": "boolean",
+    "shadowColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1, not used here"
+    },
+    "shadowColorEnabled": "boolean",
+    "boldUsername": "boolean",
+    "boldMessage": "boolean",
+    "badges": "boolean",
+    "displayStyle": "internationalName | internationalNameAndUsername | username",
+    "sharedChatIcons": "boolean",
+    "animatedEmotes": "boolean",
+    "maximumNumberOfMessages": "integer, 1 to 10",
+    "maximumAge": "integer, seconds above 0, used when maximumAgeEnabled",
+    "maximumAgeEnabled": "boolean"
+  }
+}

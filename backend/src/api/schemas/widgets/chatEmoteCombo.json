@@ -1,0 +1,6 @@
+{
+  "chatEmoteCombo": {
+    "minimumCombo": "integer, 2 to 10, the same emote in a row that starts a combo",
+    "resetAfter": "integer, seconds from 3 to 10 without the emote that end a combo"
+  }
+}

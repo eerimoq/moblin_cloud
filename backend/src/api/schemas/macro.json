@@ -1,0 +1,38 @@
+{
+  "id": "uuid",
+  "name": "string, not empty and not another macro's name",
+  "actions": [
+    {
+      "id": "uuid, unique within the macro, a new one for a new action",
+      "function": "Scene | Zoom | Filters | Reaction | Enable/disable scenes | Record | Snapshot | Mute | Torch | Auto scene switcher | DJI devices | Move to gimbal preset | Send chat message | Notification | Play sound | Send Twitch shoutout | Delay | Wait for event | If | Macro or null, Snapshot and Send Twitch shoutout use no other field",
+      "sceneId": "uuid or null, for function Scene, the scene to switch to, must exist",
+      "sceneIds": ["uuid, for function Enable/disable scenes, the scenes to enable, all others get disabled, must exist"],
+      "autoSceneSwitcherId": "uuid or null, for function Auto scene switcher, from get_status, null turns it off",
+      "zoomX": "number, for function Zoom, at least 0.5",
+      "gimbalPresetId": "uuid or null, for function Move to gimbal preset, from get_status, must exist",
+      "chatMessage": "string, for function Send chat message, may hold text variables and {twitchRaidChannelName} alike",
+      "notificationMessage": "string, for function Notification, may hold text variables and {twitchFollowUser} alike",
+      "soundId": "uuid or null, for function Play sound, a sound from get_editor_options alertsMedia",
+      "delay": "number, for function Delay, seconds, 1 to 60",
+      "macroId": "uuid or null, for function Macro, the macro to run, must exist",
+      "djiDevices": ["uuid, for function DJI devices, the devices to enable, from get_editor_options options"],
+      "filters": ["Movie | 4:3 | CRT | Gray scale | Sepia | Triple | Twin | Pixellate | Whirlpool | Pinch | Blur faces | Privacy | Moblin in mouth | Beauty filter | Camera man | Poll, for function Filters, the filters to turn on, all others get turned off"],
+      "record": "boolean, for function Record, true starts and false stops",
+      "mute": "boolean, for function Mute",
+      "torch": "boolean, for function Torch",
+      "reaction": "one of {\"fireworks\": {}} | {\"balloons\": {}} | {\"hearts\": {}} | {\"confetti\": {}} | {\"lasers\": {}} | {\"rain\": {}} | {\"glasses\": {}} | {\"sparkle\": {}} | {\"pope\": {}} | {\"pizzaChef\": {}} | {\"clown\": {}} | {\"poop\": {}} | {\"dragon\": {}} | {\"megaCook\": {}} | {\"swarmIt\": {}}, for function Reaction",
+      "ifValue": "string, for function If, may hold text variables, compared as numbers when both are",
+      "ifComparison": "= | != | < | <= | > | >= | Contains, for function If",
+      "ifOtherValue": "string, for function If, what ifValue is compared with",
+      "ifRunCount": "integer, for function If, 1 to 10, following actions skipped when the condition fails",
+      "event": "Twitch follow | Twitch subscription | Twitch gift subscription | Twitch resubscription | Twitch reward | Twitch raid | Twitch cheer | Twitch watch streak | Kick subscription | Kick gift subscriptions | Kick reward | Kick raid | Kick kicks | Stream started | Stream stopped | Recording started | Recording stopped | Scene switched, for function Wait for event",
+      "eventMinimumAmount": "integer, for function Wait for event, least subscriptions, months, viewers, bits, streak or kicks",
+      "eventText": "string, for function Wait for event, the reward's name for the reward events, empty for any",
+      "eventSceneId": "uuid or null, for function Wait for event with event Scene switched, null for any scene, must exist"
+    }
+  ],
+  "repeatMode": "off | count | forever",
+  "repeatCount": "integer, 1 to 1000000, used when repeatMode is count",
+  "closePanelOnRun": "boolean, close Moblin's macros panel when the macro is run from it",
+  "runAtAppStart": "boolean"
+}

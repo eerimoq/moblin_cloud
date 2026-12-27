@@ -1,0 +1,198 @@
+{
+  "name": "string, not empty and unique among the streams",
+  "id": "uuid",
+  "enabled": "boolean, read only, true for the stream Moblin uses",
+  "twitchChannelName": "string",
+  "twitchChannelId": "string",
+  "twitchChatAlerts": {
+    "follows": "boolean",
+    "subscriptions": "boolean",
+    "giftSubscriptions": "boolean",
+    "resubscriptions": "boolean",
+    "rewards": "boolean",
+    "raids": "boolean",
+    "cheers": "boolean",
+    "minimumCheerBits": "integer",
+    "watchStreaks": "boolean",
+    "minimumWatchStreak": "integer, one of 1, 3, 5, 10, 15, 20, 25",
+    "sharedChat": "boolean"
+  },
+  "twitchToastAlerts": {
+    "follows": "boolean",
+    "subscriptions": "boolean",
+    "giftSubscriptions": "boolean",
+    "resubscriptions": "boolean",
+    "rewards": "boolean",
+    "raids": "boolean",
+    "cheers": "boolean",
+    "minimumCheerBits": "integer",
+    "watchStreaks": "boolean",
+    "minimumWatchStreak": "integer, one of 1, 3, 5, 10, 15, 20, 25",
+    "sharedChat": "boolean"
+  },
+  "kickChannelName": "string",
+  "kickChannelId": "string or null, read only, Moblin looks it up from kickChannelName",
+  "kickChatroomChannelId": "string or null, read only, Moblin looks it up from kickChannelName",
+  "kickSlug": "string or null, read only, Moblin looks it up from kickChannelName",
+  "kickChatAlerts": {
+    "subscriptions": "boolean",
+    "giftedSubscriptions": "boolean",
+    "rewards": "boolean",
+    "hosts": "boolean",
+    "bans": "boolean",
+    "kicks": "boolean",
+    "minimumKicks": "integer"
+  },
+  "kickToastAlerts": {
+    "subscriptions": "boolean",
+    "giftedSubscriptions": "boolean",
+    "rewards": "boolean",
+    "hosts": "boolean",
+    "bans": "boolean",
+    "kicks": "boolean",
+    "minimumKicks": "integer"
+  },
+  "youTubeVideoId": "string, video ids separated by commas",
+  "youTubeHandle": "string",
+  "youTubeScheduleStreamTitle": "string",
+  "youTubeScheduleStreamVisibility": "public | private | unlisted",
+  "youTubeScheduleStreamAutoStop": "boolean",
+  "afreecaTvChannelName": "string, the SOOP channel name",
+  "afreecaTvStreamId": "string, the SOOP stream id",
+  "doinkChannelName": "string, read only, set when the streamer logs in to Doink",
+  "openStreamingPlatformUrl": "string, a ws:// or wss:// address",
+  "openStreamingPlatformChannelId": "string",
+  "obsWebSocketEnabled": "boolean",
+  "obsSourceName": "string, the OBS source that shows this stream",
+  "obsMainScene": "string, an OBS scene's name",
+  "obsBrbScene": "string, an OBS scene's name",
+  "obsBrbSceneVideoSourceBroken": "boolean, only changed when obsBrbScene is set",
+  "obsAutoStartStream": "boolean",
+  "obsAutoStopStream": "boolean",
+  "obsAutoStartRecording": "boolean",
+  "obsAutoStopRecording": "boolean",
+  "streamingDirectlyToObs": "boolean",
+  "discordSnapshotWebhookOnlyWhenLive": "boolean",
+  "resolution": "4032x3024 | 3840x2160 | 2560x1440 | 1920x1440 | 1920x1080 | 1664x936 | 1280x720 | 1024x768 | 960x540 | 854x480 | 640x360 | 426x240, not changed while live or recording",
+  "fps": "integer, one of 120, 100, 60, 50, 30, 25, 15, not changed while live or recording",
+  "autoFps": "boolean, low light boost",
+  "bitrate": "integer, bits per second, 50000 to 50000000",
+  "bitrateRateControl": "ABR | CBR | VBR, VBR needs iOS 26, not changed while live",
+  "codec": "H.265/HEVC | H.264/AVC, not changed while live",
+  "h264Profile": "Baseline | Main | High, used when codec is H.264/AVC",
+  "colorRange": "Full | Limited, not changed while live or recording",
+  "bFrames": "boolean, not changed while live",
+  "adaptiveEncoderResolution": "boolean, not changed while live",
+  "adaptiveEncoderResolutionThreashold": "number, 1 to 3, scales the bitrates where the resolution drops",
+  "srt": {
+    "latency": "integer, milliseconds, 0 to 65535",
+    "maximumBandwidthFollowInput": "boolean",
+    "overheadBandwidth": "integer, percent, 5 to 100",
+    "adaptiveBitrateEnabled": "boolean",
+    "adaptiveBitrate": {
+      "algorithm": "one of {\"belabox\": {}} | {\"fastIrl\": {}} | {\"slowIrl\": {}} | {\"customIrl\": {}}",
+      "fastIrlSettings": {
+        "packetsInFlight": "integer, 200 to 700",
+        "minimumBitrate": "number, Kbps, 50 to 2000"
+      },
+      "customSettings": {
+        "packetsInFlight": "integer, 50 to 5000",
+        "pifDiffIncreaseFactor": "number, 5 to 500, the bitrate increase speed",
+        "rttDiffHighDecreaseFactor": "number, 0.87 to 0.98, the bitrate decrease speed at high RTT",
+        "rttDiffHighAllowedSpike": "number, 25 to 1000, the RTT spike allowed before decreasing",
+        "rttDiffHighMinimumDecrease": "number, 5 to 400, the minimum bitrate decrease speed",
+        "minimumBitrate": "number, Kbps, 50 to 2000"
+      },
+      "belaboxSettings": {
+        "minimumBitrate": "number, Kbps, 50 to 2000"
+      }
+    },
+    "connectionPriorities": {
+      "enabled": "boolean",
+      "priorities": [
+        {
+          "id": "uuid, of an entry the stream has, none can be added",
+          "name": "string, read only, Cellular and WiFi can't be removed",
+          "priority": "integer, 1 to 10",
+          "enabled": "boolean",
+          "relayId": "uuid or null, read only"
+        }
+      ]
+    },
+    "dnsLookupStrategy": "System | IPv4 | IPv6 | IPv4 and IPv6",
+    "implementation": "Moblin | Official",
+    "srtlaImplementation": "Classic | Experimental",
+    "bigPackets": "boolean"
+  },
+  "rtmp": {
+    "adaptiveBitrateEnabled": "boolean"
+  },
+  "rist": {
+    "adaptiveBitrateEnabled": "boolean",
+    "bonding": "boolean"
+  },
+  "whip": {
+    "httpTransport": "one of {\"standard\": {}} | {\"remoteControl\": {}}"
+  },
+  "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic",
+  "audioCodec": "AAC | OPUS, not changed while live",
+  "audioBitrate": "integer, bits per second, 32000 to 320000 in steps of 32000",
+  "chat": {
+    "bttvEmotes": "boolean",
+    "ffzEmotes": "boolean",
+    "seventvEmotes": "boolean"
+  },
+  "recording": {
+    "overrideStream": "boolean, record with resolution below and not the stream's",
+    "resolution": "4032x3024 | 3840x2160 | 2560x1440 | 1920x1440 | 1920x1080 | 1664x936 | 1280x720 | 1024x768 | 960x540 | 854x480 | 640x360 | 426x240, used when overrideStream is true",
+    "videoCodec": "H.265/HEVC | H.264/AVC",
+    "videoBitrate": "integer, bits per second, up to 50000000, 0 is automatic",
+    "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic",
+    "audioBitrate": "integer, bits per second, steps of 32000 up to 320000, 0 is automatic",
+    "autoStartRecording": "boolean, start recording when going live",
+    "autoStopRecording": "boolean, stop recording when the stream ends",
+    "cleanRecordings": "boolean, record without widgets",
+    "cleanSnapshots": "boolean, take snapshots without widgets"
+  },
+  "realtimeIrlEnabled": "boolean",
+  "portrait": "boolean, not changed while live or recording",
+  "backgroundStreaming": "boolean",
+  "backgroundStreamingPiP": "boolean, picture in picture when backgroundStreaming is true",
+  "estimatedViewerDelay": "number, seconds, 0 to 15",
+  "ntpPoolAddress": "string, for timecodes, changed only when codec is H.265/HEVC",
+  "timecodesEnabled": "boolean, changed only for SRT and RIST streams with codec H.265/HEVC",
+  "replay": {
+    "enabled": "boolean",
+    "transitionType": "fade | stingers | none",
+    "inStinger": {
+      "id": "uuid, read only",
+      "name": "string, read only, the stinger file's name",
+      "transitionPoint": "number, 0 to 1"
+    },
+    "outStinger": {
+      "id": "uuid, read only",
+      "name": "string, read only, the stinger file's name",
+      "transitionPoint": "number, 0 to 1"
+    },
+    "postTriggerDelay": "integer, seconds, 2 to 5",
+    "x": "number, percent, -100 to 100",
+    "y": "number, percent, -100 to 100",
+    "size": "number, percent, 1 to 100",
+    "alignment": "TopLeft | TopRight | BottomLeft | BottomRight | TopCenter | BottomCenter | LeftCenter | RightCenter | Center"
+  },
+  "goLiveNotificationDiscordMessage": "string",
+  "goLiveNotificationMoblinWebsite": "boolean",
+  "multiStreaming": {
+    "destinations": [
+      {
+        "name": "string, not empty, unique in the stream, entries are matched by position",
+        "enabled": "boolean, only changed for RTMP streams, not while live or recording"
+      }
+    ]
+  },
+  "previewStream": {
+    "resolution": "854x480 | 640x360 | 426x240",
+    "bitrate": "integer, bits per second, one of 2000000, 1500000, 1000000, 500000, 250000"
+  },
+  "autoGoLive": "boolean, a Mobcam stream goes live by itself, needs the Go live permission"
+}
