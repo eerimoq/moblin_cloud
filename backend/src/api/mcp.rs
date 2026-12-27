@@ -1584,6 +1584,15 @@ impl Call<'_> {
         if name == "get_frame" {
             return self.frame().await;
         }
+        if name == "get_schema" {
+            #[derive(Deserialize)]
+            struct Query {
+                kind: String,
+                r#type: Option<String>,
+            }
+            let Query { kind, r#type } = self.args()?;
+            return Ok(ContentBlock::text(schema(&kind, r#type.as_deref())?));
+        }
         Ok(ContentBlock::text(self.answer(name).await?.to_string()))
     }
 
@@ -1621,15 +1630,6 @@ impl Call<'_> {
             "spin_wheel" => self.spin_wheel(),
             "play_video" => self.play_video().await,
             "get_editor_options" => self.editor_options().await,
-            "get_schema" => {
-                #[derive(Deserialize)]
-                struct Query {
-                    kind: String,
-                    r#type: Option<String>,
-                }
-                let Query { kind, r#type } = self.args()?;
-                schema(&kind, r#type.as_deref())
-            }
             _ => self.control(name).await,
         }
     }
@@ -1671,34 +1671,44 @@ const WIDGET_SCHEMAS: [(&str, &str); 18] = [
     ),
 ];
 
-fn schema(kind: &str, widget: Option<&str>) -> Result<Value, Failure> {
+static SCHEMAS: LazyLock<Vec<(&str, Option<&str>, String)>> = LazyLock::new(|| {
     let read = |text: &str| serde_json::from_str::<Value>(text).unwrap();
-    Ok(match kind {
-        "scene" => read(include_str!("schemas/scene.json")),
-        "stream" => read(include_str!("schemas/stream.json")),
-        "macro" => read(include_str!("schemas/macro.json")),
-        "chat" => read(include_str!("schemas/chat.json")),
-        "widget" => {
-            let Some((_, of_type)) = WIDGET_SCHEMAS
-                .iter()
-                .find(|(name, _)| Some(*name) == widget)
-            else {
-                let types: Vec<&str> = WIDGET_SCHEMAS.iter().map(|(name, _)| *name).collect();
-                return Err(invalid(&format!(
-                    "Give the widget's type: {}.",
-                    types.join(", ")
-                )));
-            };
-            let mut fields = read(include_str!("schemas/widget.json"));
-            merge(&mut fields, &read(of_type));
-            fields
-        }
-        _ => {
-            return Err(invalid(
-                "The kind must be scene, widget, stream, macro or chat.",
-            ));
-        }
-    })
+    let mut schemas: Vec<_> = [
+        ("scene", include_str!("schemas/scene.json")),
+        ("stream", include_str!("schemas/stream.json")),
+        ("macro", include_str!("schemas/macro.json")),
+        ("chat", include_str!("schemas/chat.json")),
+    ]
+    .into_iter()
+    .map(|(kind, text)| (kind, None, read(text).to_string()))
+    .collect();
+    let widget = read(include_str!("schemas/widget.json"));
+    for (name, of_type) in WIDGET_SCHEMAS {
+        let mut fields = widget.clone();
+        merge(&mut fields, &read(of_type));
+        schemas.push(("widget", Some(name), fields.to_string()));
+    }
+    schemas
+});
+
+fn schema(kind: &str, widget: Option<&str>) -> Result<&'static str, Failure> {
+    let of_type = widget.filter(|_| kind == "widget");
+    if let Some((_, _, text)) = SCHEMAS
+        .iter()
+        .find(|(of_kind, name, _)| *of_kind == kind && *name == of_type)
+    {
+        return Ok(text);
+    }
+    if kind != "widget" {
+        return Err(invalid(
+            "The kind must be scene, widget, stream, macro or chat.",
+        ));
+    }
+    let types: Vec<&str> = WIDGET_SCHEMAS.iter().map(|(name, _)| *name).collect();
+    Err(invalid(&format!(
+        "Give the widget's type: {}.",
+        types.join(", ")
+    )))
 }
 
 const PAGE_SETTINGS: [&str; 11] = [
