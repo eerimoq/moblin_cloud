@@ -179,6 +179,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             json!({
                 "kind": {"type": "string", "enum": ["tip", "spin", "effect", "media"], "description": "Leave out for all of them."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many of each kind. 10 when left out."},
+                "before": {"type": "string", "description": "The id of the last one you got, for the ones before it when more is true. Needs kind."},
             }),
             &[],
         ),
@@ -429,8 +430,8 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             View,
             Reads,
             "get_editor_options",
-            "Get what a Moblin's scenes and widgets can use. options has the canvas size in pixels, the fonts and the connected devices, videoSources the cameras with their ids and alertsMedia the images and sounds alerts can use.",
-            json!({"kind": {"type": "string", "enum": ["options", "videoSources", "alertsMedia"]}}),
+            "Get what a Moblin's scenes and widgets can use. options has the canvas size in pixels and the connected devices, fonts the fonts, voices the text to speech voices, videoSources the cameras with their ids and alertsMedia the images and sounds alerts can use.",
+            json!({"kind": {"type": "string", "enum": ["options", "fonts", "voices", "videoSources", "alertsMedia"]}}),
             &["kind"],
         ),
         device_tool(
@@ -565,6 +566,22 @@ fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, Failure> {
         invalid(&format!(
             "The arguments are not valid: {at}{}.",
             plain(error.inner())
+        ))
+    })
+}
+
+fn no_moblin(mut error: Failure) -> Failure {
+    if error.reason == "offline" {
+        error.text = "No Moblin is connected.".to_string();
+    }
+    error
+}
+
+fn named<T: DeserializeOwned>(name: &str, value: &str) -> Result<T, Failure> {
+    T::deserialize(json!({ value: {} })).map_err(|error| {
+        invalid(&format!(
+            "The arguments are not valid: {name}: {}.",
+            plain(&error)
         ))
     })
 }
@@ -1134,12 +1151,17 @@ impl Call<'_> {
         struct Query {
             kind: Option<String>,
             limit: Option<usize>,
+            before: Option<String>,
         }
         let user = self.reader()?;
-        let Query { kind, limit } = self.args()?;
+        let Query {
+            kind,
+            limit,
+            before,
+        } = self.args()?;
         let query = RecentQuery {
             kind,
-            before: None,
+            before,
             limit: Some(limit.unwrap_or(10)),
         };
         let activity = recent(self.api, &user.streamer.page_id, query, false)?.0;
@@ -1318,12 +1340,12 @@ impl Call<'_> {
         if effects::effect(&effect).is_none() {
             return Err(missing("effect"));
         }
-        send_test_effect(self.api, &self.reader()?, &effect, None)?;
+        send_test_effect(self.api, &self.reader()?, &effect, None).map_err(no_moblin)?;
         Ok(json!({"done": true}))
     }
 
     fn spin_wheel(&self) -> Result<Value, Failure> {
-        send_test_spin(self.api, &self.reader()?, None)?;
+        send_test_spin(self.api, &self.reader()?, None).map_err(no_moblin)?;
         Ok(json!({"done": true}))
     }
 
@@ -1340,8 +1362,38 @@ impl Call<'_> {
             seconds,
         } = self.args()?;
         let request = TestRequest::video(url, start, seconds);
-        send_test_media(self.api, &self.reader()?, request).await?;
+        send_test_media(self.api, &self.reader()?, request)
+            .await
+            .map_err(no_moblin)?;
         Ok(json!({"done": true}))
+    }
+
+    async fn editor_options(&self) -> Result<Value, Failure> {
+        let kind: String = self.arg("kind")?;
+        let control = match kind.as_str() {
+            "options" | "fonts" | "voices" => Control::GetEditorOptions {},
+            "videoSources" => Control::GetVideoSources {},
+            "alertsMedia" => Control::GetAlertsMediaGallery {},
+            _ => {
+                return Err(invalid(
+                    "The kind must be options, fonts, voices, videoSources or alertsMedia.",
+                ));
+            }
+        };
+        let mut answer = self.send(control).await?;
+        Ok(match kind.as_str() {
+            "fonts" => answer["fonts"].take(),
+            "voices" => answer["appleVoices"].take(),
+            "options" => {
+                if let Some(options) = answer.as_object_mut() {
+                    for key in ["webRemote", "fonts", "appleVoices"] {
+                        options.remove(key);
+                    }
+                }
+                answer
+            }
+            _ => answer,
+        })
     }
 
     async fn control(&self, name: &str) -> Result<Value, Failure> {
@@ -1408,7 +1460,7 @@ impl Call<'_> {
             "trigger_reaction" => {
                 let reaction: String = self.arg("reaction")?;
                 Control::TriggerReaction {
-                    reaction: parse(&json!({ reaction: {} }))?,
+                    reaction: named("reaction", &reaction)?,
                 }
             }
             "set_tally" => {
@@ -1430,7 +1482,7 @@ impl Call<'_> {
             "set_filter" => {
                 let SetFilter { filter, on } = self.args()?;
                 Control::SetFilter {
-                    filter: parse(&json!({ filter: {} }))?,
+                    filter: named("filter", &filter)?,
                     on,
                 }
             }
@@ -1450,16 +1502,6 @@ impl Call<'_> {
                 Control::SendMessage { text, name: None }
             }
             "get_chat_settings" => Control::GetChat { secrets: false },
-            "get_editor_options" => match self.arg::<String>("kind")?.as_str() {
-                "options" => Control::GetEditorOptions {},
-                "videoSources" => Control::GetVideoSources {},
-                "alertsMedia" => Control::GetAlertsMediaGallery {},
-                _ => {
-                    return Err(invalid(
-                        "The kind must be options, videoSources or alertsMedia.",
-                    ));
-                }
-            },
             _ => return Err(missing("tool")),
         })
         .await
@@ -1504,13 +1546,8 @@ impl Call<'_> {
             "play_effect" => self.play_effect(),
             "spin_wheel" => self.spin_wheel(),
             "play_video" => self.play_video().await,
-            _ => {
-                let mut answer = self.control(name).await?;
-                if let Some(options) = answer.as_object_mut() {
-                    options.remove("webRemote");
-                }
-                Ok(answer)
-            }
+            "get_editor_options" => self.editor_options().await,
+            _ => self.control(name).await,
         }
     }
 }

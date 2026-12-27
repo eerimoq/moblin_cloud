@@ -214,6 +214,7 @@ async fn the_editor_options_have_no_addresses() {
             let request = receive(&mut socket).await;
             let data = json!({"getEditorOptions": {"options": {
                 "isPhone": true, "webRemote": {"addresses": ["192.168.1.2"]},
+                "fonts": [{"family": "Arial"}], "appleVoices": [],
             }}});
             answer(&mut socket, &request, data).await;
         }
@@ -260,7 +261,7 @@ async fn an_app_that_may_control_spins_the_wheel_and_plays_a_video() {
     for (tool, arguments) in [("spin_wheel", json!({})), ("play_video", video.clone())] {
         assert_eq!(
             call(&address, &token, tool, arguments).await,
-            Err("Connect Moblin first.".to_string())
+            Err("No Moblin is connected.".to_string())
         );
     }
     let mut socket = connect(&address, &moblin_cloud_key).await;
@@ -1216,6 +1217,17 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
             "update_place",
             json!({"place": id, "changes": []}),
             "The arguments are not valid: changes: invalid type: a list, expected an object.",
+        ),
+        (
+            "trigger_reaction",
+            json!({"reaction": "bogus"}),
+            "The arguments are not valid: reaction: unknown variant `bogus`, expected one of `fireworks`, `balloons`, `hearts`, `confetti`, `lasers`, `rain`, `glasses`, `sparkle`, `pope`, `pizzaChef`, `clown`, `poop`, `dragon`, `megaCook`, `swarmIt`.",
+        ),
+        ("spin_wheel", json!({}), "No Moblin is connected."),
+        (
+            "get_recent_activity",
+            json!({"before": "x"}),
+            "Give a kind to page through.",
         ),
         (
             "get_recent_activity",
