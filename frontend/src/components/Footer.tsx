@@ -8,6 +8,7 @@ import Icon, { type IconName } from "./Icon";
 const footerLinks: { label: string; href: string; icon?: IconName }[] = [
   { label: "Moblin", href: links.website },
   { label: t("Docs"), href: links.docs },
+  { label: t("AI apps"), href: asset(pages.ai) },
   { label: t("Terms"), href: asset(pages.terms) },
   { label: t("Versions"), href: asset(pages.versions) },
   { label: "GitHub", href: links.github, icon: "github" },

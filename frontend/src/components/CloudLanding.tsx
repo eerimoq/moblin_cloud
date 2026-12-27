@@ -9,8 +9,9 @@ import {
   type SignInFailure,
 } from "../data/account";
 import { isCompactLanding, pages } from "../data/links";
+import { AiChat } from "./AiParts";
 import Icon, { kindIcons, type IconName } from "./Icon";
-import { Notice, PlatformSignIn, SignInNotices } from "./PageParts";
+import { buttonClass, Notice, PlatformSignIn, SignInNotices } from "./PageParts";
 import { platformNames } from "../data/remoteControl";
 import { t } from "../i18n";
 import CompactLanding from "./CompactLanding";
@@ -201,6 +202,19 @@ function features(): Feature[] {
         t("Assistants can help you manage it"),
       ],
     },
+    {
+      icon: "sparkles",
+      eyebrow: t("AI apps"),
+      title: t("Your AI app, connected."),
+      text: t(
+        "Connect Claude, Mistral or another AI app and ask it about your stream, to switch scene or to build one.",
+      ),
+      points: [
+        t("Works with any app that has MCP"),
+        t("You pick what each app may do"),
+        t("It never gets your keys or payment accounts"),
+      ],
+    },
   ];
 }
 
@@ -231,7 +245,10 @@ function FeatureCard(props: { feature: Feature }) {
 
 export function LandingNav(props: { signIn: () => JSX.Element }) {
   const [open, setOpen] = createSignal(false);
-  const items = () => [{ href: asset(pages.travels), label: t("Travels") }];
+  const items = () => [
+    { href: asset(pages.travels), label: t("Travels") },
+    { href: asset(pages.ai), label: t("AI apps") },
+  ];
   return (
     <>
       <nav class="mr-auto ml-14 flex items-center gap-8 max-sm:hidden" aria-label={t("Sections")}>
@@ -301,7 +318,7 @@ export default function CloudLanding(props: { failed: SignInFailure | null }) {
           </h1>
           <p class="text-lg text-ink-2 text-pretty sm:text-xl">
             {t(
-              "Viewers tip you from your page and follow your travels on a map, and you control your Moblin from a browser.",
+              "Viewers tip you from your page and follow your travels on a map, and you control your Moblin from a browser, or by asking your AI app.",
             )}
           </p>
           <SignInButtons />
@@ -316,10 +333,25 @@ export default function CloudLanding(props: { failed: SignInFailure | null }) {
               {t("What Moblin Cloud does.")}
             </h2>
           </div>
-          <ul class="grid gap-5 lg:grid-cols-3">
+          <ul class="grid gap-5 md:grid-cols-2">
             <For each={features()}>{(feature) => <FeatureCard feature={feature} />}</For>
           </ul>
         </div>
+      </section>
+      <section class="mx-auto grid max-w-[1120px] items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 lg:py-24">
+        <div class="flex flex-col items-start gap-5">
+          <Eyebrow>{t("AI apps")}</Eyebrow>
+          <h2 class="text-3xl font-bold text-balance sm:text-4xl">{t("Talk to your stream.")}</h2>
+          <p class="text-lg text-ink-2 text-pretty">
+            {t(
+              "Moblin Cloud works with the AI app you already have. Ask it how the stream is doing, to switch scene, to build a new one or to add a place to your map, and you decide what it may do.",
+            )}
+          </p>
+          <a href={asset(pages.ai)} class={buttonClass}>
+            {t("See what you can ask")}
+          </a>
+        </div>
+        <AiChat />
       </section>
     </>
   );

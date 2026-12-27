@@ -1,4 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { asset } from "../asset";
+import { firstAiPrompts } from "../data/aiApps";
 import {
   type AppPermissions,
   type Apps,
@@ -10,7 +12,9 @@ import {
   withRemoteControl,
 } from "../data/apps";
 import { backendErrorText, isSignedOut } from "../data/backend";
-import { t } from "../i18n";
+import { pages } from "../data/links";
+import { t, tRich } from "../i18n";
+import { AiPromptList, ConnectSteps } from "./AiParts";
 import AppPermissionsField, { accessText } from "./AppPermissionsField";
 import Icon from "./Icon";
 import { timeAgo } from "./Latest";
@@ -26,7 +30,11 @@ import {
   ErrorNotice,
 } from "./PageParts";
 
-export default function ConnectedApps(props: { session: string; onSignOut: () => void }) {
+export default function ConnectedApps(props: {
+  session: string;
+  onSignOut: () => void;
+  onCount?: (count: number) => void;
+}) {
   const [apps, setApps] = createSignal<Apps | null>(null);
   const [token, setToken] = createSignal<string | null>(null);
   const [name, setName] = createSignal("");
@@ -50,6 +58,7 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
     try {
       const answer = await queued(change);
       setApps(answer);
+      props.onCount?.(answer.apps.length);
       return answer;
     } catch (error) {
       if (isSignedOut(error)) {
@@ -104,19 +113,34 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
     <section class={cardClass}>
       <h2 class="text-xl font-bold">{t("AI apps")}</h2>
       <p class="text-ink-2">
-        {t(
-          "Let an AI use your Moblin Cloud. Add this address as an MCP server or connector in Claude, Mistral or an app running a model on your own computer.",
+        {tRich(
+          "Connect Claude, Mistral or another AI app and ask it about your stream, to switch scene or to build one. See {link}.",
+          {
+            link: (
+              <a href={asset(pages.ai)} class="font-semibold text-leaf hover:text-leaf-bright">
+                {t("what you can ask")}
+              </a>
+            ),
+          },
         )}
       </p>
+      <ErrorNotice text={error()} onClose={() => setError(null)} />
       <Show when={apps()}>
-        {(apps) => <Value label={t("MCP server address")} text={apps().url} />}
+        {(apps) => (
+          <Show when={apps().apps.length === 0}>
+            <ConnectSteps url={apps().url} />
+            <div class="flex flex-col gap-3">
+              <span class="text-lg font-semibold">{t("Then try asking")}</span>
+              <AiPromptList prompts={firstAiPrompts} />
+            </div>
+          </Show>
+        )}
       </Show>
       <p class="text-[15px] text-muted">
         {t(
           "What an AI reads is sent to whoever runs it. Your key, payment accounts and stream keys are never shared with it.",
         )}
       </p>
-      <ErrorNotice text={error()} onClose={() => setError(null)} />
       <Show when={apps()?.apps.length}>
         <ul class="rounded-2xl border border-line">
           <For keyed={false} each={apps()?.apps}>
@@ -207,6 +231,12 @@ export default function ConnectedApps(props: { session: string; onSignOut: () =>
         <p class="text-[15px] text-muted">
           {t("If the app does not notice the change, restart it.")}
         </p>
+        <details>
+          <summary class="cursor-pointer font-semibold">{t("Connect another app")}</summary>
+          <div class="mt-4">
+            <ConnectSteps url={apps()?.url ?? ""} />
+          </div>
+        </details>
       </Show>
       <Show when={token()}>
         {(token) => (

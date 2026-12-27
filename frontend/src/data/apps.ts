@@ -1,5 +1,5 @@
 import type { Access } from "./account";
-import { call, post } from "./backend";
+import { backendUrl, call, post } from "./backend";
 
 export type AppPermissions = {
   remoteControl: Access;
@@ -37,6 +37,8 @@ export const withRemoteControl = (
   goLive: permissions.goLive && remoteControl === "control",
   preview: permissions.preview && remoteControl !== "none",
 });
+
+export const mcpUrl = () => new URL(`${backendUrl}/mcp`, location.href).href;
 
 export const fetchApps = (session: string) => call<Apps>("/account/apps", session);
 

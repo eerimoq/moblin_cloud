@@ -57,6 +57,7 @@ export const pages = {
   assisted: "/dashboard/",
   account: "/account/",
   connect: "/connect/",
+  ai: "/ai/",
   device: "/device/",
   monitor: "/monitor/",
   travels: "/travels/",

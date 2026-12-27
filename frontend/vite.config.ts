@@ -23,6 +23,7 @@ const pageEntries = [
   "dashboard/index.html",
   "account/index.html",
   "connect/index.html",
+  "ai/index.html",
   "admin/index.html",
   "terms/index.html",
   "versions/index.html",

@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
 import type { SignInFailure } from "../data/account";
-import { cloudName, links } from "../data/links";
+import { cloudName, links, pages } from "../data/links";
 import { t, tRich } from "../i18n";
 import { SignInNotices } from "./PageParts";
 
@@ -28,6 +28,9 @@ export default function CompactLanding(props: {
           </p>
           <SignInNotices failed={props.failed} />
           {props.children}
+          <a href={asset(pages.ai)} class="font-semibold text-leaf hover:text-leaf-bright">
+            {t("Use it with your AI app")}
+          </a>
         </div>
         <div class="border-t border-line px-7 py-5 text-center text-base text-muted sm:px-12">
           {tRich("Powered by {project}", {

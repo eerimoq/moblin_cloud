@@ -447,9 +447,9 @@ const signInFailures = new Map<string, SignInFailure>([
 
 const signInSectionKey = "signInSection";
 
-export function keepSectionOverSignIn() {
+export function keepSectionOverSignIn(section = location.hash) {
   try {
-    sessionStorage.setItem(signInSectionKey, location.hash);
+    sessionStorage.setItem(signInSectionKey, section);
   } catch {}
 }
 

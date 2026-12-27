@@ -1,4 +1,6 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
+import { asset } from "../asset";
+import { AiPromptList } from "../components/AiParts";
 import AppPermissionsField from "../components/AppPermissionsField";
 import Footer from "../components/Footer";
 import {
@@ -22,7 +24,9 @@ import {
   keepAppRequest,
   readOnly,
 } from "../data/apps";
+import { firstAiPrompts } from "../data/aiApps";
 import { backendErrorText, isSignedOut } from "../data/backend";
+import { pages } from "../data/links";
 import { t, tRich } from "../i18n";
 
 function Consent(props: {
@@ -84,6 +88,10 @@ function Consent(props: {
             </div>
             <p class="text-ink-2">{t("Signed in as {name}.", { name: props.account })}</p>
             <AppPermissionsField permissions={permissions()} onChange={setPermissions} />
+            <div class="flex flex-col gap-3">
+              <span class="text-lg font-semibold">{t("Then try asking")}</span>
+              <AiPromptList prompts={firstAiPrompts.slice(0, 2)} />
+            </div>
             <p class="text-[15px] text-muted">
               {t(
                 "On pages you assist it can never do more than you may, and only if the streamer lets you use AI apps there. What an AI reads is sent to whoever runs it. Your key, payment accounts and stream keys are never shared with it.",
@@ -126,9 +134,17 @@ export default function Connect() {
           <Show
             when={request}
             fallback={
-              <Notice error>
-                {t("Start connecting in the app you want to use with Moblin Cloud.")}
-              </Notice>
+              <div class={cardClass}>
+                <h1 class="text-2xl font-bold">{t("Connect an AI app")}</h1>
+                <p class="text-ink-2">
+                  {t("Start connecting in the app you want to use with Moblin Cloud.")}
+                </p>
+                <div>
+                  <a href={asset(pages.ai)} class={buttonClass}>
+                    {t("See how to connect")}
+                  </a>
+                </div>
+              </div>
             }
           >
             {(request) => (

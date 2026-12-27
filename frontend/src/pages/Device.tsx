@@ -1,4 +1,6 @@
 import { createMemo, createSignal, Show } from "solid-js";
+import { asset } from "../asset";
+import { AiHint } from "../components/AiParts";
 import Graphs from "../components/Graphs";
 import MoblinScreen, { NotConnected } from "../components/MoblinScreen";
 import MomMessage from "../components/MomMessage";
@@ -10,6 +12,7 @@ import SectionMenu, {
 import Icon from "../components/Icon";
 import { cardClass } from "../components/PageParts";
 import { useDeviceFeed, usePreviewFeed, type DeviceFeed } from "../components/deviceFeed";
+import { pages } from "../data/links";
 import { formatBits } from "../data/moblin";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
@@ -98,7 +101,16 @@ export default function DeviceView(props: {
             onSelect={select}
           />
           <div class="min-w-0">
-            <div hidden={active() !== "phone"}>
+            <div hidden={active() !== "phone"} class="flex flex-col gap-6">
+              <Show when={props.remoteControl}>
+                <AiHint
+                  id="device"
+                  text={t(
+                    "An AI app can build scenes, widgets and macros for you, and look at the result when it may see the preview.",
+                  )}
+                  href={asset(pages.ai)}
+                />
+              </Show>
               <div class={cardClass}>
                 <div class="flex items-center justify-between gap-3">
                   <h2 class="text-xl font-bold">{t("Device")}</h2>

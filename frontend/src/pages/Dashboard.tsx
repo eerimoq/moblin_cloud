@@ -132,7 +132,9 @@ import {
 import { effectName, effects } from "../data/effects";
 import { language, t, tRich } from "../i18n";
 import { sameData } from "../same";
+import { AiHint } from "../components/AiParts";
 import CloudLanding, { LandingNav } from "../components/CloudLanding";
+import ConnectedApps from "../components/ConnectedApps";
 import MediaQueue from "../components/MediaQueue";
 import { AccessPicker, PermissionBox, PermissionRow } from "../components/PermissionParts";
 
@@ -1188,7 +1190,14 @@ function AssistantSettings(props: {
       <p class="text-ink-2">
         {t(
           "Assistants can see your dashboard, send tests and use the remote control. Turn on more below.",
-        )}
+        )}{" "}
+        {tRich("With Use AI apps, the {link} they connect may do what they may do here.", {
+          link: (
+            <a href={asset(pages.ai)} class="font-semibold text-leaf hover:text-leaf-bright">
+              {t("AI apps")}
+            </a>
+          ),
+        })}
       </p>
       <For each={linked()}>
         {(platform) => (
@@ -2011,6 +2020,7 @@ function Admin(props: {
     );
 
   const payments = () => settings().paypal || settings().stripe;
+  const [apps, setApps] = createSignal(0);
   const sections: (Section & { shown: () => boolean })[] = [
     {
       id: "overview",
@@ -2079,6 +2089,14 @@ function Admin(props: {
       icon: "users",
       shown: () => !assisting() && (account().twitch !== null || account().kick !== null),
       status: () => null,
+    },
+    {
+      id: "ai",
+      label: t("AI apps"),
+      icon: "sparkles",
+      shown: () => !assisting(),
+      status: () =>
+        apps() > 0 ? { on: true, text: t("{count} connected", { count: apps() }) } : null,
     },
     {
       id: "moblin",
@@ -2326,6 +2344,17 @@ function Admin(props: {
           />
         </div>
         <Show when={active() === "travels"}>
+          <Show when={!assisting()}>
+            <div class="mb-6">
+              <AiHint
+                id="travels"
+                text={t(
+                  "An AI app can add places to your map and tell which are not published yet.",
+                )}
+                onOpen={() => select("ai")}
+              />
+            </div>
+          </Show>
           <Loading fallback={<Spinner />}>
             <TravelsSettings
               session={props.session}
@@ -2389,22 +2418,36 @@ function Admin(props: {
             />
           </div>
         </Show>
-        <div hidden={active() !== "moblin"}>
+        <Show when={!assisting()}>
+          <div hidden={active() !== "ai"}>
+            <ConnectedApps session={props.session} onSignOut={props.onSignOut} onCount={setApps} />
+          </div>
+        </Show>
+        <div hidden={active() !== "moblin"} class="flex flex-col gap-6">
           <Show
             when={assisting()}
             fallback={
-              <MoblinSettings
-                account={account()}
-                busy={busy()}
-                onOpen={props.onOpenDevice}
-                onNewKey={() => busyWith(() => newMoblinKey(props.session), setAccount)}
-                onRename={(device, name) =>
-                  busyWith(() => renameDevice(props.session, device, name), setAccount)
-                }
-                onRemove={(device) =>
-                  busyWith(() => removeDevice(props.session, device), setAccount)
-                }
-              />
+              <>
+                <AiHint
+                  id="moblin"
+                  text={t(
+                    "An AI app can tell how your stream is doing, switch scene and build scenes, widgets and macros.",
+                  )}
+                  onOpen={() => select("ai")}
+                />
+                <MoblinSettings
+                  account={account()}
+                  busy={busy()}
+                  onOpen={props.onOpenDevice}
+                  onNewKey={() => busyWith(() => newMoblinKey(props.session), setAccount)}
+                  onRename={(device, name) =>
+                    busyWith(() => renameDevice(props.session, device, name), setAccount)
+                  }
+                  onRemove={(device) =>
+                    busyWith(() => removeDevice(props.session, device), setAccount)
+                  }
+                />
+              </>
             }
           >
             <AssistedDevices account={account()} onOpen={props.onOpenDevice} />
