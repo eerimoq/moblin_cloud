@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} संदेश, {size}",
   "{names} and {count} more": "{names} और {count} अन्य",
   "{name} by {author}": "{author} द्वारा {name}",
+  "{name} can't help with your page and stream any more.": "{name} अब आपके पेज और स्ट्रीम में मदद नहीं कर सकते।",
   "{name} can't use your Moblin Cloud any more.": "{name} अब आपका Moblin Cloud इस्तेमाल नहीं कर सकता।",
   "{name} has removed you as an assistant.": "{name} ने आपको असिस्टेंट से हटा दिया है।",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} को पहले {providers} कनेक्ट करना होगा, ताकि पैसा सीधे उन्हें मिले।",

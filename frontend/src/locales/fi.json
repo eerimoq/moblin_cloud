@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} viestiä, {size}",
   "{names} and {count} more": "{names} ja {count} muuta",
   "{name} by {author}": "{name}, tekijä {author}",
+  "{name} can't help with your page and stream any more.": "{name} ei voi enää auttaa sivusi ja striimisi kanssa.",
   "{name} can't use your Moblin Cloud any more.": "{name} ei voi enää käyttää Moblin Cloudiasi.",
   "{name} has removed you as an assistant.": "{name} poisti sinut avustajana.",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} täytyy ensin yhdistää {providers}, jotta raha menee suoraan hänelle.",

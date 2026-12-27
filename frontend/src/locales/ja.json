@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} 件のメッセージ、{size}",
   "{names} and {count} more": "{names} ほか{count}件",
   "{name} by {author}": "{name}(作者: {author})",
+  "{name} can't help with your page and stream any more.": "{name}さんは、あなたのページと配信を手伝えなくなりました。",
   "{name} can't use your Moblin Cloud any more.": "{name}はあなたのMoblin Cloudを使えなくなりました。",
   "{name} has removed you as an assistant.": "{name}さんがあなたをアシスタントから外しました。",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name}さんが先に{providers}を連携する必要があります。お金が直接本人に届きます。",

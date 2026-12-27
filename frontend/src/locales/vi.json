@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} tin nhắn, {size}",
   "{names} and {count} more": "{names} và {count} mục khác",
   "{name} by {author}": "{name} của {author}",
+  "{name} can't help with your page and stream any more.": "{name} không còn có thể hỗ trợ trang và buổi stream của bạn nữa.",
   "{name} can't use your Moblin Cloud any more.": "{name} không thể dùng Moblin Cloud của bạn nữa.",
   "{name} has removed you as an assistant.": "{name} đã xóa bạn khỏi vai trò trợ lý.",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} cần kết nối {providers} trước để tiền chuyển thẳng cho họ.",

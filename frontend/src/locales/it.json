@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} messaggi, {size}",
   "{names} and {count} more": "{names} e altri {count}",
   "{name} by {author}": "{name} di {author}",
+  "{name} can't help with your page and stream any more.": "{name} non può più aiutarti con la tua pagina e la tua live.",
   "{name} can't use your Moblin Cloud any more.": "{name} non può più usare il tuo Moblin Cloud.",
   "{name} has removed you as an assistant.": "{name} ti ha rimosso come assistente.",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} deve prima collegare {providers}, così i soldi vanno direttamente a lui o lei.",

@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} сообщений, {size}",
   "{names} and {count} more": "{names} и ещё {count}",
   "{name} by {author}": "{name}, автор: {author}",
+  "{name} can't help with your page and stream any more.": "{name} больше не может помогать с твоей страницей и стримом.",
   "{name} can't use your Moblin Cloud any more.": "{name} больше не может пользоваться твоим Moblin Cloud.",
   "{name} has removed you as an assistant.": "{name} удалил тебя из помощников.",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} сначала нужно подключить {providers}, чтобы деньги шли напрямую стримеру.",

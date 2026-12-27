@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} 条消息,{size}",
   "{names} and {count} more": "{names} 以及另外 {count} 个",
   "{name} by {author}": "{name},作者:{author}",
+  "{name} can't help with your page and stream any more.": "{name} 无法再协助管理你的页面和直播了。",
   "{name} can't use your Moblin Cloud any more.": "{name} 无法再使用你的 Moblin Cloud。",
   "{name} has removed you as an assistant.": "{name} 已将你移除出助手。",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} 需要先连接 {providers},这样款项才能直接到对方账户。",

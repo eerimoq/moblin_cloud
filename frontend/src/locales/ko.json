@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "메시지 {messages}개, {size}",
   "{names} and {count} more": "{names} 외 {count}개",
   "{name} by {author}": "{author}의 {name}",
+  "{name} can't help with your page and stream any more.": "{name}님은 더 이상 내 페이지와 방송을 도울 수 없어요.",
   "{name} can't use your Moblin Cloud any more.": "{name}은(는) 더 이상 내 Moblin Cloud를 사용할 수 없어요.",
   "{name} has removed you as an assistant.": "{name}님이 당신을 어시스턴트에서 제거했어요.",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name}님이 먼저 {providers}을(를) 연결해야 돈이 바로 전달돼요.",

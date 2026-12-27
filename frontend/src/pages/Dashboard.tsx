@@ -1394,9 +1394,19 @@ function AssistantList(props: {
                   disabled={busy()}
                   aria-label={t("Remove {name}", { name: assistant().name })}
                   title={t("Remove")}
-                  onClick={() =>
-                    void run(() => removeAssistant(props.session, props.platform, assistant().id))
-                  }
+                  onClick={() => {
+                    const { id, name } = assistant();
+                    void (async () => {
+                      if (
+                        await ask(
+                          t("{name} can't help with your page and stream any more.", { name }),
+                          t("Remove"),
+                        )
+                      ) {
+                        await run(() => removeAssistant(props.session, props.platform, id));
+                      }
+                    })();
+                  }}
                 >
                   <Icon name="trash" class="size-5" />
                 </button>

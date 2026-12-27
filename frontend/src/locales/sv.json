@@ -1959,6 +1959,7 @@
   "{messages} messages, {size}": "{messages} meddelanden, {size}",
   "{names} and {count} more": "{names} och {count} till",
   "{name} by {author}": "{name} av {author}",
+  "{name} can't help with your page and stream any more.": "{name} kan inte längre hjälpa till med din sida och stream.",
   "{name} can't use your Moblin Cloud any more.": "{name} kan inte längre använda ditt Moblin Cloud.",
   "{name} has removed you as an assistant.": "{name} har tagit bort dig som assistent.",
   "{name} has to connect {providers} first, so the money goes straight to them.": "{name} måste först ansluta {providers}, så att pengarna går direkt till personen.",

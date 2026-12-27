@@ -32,6 +32,7 @@ import {
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
 import { type Platform, platformNames, providerName, providers } from "../data/remoteControl";
 import { formatBytes } from "../format";
+import { ask } from "../components/Modal";
 import { keepInWindow } from "../tooltip";
 
 type Counts = { today: number; week: number; total: number };
@@ -1008,7 +1009,14 @@ function createActions() {
     setBusy(false);
   };
 
-  const action = (label: string, danger: boolean, task: () => Promise<void>) => (
+  const confirmed = (question: string, label: string, task: () => Promise<void>) =>
+    run(async () => {
+      if (await ask(question, label)) {
+        await task();
+      }
+    });
+
+  const action = (label: string, danger: boolean, question: string, task: () => Promise<void>) => (
     <button
       type="button"
       class={[
@@ -1016,13 +1024,13 @@ function createActions() {
         danger ? "text-danger" : "text-leaf",
       ]}
       disabled={busy()}
-      onClick={() => void run(task)}
+      onClick={() => void confirmed(question, label, task)}
     >
       {label}
     </button>
   );
 
-  return { busy, error, run, action };
+  return { busy, error, run, confirmed, action };
 }
 
 function SignIn(props: {
@@ -1030,7 +1038,8 @@ function SignIn(props: {
   access: SignInAccess;
   onChange: (access: SignInAccess) => void;
 }) {
-  const { busy, error, run, action } = createActions();
+  const { busy, error, confirmed, action } = createActions();
+  const named = (person: SignInPerson) => person.name || person.login;
   const change = (call: () => Promise<SignInAccess>) => async () => props.onChange(await call());
 
   return (
@@ -1051,7 +1060,13 @@ function SignIn(props: {
           class={ghostButtonClass}
           disabled={busy()}
           onClick={() =>
-            void run(change(() => restrictSignIn(props.session, !props.access.restricted)))
+            void confirmed(
+              props.access.restricted
+                ? "Let anyone with a Twitch or Kick account sign in?"
+                : "Only let the allowed accounts and the admins sign in?",
+              props.access.restricted ? "Let everyone sign in" : "Only allowed accounts",
+              change(() => restrictSignIn(props.session, !props.access.restricted)),
+            )
           }
         >
           {props.access.restricted ? "Let everyone sign in" : "Only allowed accounts"}
@@ -1070,11 +1085,13 @@ function SignIn(props: {
               {action(
                 "Allow",
                 false,
+                `Let ${named(person)} sign in?`,
                 change(() => allowSignIn(props.session, person)),
               )}
               {action(
                 "Dismiss",
                 true,
+                `Dismiss ${named(person)} without allowing them?`,
                 change(() => dismissSignIn(props.session, person)),
               )}
             </>
@@ -1092,6 +1109,7 @@ function SignIn(props: {
             action(
               "Remove",
               true,
+              `Stop ${named(person)} from signing in and sign them out?`,
               change(() => removeSignIn(props.session, person)),
             )
           }
@@ -1140,8 +1158,6 @@ function Accounts(props: {
     setSearched(search);
   };
 
-  const [banning, setBanning] = createSignal<string | null>(null);
-
   const list = async (offset: number) => {
     setListed(await listAccounts(props.session, offset));
     setOffset(offset);
@@ -1157,12 +1173,11 @@ function Accounts(props: {
   };
 
   const setFlag = (account: AccountSummary, flag: AccountFlag, on: boolean) => async () => {
-    if (flag === "banned") {
-      setBanning(null);
-    }
     props.onFlag(flag, await setAccountFlag(props.session, account.id, flag, on));
     await again();
   };
+
+  const named = (account: AccountSummary) => account.name || account.id;
 
   const flags = (account: AccountSummary) => (
     <AccountRow account={account}>
@@ -1170,29 +1185,34 @@ function Accounts(props: {
         when={!account.premium}
         fallback={<span class="text-[15px] font-semibold text-muted">Premium</span>}
       >
-        {action("Make premium", false, setFlag(account, "premium", true))}
+        {action(
+          "Make premium",
+          false,
+          `Give ${named(account)} the premium features?`,
+          setFlag(account, "premium", true),
+        )}
       </Show>
       <Show
         when={!account.verified}
         fallback={<span class="text-[15px] font-semibold text-verified">Verified</span>}
       >
-        {action("Verify", false, setFlag(account, "verified", true))}
+        {action(
+          "Verify",
+          false,
+          `Show ${named(account)} with a blue check?`,
+          setFlag(account, "verified", true),
+        )}
       </Show>
       <Show
         when={!account.banned}
         fallback={<span class="text-[15px] font-semibold text-danger">Banned</span>}
       >
-        <Show
-          when={banning() === account.id}
-          fallback={action("Ban", true, async () => {
-            setBanning(account.id);
-          })}
-        >
-          {action("Yes, ban", true, setFlag(account, "banned", true))}
-          {action("Cancel", false, async () => {
-            setBanning(null);
-          })}
-        </Show>
+        {action(
+          "Ban",
+          true,
+          `Ban ${named(account)}? Their pages, payments and Moblin stop working until the ban is lifted.`,
+          setFlag(account, "banned", true),
+        )}
       </Show>
     </AccountRow>
   );
@@ -1242,7 +1262,12 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {action("Remove", true, setFlag(account, "premium", false))}
+            {action(
+              "Remove",
+              true,
+              `Take the premium features from ${named(account)}?`,
+              setFlag(account, "premium", false),
+            )}
           </AccountRow>
         )}
       </Rows>
@@ -1254,7 +1279,12 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {action("Remove", true, setFlag(account, "verified", false))}
+            {action(
+              "Remove",
+              true,
+              `Take the blue check from ${named(account)}?`,
+              setFlag(account, "verified", false),
+            )}
           </AccountRow>
         )}
       </Rows>
@@ -1266,7 +1296,12 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {action("Lift ban", false, setFlag(account, "banned", false))}
+            {action(
+              "Lift ban",
+              false,
+              `Lift the ban of ${named(account)}?`,
+              setFlag(account, "banned", false),
+            )}
           </AccountRow>
         )}
       </Rows>
