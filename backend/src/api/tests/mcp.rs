@@ -804,14 +804,36 @@ async fn unpublished_places_need_edit() {
         call(&address, &read, "get_place", get.clone()).await,
         Err("There is no such place.".to_string())
     );
-    call(
-        &address,
-        &edit,
-        "publish_place",
-        json!({"place": id, "public": true}),
-    )
-    .await
-    .unwrap();
+    assert_eq!(place["url"], Value::Null);
+    let listed = async |token: &str| {
+        call(&address, token, "list_places", json!({}))
+            .await
+            .unwrap()["places"][0]["url"]
+            .clone()
+    };
+    assert_eq!(listed(&edit).await, Value::Null);
+    let url = format!("https://cloud.moblin.app/erik/travels#{id}");
+    let publish = async |public: bool| {
+        call(
+            &address,
+            &edit,
+            "publish_place",
+            json!({"place": id, "public": public}),
+        )
+        .await
+        .unwrap()
+    };
+    assert_eq!(publish(true).await, json!({"done": true, "url": url}));
+    assert_eq!(publish(false).await, json!({"done": true}));
+    assert_eq!(
+        call(&address, &edit, "get_place", get.clone())
+            .await
+            .unwrap()["url"],
+        Value::Null
+    );
+    publish(true).await;
+    assert_eq!(listed(&edit).await, url);
+    assert_eq!(listed(&read).await, url);
     let updated = call(
         &address,
         &edit,
@@ -821,10 +843,12 @@ async fn unpublished_places_need_edit() {
     .await
     .unwrap();
     assert_eq!(updated["tags"], json!(["cafe"]));
+    assert_eq!(updated["url"], url);
     let seen = call(&address, &read, "get_place", get.clone())
         .await
         .unwrap();
     assert_eq!(seen["text"], "Good buns");
+    assert_eq!(seen["url"], url);
     call(&address, &edit, "delete_place", get).await.unwrap();
     assert_eq!(total(&edit).await, 0);
 }
@@ -958,6 +982,23 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
     assert_eq!(pages["pages"][1]["id"], page_id);
     assert_eq!(pages["pages"][1]["remoteControl"], "view");
     assert_eq!(pages["pages"][1]["mayEditSettings"], true);
+    let links = |page: &Value| ["url", "travelsUrl", "dashboardUrl"].map(|name| page[name].clone());
+    assert_eq!(
+        links(&pages["pages"][0]),
+        [
+            json!("https://cloud.moblin.app/mod2"),
+            json!("https://cloud.moblin.app/mod2/travels"),
+            json!("https://cloud.moblin.app/dashboard/"),
+        ]
+    );
+    assert_eq!(
+        links(&pages["pages"][1]),
+        [
+            json!("https://cloud.moblin.app/erik"),
+            json!("https://cloud.moblin.app/erik/travels"),
+            Value::Null,
+        ]
+    );
 }
 
 #[tokio::test]

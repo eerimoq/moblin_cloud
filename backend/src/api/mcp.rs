@@ -133,7 +133,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Read,
             Reads,
             "list_pages",
-            "List the streamer's page and the pages they assist, with their Moblin devices and what you may do there. With remoteControl none you may not see the devices, so devices is empty even if a Moblin is connected.",
+            "List the streamer's page and the pages they assist, with their Moblin devices and what you may do there. url is the public tip page and travelsUrl the public travels map, to show or send as links, and dashboardUrl is where the streamer does what you can't. With remoteControl none you may not see the devices, so devices is empty even if a Moblin is connected.",
             json!({}),
             &[],
         ),
@@ -176,7 +176,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Read,
             Reads,
             "list_places",
-            "List the places on the streamer's travels map, newest first, 50 at a time.",
+            "List the places on the streamer's travels map, newest first, 50 at a time. A published place has its public link as url.",
             json!({
                 "search": {"type": "string", "description": "Only places with this in their name or tags."},
                 "offset": {"type": "integer", "minimum": 0, "description": "How many to skip."},
@@ -491,7 +491,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Destroys,
             "publish_place",
-            "Show a place to everyone on the public map, or hide it with public false. Ask the streamer first. A place without a date can't be published.",
+            "Show a place to everyone on the public map, or hide it with public false. Publishing answers with the place's public link as url. Ask the streamer first. A place without a date can't be published.",
             json!({ "place": place, "public": {"type": "boolean"} }),
             &["place", "public"],
         ),
@@ -505,6 +505,10 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
     ]
 });
+
+fn page_url(api: &Api, streamer: &Account) -> String {
+    format!("{}/{}", api.auth.frontend_url, streamer.handle)
+}
 
 fn invalid(text: &str) -> Failure {
     failure("invalid-arguments", StatusCode::BAD_REQUEST, text)
@@ -770,16 +774,24 @@ impl Call<'_> {
                         })
                         .collect()
                 };
-                json!({
+                let url = page_url(self.api, &user.streamer);
+                let mut page = json!({
                     "id": page_id,
                     "name": user.streamer.shown_name(),
                     "own": user.owner(),
+                    "url": url,
+                    "travelsUrl": format!("{url}/travels"),
                     "remoteControl": user.rights.remote_control,
                     "mayGoLive": user.rights.go_live,
                     "mayPreview": user.rights.preview && user.rights.remote_control >= Access::View,
                     "mayEditSettings": user.rights.edit_settings,
                     "devices": devices,
-                })
+                });
+                if user.owner() {
+                    page["dashboardUrl"] =
+                        json!(format!("{}/dashboard/", self.api.auth.frontend_url));
+                }
+                page
             })
             .collect::<Vec<_>>();
         Ok(json!({ "pages": pages }))
@@ -1017,6 +1029,20 @@ impl Call<'_> {
             .unwrap_or_default())
     }
 
+    fn place_url(&self, id: &str) -> Result<String, Failure> {
+        let url = page_url(self.api, &self.user()?.streamer);
+        Ok(format!("{url}/travels#{id}"))
+    }
+
+    fn linked(&self, mut place: Value) -> Result<Value, Failure> {
+        if place["public"] != false
+            && let Some(id) = place["id"].as_str()
+        {
+            place["url"] = json!(self.place_url(id)?);
+        }
+        Ok(place)
+    }
+
     fn places(&self) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct Query {
@@ -1045,8 +1071,13 @@ impl Call<'_> {
             .iter()
             .skip(offset)
             .take(50)
-            .map(|place| keep(place, &["id", "name", "date", "endDate", "public", "tags"]))
-            .collect();
+            .map(|place| {
+                self.linked(keep(
+                    place,
+                    &["id", "name", "date", "endDate", "public", "tags"],
+                ))
+            })
+            .collect::<Result<_, _>>()?;
         Ok(json!({
             "total": found.len(),
             "more": offset.saturating_add(places.len()) < found.len(),
@@ -1077,7 +1108,7 @@ impl Call<'_> {
         let mut place = self.place(&id)?;
         merge(&mut place, &Value::Object(changes));
         let place = update_place(self.api, &user.streamer.page_id, &id, parse(&place)?).await?;
-        Ok(json!(place))
+        self.linked(json!(place))
     }
 
     fn publish_place(&self) -> Result<Value, Failure> {
@@ -1089,8 +1120,17 @@ impl Call<'_> {
         let user = self.editor()?;
         let Publish { place, public } = self.args()?;
         self.place(&place)?;
-        publish_places(self.api, &user.streamer.page_id, &[place], public)?;
-        Ok(json!({"done": true}))
+        publish_places(
+            self.api,
+            &user.streamer.page_id,
+            std::slice::from_ref(&place),
+            public,
+        )?;
+        Ok(if public {
+            json!({"done": true, "url": self.place_url(&place)?})
+        } else {
+            json!({"done": true})
+        })
     }
 
     fn delete_place(&self) -> Result<Value, Failure> {
@@ -1270,7 +1310,7 @@ impl Call<'_> {
             }
             "get_recent_activity" => self.recent(),
             "list_places" => self.places(),
-            "get_place" => self.place(&self.arg::<String>("place")?),
+            "get_place" => self.linked(self.place(&self.arg::<String>("place")?)?),
             "list_items" => {
                 let items = self.items(self.arg("kind")?).await?;
                 let items: Vec<Value> = items
