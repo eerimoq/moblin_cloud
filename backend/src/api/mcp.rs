@@ -532,6 +532,26 @@ fn missing(what: &str) -> Failure {
     )
 }
 
+fn no_place() -> Failure {
+    failure(
+        "not-found",
+        StatusCode::NOT_FOUND,
+        "There is no place with this id. list_places has the ids.",
+    )
+}
+
+fn plain(error: &serde_json::Error) -> String {
+    let text = error
+        .to_string()
+        .replace("expected usize", "expected a whole number of 0 or more")
+        .replace("expected u32", "expected a whole number of 0 or more")
+        .replace("expected f64", "expected a number");
+    if text.starts_with("UUID parsing failed") {
+        return text + ". Ids come from get_status and list_items";
+    }
+    text
+}
+
 fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, Failure> {
     serde_path_to_error::deserialize(arguments).map_err(|error| {
         let at = match error.path().to_string().as_str() {
@@ -540,14 +560,14 @@ fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, Failure> {
         };
         invalid(&format!(
             "The arguments are not valid: {at}{}.",
-            error.inner()
+            plain(error.inner())
         ))
     })
 }
 
 fn place_rules(mut error: Failure) -> Failure {
     if error.reason == "invalid-place" {
-        error.text += " Its latitude and longitude must be on the map and its dates YYYY-MM-DD, with endDate not before date.";
+        error.text += " Its latitude and longitude must be on the map and its dates YYYY-MM-DD, with endDate not before date and never without it. It takes at most 10 links and 10 spots.";
     }
     error
 }
@@ -672,7 +692,7 @@ impl Call<'_> {
             invalid(&if value.is_null() {
                 format!("The arguments are not valid: {name} is missing.")
             } else {
-                format!("The arguments are not valid: {name}: {error}.")
+                format!("The arguments are not valid: {name}: {}.", plain(&error))
             })
         })
     }
@@ -765,10 +785,14 @@ impl Call<'_> {
 
     async fn send(&self, control: Control) -> Result<Value, Failure> {
         let (user, device) = self.device()?;
+        let reads = control.reads_only();
         let answer = send_control(self.api, &user, &device, Some(control))
             .await
             .map_err(|error| {
                 let text = match error.reason {
+                    "refused" if reads => {
+                        "Moblin could not answer this. It does not know the id, or it is too old for this."
+                    }
                     "refused" => {
                         "Moblin refused the change. It does not know the id, a value is one it does not allow, a new list entry has no id, or it is too old for an AI app's changes. Get the item again and copy its shape."
                     }
@@ -921,8 +945,15 @@ impl Call<'_> {
             Kind::Widget => self.send(Control::GetWidgets { secrets: false }).await?,
             Kind::Macro => self.send(Control::GetMacros {}).await?,
             Kind::Stream => {
-                let mut settings = self.snapshot().await?.2.settings.unwrap_or_default();
-                settings["streams"].take()
+                let snapshot = self.snapshot().await?.2;
+                if !snapshot.connected {
+                    return Err(failure(
+                        "offline",
+                        StatusCode::CONFLICT,
+                        "This Moblin is not connected.",
+                    ));
+                }
+                snapshot.settings.unwrap_or_default()["streams"].take()
             }
         };
         match items {
@@ -1061,7 +1092,17 @@ impl Call<'_> {
         let _turn = self.turn(&user.streamer.page_id).await;
         let mut settings = keep(&self.page_settings(&user), &PAGE_SETTINGS);
         merge(&mut settings, &Value::Object(changes));
-        let saved = save_settings(self.api, &user, parse(&settings)?).await?;
+        let saved = save_settings(self.api, &user, parse(&settings)?)
+            .await
+            .map_err(|mut error| {
+                if error.reason == "account" {
+                    error.text = format!(
+                        "The settings were not saved: {}. Its amounts are in the currency, so give 0.50 as 50.",
+                        error.text
+                    );
+                }
+                error
+            })?;
         Ok(keep(&json!(saved.0), &PAGE_SETTINGS))
     }
 
@@ -1157,7 +1198,7 @@ impl Call<'_> {
         self.all_places()?
             .into_iter()
             .find(|place| place["id"] == id)
-            .ok_or_else(|| missing("place"))
+            .ok_or_else(no_place)
     }
 
     async fn add_place(&self) -> Result<Value, Failure> {
@@ -1200,6 +1241,12 @@ impl Call<'_> {
             }
             None => {}
         }
+        if let Some(key) = ["name", "latitude", "longitude"]
+            .into_iter()
+            .find(|key| changes.get(*key).is_some_and(Value::is_null))
+        {
+            return Err(invalid(&format!("A place can't be without its {key}.")));
+        }
         let _turn = self.turn(&user.streamer.page_id).await;
         let mut place = self.place(&id)?;
         merge(&mut place, &Value::Object(changes));
@@ -1234,6 +1281,7 @@ impl Call<'_> {
     fn delete_place(&self) -> Result<Value, Failure> {
         let user = self.editor()?;
         let PlaceId { place } = self.args()?;
+        self.place(&place)?;
         remove_place(self.api, &user.streamer.page_id, &place)?;
         Ok(json!({"done": true}))
     }

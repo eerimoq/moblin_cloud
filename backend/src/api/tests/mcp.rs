@@ -808,7 +808,7 @@ async fn unpublished_places_need_edit() {
     let get = json!({ "place": id });
     assert_eq!(
         call(&address, &read, "get_place", get.clone()).await,
-        Err("There is no such place.".to_string())
+        Err("There is no place with this id. list_places has the ids.".to_string())
     );
     assert_eq!(place["url"], Value::Null);
     let listed = async |token: &str| {
@@ -1121,7 +1121,7 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
     .await
     .unwrap();
     let id = place["id"].as_str().unwrap();
-    let rules = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters. Its latitude and longitude must be on the map and its dates YYYY-MM-DD, with endDate not before date.";
+    let rules = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters. Its latitude and longitude must be on the map and its dates YYYY-MM-DD, with endDate not before date and never without it. It takes at most 10 links and 10 spots.";
     for (name, arguments, error) in [
         (
             "add_place",
@@ -1156,7 +1156,27 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
         (
             "update_page_settings",
             json!({"changes": {"spin": {"options": [{"price": -1, "spins": 1}]}}}),
-            "The arguments are not valid: spin: invalid value: integer `-1`, expected u32.",
+            "The arguments are not valid: spin: invalid value: integer `-1`, expected a whole number of 0 or more.",
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": {"name": null}}),
+            "A place can't be without its name.",
+        ),
+        (
+            "delete_place",
+            json!({"place": "bogus"}),
+            "There is no place with this id. list_places has the ids.",
+        ),
+        (
+            "update_page_settings",
+            json!({"changes": {"accent": "teal"}}),
+            "The settings were not saved: the message can be at most 300 characters and the accent and font among the supported ones. Its amounts are in the currency, so give 0.50 as 50.",
+        ),
+        (
+            "get_item",
+            json!({"kind": "scene", "id": "bogus"}),
+            "The arguments are not valid: id: UUID parsing failed: invalid character: found `o` at 1. Ids come from get_status and list_items.",
         ),
         (
             "get_recent_activity",
