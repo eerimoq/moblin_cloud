@@ -387,13 +387,13 @@ class Dashboard(Client):
     def search_accounts(self, search: str) -> list:
         return self.get(f"/admin/accounts?{urlencode({'search': search})}")
 
-    def list_accounts(self, offset: int) -> list:
-        return self.get(f"/admin/accounts?{urlencode({'offset': offset})}")
+    def list_accounts(self, offset: int, only: str | None = None) -> list:
+        return self.get(f"/admin/accounts?{urlencode({'offset': offset} | ({'only': only} if only else {}))}")
 
-    def set_premium(self, account_id: str, premium: bool) -> list:
+    def set_premium(self, account_id: str, premium: bool) -> dict:
         return self.post(f"/admin/accounts/{quote(account_id, safe='')}/premium", {"premium": premium})
 
-    def set_verified(self, account_id: str, verified: bool) -> list:
+    def set_verified(self, account_id: str, verified: bool) -> dict:
         return self.post(f"/admin/accounts/{quote(account_id, safe='')}/verified", {"verified": verified})
 
     def set_banned(self, account_id: str, banned: bool) -> list:

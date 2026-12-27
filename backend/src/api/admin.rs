@@ -30,9 +30,7 @@ pub(super) struct AdminStatsResponse {
     database: DatabaseStats,
     counters: Vec<Counter>,
     sign_in: SignInState,
-    premium: Vec<AccountSummary>,
     banned: Vec<AccountSummary>,
-    verified: Vec<AccountSummary>,
     admins: Vec<AdminSummary>,
 }
 
@@ -266,9 +264,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         database: database_stats(&api.database),
         counters: api.counters.all(),
         sign_in: api.access.state(),
-        premium: summaries(api.accounts.premium()),
         banned: summaries(api.accounts.banned()),
-        verified: summaries(api.accounts.verified()),
         admins: admins(api),
     }
 }
@@ -372,8 +368,16 @@ pub(super) async fn handle_admin_sign_in_dismiss(
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Only {
+    Premium,
+    Verified,
+}
+
+#[derive(Deserialize)]
 pub(super) struct AccountsQuery {
     search: Option<String>,
+    only: Option<Only>,
     #[serde(default)]
     offset: u32,
 }
@@ -384,9 +388,11 @@ pub(super) async fn handle_admin_accounts(
     headers: HeaderMap,
 ) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
     admin(&api, &headers)?;
-    Ok(Json(summaries(match &query.search {
-        Some(search) => api.accounts.search(search),
-        None => api.accounts.listed(query.offset),
+    Ok(Json(summaries(match (&query.search, query.only) {
+        (Some(search), _) => api.accounts.search(search),
+        (None, Some(Only::Premium)) => api.accounts.premium(query.offset),
+        (None, Some(Only::Verified)) => api.accounts.verified(query.offset),
+        (None, None) => api.accounts.listed(query.offset),
     })))
 }
 
@@ -400,7 +406,7 @@ pub(super) async fn handle_admin_account_premium(
     Path(id): Path<String>,
     headers: HeaderMap,
     Json(request): Json<PremiumRequest>,
-) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
+) -> Result<Json<AccountStats>, (StatusCode, String)> {
     let admin = admin(&api, &headers)?;
     let account = api
         .accounts
@@ -412,7 +418,7 @@ pub(super) async fn handle_admin_account_premium(
         if request.premium { "made" } else { "stopped" }
     );
     api.changed(&account.page_id, Change::Account);
-    Ok(Json(summaries(api.accounts.premium())))
+    Ok(Json(api.accounts.stats()))
 }
 
 #[derive(Deserialize)]
@@ -467,7 +473,7 @@ pub(super) async fn handle_admin_account_verified(
     Path(id): Path<String>,
     headers: HeaderMap,
     Json(request): Json<VerifiedRequest>,
-) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
+) -> Result<Json<AccountStats>, (StatusCode, String)> {
     let admin = admin(&api, &headers)?;
     let account = api
         .accounts
@@ -484,7 +490,7 @@ pub(super) async fn handle_admin_account_verified(
     );
     api.places.forget_tiles();
     api.changed(&account.page_id, Change::Page);
-    Ok(Json(summaries(api.accounts.verified())))
+    Ok(Json(api.accounts.stats()))
 }
 
 #[cfg(test)]

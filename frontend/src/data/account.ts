@@ -378,6 +378,14 @@ export type AccountSummary = {
   signedUp: number;
 };
 
+export type AccountCounts = {
+  total: number;
+  paypal: number;
+  stripe: number;
+  premium: number;
+  verified: number;
+};
+
 export type AdminStats = {
   server: {
     version: string;
@@ -415,7 +423,7 @@ export type AdminStats = {
       throttled: number;
     };
   };
-  accounts: { total: number; paypal: number; stripe: number; premium: number; verified: number };
+  accounts: AccountCounts;
   places: { most: number };
   moblin: {
     connectedDevices: number;
@@ -426,9 +434,7 @@ export type AdminStats = {
   database: { bytes: number; files: { name: string; bytes: number }[] };
   counters: { name: string; today: number; week: number; total: number }[];
   signIn: SignInAccess;
-  premium: AccountSummary[];
   banned: AccountSummary[];
-  verified: AccountSummary[];
   admins: { platform: Platform; userId: string; account: AccountSummary | null }[];
 };
 
@@ -639,19 +645,26 @@ export const dismissSignIn = (session: string, person: SignInPerson) =>
 export const searchAccounts = (session: string, search: string) =>
   call<AccountSummary[]>(`/admin/accounts?${new URLSearchParams({ search })}`, session);
 
-export const listAccounts = (session: string, offset: number) =>
+export type AccountFlag = "premium" | "verified";
+
+export const listAccounts = (session: string, offset: number, only?: AccountFlag) =>
   call<AccountSummary[]>(
-    `/admin/accounts?${new URLSearchParams({ offset: `${offset}` })}`,
+    `/admin/accounts?${new URLSearchParams({ offset: `${offset}`, ...(only && { only }) })}`,
     session,
   );
 
-export type AccountFlag = "premium" | "banned" | "verified";
-
 export const setAccountFlag = (session: string, id: string, flag: AccountFlag, on: boolean) =>
-  call<AccountSummary[]>(
+  call<AccountCounts>(
     `/admin/accounts/${encodeURIComponent(id)}/${flag}`,
     session,
     post({ [flag]: on }),
+  );
+
+export const setAccountBanned = (session: string, id: string, banned: boolean) =>
+  call<AccountSummary[]>(
+    `/admin/accounts/${encodeURIComponent(id)}/banned`,
+    session,
+    post({ banned }),
   );
 
 export const pageEventsUrl = (page: string) => `${backendUrl}${accountPath(page)}/events`;

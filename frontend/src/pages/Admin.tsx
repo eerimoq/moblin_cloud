@@ -22,7 +22,9 @@ import {
   restrictSignIn,
   searchAccounts,
   listAccounts,
+  setAccountBanned,
   setAccountFlag,
+  type AccountCounts,
   type AccountFlag,
   type AccountSummary,
   type AdminStats,
@@ -1138,42 +1140,113 @@ function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) 
   );
 }
 
+function createListed(session: () => string, only?: AccountFlag) {
+  const [offset, setOffset] = createSignal(0);
+  const [accounts, setAccounts] = createSignal<AccountSummary[]>([]);
+
+  const list = async (from: number): Promise<void> => {
+    const listed = await listAccounts(session(), from, only);
+    if (listed.length === 0 && from > 0) {
+      return list(Math.max(from - 10, 0));
+    }
+    setAccounts(listed);
+    setOffset(from);
+  };
+
+  return { offset, accounts, list, again: () => list(offset()) };
+}
+
+function Listed(props: {
+  title: string;
+  hint: string;
+  empty: string;
+  total: number;
+  listed: ReturnType<typeof createListed>;
+  busy: boolean;
+  run: (task: () => Promise<void>) => Promise<void>;
+  children: (account: AccountSummary) => JSX.Element;
+}) {
+  const offset = () => props.listed.offset();
+  return (
+    <>
+      <Rows
+        title={props.title}
+        hint={props.hint}
+        empty={props.empty}
+        items={props.listed.accounts()}
+      >
+        {props.children}
+      </Rows>
+      <Show when={props.total > 10}>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            class={buttonClass}
+            disabled={props.busy || offset() === 0}
+            onClick={() => void props.run(() => props.listed.list(Math.max(offset() - 10, 0)))}
+          >
+            Previous
+          </button>
+          <span class="text-[15px] text-muted">
+            {offset() + 1}–{offset() + props.listed.accounts().length} of {props.total}
+          </span>
+          <button
+            type="button"
+            class={buttonClass}
+            disabled={props.busy || offset() + 10 >= props.total}
+            onClick={() => void props.run(() => props.listed.list(offset() + 10))}
+          >
+            Next
+          </button>
+        </div>
+      </Show>
+    </>
+  );
+}
+
 function Accounts(props: {
   session: string;
-  total: number;
-  premium: AccountSummary[];
+  counts: AccountCounts;
   banned: AccountSummary[];
-  verified: AccountSummary[];
-  onFlag: (flag: AccountFlag, accounts: AccountSummary[]) => void;
+  onCounts: (counts: AccountCounts) => void;
+  onBanned: (accounts: AccountSummary[]) => void;
 }) {
   const [text, setText] = createSignal("");
-  const [offset, setOffset] = createSignal(0);
-  const [listed, setListed] = createSignal<AccountSummary[]>([]);
   const [searched, setSearched] = createSignal<string | null>(null);
   const [found, setFound] = createSignal<AccountSummary[]>([]);
   const { busy, error, run, action } = createActions();
+  const all = createListed(() => props.session);
+  const premium = createListed(() => props.session, "premium");
+  const verified = createListed(() => props.session, "verified");
 
   const search = async (search: string) => {
     setFound(await searchAccounts(props.session, search));
     setSearched(search);
   };
 
-  const list = async (offset: number) => {
-    setListed(await listAccounts(props.session, offset));
-    setOffset(offset);
-  };
-
   onSettled(() => {
-    void run(() => list(0));
+    void run(async () => {
+      await Promise.all([all.list(0), premium.list(0), verified.list(0)]);
+    });
   });
 
   const again = async () => {
     const last = searched();
-    await Promise.all([list(offset()), ...(last !== null ? [search(last)] : [])]);
+    await Promise.all([
+      all.again(),
+      premium.again(),
+      verified.again(),
+      ...(last !== null ? [search(last)] : []),
+    ]);
   };
 
   const setFlag = (account: AccountSummary, flag: AccountFlag, on: boolean) => async () => {
-    props.onFlag(flag, await setAccountFlag(props.session, account.id, flag, on));
+    props.onCounts(await setAccountFlag(props.session, account.id, flag, on));
+    await again();
+  };
+
+  const setBanned = (account: AccountSummary, banned: boolean) => async () => {
+    props.onBanned(await setAccountBanned(props.session, account.id, banned));
     await again();
   };
 
@@ -1211,7 +1284,7 @@ function Accounts(props: {
           "Ban",
           true,
           `Ban ${named(account)}? Their pages, payments and Moblin stop working until the ban is lifted.`,
-          setFlag(account, "banned", true),
+          setBanned(account, true),
         )}
       </Show>
     </AccountRow>
@@ -1254,11 +1327,14 @@ function Accounts(props: {
           </Rows>
         )}
       </Show>
-      <Rows
+      <Listed
         title="Premium accounts"
-        hint="They can add a banner image, pick any color and choose a font. Removing one keeps the banner, color and font it has and only stops new choices."
+        hint="They can add a banner image, pick any color and choose a font. Removing one keeps the banner, color and font it has and only stops new choices. Newest first, 10 at a time."
         empty="No one is premium."
-        items={props.premium}
+        total={props.counts.premium}
+        listed={premium}
+        busy={busy()}
+        run={run}
       >
         {(account) => (
           <AccountRow account={account}>
@@ -1270,12 +1346,15 @@ function Accounts(props: {
             )}
           </AccountRow>
         )}
-      </Rows>
-      <Rows
+      </Listed>
+      <Listed
         title="Verified accounts"
-        hint="Visitors see a blue check on their pages and by their name on the map of all streamers. It stays when they change their name, so remove it from an account that misuses it."
+        hint="Visitors see a blue check on their pages and by their name on the map of all streamers. It stays when they change their name, so remove it from an account that misuses it. Newest first, 10 at a time."
         empty="No one is verified."
-        items={props.verified}
+        total={props.counts.verified}
+        listed={verified}
+        busy={busy()}
+        run={run}
       >
         {(account) => (
           <AccountRow account={account}>
@@ -1287,7 +1366,7 @@ function Accounts(props: {
             )}
           </AccountRow>
         )}
-      </Rows>
+      </Listed>
       <Rows
         title="Banned accounts"
         hint="They can't sign in, their pages are not found, their places are off the map of all streamers, they take no payments and their Moblin can't connect. Everything they have is kept, so lifting the ban brings it back, but they have to sign in again."
@@ -1300,42 +1379,22 @@ function Accounts(props: {
               "Lift ban",
               false,
               `Lift the ban of ${named(account)}?`,
-              setFlag(account, "banned", false),
+              setBanned(account, false),
             )}
           </AccountRow>
         )}
       </Rows>
-      <Rows
+      <Listed
         title="All accounts"
         hint="Every account, newest first, 10 at a time."
         empty="There are no accounts."
-        items={listed()}
+        total={props.counts.total}
+        listed={all}
+        busy={busy()}
+        run={run}
       >
         {flags}
-      </Rows>
-      <Show when={props.total > 10}>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            class={buttonClass}
-            disabled={busy() || offset() === 0}
-            onClick={() => void run(() => list(Math.max(offset() - 10, 0)))}
-          >
-            Previous
-          </button>
-          <span class="text-[15px] text-muted">
-            {offset() + 1}–{offset() + listed().length} of {props.total}
-          </span>
-          <button
-            type="button"
-            class={buttonClass}
-            disabled={busy() || offset() + 10 >= props.total}
-            onClick={() => void run(() => list(offset() + 10))}
-          >
-            Next
-          </button>
-        </div>
-      </Show>
+      </Listed>
     </div>
   );
 }
@@ -1344,7 +1403,8 @@ function Loaded(props: {
   stats: AdminStats;
   session: string;
   onSignIn: (access: SignInAccess) => void;
-  onFlag: (flag: AccountFlag, accounts: AccountSummary[]) => void;
+  onCounts: (counts: AccountCounts) => void;
+  onBanned: (accounts: AccountSummary[]) => void;
 }) {
   const counters = createMemo(() => new Counters(props.stats.counters));
   const signIn = createMemo(() => props.stats.signIn);
@@ -1663,11 +1723,10 @@ function Loaded(props: {
           >
             <Accounts
               session={props.session}
-              total={props.stats.accounts.total}
-              premium={props.stats.premium}
+              counts={props.stats.accounts}
               banned={props.stats.banned}
-              verified={props.stats.verified}
-              onFlag={props.onFlag}
+              onCounts={props.onCounts}
+              onBanned={props.onBanned}
             />
           </Part>
           <Rows
@@ -1950,9 +2009,8 @@ export default function AdminView(props: { session: string; onSignOut: () => voi
               stats={stats()}
               session={props.session}
               onSignIn={(signIn) => setStats((stats) => stats && { ...stats, signIn })}
-              onFlag={(flag, accounts) =>
-                setStats((stats) => stats && { ...stats, [flag]: accounts })
-              }
+              onCounts={(accounts) => setStats((stats) => stats && { ...stats, accounts })}
+              onBanned={(banned) => setStats((stats) => stats && { ...stats, banned })}
             />
           )}
         </Show>

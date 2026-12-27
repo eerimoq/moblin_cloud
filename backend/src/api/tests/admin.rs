@@ -119,9 +119,7 @@ async fn admin_stats() {
                 {"name": "tipOrders", "today": 2, "week": 2, "total": 2},
             ],
             "signIn": {"restricted": false, "allowed": [], "requests": []},
-            "premium": [],
             "banned": [],
-            "verified": [],
             "admins": [
                 {
                     "platform": "twitch",
@@ -292,29 +290,51 @@ async fn admins_make_accounts_premium() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let url = format!("http://{address}/account/pages/{page_id}/events");
     let mut events = Events::open(&client, &url, &session).await;
-    let listed: Value = premium(admin.clone(), "1", true)
+    let only = |only: &'static str| {
+        client
+            .get(format!("http://{address}/admin/accounts"))
+            .query(&[("only", only)])
+            .bearer_auth(&admin)
+            .send()
+    };
+    let listed: Value = only("premium").await.unwrap().json().await.unwrap();
+    assert_eq!(listed, json!([]));
+    let counts: Value = premium(admin.clone(), "1", true)
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
+    assert_eq!(
+        counts,
+        json!({"total": 2, "paypal": 0, "stripe": 0, "premium": 1, "verified": 0})
+    );
+    let listed: Value = only("premium").await.unwrap().json().await.unwrap();
     assert_eq!(listed[0]["id"], "1");
     assert_eq!(listed[0]["premium"], true);
     assert_eq!(listed.as_array().unwrap().len(), 1);
+    let listed: Value = only("verified").await.unwrap().json().await.unwrap();
+    assert_eq!(listed, json!([]));
+    assert_eq!(
+        only("banned").await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(events.next().await.0, "account");
     assert_eq!(account_of(&address, &session).await["premium"], true);
     let stats: Value = json_as(&address, &admin, "/admin/overview").await;
-    assert_eq!(stats["premium"], listed);
-    assert_eq!(stats["accounts"]["premium"], 1);
+    assert_eq!(stats["premium"], Value::Null);
+    assert_eq!(stats["accounts"], counts);
     let response = save_font("handwritten").await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(events.next().await.0, "account");
-    let listed: Value = premium(admin, "1", false)
+    let counts: Value = premium(admin.clone(), "1", false)
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
+    assert_eq!(counts["premium"], 0);
+    let listed: Value = only("premium").await.unwrap().json().await.unwrap();
     assert_eq!(listed, json!([]));
     assert_eq!(events.next().await.0, "account");
     let account = account_of(&address, &session).await;
@@ -360,12 +380,14 @@ async fn admins_verify_accounts() {
     assert_eq!(account_of(&address, &session).await["verified"], false);
     let url = format!("http://{address}/account/pages/{page_id}/events");
     let mut events = Events::open(&client, &url, &session).await;
-    let listed: Value = verify(admin.clone(), "1", true)
+    let counts: Value = verify(admin.clone(), "1", true)
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
+    assert_eq!(counts["verified"], 1);
+    let listed: Value = json_as(&address, &admin, "/admin/accounts?only=verified").await;
     assert_eq!(listed.as_array().unwrap().len(), 1);
     assert_eq!(listed[0]["id"], "1");
     assert_eq!(listed[0]["verified"], true);
@@ -385,8 +407,8 @@ async fn admins_verify_accounts() {
     let (_, found) = get_json(&address, "/places/streamers?prefix=eri").await;
     assert_eq!(found["streamers"][0]["verified"], true);
     let stats_now = stats().await;
-    assert_eq!(stats_now["verified"], listed);
-    assert_eq!(stats_now["accounts"]["verified"], 1);
+    assert_eq!(stats_now["verified"], Value::Null);
+    assert_eq!(stats_now["accounts"], counts);
     let response = post_as(
         &address,
         &session,
@@ -396,12 +418,14 @@ async fn admins_verify_accounts() {
     .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(get_json(&address, &page).await.1["verified"], true);
-    let listed: Value = verify(admin.clone(), "1", false)
+    let counts: Value = verify(admin.clone(), "1", false)
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
+    assert_eq!(counts["verified"], 0);
+    let listed: Value = json_as(&address, &admin, "/admin/accounts?only=verified").await;
     assert_eq!(listed, json!([]));
     assert_eq!(get_json(&address, &page).await.1["verified"], false);
     assert_eq!(account_of(&address, &session).await["verified"], false);

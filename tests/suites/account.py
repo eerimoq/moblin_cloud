@@ -64,6 +64,13 @@ class AccountTestCase(TestCase):
     def assert_signed_out(self, dashboard: Dashboard):
         self.assert_backend_error(401, dashboard.account, "not signed in")
 
+    def only_ids(self, admin: Dashboard, only: str) -> list:
+        ids: list = []
+        while accounts := admin.list_accounts(len(ids), only):
+            self.assert_true(len(accounts) <= 10)
+            ids += [account["id"] for account in accounts]
+        return ids
+
 
 class AccountSignIn(AccountTestCase):
     """Sign in with Twitch from the dashboard and get the account with its page."""
@@ -440,7 +447,9 @@ class AccountPremium(AccountTestCase):
         )
         self.assert_equal([found[0]["handle"], found[0]["name"]], ["premiumsearch", "premiumsearch"])
         streamer.set_names("premiumfound", "Premium Finder")
-        self.assert_equal(admin.search_accounts("premium finder"), [])
+        self.assert_equal(
+            [account["id"] for account in admin.search_accounts("premium finder")], [account_id]
+        )
         self.assert_equal(admin.search_accounts("premiumsearch"), [])
         found = admin.search_accounts("MIUMFO")
         self.assert_equal(
@@ -453,14 +462,14 @@ class AccountPremium(AccountTestCase):
         self.assert_backend_error(
             403, lambda: streamer.save_settings(font="serif"), "fonts are only for premium accounts"
         )
-        listed = admin.set_premium(account_id, True)
-        self.assert_in(account_id, [account["id"] for account in listed])
-        self.assert_equal(admin.admin_stats()["premium"], listed)
+        counts = admin.set_premium(account_id, True)
+        self.assert_equal(admin.admin_stats()["accounts"]["premium"], counts["premium"])
+        self.assert_in(account_id, self.only_ids(admin, "premium"))
         self.assert_true(streamer.account()["premium"])
         self.assert_true(admin.search_accounts("premiumfound")[0]["premium"])
         self.assert_equal(streamer.save_settings(font="serif")["font"], "serif")
-        listed = admin.set_premium(account_id, False)
-        self.assert_not_in(account_id, [account["id"] for account in listed])
+        admin.set_premium(account_id, False)
+        self.assert_not_in(account_id, self.only_ids(admin, "premium"))
         account = streamer.account()
         self.assert_false(account["premium"])
         self.assert_equal(account["settings"]["font"], "serif")
@@ -481,9 +490,9 @@ class AccountVerified(AccountTestCase):
         self.assert_backend_error(404, lambda: admin.set_verified("unknown", True), "No such account.")
         self.assert_false(viewer.profile()["verified"])
         self.assert_false(streamer.account()["verified"])
-        listed = admin.set_verified(account_id, True)
-        self.assert_in(account_id, [account["id"] for account in listed])
-        self.assert_equal(admin.admin_stats()["verified"], listed)
+        counts = admin.set_verified(account_id, True)
+        self.assert_equal(admin.admin_stats()["accounts"]["verified"], counts["verified"])
+        self.assert_in(account_id, self.only_ids(admin, "verified"))
         self.assert_true(admin.search_accounts("verifiedstreamer")[0]["verified"])
         self.assert_true(viewer.profile()["verified"])
         self.assert_true(streamer.account()["verified"])
@@ -494,8 +503,8 @@ class AccountVerified(AccountTestCase):
         self.assert_in(place["id"], self.verified_places())
         streamer.set_names("verifiedrenamed", "Verified Renamed")
         self.assert_true(viewer.profile()["verified"])
-        listed = admin.set_verified(account_id, False)
-        self.assert_not_in(account_id, [account["id"] for account in listed])
+        admin.set_verified(account_id, False)
+        self.assert_not_in(account_id, self.only_ids(admin, "verified"))
         self.assert_false(viewer.profile()["verified"])
         self.assert_false(streamer.account()["verified"])
         self.assert_not_in(place["id"], self.verified_places())

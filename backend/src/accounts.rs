@@ -1144,11 +1144,8 @@ impl Accounts {
         })
     }
 
-    pub fn premium(&self) -> Vec<Account> {
-        self.list(
-            "premium ORDER BY (SELECT min(login) FROM identities WHERE account = accounts.id)",
-            [],
-        )
+    pub fn premium(&self, offset: u32) -> Vec<Account> {
+        self.newest("premium", offset)
     }
 
     pub fn set_banned(&self, id: &str, banned: bool) -> Result<Account, AccountError> {
@@ -1218,8 +1215,8 @@ impl Accounts {
         Ok(account)
     }
 
-    pub fn verified(&self) -> Vec<Account> {
-        self.list("verified ORDER BY handle", [])
+    pub fn verified(&self, offset: u32) -> Vec<Account> {
+        self.newest("verified", offset)
     }
 
     pub fn search(&self, text: &str) -> Vec<Account> {
@@ -1243,8 +1240,12 @@ impl Accounts {
     }
 
     pub fn listed(&self, offset: u32) -> Vec<Account> {
+        self.newest("true", offset)
+    }
+
+    fn newest(&self, condition: &str, offset: u32) -> Vec<Account> {
         self.list(
-            "true ORDER BY signed_up DESC, handle LIMIT 10 OFFSET ?1",
+            &format!("{condition} ORDER BY signed_up DESC, handle LIMIT 10 OFFSET ?1"),
             [offset],
         )
     }
