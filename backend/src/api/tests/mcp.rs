@@ -620,7 +620,7 @@ async fn the_status_has_no_whereabouts() {
         }
         send_event(
             &mut socket,
-            json!({"state": {"data": {"muted": false, "scene": SCENE}}}),
+            json!({"state": {"data": {"muted": false, "scene": SCENE, "filters": [{"sepia": {}}, true, {"crt": {}}, false]}}}),
         )
         .await;
         send_event(
@@ -648,7 +648,7 @@ async fn the_status_has_no_whereabouts() {
                 "topLeft": {},
                 "topRight": {"bitrate": {"message": "5 Mbps", "ok": true}},
             },
-            "state": {"muted": false, "scene": SCENE},
+            "state": {"muted": false, "scene": SCENE, "filters": {"sepia": true, "crt": false}},
             "choices": {"streams": [], "scenes": [{"id": SCENE, "name": "Main"}], "bitratePresets": [], "mics": []},
         })
     );
@@ -1171,7 +1171,12 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
         (
             "update_page_settings",
             json!({"changes": {"accent": "teal"}}),
-            "The settings were not saved: the message can be at most 300 characters and the accent and font among the supported ones. Its amounts are in the currency, so give 0.50 as 50.",
+            "The settings were not saved: the message can be at most 300 characters and the accent and font among the supported ones.",
+        ),
+        (
+            "update_page_settings",
+            json!({"changes": {"tips": {"amounts": [1]}}}),
+            "The settings were not saved: tips need one to five amounts of 0.50 to 100000. Its amounts are in the currency, so give 0.50 as 50.",
         ),
         (
             "get_item",

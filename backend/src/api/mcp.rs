@@ -175,7 +175,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Read,
             Reads,
             "get_recent_activity",
-            "Get the latest tips, wheel spins, effects and videos from viewers. Amounts are in hundredths of the currency.",
+            "Get the latest tips, wheel spins, effects and videos from viewers. Amounts are in hundredths of the currency, and at is in Unix seconds.",
             json!({
                 "kind": {"type": "string", "enum": ["tip", "spin", "effect", "media"], "description": "Leave out for all of them."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many of each kind. 10 when left out."},
@@ -477,7 +477,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Destroys,
             "update_page_settings",
-            "Change the tip page's settings. The message must be the streamer's own words. Give only the fields to change, as get_page_settings shows them. Turn a feature off with enabled false. accent is blue, purple, pink, red, orange, green or a #rrggbb color, and font is rounded, modern, serif, mono, handwritten or pixel.",
+            "Change the tip page's settings. The message must be the streamer's own words. Give only the fields to change, as get_page_settings shows them. Turn a feature off with enabled false. Prices are in hundredths of the currency. A feature that was never set is not shown: tips has amounts, spin has options of spins and price, effects has price, media has price, seconds and moderated, and subSpins, subEffects and subMedia have tier1, tier2 and tier3 a month. accent is blue, purple, pink, red, orange, green or a #rrggbb color, and font is rounded, modern, serif, mono, handwritten or pixel.",
             json!({"changes": {"type": "object"}}),
             &["changes"],
         ),
@@ -485,7 +485,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Changes,
             "add_place",
-            "Add a place to the travels map. It is private until it is published.",
+            "Add a place to the travels map. It is private until it is published. update_place gives it a picture, links and spots.",
             details,
             &["name", "latitude", "longitude"],
         ),
@@ -493,7 +493,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Destroys,
             "update_place",
-            "Change a place. Its text must be the streamer's own words. Give only the fields to change, as get_place shows them, and null to remove one. A list replaces the whole list. A link is an https url with an optional description, at most 10 of them, and picture is a link to an image. A published place can't lose its date.",
+            "Change a place. Its text must be the streamer's own words. Give only the fields to change, as get_place shows them, and null to remove one. A list replaces the whole list. A link is an https url with an optional description, at most 10 of them, a spot is a latitude and longitude with an optional name and picture, at most 10 of them, and picture is a link to an image. A published place can't lose its date.",
             json!({ "place": place, "changes": {"type": "object"} }),
             &["place", "changes"],
         ),
@@ -622,6 +622,23 @@ fn has_keys(widget: &Value) -> bool {
         .iter()
         .filter_map(|path| widget.pointer(path)?.as_str())
         .any(|key| !key.is_empty())
+}
+
+fn with_named_filters(mut state: Value) -> Value {
+    if let Some(filters) = state.get_mut("filters")
+        && let Value::Array(pairs) = filters
+    {
+        *filters = pairs
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .filter_map(|[filter, on]| {
+                Some((filter.as_object()?.keys().next()?.clone(), on.clone()))
+            })
+            .collect::<Map<_, _>>()
+            .into();
+    }
+    state
 }
 
 fn without_whereabouts(mut status: Value) -> Value {
@@ -931,7 +948,7 @@ impl Call<'_> {
             "name": name,
             "connected": snapshot.connected,
             "status": without_whereabouts(snapshot.status),
-            "state": snapshot.state,
+            "state": with_named_filters(snapshot.state),
             "choices": keep(&snapshot.settings.unwrap_or_default(), &[
                 "scenes", "mics", "bitratePresets", "streams", "currentStreamId", "zoomPresets",
                 "autoSceneSwitchers",
@@ -1096,10 +1113,12 @@ impl Call<'_> {
             .await
             .map_err(|mut error| {
                 if error.reason == "account" {
-                    error.text = format!(
-                        "The settings were not saved: {}. Its amounts are in the currency, so give 0.50 as 50.",
-                        error.text
-                    );
+                    let amounts = if error.text.contains("0.50") {
+                        " Its amounts are in the currency, so give 0.50 as 50."
+                    } else {
+                        ""
+                    };
+                    error.text = format!("The settings were not saved: {}.{amounts}", error.text);
                 }
                 error
             })?;
