@@ -180,6 +180,29 @@ fn accounts_get_the_display_name_column() {
 }
 
 #[test]
+fn old_accounts_signed_up_when_the_column_is_added() {
+    let path = old("signed-up", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0, auto_clips INTEGER NOT NULL DEFAULT 0);
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle) VALUES ('1', 'p', 'k', 0, 'erik');");
+    let before = now();
+    let signed_up = |database: &Database| {
+        database
+            .lock()
+            .query_row("SELECT signed_up FROM accounts", [], |row| {
+                row.get::<_, u64>(0)
+            })
+            .unwrap()
+    };
+    let first = signed_up(&Database::open(&path).unwrap());
+    assert!((before..=now()).contains(&first));
+    Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE accounts SET signed_up = 5", [])
+        .unwrap();
+    assert_eq!(signed_up(&Database::open(&path).unwrap()), 5);
+    remove(&path);
+}
+
+#[test]
 fn accounts_get_the_display_name_key_column() {
     let path = old("display-name-key", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT);
              INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, display_name) VALUES ('1', 'p', 'k', 0, 'erik', 'Åsa The WANDERER');

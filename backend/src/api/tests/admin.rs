@@ -137,6 +137,7 @@ async fn admin_stats() {
                         "premium": false,
                         "banned": false,
                         "verified": false,
+                        "signedUp": api.accounts.get("admin").unwrap().signed_up,
                     },
                 },
                 {"platform": "kick", "userId": "absent", "account": null},
@@ -261,6 +262,7 @@ async fn admins_make_accounts_premium() {
             "premium": false,
             "banned": false,
             "verified": false,
+            "signedUp": api.accounts.get("1").unwrap().signed_up,
         }])
     );
     let found: Value = search(admin.clone(), "admin")
@@ -270,6 +272,22 @@ async fn admins_make_accounts_premium() {
         .await
         .unwrap();
     assert_eq!(found[0]["premium"], false);
+    let page = |session: String, offset: u32| {
+        client
+            .get(format!("http://{address}/admin/accounts"))
+            .query(&[("offset", offset)])
+            .bearer_auth(session)
+            .send()
+    };
+    let response = page(session.clone(), 0).await.unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let listed: Value = page(admin.clone(), 0).await.unwrap().json().await.unwrap();
+    assert_eq!(listed[0]["handle"], "admin2");
+    assert_eq!(listed[1]["handle"], "erik");
+    assert_eq!(listed.as_array().unwrap().len(), 2);
+    let listed: Value = page(admin.clone(), 1).await.unwrap().json().await.unwrap();
+    assert_eq!(listed[0]["handle"], "erik");
+    assert_eq!(listed.as_array().unwrap().len(), 1);
     let response = save_font("handwritten").await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let url = format!("http://{address}/account/pages/{page_id}/events");

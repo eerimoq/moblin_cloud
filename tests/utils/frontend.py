@@ -387,6 +387,9 @@ class Dashboard(Client):
     def search_accounts(self, search: str) -> list:
         return self.get(f"/admin/accounts?{urlencode({'search': search})}")
 
+    def list_accounts(self, offset: int) -> list:
+        return self.get(f"/admin/accounts?{urlencode({'offset': offset})}")
+
     def set_premium(self, account_id: str, premium: bool) -> list:
         return self.post(f"/admin/accounts/{quote(account_id, safe='')}/premium", {"premium": premium})
 

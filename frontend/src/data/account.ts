@@ -375,6 +375,7 @@ export type AccountSummary = {
   premium: boolean;
   banned: boolean;
   verified: boolean;
+  signedUp: number;
 };
 
 export type AdminStats = {
@@ -637,6 +638,12 @@ export const dismissSignIn = (session: string, person: SignInPerson) =>
 
 export const searchAccounts = (session: string, search: string) =>
   call<AccountSummary[]>(`/admin/accounts?${new URLSearchParams({ search })}`, session);
+
+export const listAccounts = (session: string, offset: number) =>
+  call<AccountSummary[]>(
+    `/admin/accounts?${new URLSearchParams({ offset: `${offset}` })}`,
+    session,
+  );
 
 export type AccountFlag = "premium" | "banned" | "verified";
 

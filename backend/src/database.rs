@@ -128,6 +128,14 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         "CREATE INDEX IF NOT EXISTS accounts_display_name_key ON accounts (display_name_key)",
         [],
     )?;
+    if add_column(
+        connection,
+        "accounts",
+        "signed_up",
+        "INTEGER NOT NULL DEFAULT 0",
+    )? {
+        connection.execute("UPDATE accounts SET signed_up = ?1", [now()])?;
+    }
     add_column(
         connection,
         "deliveries",
@@ -387,7 +395,8 @@ impl Database {
                      display_name_key TEXT,
                      banned INTEGER NOT NULL DEFAULT 0,
                      verified INTEGER NOT NULL DEFAULT 0,
-                     auto_clips INTEGER NOT NULL DEFAULT 0
+                     auto_clips INTEGER NOT NULL DEFAULT 0,
+                     signed_up INTEGER NOT NULL DEFAULT 0
                  );
                  DROP INDEX IF EXISTS accounts_page_id;
                  CREATE UNIQUE INDEX IF NOT EXISTS accounts_page_id_unique ON accounts (page_id);

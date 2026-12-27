@@ -320,6 +320,7 @@ pub struct Account {
     pub banned: bool,
     pub verified: bool,
     pub auto_clips: bool,
+    pub signed_up: u64,
 }
 
 impl Account {
@@ -535,14 +536,14 @@ pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     )
 }
 
-const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified, auto_clips";
+const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified, auto_clips, signed_up";
 
 const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform) FROM identities WHERE account = accounts.id)";
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
-    let identities: String = row.get(14)?;
+    let identities: String = row.get(15)?;
     let identities = serde_json::from_str(&identities).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(14, rusqlite::types::Type::Text, error.into())
+        rusqlite::Error::FromSqlConversionFailure(15, rusqlite::types::Type::Text, error.into())
     })?;
     Ok(Account {
         id: row.get(0)?,
@@ -560,6 +561,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
         banned: row.get(11)?,
         verified: row.get(12)?,
         auto_clips: row.get(13)?,
+        signed_up: row.get(14)?,
     })
 }
 
@@ -681,8 +683,8 @@ impl Accounts {
                 let handle = free_handle(&transaction, &identity.login)?;
                 transaction
                     .execute(
-                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0, 0)"),
-                        params![id, page_id, moblin_cloud_key, handle],
+                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0, 0, ?5)"),
+                        params![id, page_id, moblin_cloud_key, handle, now()],
                     )?;
                 transaction.execute(
                     "INSERT OR IGNORE INTO pages (id, settings) VALUES (?1, '{}')",
@@ -820,7 +822,7 @@ impl Accounts {
                     .query_row([page_id], |row| {
                         Ok((
                             account(row)?,
-                            Look::new(page_id, row.get(15)?, row.get(16)?, row.get(17)?),
+                            Look::new(page_id, row.get(16)?, row.get(17)?, row.get(18)?),
                         ))
                     })
                     .optional()
@@ -861,7 +863,7 @@ impl Accounts {
             [pages],
             |row| {
                 let account = account(row)?;
-                Ok((account.page_id.clone(), (account, row.get(15)?)))
+                Ok((account.page_id.clone(), (account, row.get(16)?)))
             },
             "read accounts",
         )
@@ -898,7 +900,7 @@ impl Accounts {
                  ORDER BY handle LIMIT 10"
             ),
             [&start, &format!("{start}\u{10FFFF}")],
-            |row| Ok((account(row)?, row.get(15)?)),
+            |row| Ok((account(row)?, row.get(16)?)),
             "read accounts",
         )
     }
@@ -1240,6 +1242,13 @@ impl Accounts {
         )
     }
 
+    pub fn listed(&self, offset: u32) -> Vec<Account> {
+        self.list(
+            "true ORDER BY signed_up DESC, handle LIMIT 10 OFFSET ?1",
+            [offset],
+        )
+    }
+
     fn list(&self, condition: &str, values: impl rusqlite::Params) -> Vec<Account> {
         query_all(
             &self.database.read(),
@@ -1463,7 +1472,7 @@ impl Accounts {
                 arm(Platform::Kick, "?2")
             ),
             assistants,
-            |row| Ok((row.get(15)?, account(row)?)),
+            |row| Ok((row.get(16)?, account(row)?)),
             "read assistants",
         )
         .into_iter()
@@ -1625,7 +1634,7 @@ impl Accounts {
         }
         transaction
             .execute(
-                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"),
+                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
                 params![
                     id,
                     account.page_id,
@@ -1641,6 +1650,7 @@ impl Accounts {
                     account.banned,
                     account.verified,
                     account.auto_clips,
+                    account.signed_up,
                     account.display_name.as_deref().map(str::to_lowercase),
                 ],
             )?;

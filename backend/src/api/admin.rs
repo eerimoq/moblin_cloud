@@ -55,6 +55,7 @@ pub(super) struct AccountSummary {
     premium: bool,
     banned: bool,
     verified: bool,
+    signed_up: u64,
 }
 
 fn account_summary(account: Account) -> AccountSummary {
@@ -62,6 +63,7 @@ fn account_summary(account: Account) -> AccountSummary {
         premium: account.premium,
         banned: account.banned,
         verified: account.verified,
+        signed_up: account.signed_up,
         name: account.shown_name().to_string(),
         avatar: account.avatar().map(str::to_string),
         identities: account
@@ -371,7 +373,9 @@ pub(super) async fn handle_admin_sign_in_dismiss(
 
 #[derive(Deserialize)]
 pub(super) struct AccountsQuery {
-    search: String,
+    search: Option<String>,
+    #[serde(default)]
+    offset: u32,
 }
 
 pub(super) async fn handle_admin_accounts(
@@ -380,13 +384,10 @@ pub(super) async fn handle_admin_accounts(
     headers: HeaderMap,
 ) -> Result<Json<Vec<AccountSummary>>, (StatusCode, String)> {
     admin(&api, &headers)?;
-    Ok(Json(
-        api.accounts
-            .search(&query.search)
-            .into_iter()
-            .map(account_summary)
-            .collect(),
-    ))
+    Ok(Json(summaries(match &query.search {
+        Some(search) => api.accounts.search(search),
+        None => api.accounts.listed(query.offset),
+    })))
 }
 
 #[derive(Deserialize)]

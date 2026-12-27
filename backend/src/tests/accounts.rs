@@ -42,9 +42,11 @@ fn pages_are_kept() {
             page_id: "p".to_string(),
             moblin_cloud_key: "k".to_string(),
             handle: "erik".to_string(),
+            signed_up: accounts.get("1").unwrap().signed_up,
             ..Account::default()
         })
     );
+    assert!(accounts.get("1").unwrap().signed_up.abs_diff(now()) < 60);
     let account = accounts
         .signed_in(
             &Identity::twitch("1", "Eerimoq", "eerimoq"),
@@ -1120,6 +1122,29 @@ fn accounts_are_searched() {
         .unwrap();
     }
     assert_eq!(ids("many").len(), 20);
+    let page = |offset| {
+        accounts
+            .listed(offset)
+            .into_iter()
+            .map(|account| account.handle)
+            .collect::<Vec<_>>()
+    };
+    accounts
+        .database
+        .lock()
+        .execute_batch(
+            "UPDATE accounts SET signed_up = 100;
+             UPDATE accounts SET signed_up = 200 WHERE handle IN ('many20', 'un_der');",
+        )
+        .unwrap();
+    assert_eq!(page(0).len(), 10);
+    assert_eq!(page(0)[..4], ["many20", "un_der", "derik", "erik"]);
+    assert_eq!(page(3)[0], "erik");
+    assert_eq!(page(30).len(), 4);
+    assert_eq!(page(33), ["wanderer"]);
+    assert!(page(34).is_empty());
+    accounts.set_premium("3", true).unwrap();
+    assert_eq!(page(0)[..2], ["many20", "un_der"]);
 }
 
 #[test]
@@ -1162,6 +1187,7 @@ fn accounts_are_saved() {
             page_id: "p".to_string(),
             moblin_cloud_key: "k".to_string(),
             handle: "erik".to_string(),
+            signed_up: accounts.get(id).unwrap().signed_up,
             ..Account::default()
         })
     );

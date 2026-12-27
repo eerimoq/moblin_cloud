@@ -21,6 +21,7 @@ import {
   removeSignIn,
   restrictSignIn,
   searchAccounts,
+  listAccounts,
   setAccountFlag,
   type AccountFlag,
   type AccountSummary,
@@ -1104,6 +1105,7 @@ const identitiesText = (account: AccountSummary) =>
   [
     ...(account.handle && account.handle !== account.name ? [`@${account.handle}`] : []),
     ...account.identities.map(identityText),
+    `signed up ${new Date(account.signedUp * 1000).toLocaleDateString("en")}`,
   ].join(", ");
 
 function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) {
@@ -1120,12 +1122,15 @@ function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) 
 
 function Accounts(props: {
   session: string;
+  total: number;
   premium: AccountSummary[];
   banned: AccountSummary[];
   verified: AccountSummary[];
   onFlag: (flag: AccountFlag, accounts: AccountSummary[]) => void;
 }) {
   const [text, setText] = createSignal("");
+  const [offset, setOffset] = createSignal(0);
+  const [listed, setListed] = createSignal<AccountSummary[]>([]);
   const [searched, setSearched] = createSignal<string | null>(null);
   const [found, setFound] = createSignal<AccountSummary[]>([]);
   const { busy, error, run, action } = createActions();
@@ -1137,11 +1142,18 @@ function Accounts(props: {
 
   const [banning, setBanning] = createSignal<string | null>(null);
 
+  const list = async (offset: number) => {
+    setListed(await listAccounts(props.session, offset));
+    setOffset(offset);
+  };
+
+  onSettled(() => {
+    void run(() => list(0));
+  });
+
   const again = async () => {
     const last = searched();
-    if (last !== null) {
-      await search(last);
-    }
+    await Promise.all([list(offset()), ...(last !== null ? [search(last)] : [])]);
   };
 
   const setFlag = (account: AccountSummary, flag: AccountFlag, on: boolean) => async () => {
@@ -1151,6 +1163,39 @@ function Accounts(props: {
     props.onFlag(flag, await setAccountFlag(props.session, account.id, flag, on));
     await again();
   };
+
+  const flags = (account: AccountSummary) => (
+    <AccountRow account={account}>
+      <Show
+        when={!account.premium}
+        fallback={<span class="text-[15px] font-semibold text-muted">Premium</span>}
+      >
+        {action("Make premium", false, setFlag(account, "premium", true))}
+      </Show>
+      <Show
+        when={!account.verified}
+        fallback={<span class="text-[15px] font-semibold text-verified">Verified</span>}
+      >
+        {action("Verify", false, setFlag(account, "verified", true))}
+      </Show>
+      <Show
+        when={!account.banned}
+        fallback={<span class="text-[15px] font-semibold text-danger">Banned</span>}
+      >
+        <Show
+          when={banning() === account.id}
+          fallback={action("Ban", true, async () => {
+            setBanning(account.id);
+          })}
+        >
+          {action("Yes, ban", true, setFlag(account, "banned", true))}
+          {action("Cancel", false, async () => {
+            setBanning(null);
+          })}
+        </Show>
+      </Show>
+    </AccountRow>
+  );
 
   return (
     <div class="flex flex-col gap-5">
@@ -1185,38 +1230,7 @@ function Accounts(props: {
             empty={`No account matches ${searched()}.`}
             items={found()}
           >
-            {(account) => (
-              <AccountRow account={account}>
-                <Show
-                  when={!account.premium}
-                  fallback={<span class="text-[15px] font-semibold text-muted">Premium</span>}
-                >
-                  {action("Make premium", false, setFlag(account, "premium", true))}
-                </Show>
-                <Show
-                  when={!account.verified}
-                  fallback={<span class="text-[15px] font-semibold text-verified">Verified</span>}
-                >
-                  {action("Verify", false, setFlag(account, "verified", true))}
-                </Show>
-                <Show
-                  when={!account.banned}
-                  fallback={<span class="text-[15px] font-semibold text-danger">Banned</span>}
-                >
-                  <Show
-                    when={banning() === account.id}
-                    fallback={action("Ban", true, async () => {
-                      setBanning(account.id);
-                    })}
-                  >
-                    {action("Yes, ban", true, setFlag(account, "banned", true))}
-                    {action("Cancel", false, async () => {
-                      setBanning(null);
-                    })}
-                  </Show>
-                </Show>
-              </AccountRow>
-            )}
+            {flags}
           </Rows>
         )}
       </Show>
@@ -1256,6 +1270,37 @@ function Accounts(props: {
           </AccountRow>
         )}
       </Rows>
+      <Rows
+        title="All accounts"
+        hint="Every account, newest first, 10 at a time."
+        empty="There are no accounts."
+        items={listed()}
+      >
+        {flags}
+      </Rows>
+      <Show when={props.total > 10}>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            class={buttonClass}
+            disabled={busy() || offset() === 0}
+            onClick={() => void run(() => list(Math.max(offset() - 10, 0)))}
+          >
+            Previous
+          </button>
+          <span class="text-[15px] text-muted">
+            {offset() + 1}–{offset() + listed().length} of {props.total}
+          </span>
+          <button
+            type="button"
+            class={buttonClass}
+            disabled={busy() || offset() + 10 >= props.total}
+            onClick={() => void run(() => list(offset() + 10))}
+          >
+            Next
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }
@@ -1583,6 +1628,7 @@ function Loaded(props: {
           >
             <Accounts
               session={props.session}
+              total={props.stats.accounts.total}
               premium={props.stats.premium}
               banned={props.stats.banned}
               verified={props.stats.verified}
