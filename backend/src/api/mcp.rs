@@ -16,6 +16,7 @@ use rmcp::{RoleServer, ServerHandler};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, json};
+use tokio::sync::OwnedMutexGuard;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -877,6 +878,15 @@ impl Call<'_> {
             .ok_or_else(|| missing(kind.name()))
     }
 
+    async fn turn(&self, page_id: &str) -> OwnedMutexGuard<()> {
+        let turn = {
+            let mut turns = self.api.page_turns.lock().unwrap();
+            turns.retain(|_, turn| Arc::strong_count(turn) > 1);
+            turns.entry(page_id.to_string()).or_default().clone()
+        };
+        turn.lock_owned().await
+    }
+
     async fn create_item(&self) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct New {
@@ -968,6 +978,7 @@ impl Call<'_> {
         {
             return Err(invalid(&format!("There is no page setting named {key}.")));
         }
+        let _turn = self.turn(&user.streamer.page_id).await;
         let mut settings = keep(&self.page_settings(&user), &PAGE_SETTINGS);
         merge(&mut settings, &Value::Object(changes));
         let saved = save_settings(self.api, &user, parse(&settings)?).await?;
@@ -1062,6 +1073,7 @@ impl Call<'_> {
         let user = self.editor()?;
         let PlaceId { place: id } = self.args()?;
         let Changes { changes } = self.args()?;
+        let _turn = self.turn(&user.streamer.page_id).await;
         let mut place = self.place(&id)?;
         merge(&mut place, &Value::Object(changes));
         let place = update_place(self.api, &user.streamer.page_id, &id, parse(&place)?).await?;

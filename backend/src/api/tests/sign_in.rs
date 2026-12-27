@@ -666,6 +666,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         tests: Mutex::default(),
         lookups: Mutex::default(),
         tool_calls: Mutex::default(),
+        page_turns: Mutex::default(),
         restores: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),

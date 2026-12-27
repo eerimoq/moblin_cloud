@@ -768,6 +768,42 @@ async fn unpublished_places_need_edit() {
 }
 
 #[tokio::test]
+async fn changes_to_a_place_at_the_same_time_are_all_kept() {
+    let (kick, _fake) = start_kick().await;
+    let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", json!({"editSettings": true}));
+    let place = call(
+        &address,
+        &token,
+        "add_place",
+        json!({"name": "Fika", "latitude": 59.3, "longitude": 18.0, "date": "2026-12-25"}),
+    )
+    .await
+    .unwrap();
+    let update = |changes: Value| {
+        call(
+            &address,
+            &token,
+            "update_place",
+            json!({"place": place["id"], "changes": changes}),
+        )
+    };
+    let links = json!([{"url": "https://kick.com/erik/clips/clip_01A"}]);
+    let (linked, described) = tokio::join!(
+        update(json!({ "links": links })),
+        update(json!({"text": "Good buns"}))
+    );
+    linked.unwrap();
+    described.unwrap();
+    let place = call(&address, &token, "get_place", json!({"place": place["id"]}))
+        .await
+        .unwrap();
+    assert_eq!(place["text"], "Good buns");
+    assert_eq!(place["links"][0]["url"], links[0]["url"]);
+}
+
+#[tokio::test]
 async fn a_backup_is_taken_before_an_app_changes_something() {
     let (address, api) = start_api(None).await;
     let (_, _, page_id) = streamer(&api);

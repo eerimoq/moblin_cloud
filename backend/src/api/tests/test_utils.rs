@@ -117,6 +117,7 @@ pub(crate) fn build_api(
         tests: Mutex::default(),
         lookups: Mutex::default(),
         tool_calls: Mutex::default(),
+        page_turns: Mutex::default(),
         restores: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),

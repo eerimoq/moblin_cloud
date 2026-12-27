@@ -144,6 +144,7 @@ pub struct Api {
     pub tests: Mutex<HashMap<String, Vec<Instant>>>,
     pub lookups: Mutex<HashMap<String, Vec<Instant>>>,
     pub tool_calls: Mutex<HashMap<String, Vec<Instant>>>,
+    pub page_turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     pub restores: Mutex<HashMap<String, Vec<Instant>>>,
     pub kick_thumbnails: Mutex<HashMap<String, String>>,
     pub requests: Requests,
