@@ -16,12 +16,12 @@ The landing page for Moblin (moblin.app) is its own repository, `moblin_website`
 
 Read the file for the part you are working on before changing it:
 
-- `frontend/AGENTS.md` — the frontend's tests, build and rules.
+- `frontend/AGENTS.md` — the frontend's tests, build, pages, travels maps and rules.
 - `frontend/src/components/sceneEditor/AGENTS.md` — the scene editor.
 - `frontend/src/components/streamSettings/AGENTS.md` — the stream settings.
 - `frontend/src/components/chatSettings/AGENTS.md` — the chat settings.
 - `frontend/src/components/macrosSettings/AGENTS.md` — the macros settings.
-- `backend/AGENTS.md` — the backend's modules, payments, Moblin sessions, sign in and running a single test.
+- `backend/AGENTS.md` — the backend's payments, deliveries, Moblin sessions, sign in, places and running a single test.
 - `backend/src/api/AGENTS.md` — the routes and who may call them.
 - `tests/AGENTS.md` — `just system-test [pattern]` and the fakes.
 - `deploy/AGENTS.md` — what routing and backups have to keep.
