@@ -74,7 +74,7 @@ pub(crate) async fn start_twitch() -> String {
                         let started = &query["started_at"];
                         let featured =
                             query.get("is_featured").is_some_and(|featured| featured == "true");
-                        if started == "2025-05-31T12:00:00Z" {
+                        if started == "2025-05-31T10:00:00Z" {
                             if query["ended_at"] == "2025-06-04T12:00:00Z" {
                                 if featured {
                                     return Json(json!({"data": []})).into_response();

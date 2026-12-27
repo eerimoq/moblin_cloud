@@ -203,7 +203,7 @@ fn an_accounts_places_are_asked_for_together_from_its_first_to_its_last_day() {
     assert_eq!(
         targets[0].window(),
         Some(Window {
-            start: "2026-12-09T12:00:00Z".to_string(),
+            start: "2026-12-09T10:00:00Z".to_string(),
             end: "2026-12-21T12:00:00Z".to_string(),
         })
     );
@@ -243,8 +243,8 @@ fn a_clip_goes_to_the_place_of_its_day_or_else_the_latest_place_around_it() {
             clip("Morning", "2026-12-15T23:00:00Z", 1),
             clip("Night", "2026-12-16T03:00:00Z", 5),
             clip("Early", "2026-12-12T08:00:00Z", 3),
-            clip("Before", "2026-12-11T13:00:00Z", 2),
-            clip("Long", "2026-12-11T11:59:59Z", 2),
+            clip("Before", "2026-12-11T10:00:00Z", 2),
+            clip("Long", "2026-12-11T09:59:59Z", 2),
             clip("After", "2026-12-18T11:00:00Z", 9),
             clip("Bad", "", 9),
         ],

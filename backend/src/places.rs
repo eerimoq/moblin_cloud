@@ -102,7 +102,7 @@ fn link_picture(link: &Link, clips: &HashMap<String, String>) -> Option<String> 
         .or_else(|| link.thumbnail.clone())
 }
 
-pub const CURRENT: &str = "places.public AND places.date <= date(?1 + 43200, 'unixepoch')
+pub const CURRENT: &str = "places.public AND places.date <= date(?1 + 50400, 'unixepoch')
     AND coalesce(places.end_date, places.date) >= date(?1 - 43200, 'unixepoch')
     ORDER BY places.date <= date(?1, 'unixepoch')
         AND coalesce(places.end_date, places.date) >= date(?1, 'unixepoch') DESC,

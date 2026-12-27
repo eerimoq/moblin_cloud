@@ -129,13 +129,13 @@ fn only_premium_twitch_streamers_with_a_published_place_today_are_checked() {
 }
 
 #[test]
-fn a_place_is_current_and_live_from_half_a_day_before_it_starts_to_half_a_day_after_it_ends() {
+fn a_place_is_current_and_live_from_14_hours_before_it_starts_to_half_a_day_after_it_ends() {
     let setup = Setup::new();
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
     let stay = setup.published(&page, place("Stay", Some("2026-12-16"), Some("2026-12-17")));
     for (now, found) in [
-        (1_797_335_999, false),
-        (1_797_336_000, true),
+        (1_797_328_799, false),
+        (1_797_328_800, true),
         (1_797_595_199, true),
         (1_797_595_200, false),
     ] {
@@ -170,8 +170,8 @@ fn the_label_the_live_stream_and_a_new_clip_are_at_the_same_place() {
         (1_797_462_000, "2026-12-16T23:00:00Z", &trip),
         (1_797_465_600, "2026-12-17T00:00:00Z", &today),
         (1_797_548_400, "2026-12-17T23:00:00Z", &today),
-        (1_797_591_600, "2026-12-18T11:00:00Z", &today),
-        (1_797_595_200, "2026-12-18T12:00:00Z", &later),
+        (1_797_587_999, "2026-12-18T09:59:59Z", &today),
+        (1_797_588_000, "2026-12-18T10:00:00Z", &later),
     ] {
         assert_eq!(&setup.places.current(&page, now).unwrap().id, expected);
         assert_eq!(&setup.live.candidates(now)[0].place, expected);

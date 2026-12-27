@@ -56,12 +56,12 @@ impl Window {
             _ if day == days_in(year, month) => (year, month + 1, 1),
             _ => (year, month, day + 1),
         };
-        let noon = |(year, month, day): (u32, u32, u32)| {
-            format!("{year:04}-{month:02}-{day:02}T12:00:00Z")
+        let time = |(year, month, day): (u32, u32, u32), hour: u32| {
+            format!("{year:04}-{month:02}-{day:02}T{hour:02}:00:00Z")
         };
         Some(Self {
-            start: noon(before),
-            end: noon(after),
+            start: time(before, 10),
+            end: time(after, 12),
         })
     }
 }
