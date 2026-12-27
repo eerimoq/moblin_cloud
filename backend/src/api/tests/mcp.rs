@@ -171,6 +171,7 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "update_item",
             "delete_item",
             "update_chat_settings",
+            "set_moblin_cloud_widget",
             "update_page_settings",
             "update_place",
             "publish_place",
@@ -637,6 +638,8 @@ async fn the_status_has_no_whereabouts() {
                 json!({"getSettings": {"data": {
                     "streams": [], "scenes": [{"id": SCENE, "name": "Main"}], "bitratePresets": [],
                     "mics": [], "srt": {"connectionPriorities": []},
+                    "moblinCloud": {"alertsWidgetId": MACRO, "wheelOfLuckWidgetId": MACRO},
+                    "tips": {"wheelOfLuckWidgetId": SCENE, "mediaShareWidgetId": null},
                 }}})
             } else {
                 Value::Null
@@ -675,8 +678,81 @@ async fn the_status_has_no_whereabouts() {
             },
             "state": {"muted": false, "scene": SCENE, "filters": {"sepia": true, "crt": false}},
             "choices": {"streams": [], "scenes": [{"id": SCENE, "name": "Main"}], "bitratePresets": [], "mics": []},
+            "moblinCloudWidgets": {"wheelOfLuckWidgetId": SCENE},
         })
     );
+}
+
+#[tokio::test]
+async fn a_moblin_cloud_widget_is_only_picked_when_it_is_of_the_right_type() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let widgets = json!({"getWidgets": {"widgets": [
+        {"id": SCENE, "name": "Wheel", "type": "Wheel of luck"},
+        {"id": MACRO, "name": "Videos", "type": "Browser"},
+    ]}});
+    let listed = json!({"getWidgets": {"secrets": false}});
+    for (r#use, id, request) in [
+        ("wheelOfLuck", SCENE, "setMoblinCloudWheelOfLuckWidget"),
+        ("mediaShare", MACRO, "setTipsMediaShareWidget"),
+    ] {
+        let moblin = async {
+            expect(&mut socket, listed.clone(), widgets.clone()).await;
+            expect(
+                &mut socket,
+                json!({request: {"id": id.to_lowercase()}}),
+                Value::Null,
+            )
+            .await;
+        };
+        let (result, ()) = tokio::join!(
+            call(
+                &address,
+                &token,
+                "set_moblin_cloud_widget",
+                json!({"use": r#use, "id": id}),
+            ),
+            moblin
+        );
+        assert_eq!(result, Ok(json!({"done": true})));
+    }
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "set_moblin_cloud_widget",
+            json!({"use": "alerts"}),
+        ),
+        expect(
+            &mut socket,
+            json!({"setMoblinCloudAlertsWidget": {}}),
+            Value::Null
+        )
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+    for (id, error) in [
+        (
+            SCENE,
+            "alerts takes a widget of type Alerts, and this one is Wheel of luck. list_items with kind widget has the types.",
+        ),
+        (
+            "7F5E2B0A-0000-4000-8000-000000000003",
+            "There is no widget with this id. list_items with kind widget has the ids.",
+        ),
+    ] {
+        let (result, ()) = tokio::join!(
+            call(
+                &address,
+                &token,
+                "set_moblin_cloud_widget",
+                json!({"use": "alerts", "id": id}),
+            ),
+            expect(&mut socket, listed.clone(), widgets.clone())
+        );
+        assert_eq!(result, Err(error.to_string()));
+    }
 }
 
 #[tokio::test]

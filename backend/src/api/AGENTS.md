@@ -42,6 +42,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - `get_schema` answers the files in `schemas/`, which say what Moblin's scenes, widgets, streams, macros and chat settings hold so an AI does not guess. They are only ever told to the AI, never used to check or change a request, so the backend still passes Moblin's settings through without following them. They are written by hand from Moblin's Swift settings, without the secrets and Moblin's own state, and `scripts/moblin_ports.json` maps them to it, so `just moblin-drift` says when they are behind.
 - The editor options are answered without `webRemote`, since it has the phone's addresses on its network, and with the fonts and voices as kinds of their own, since they are most of the answer and an app rarely needs them.
 - `set_tally` only takes the Tally panel's three tallies, since any other message would be the AI's text on the streamer's phone.
+- Moblin ignores a Moblin Cloud widget pick with an unknown id or a widget of the wrong type without an error, so `set_moblin_cloud_widget` checks the id and type against Moblin's widgets first, or it would answer that it is done.
 - A tool that can lose, end or publish something is `Destroys`, also when it only changes a value, since AI apps may use that mark to decide when to ask the user. It is only a hint, never a check.
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
 - Tool calls are logged by name, never with their arguments.
