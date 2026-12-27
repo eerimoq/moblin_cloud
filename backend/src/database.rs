@@ -13,6 +13,7 @@ use crate::accounts::{free_handle, reserved_handle, valid_handle};
 use crate::auto_clips::adopt;
 use crate::deliveries::now;
 use crate::places::{cell, first_image};
+use crate::zones::span;
 
 pub struct Database {
     connection: Mutex<Connection>,
@@ -240,6 +241,33 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
             params![id, cell(latitude, longitude)],
         )?;
     }
+    add_column(connection, "places", "starts_at", "INTEGER")?;
+    add_column(connection, "places", "ends_at", "INTEGER")?;
+    let undated: Vec<(String, f64, f64, String, Option<String>)> = connection
+        .prepare(
+            "SELECT id, latitude, longitude, date, end_date FROM places
+             WHERE date IS NOT NULL AND starts_at IS NULL",
+        )?
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let transaction = connection.unchecked_transaction()?;
+    for (id, latitude, longitude, date, end) in undated {
+        if let Some((starts_at, ends_at)) = span(latitude, longitude, &date, end.as_deref()) {
+            transaction.execute(
+                "UPDATE places SET starts_at = ?2, ends_at = ?3 WHERE id = ?1",
+                params![id, starts_at, ends_at],
+            )?;
+        }
+    }
+    transaction.commit()?;
     connection.execute_batch(
         "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
          WHERE cell IS NULL;
@@ -421,7 +449,9 @@ impl Database {
                      verified INTEGER NOT NULL DEFAULT 0,
                      spots TEXT NOT NULL DEFAULT '[]',
                      updated_at INTEGER NOT NULL DEFAULT 0,
-                     public INTEGER NOT NULL DEFAULT 1
+                     public INTEGER NOT NULL DEFAULT 1,
+                     starts_at INTEGER,
+                     ends_at INTEGER
                  );
                  CREATE INDEX IF NOT EXISTS places_page ON places (page);
                  CREATE TABLE IF NOT EXISTS backups (

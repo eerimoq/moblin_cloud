@@ -383,6 +383,32 @@ fn places_get_a_last_day() {
 }
 
 #[test]
+fn places_get_when_their_days_start_and_end_where_they_are() {
+    let path = old("place-spans", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT);
+             INSERT INTO places VALUES ('1', 'p', 59.33, 18.07, 'Days', '2025-06-01', NULL, '[]', 0, NULL, '2025-06-03');
+             INSERT INTO places VALUES ('2', 'p', 35.68, 139.69, 'Day', '2025-06-01', NULL, '[]', 0, NULL, NULL);
+             INSERT INTO places VALUES ('3', 'p', 59.33, 18.07, 'Undated', NULL, NULL, '[]', 0, NULL, NULL);");
+    for _ in 0..2 {
+        let spans: Vec<(Option<i64>, Option<i64>)> = query_all(
+            &Database::open(&path).unwrap().lock(),
+            "SELECT starts_at, ends_at FROM places ORDER BY id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+            "read spans",
+        );
+        assert_eq!(
+            spans,
+            [
+                (Some(1_748_728_800), Some(1_748_988_000)),
+                (Some(1_748_703_600), Some(1_748_790_000)),
+                (None, None)
+            ]
+        );
+    }
+    remove(&path);
+}
+
+#[test]
 fn places_get_no_spots() {
     let path = old("place-spots", "CREATE TABLE places (id TEXT PRIMARY KEY, page TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, name TEXT NOT NULL, date TEXT, text TEXT, links TEXT NOT NULL, cell INTEGER, picture TEXT, end_date TEXT, verified INTEGER NOT NULL DEFAULT 0);
              INSERT INTO places VALUES ('1', 'p', 0, 0, 'Old', NULL, NULL, '[]', 0, NULL, NULL, 0);");

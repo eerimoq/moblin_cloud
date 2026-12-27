@@ -2761,3 +2761,39 @@ fn only_a_page_s_own_place_is_edited_and_only_published_with_a_date() {
         [summary("Someday", None, None, false)]
     );
 }
+
+#[test]
+fn a_saved_place_is_current_by_the_days_where_it_now_is() {
+    let places = Places::new(Database::temporary());
+    let added = places
+        .create("page", place("Stockholm", Some("2026-12-17")), true)
+        .unwrap();
+    let current = |now| places.current("page", now).is_some();
+    let noon = 1_797_465_600 + 12 * 3600;
+    assert!(current(noon));
+    assert!(!current(noon + 36 * 3600));
+    let tokyo = NewPlace {
+        latitude: 35.68,
+        longitude: 139.69,
+        ..place("Tokyo", Some("2026-12-17"))
+    };
+    places.update("page", &added.id, tokyo.clone()).unwrap();
+    assert!(current(noon + 26 * 3600));
+    assert!(!current(noon + 27 * 3600));
+    places
+        .edit(
+            "page",
+            &added.id,
+            NewPlace {
+                end_date: Some("2026-12-18".to_string()),
+                ..tokyo
+            },
+            true,
+        )
+        .unwrap();
+    assert!(current(noon + 27 * 3600));
+    places
+        .edit("page", &added.id, place("Undated", None), false)
+        .unwrap();
+    assert!(!current(noon));
+}

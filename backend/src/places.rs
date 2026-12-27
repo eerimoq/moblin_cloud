@@ -15,6 +15,7 @@ use crate::clips::{is_https, is_kick_thumbnail, kick_clip, twitch_slug};
 use crate::database::{Database, query_all, query_one};
 use crate::deliveries::now;
 use crate::youtube;
+use crate::zones;
 
 pub const LINK_DESCRIPTION: usize = 100;
 
@@ -102,11 +103,25 @@ fn link_picture(link: &Link, clips: &HashMap<String, String>) -> Option<String> 
         .or_else(|| link.thumbnail.clone())
 }
 
-pub const CURRENT: &str = "places.public AND places.date <= date(?1 + 50400, 'unixepoch')
-    AND coalesce(places.end_date, places.date) >= date(?1 - 43200, 'unixepoch')
-    ORDER BY places.date <= date(?1, 'unixepoch')
-        AND coalesce(places.end_date, places.date) >= date(?1, 'unixepoch') DESC,
+pub const CURRENT: &str = "places.public AND places.starts_at <= ?1 + 43200
+    AND places.ends_at > ?1 - 86400
+    ORDER BY places.starts_at <= ?1 AND places.ends_at > ?1 DESC,
         places.date DESC, places.rowid DESC";
+
+fn span(details: &NewPlace) -> (Option<i64>, Option<i64>) {
+    details
+        .date
+        .as_deref()
+        .and_then(|date| {
+            zones::span(
+                details.latitude,
+                details.longitude,
+                date,
+                details.end_date.as_deref(),
+            )
+        })
+        .unzip()
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Summary {
@@ -932,12 +947,13 @@ fn add(
     } else {
         -1
     };
+    let (starts_at, ends_at) = span(details);
     database.execute(
         "INSERT INTO places
          (id, page, latitude, longitude, name, date, text, links, cell, picture, end_date, spots,
-          updated_at, verified, public)
+          updated_at, verified, public, starts_at, ends_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?13, ?9, ?10, ?11, ?12,
-                 coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), ?14)",
+                 coalesce((SELECT verified FROM accounts WHERE page_id = ?2), 0), ?14, ?15, ?16)",
         params![
             id,
             page,
@@ -952,7 +968,9 @@ fn add(
             serde_json::to_string(&details.spots).unwrap(),
             updated_at,
             cell,
-            public
+            public,
+            starts_at,
+            ends_at
         ],
     )?;
     set_tags(database, id, &details.tags, cell)
@@ -1617,9 +1635,11 @@ impl Places {
         } else {
             -1
         };
+        let (starts_at, ends_at) = span(&details);
         transaction.execute(
             "UPDATE places SET latitude = ?2, longitude = ?3, name = ?4, date = ?5,
-                 end_date = ?6, public = ?7, cell = ?8, updated_at = ?9 WHERE id = ?1",
+                 end_date = ?6, public = ?7, cell = ?8, updated_at = ?9, starts_at = ?10,
+                 ends_at = ?11 WHERE id = ?1",
             params![
                 id,
                 details.latitude,
@@ -1629,7 +1649,9 @@ impl Places {
                 details.end_date,
                 public,
                 cell,
-                now()
+                now(),
+                starts_at,
+                ends_at
             ],
         )?;
         transaction.execute(
@@ -1709,9 +1731,11 @@ impl Places {
         } else {
             -1
         };
+        let (starts_at, ends_at) = span(&details);
         transaction.execute(
             "UPDATE places SET latitude = ?3, longitude = ?4, name = ?5, date = ?6, text = ?7,
-                 links = ?8, cell = ?9, picture = ?10, end_date = ?11, spots = ?12, updated_at = ?13
+                 links = ?8, cell = ?9, picture = ?10, end_date = ?11, spots = ?12, updated_at = ?13,
+                 starts_at = ?14, ends_at = ?15
                  WHERE page = ?1 AND id = ?2",
             params![
                 page,
@@ -1726,7 +1750,9 @@ impl Places {
                 details.picture,
                 details.end_date,
                 serde_json::to_string(&details.spots).unwrap(),
-                now()
+                now(),
+                starts_at,
+                ends_at
             ],
         )?;
         set_tags(&transaction, id, &details.tags, cell)?;

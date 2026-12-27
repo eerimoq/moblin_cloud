@@ -28,6 +28,7 @@ mod stripe;
 mod subscribers;
 mod traffic;
 mod youtube;
+mod zones;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

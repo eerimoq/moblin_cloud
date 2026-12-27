@@ -129,15 +129,15 @@ fn only_premium_twitch_streamers_with_a_published_place_today_are_checked() {
 }
 
 #[test]
-fn a_place_is_current_and_live_from_14_hours_before_it_starts_to_half_a_day_after_it_ends() {
+fn a_place_is_current_and_live_from_half_a_day_before_its_days_start_there_to_a_day_after() {
     let setup = Setup::new();
     let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
     let stay = setup.published(&page, place("Stay", Some("2026-12-16"), Some("2026-12-17")));
     for (now, found) in [
-        (1_797_328_799, false),
-        (1_797_328_800, true),
-        (1_797_595_199, true),
-        (1_797_595_200, false),
+        (1_797_332_399, false),
+        (1_797_332_400, true),
+        (1_797_634_799, true),
+        (1_797_634_800, false),
     ] {
         let expected: Vec<String> = found.then(|| stay.clone()).into_iter().collect();
         let live: Vec<String> = setup
@@ -167,11 +167,11 @@ fn the_label_the_live_stream_and_a_new_clip_are_at_the_same_place() {
     let later = setup.published(&page, place("Later", Some("2026-12-19"), None));
     for (now, created_at, expected) in [
         (1_797_375_600, "2026-12-15T23:00:00Z", &trip),
-        (1_797_462_000, "2026-12-16T23:00:00Z", &trip),
-        (1_797_465_600, "2026-12-17T00:00:00Z", &today),
+        (1_797_461_999, "2026-12-16T22:59:59Z", &trip),
+        (1_797_462_000, "2026-12-16T23:00:00Z", &today),
         (1_797_548_400, "2026-12-17T23:00:00Z", &today),
-        (1_797_587_999, "2026-12-18T09:59:59Z", &today),
-        (1_797_588_000, "2026-12-18T10:00:00Z", &later),
+        (1_797_591_599, "2026-12-18T10:59:59Z", &today),
+        (1_797_591_600, "2026-12-18T11:00:00Z", &later),
     ] {
         assert_eq!(&setup.places.current(&page, now).unwrap().id, expected);
         assert_eq!(&setup.live.candidates(now)[0].place, expected);
@@ -186,6 +186,34 @@ fn the_label_the_live_stream_and_a_new_clip_are_at_the_same_place() {
         let targets = AutoClips::new(setup.database.clone()).targets(now);
         let shared = share(&targets[0].places, vec![clip]);
         assert_eq!(shared.keys().collect::<Vec<_>>(), [expected]);
+    }
+}
+
+#[test]
+fn the_place_of_today_where_it_is_is_current_whatever_the_day_is_in_utc() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::twitch("1", "Erik", "erik"), "1", true);
+    let at = |name: &str, latitude: f64, longitude: f64, date: &str| NewPlace {
+        latitude,
+        longitude,
+        ..place(name, Some(date), None)
+    };
+    let tokyo = setup.published(&page, at("Tokyo", 35.68, 139.69, "2026-12-16"));
+    let osaka = setup.published(&page, at("Osaka", 34.69, 135.5, "2026-12-17"));
+    for (now, expected) in [(1_797_433_199, &tokyo), (1_797_433_200, &osaka)] {
+        assert_eq!(&setup.places.current(&page, now).unwrap().id, expected);
+    }
+    let page = setup.streamer(&Identity::twitch("2", "Bob", "bob"), "2", true);
+    let nuku = setup.published(&page, at("Nuku'alofa", -21.14, -175.2, "2026-12-16"));
+    let vava = setup.published(&page, at("Vava'u", -18.65, -173.98, "2026-12-17"));
+    for (now, expected) in [(1_797_418_799, &nuku), (1_797_418_800, &vava)] {
+        assert_eq!(&setup.places.current(&page, now).unwrap().id, expected);
+    }
+    let page = setup.streamer(&Identity::twitch("3", "Kim", "kim"), "3", true);
+    let seattle = setup.published(&page, at("Seattle", 47.61, -122.33, "2026-12-17"));
+    let portland = setup.published(&page, at("Portland", 45.52, -122.68, "2026-12-18"));
+    for (now, expected) in [(1_797_580_799, &seattle), (1_797_580_800, &portland)] {
+        assert_eq!(&setup.places.current(&page, now).unwrap().id, expected);
     }
 }
 
