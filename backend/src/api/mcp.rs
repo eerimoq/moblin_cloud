@@ -545,7 +545,11 @@ fn plain(error: &serde_json::Error) -> String {
         .to_string()
         .replace("expected usize", "expected a whole number of 0 or more")
         .replace("expected u32", "expected a whole number of 0 or more")
-        .replace("expected f64", "expected a number");
+        .replace("expected f64", "expected a number")
+        .replace("expected f32", "expected a number")
+        .replace("expected a map", "expected an object")
+        .replace("type: sequence", "type: a list")
+        .replace("expected a sequence", "expected a list");
     if text.starts_with("UUID parsing failed") {
         return text + ". Ids come from get_status and list_items";
     }
@@ -1500,7 +1504,13 @@ impl Call<'_> {
             "play_effect" => self.play_effect(),
             "spin_wheel" => self.spin_wheel(),
             "play_video" => self.play_video().await,
-            _ => self.control(name).await,
+            _ => {
+                let mut answer = self.control(name).await?;
+                if let Some(options) = answer.as_object_mut() {
+                    options.remove("webRemote");
+                }
+                Ok(answer)
+            }
         }
     }
 }

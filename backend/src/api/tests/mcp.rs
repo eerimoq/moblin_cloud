@@ -198,6 +198,30 @@ async fn viewing_is_enough_to_send_chat_messages() {
 }
 
 #[tokio::test]
+async fn the_editor_options_have_no_addresses() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "get_editor_options",
+            json!({"kind": "options"})
+        ),
+        async {
+            let request = receive(&mut socket).await;
+            let data = json!({"getEditorOptions": {"options": {
+                "isPhone": true, "webRemote": {"addresses": ["192.168.1.2"]},
+            }}});
+            answer(&mut socket, &request, data).await;
+        }
+    );
+    assert_eq!(result, Ok(json!({"isPhone": true})));
+}
+
+#[tokio::test]
 async fn an_app_that_may_control_plays_the_toybox_sounds() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
@@ -1182,6 +1206,16 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
             "get_item",
             json!({"kind": "scene", "id": "bogus"}),
             "The arguments are not valid: id: UUID parsing failed: invalid character: found `o` at 1. Ids come from get_status and list_items.",
+        ),
+        (
+            "set_zoom",
+            json!({"zoom": "2x"}),
+            "The arguments are not valid: zoom: invalid type: string \"2x\", expected a number.",
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": []}),
+            "The arguments are not valid: changes: invalid type: a list, expected an object.",
         ),
         (
             "get_recent_activity",

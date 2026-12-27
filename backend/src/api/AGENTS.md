@@ -39,6 +39,7 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - An app gets the addresses of the tip page, the travels map and published places, to show as links or send in chat. An unpublished place never gets one, since its address would say that it exists, and the dashboard's address is only given for the app's own page.
 - `play_effect`, `spin_wheel` and `play_video` are the dashboard's test effect, spin and video, within the page's same test limit, so an assistant's app sends them whatever the assistant's remote control is. The app itself needs `remoteControl: control`, since every viewer hears and sees them and an app only gets Read until more is picked. They take no message, since the text would be the AI's.
 - `play_video` plays the link the AI gives without approval, like every test video, so a viewer's text an AI follows can put any video on the stream. It is `Destroys` for that, and the streamer's only guard is not picking Control.
+- The editor options are answered without `webRemote`, since it has the phone's addresses on its network.
 - `set_tally` only takes the Tally panel's three tallies, since any other message would be the AI's text on the streamer's phone.
 - A tool that can lose, end or publish something is `Destroys`, also when it only changes a value, since AI apps may use that mark to decide when to ask the user. It is only a hint, never a check.
 - Tool calls are limited to 60 a minute per account over all its apps. That is the only limit, on purpose.
