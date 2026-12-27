@@ -124,19 +124,25 @@ async fn only_permitted_tools_are_listed_and_called() {
             }
         }
     }
-    for (token, name) in [
-        (&read, "get_status"),
-        (&view, "set_mute"),
-        (&view, "delete_item"),
-        (&control, "add_place"),
-        (&edit, "send_chat_message"),
-        (&control, "no_such_tool"),
+    for (token, name, needs) in [
+        (&read, "get_status", "Remote control: View only"),
+        (&view, "set_mute", "Remote control: View and control"),
+        (&view, "delete_item", "Remote control: View and control"),
+        (&control, "add_place", "Edit settings"),
+        (&edit, "send_chat_message", "Remote control: View only"),
+        (&control, "get_frame", "Preview"),
     ] {
         assert_eq!(
             call(&address, token, name, json!({"on": false})).await,
-            Err("This app may not do this. The streamer can allow it on Moblin Cloud's Account page.".to_string())
+            Err(format!(
+                "This app may not do this. It needs {needs}, which the streamer can allow under AI apps in Moblin Cloud's dashboard."
+            ))
         );
     }
+    assert_eq!(
+        call(&address, &control, "no_such_tool", json!({})).await,
+        Err("There is no such tool.".to_string())
+    );
 }
 
 #[tokio::test]
@@ -1099,4 +1105,89 @@ async fn a_frame_is_an_image_for_apps_that_may_see_the_stream() {
         .set_assistant_permission(Platform::Twitch, "1", "2", Permission::Preview, true)
         .unwrap();
     assert_eq!(seen().await, true);
+}
+
+#[tokio::test]
+async fn a_refused_call_says_what_is_wrong_with_it() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", all());
+    let place = call(
+        &address,
+        &token,
+        "add_place",
+        json!({"name": "Fika", "latitude": 59.3, "longitude": 18.0}),
+    )
+    .await
+    .unwrap();
+    let id = place["id"].as_str().unwrap();
+    let rules = "A place needs a name of at most 100 characters, its links must start with https://, its picture must be a link to an image and it takes at most 10 tags of at most 30 characters. Its latitude and longitude must be on the map and its dates YYYY-MM-DD, with endDate not before date.";
+    for (name, arguments, error) in [
+        (
+            "add_place",
+            json!({"name": "Fika", "latitude": 999, "longitude": 18.0}),
+            rules,
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": {"date": "yesterday"}}),
+            rules,
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": {"links": ["https://moblin.app"]}}),
+            "The arguments are not valid: links[0]: invalid type: string \"https://moblin.app\", expected struct Link.",
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": {"spots": [{"latitude": 1}]}}),
+            "The arguments are not valid: spots[0]: missing field `longitude`.",
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": {"public": true}}),
+            "A place is published and hidden with publish_place.",
+        ),
+        (
+            "update_place",
+            json!({"place": id, "changes": {"bogus": 1}}),
+            "A place has no bogus to change. It has name, latitude, longitude, date, endDate, text, picture, links, spots, tags.",
+        ),
+        (
+            "update_page_settings",
+            json!({"changes": {"spin": {"options": [{"price": -1, "spins": 1}]}}}),
+            "The arguments are not valid: spin: invalid value: integer `-1`, expected u32.",
+        ),
+        (
+            "get_recent_activity",
+            json!({"kind": "bogus"}),
+            "The kind must be tip, spin, effect or media.",
+        ),
+        (
+            "get_status",
+            json!({"page": "bogus"}),
+            "This is not a page you can use. list_pages has the ids of those you can.",
+        ),
+        (
+            "get_status",
+            json!({"device": "bogus"}),
+            "There is no Moblin with this device id. list_pages has the ids.",
+        ),
+        (
+            "switch_scene",
+            json!({}),
+            "The arguments are not valid: id is missing.",
+        ),
+        (
+            "send_chat_message",
+            json!({"text": " "}),
+            "The text must be 1 to 300 characters.",
+        ),
+    ] {
+        assert_eq!(
+            call(&address, &token, name, arguments).await,
+            Err(error.to_string()),
+            "{name}"
+        );
+    }
 }

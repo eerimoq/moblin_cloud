@@ -1294,6 +1294,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "tower-http 0.7.1",

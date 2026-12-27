@@ -45,6 +45,8 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - Tool calls are logged by name, never with their arguments.
 - rmcp's check of the `Host` header is off: it is against DNS rebinding of servers without sign in, and every call here needs a token.
 - An argument that is not in a tool's schema is refused, except by tools that take none, like `list_pages`. Ignoring `pageId` instead of `page` would do it to the streamer's own Moblin and answer that it is done.
+- `update_place` refuses a field a place does not have, like `public`, for the same reason: merged in, it would be dropped and answered as saved.
+- An error is all an AI has to go on, so it names the argument and where the right value comes from. Where the dashboard's sentence does not help an app, `mcp.rs` puts its own in place of it and keeps the reason: Moblin's refusals name their causes instead of saying to reload, and an invalid place adds the coordinate and date rules the place editor can't break.
 - An app's client id is its signed registration, so registering stores nothing. A client id that is an address is fetched, only over https from public addresses, without redirects and pinned to the address that was checked, or anyone could make the backend ask its own network.
 - The connect page shows the address the code is sent to, since an app picks its own name.
 - A refresh token used again within a minute answers, since apps retry a lost answer. Later it means the token leaked, so the app is disconnected.

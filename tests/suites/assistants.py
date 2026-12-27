@@ -121,7 +121,9 @@ class AssistantsAdded(AssistantsTestCase):
         for kind in ["tip", "spin"]:
             self.assert_equal(self.assistant.recent(kind, page_id=self.page_id)["more"], False)
         self.assert_backend_error(
-            400, lambda: self.assistant.recent("bogus", page_id=self.page_id), "Unknown kind."
+            400,
+            lambda: self.assistant.recent("bogus", page_id=self.page_id),
+            "The kind must be tip, spin, effect or media.",
         )
         self.assert_backend_error(
             401, lambda: Dashboard(self.frontend.url, "garbage").recent("tip", page_id=self.page_id)

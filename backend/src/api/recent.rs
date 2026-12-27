@@ -101,7 +101,10 @@ pub(super) fn recent(
                 owner,
             ))))
         }
-        Some(_) => Err((StatusCode::BAD_REQUEST, "Unknown kind.".to_string())),
+        Some(_) => Err((
+            StatusCode::BAD_REQUEST,
+            "The kind must be tip, spin, effect or media.".to_string(),
+        )),
         None if query.before.is_some() => Err((
             StatusCode::BAD_REQUEST,
             "Give a kind to page through.".to_string(),

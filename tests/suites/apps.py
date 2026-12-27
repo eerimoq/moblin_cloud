@@ -80,7 +80,7 @@ class AppsControl(AppsTestCase):
             client.call("switch_scene", {"id": scenes[0]["id"]})
         self.assert_tool_error(
             lambda: client.call("set_live", {"on": True}),
-            "This app may not go live. The streamer can allow it on Moblin Cloud's Account page.",
+            "This app may not go live. The streamer can allow it under AI apps in Moblin Cloud's dashboard.",
         )
         stream = client.call("list_items", {"kind": "stream"})["items"][0]
         before = self.control({"getStream": {"id": stream["id"], "secrets": True}})["stream"]
@@ -102,7 +102,7 @@ class AppsFrame(AppsTestCase):
         self.assert_not_in("get_frame", blind.tools())
         self.assert_tool_error(
             lambda: blind.image("get_frame"),
-            "This app may not do this. The streamer can allow it on Moblin Cloud's Account page.",
+            "This app may not do this. It needs Preview, which the streamer can allow under AI apps in Moblin Cloud's dashboard.",
         )
         client = self.connected_client(remoteControl="view", preview=True)
         self.assert_in("get_frame", client.tools())

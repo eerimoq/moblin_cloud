@@ -56,6 +56,16 @@ impl Needs {
             Self::Edit => permissions.edit_settings,
         }
     }
+
+    fn permission(self) -> &'static str {
+        match self {
+            Self::Read => "Read",
+            Self::View => "Remote control: View only",
+            Self::Control => "Remote control: View and control",
+            Self::Preview => "Preview",
+            Self::Edit => "Edit settings",
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -467,7 +477,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Destroys,
             "update_page_settings",
-            "Change the tip page's settings. The message must be the streamer's own words. Give only the fields to change, as get_page_settings shows them. Turn a feature off with enabled false.",
+            "Change the tip page's settings. The message must be the streamer's own words. Give only the fields to change, as get_page_settings shows them. Turn a feature off with enabled false. accent is blue, purple, pink, red, orange, green or a #rrggbb color, and font is rounded, modern, serif, mono, handwritten or pixel.",
             json!({"changes": {"type": "object"}}),
             &["changes"],
         ),
@@ -523,8 +533,23 @@ fn missing(what: &str) -> Failure {
 }
 
 fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, Failure> {
-    T::deserialize(arguments)
-        .map_err(|error| invalid(&format!("The arguments are not valid: {error}.")))
+    serde_path_to_error::deserialize(arguments).map_err(|error| {
+        let at = match error.path().to_string().as_str() {
+            "." => String::new(),
+            path => format!("{path}: "),
+        };
+        invalid(&format!(
+            "The arguments are not valid: {at}{}.",
+            error.inner()
+        ))
+    })
+}
+
+fn place_rules(mut error: Failure) -> Failure {
+    if error.reason == "invalid-place" {
+        error.text += " Its latitude and longitude must be on the map and its dates YYYY-MM-DD, with endDate not before date.";
+    }
+    error
 }
 
 fn check_names(tool: &Tool, arguments: &Value) -> Result<(), Failure> {
@@ -642,8 +667,14 @@ impl Call<'_> {
     }
 
     fn arg<T: DeserializeOwned>(&self, name: &str) -> Result<T, Failure> {
-        T::deserialize(&self.arguments[name])
-            .map_err(|error| invalid(&format!("The arguments are not valid: {name}: {error}.")))
+        let value = &self.arguments[name];
+        T::deserialize(value).map_err(|error| {
+            invalid(&if value.is_null() {
+                format!("The arguments are not valid: {name} is missing.")
+            } else {
+                format!("The arguments are not valid: {name}: {error}.")
+            })
+        })
     }
 
     fn page_user(&self, page_id: &str) -> Result<PageUser, Failure> {
@@ -654,7 +685,15 @@ impl Call<'_> {
                 fresh: false,
             },
             page_id,
-        )?;
+        )
+        .map_err(|error| match error.reason {
+            "not-assistant" => failure(
+                error.reason,
+                error.status,
+                "This is not a page you can use. list_pages has the ids of those you can.",
+            ),
+            _ => error,
+        })?;
         if !user.rights.permits(Permission::AiApps) {
             return Err(failure(
                 "no-ai-apps",
@@ -699,6 +738,13 @@ impl Call<'_> {
         let user = watching(self.api, self.user()?)?;
         let device = self.args::<Target>()?.device;
         if let Some(device) = device.filter(|device| !device.is_empty()) {
+            known_device(self.api, &user.streamer.page_id, &device).map_err(|_| {
+                failure(
+                    "not-found",
+                    StatusCode::NOT_FOUND,
+                    "There is no Moblin with this device id. list_pages has the ids.",
+                )
+            })?;
             return Ok((user, device));
         }
         let mut connected = devices(self.api, &user.streamer.page_id, false)
@@ -719,7 +765,20 @@ impl Call<'_> {
 
     async fn send(&self, control: Control) -> Result<Value, Failure> {
         let (user, device) = self.device()?;
-        let answer = send_control(self.api, &user, &device, Some(control)).await?;
+        let answer = send_control(self.api, &user, &device, Some(control))
+            .await
+            .map_err(|error| {
+                let text = match error.reason {
+                    "refused" => {
+                        "Moblin refused the change. It does not know the id, a value is one it does not allow, a new list entry has no id, or it is too old for an AI app's changes. Get the item again and copy its shape."
+                    }
+                    "moblin-error" => {
+                        "Moblin refused this. It does not know the id, or it is too old for this. Get the ids again with get_status."
+                    }
+                    _ => return error,
+                };
+                failure(error.reason, error.status, text)
+            })?;
         Ok(answer.map_or_else(|| json!({"done": true}), |(_, answer)| answer))
     }
 
@@ -887,7 +946,16 @@ impl Call<'_> {
             .await?
             .into_iter()
             .find(|item| is_item(item, id))
-            .ok_or_else(|| missing(kind.name()))
+            .ok_or_else(|| {
+                failure(
+                    "not-found",
+                    StatusCode::NOT_FOUND,
+                    &format!(
+                        "There is no {} with this id. list_items has the ids.",
+                        kind.name()
+                    ),
+                )
+            })
     }
 
     async fn turn(&self, page_id: &str) -> OwnedMutexGuard<()> {
@@ -1096,7 +1164,9 @@ impl Call<'_> {
         let user = self.editor()?;
         let place: NewPlace = self.args()?;
         Ok(json!(
-            add_place(self.api, &user.streamer.page_id, place).await?
+            add_place(self.api, &user.streamer.page_id, place)
+                .await
+                .map_err(place_rules)?
         ))
     }
 
@@ -1104,10 +1174,38 @@ impl Call<'_> {
         let user = self.editor()?;
         let PlaceId { place: id } = self.args()?;
         let Changes { changes } = self.args()?;
+        const FIELDS: [&str; 10] = [
+            "name",
+            "latitude",
+            "longitude",
+            "date",
+            "endDate",
+            "text",
+            "picture",
+            "links",
+            "spots",
+            "tags",
+        ];
+        match changes.keys().find(|key| !FIELDS.contains(&key.as_str())) {
+            Some(key) if key == "public" => {
+                return Err(invalid(
+                    "A place is published and hidden with publish_place.",
+                ));
+            }
+            Some(key) => {
+                return Err(invalid(&format!(
+                    "A place has no {key} to change. It has {}.",
+                    FIELDS.join(", ")
+                )));
+            }
+            None => {}
+        }
         let _turn = self.turn(&user.streamer.page_id).await;
         let mut place = self.place(&id)?;
         merge(&mut place, &Value::Object(changes));
-        let place = update_place(self.api, &user.streamer.page_id, &id, parse(&place)?).await?;
+        let place = update_place(self.api, &user.streamer.page_id, &id, parse(&place)?)
+            .await
+            .map_err(place_rules)?;
         self.linked(json!(place))
     }
 
@@ -1193,7 +1291,7 @@ impl Call<'_> {
                     return Err(failure(
                         "no-go-live",
                         StatusCode::FORBIDDEN,
-                        "This app may not go live. The streamer can allow it on Moblin Cloud's Account page.",
+                        "This app may not go live. The streamer can allow it under AI apps in Moblin Cloud's dashboard.",
                     ));
                 }
                 Control::SetLive { on }
@@ -1273,10 +1371,13 @@ impl Call<'_> {
                     Control::StopMacro { id }
                 }
             }
-            "send_chat_message" => Control::SendMessage {
-                text: self.arg("text")?,
-                name: None,
-            },
+            "send_chat_message" => {
+                let text: String = self.arg("text")?;
+                if text.trim().is_empty() || text.chars().count() > 300 {
+                    return Err(invalid("The text must be 1 to 300 characters."));
+                }
+                Control::SendMessage { text, name: None }
+            }
             "get_chat_settings" => Control::GetChat { secrets: false },
             "get_editor_options" => match self.arg::<String>("kind")?.as_str() {
                 "options" => Control::GetEditorOptions {},
@@ -1385,16 +1486,19 @@ impl Mcp {
                 "Too many calls. Wait a minute and try again.",
             ));
         }
-        let Some((_, tool)) = TOOLS
-            .iter()
-            .find(|(needs, tool)| tool.name == name && needs.met(&caller.app.permissions))
-        else {
+        let Some((needs, tool)) = TOOLS.iter().find(|(_, tool)| tool.name == name) else {
+            return Err(missing("tool"));
+        };
+        if !needs.met(&caller.app.permissions) {
             return Err(failure(
                 "no-permission",
                 StatusCode::FORBIDDEN,
-                "This app may not do this. The streamer can allow it on Moblin Cloud's Account page.",
+                &format!(
+                    "This app may not do this. It needs {}, which the streamer can allow under AI apps in Moblin Cloud's dashboard.",
+                    needs.permission()
+                ),
             ));
-        };
+        }
         check_names(tool, &arguments)?;
         info!(
             "app {} of {} called {name}",
