@@ -24,7 +24,7 @@ mod places;
 mod rate_limit;
 mod remote_control;
 mod requests;
-mod snapshots;
+mod storage;
 mod stripe;
 mod subscribers;
 mod traffic;
@@ -61,7 +61,7 @@ use crate::paypal::PayPal;
 use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
-use crate::snapshots::{Snapshots, Storage};
+use crate::storage::{Config, Storage};
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
 use crate::youtube::YouTube;
@@ -153,40 +153,48 @@ struct Cli {
     /// Base URL of YouTube to look videos up at instead of YouTube's, for a fake YouTube in tests.
     #[arg(long, value_name = "URL")]
     youtube_url: Option<String>,
-    /// URL of an S3 compatible storage to keep the place pictures Moblin sends in. Without it
-    /// Moblin can't send any.
+    /// URL of an S3 compatible storage to keep files in, like the place pictures Moblin sends.
+    /// Without it nothing that needs a stored file works.
     #[arg(
         long,
-        env = "PICTURES_S3_URL",
+        env = "STORAGE_S3_URL",
         value_name = "URL",
-        requires_all = ["pictures_s3_bucket", "pictures_s3_access_key_id", "pictures_s3_secret_access_key", "pictures_url"]
+        requires_all = ["storage_s3_bucket", "storage_s3_access_key_id", "storage_s3_secret_access_key", "storage_url"]
     )]
-    pictures_s3_url: Option<String>,
-    /// Bucket of the place pictures.
-    #[arg(long, env = "PICTURES_S3_BUCKET", requires = "pictures_s3_url")]
-    pictures_s3_bucket: Option<String>,
-    /// Region of the place pictures' bucket.
-    #[arg(long, env = "PICTURES_S3_REGION", default_value = "auto")]
-    pictures_s3_region: String,
-    /// Access key ID that may put and delete objects in the place pictures' bucket.
-    #[arg(long, env = "PICTURES_S3_ACCESS_KEY_ID", requires = "pictures_s3_url")]
-    pictures_s3_access_key_id: Option<String>,
+    storage_s3_url: Option<String>,
+    /// Bucket of the storage.
+    #[arg(long, env = "STORAGE_S3_BUCKET", requires = "storage_s3_url")]
+    storage_s3_bucket: Option<String>,
+    /// Region of the storage's bucket.
+    #[arg(long, env = "STORAGE_S3_REGION", default_value = "auto")]
+    storage_s3_region: String,
+    /// Access key ID that may put and delete objects in the storage's bucket.
+    #[arg(long, env = "STORAGE_S3_ACCESS_KEY_ID", requires = "storage_s3_url")]
+    storage_s3_access_key_id: Option<String>,
     /// Secret access key of the access key ID.
     #[arg(
         long,
-        env = "PICTURES_S3_SECRET_ACCESS_KEY",
+        env = "STORAGE_S3_SECRET_ACCESS_KEY",
         hide_env_values = true,
-        requires = "pictures_s3_url"
+        requires = "storage_s3_url"
     )]
-    pictures_s3_secret_access_key: Option<String>,
-    /// Public URL the objects of the place pictures' bucket are read at.
+    storage_s3_secret_access_key: Option<String>,
+    /// Public URL the objects of the storage's bucket are read at by anyone.
     #[arg(
         long,
-        env = "PICTURES_URL",
+        env = "STORAGE_URL",
         value_name = "URL",
-        requires = "pictures_s3_url"
+        requires = "storage_s3_url"
     )]
-    pictures_url: Option<String>,
+    storage_url: Option<String>,
+    /// Directory to keep files in instead of an S3 compatible storage. This backend serves them.
+    #[arg(
+        long,
+        env = "STORAGE_DIR",
+        value_name = "DIR",
+        conflicts_with = "storage_s3_url"
+    )]
+    storage_dir: Option<PathBuf>,
     /// Session signing secret. Random without it.
     #[arg(long, env = "SESSION_SECRET", hide_env_values = true)]
     session_secret: Option<String>,
@@ -315,6 +323,13 @@ async fn main() -> Result<()> {
     if cli.session_secret.is_none() {
         warn!("no session secret, signing everyone out on restart");
     }
+    let storage_dir = cli
+        .storage_dir
+        .map(|path| {
+            info!("storing files in {}", path.display());
+            Storage::directory(path, cli.backend_url.trim_end_matches('/'))
+        })
+        .transpose()?;
     let auth = Auth::new(
         http_client(),
         cli.backend_url,
@@ -406,12 +421,12 @@ async fn main() -> Result<()> {
             None
         }
     };
-    let snapshots = match (
-        cli.pictures_s3_url,
-        cli.pictures_s3_bucket,
-        cli.pictures_s3_access_key_id,
-        cli.pictures_s3_secret_access_key,
-        cli.pictures_url,
+    let storage = match (
+        cli.storage_s3_url,
+        cli.storage_s3_bucket,
+        cli.storage_s3_access_key_id,
+        cli.storage_s3_secret_access_key,
+        cli.storage_url,
     ) {
         (
             Some(url),
@@ -420,13 +435,13 @@ async fn main() -> Result<()> {
             Some(secret_access_key),
             Some(public_url),
         ) => {
-            info!("keeping Moblin's place pictures in {bucket} at {url}");
-            Some(Snapshots::new(
+            info!("storing files in {bucket} at {url}");
+            Some(Storage::s3(
                 http_client(),
-                Storage {
+                Config {
                     url,
                     bucket,
-                    region: cli.pictures_s3_region,
+                    region: cli.storage_s3_region,
                     access_key_id,
                     secret_access_key,
                     public_url,
@@ -434,8 +449,10 @@ async fn main() -> Result<()> {
             )?)
         }
         _ => {
-            warn!("no S3 storage, Moblin can't send place pictures");
-            None
+            if storage_dir.is_none() {
+                warn!("no storage, Moblin can't send place pictures");
+            }
+            storage_dir
         }
     };
     let api = Arc::new(Api {
@@ -452,7 +469,7 @@ async fn main() -> Result<()> {
                 .inspect(|url| warn!("looking videos up at {url} instead of YouTube"))
                 .unwrap_or_else(|| youtube::URL.to_string()),
         ),
-        snapshots,
+        storage,
         orders: Orders::new(database.clone(), Duration::from_secs(cli.payment_deadline)),
         allowances: Allowances::new(database.clone()),
         deliveries,

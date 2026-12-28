@@ -13,6 +13,7 @@ use crate::api::test_utils::*;
 use crate::changes::Change;
 use crate::deliveries;
 use crate::places::{Days, NewPlace};
+use crate::storage::Storage;
 
 async fn refused(address: &str, moblin_cloud_key: &str, identify: Value) {
     let (mut socket, _) = tokio_tungstenite::connect_async(format!(
@@ -664,15 +665,15 @@ fn refusal(id: u64, message: &str) -> Value {
 #[tokio::test]
 async fn moblin_sends_a_picture_for_the_current_place_without_one() {
     let today = crate::live::day(crate::deliveries::now());
-    let (snapshots, s3) = start_s3().await;
+    let (storage, s3) = start_s3().await;
     let mut api = build_api(None, None, None, None, None, Duration::ZERO);
-    api.snapshots = Some(snapshots);
+    api.storage = Some(storage);
     let (address, api) = start_api_built(api).await;
     let (_, moblin_cloud_key, page_id) = streamer(&api);
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let picture =
         |image: &[u8]| json!({"setCurrentPlacePicture": {"image": BASE64_STANDARD.encode(image)}});
-    let snapshot = crate::images::tests::png(1920, 1080);
+    let snapshot = [&[0xff, 0xd8, 0xff][..], b"a snapshot"].concat();
     assert_eq!(
         ask(&mut socket, 1, picture(&snapshot)).await,
         refusal(
@@ -694,8 +695,13 @@ async fn moblin_sends_a_picture_for_the_current_place_without_one() {
     };
     let place = api.places.create(&page_id, visby.clone(), true).unwrap().id;
     assert_eq!(
-        ask(&mut socket, 3, picture(b"not a picture")).await,
-        refusal(3, "That picture could not be read.")
+        ask(
+            &mut socket,
+            3,
+            picture(&crate::images::tests::png(640, 360))
+        )
+        .await,
+        refusal(3, "A place's picture is a JPEG of at most 3 MB.")
     );
     *s3.down.lock().unwrap() = true;
     assert_eq!(
@@ -713,10 +719,10 @@ async fn moblin_sends_a_picture_for_the_current_place_without_one() {
     let (_, public) = get_json(&address, &format!("/pages/{page_id}/places")).await;
     let link = public["places"][0]["picture"].as_str().unwrap().to_string();
     let key = s3.objects.lock().unwrap().keys().next().unwrap().clone();
-    assert!(key.starts_with(&format!("{place}/")) && key.ends_with(".jpg"));
-    assert!(link.ends_with(&format!("/pictures/{key}")));
+    assert!(key.starts_with(&format!("places/{place}/")) && key.ends_with(".jpg"));
+    assert!(link.ends_with(&format!("/files/{key}")));
     let stored = reqwest::get(&link).await.unwrap().bytes().await.unwrap();
-    assert_eq!(image::load_from_memory(&stored).unwrap().width(), 1280);
+    assert_eq!(stored, snapshot);
     let feed = ask(&mut socket, 6, json!({"getPlaces": {"offset": 0}})).await;
     assert_eq!(feed["data"]["getPlaces"]["current"]["hasPicture"], true);
     assert_eq!(
@@ -730,7 +736,7 @@ async fn moblin_sends_a_picture_for_the_current_place_without_one() {
     };
     api.places.update(&page_id, &place, kept).unwrap();
     let unused = async || {
-        super::delete_unused_snapshots(&api, api.snapshots.as_ref().unwrap()).await;
+        super::delete_unused_snapshots(&api, api.storage.as_ref().unwrap()).await;
         s3.objects.lock().unwrap().is_empty()
     };
     assert!(!unused().await);
@@ -763,4 +769,50 @@ async fn moblin_sends_no_picture_without_a_storage() {
         .await,
         refusal(1, "Place pictures from Moblin are not set up here.")
     );
+}
+
+#[tokio::test]
+async fn a_picture_kept_in_a_directory_is_served_by_the_backend() {
+    let directory = std::env::temp_dir().join(format!("moblin-cloud-{}", uuid::Uuid::new_v4()));
+    let mut api = build_api(None, None, None, None, None, Duration::ZERO);
+    api.storage = Some(Storage::directory(directory.clone(), "http://localhost").unwrap());
+    let (address, api) = start_api_built(api).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    api.accounts.set_premium("1", true).unwrap();
+    let visby = NewPlace {
+        name: "Visby".to_string(),
+        date: Some(crate::live::day(crate::deliveries::now())),
+        ..NewPlace::default()
+    };
+    let place = api.places.create(&page_id, visby, true).unwrap().id;
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let snapshot = [0xff, 0xd8, 0xff, 1, 2, 3];
+    assert_eq!(
+        ask(
+            &mut socket,
+            1,
+            json!({"setCurrentPlacePicture": {"image": BASE64_STANDARD.encode(snapshot)}}),
+        )
+        .await,
+        json!({"id": 1, "result": {"ok": {}}})
+    );
+    let (_, public) = get_json(&address, &format!("/pages/{page_id}/places")).await;
+    let link = public["places"][0]["picture"].as_str().unwrap();
+    let path = link.strip_prefix("http://localhost").unwrap();
+    assert!(path.starts_with(&format!("/storage/places/{place}/")) && path.ends_with(".jpg"));
+    let response = fetch(&address, path).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "image/jpeg");
+    assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(response.bytes().await.unwrap()[..], snapshot);
+    for missing in ["/storage/places/a/b.jpg", "/storage/places/%2e%2e/b.jpg"] {
+        assert_eq!(
+            fetch(&address, missing).await.status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    api.places.remove(&page_id, &place).unwrap();
+    super::delete_unused_snapshots(&api, api.storage.as_ref().unwrap()).await;
+    assert_eq!(fetch(&address, path).await.status(), StatusCode::NOT_FOUND);
+    std::fs::remove_dir_all(directory).unwrap();
 }

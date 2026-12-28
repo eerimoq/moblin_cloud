@@ -22,6 +22,7 @@ from websockets.sync.server import serve
 
 from .backend import Backend
 from .config import Config
+from .fake_moblin import SNAPSHOT
 from .fake_moblin import FakeMoblin
 from .utils import wait_until
 
@@ -458,7 +459,7 @@ class Moblin:
     def set_current_place_picture(self) -> dict:
         """Sends a snapshot for the current place, like the button in the places list."""
         assert self._fake is not None
-        return self._fake.request({"setCurrentPlacePicture": {"image": self._fake.snapshot()}})
+        return self._fake.request({"setCurrentPlacePicture": {"image": SNAPSHOT}})
 
     def disconnect_from_backend(self):
         if self.connected_key() is None:

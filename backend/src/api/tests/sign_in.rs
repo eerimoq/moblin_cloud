@@ -638,7 +638,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         auto_clips: crate::auto_clips::AutoClips::new(database.clone()),
         paypal: None,
         stripe: None,
-        snapshots: None,
+        storage: None,
         youtube: crate::youtube::YouTube::new(
             reqwest::Client::new(),
             "http://127.0.0.1:9".to_string(),

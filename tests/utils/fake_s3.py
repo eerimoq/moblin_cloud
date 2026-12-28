@@ -1,5 +1,5 @@
-"""Pretends to be an S3 compatible storage with one public bucket, which the backend keeps the
-place pictures Moblin sends in.
+"""Pretends to be an S3 compatible storage with one public bucket, which the backend keeps files
+like the place pictures Moblin sends in.
 
 It keeps what is put with a signed address in objects, answers anyone who reads one and forgets
 what is deleted. It does not check the signature itself.
@@ -13,7 +13,7 @@ from urllib.parse import parse_qs
 from urllib.parse import urlsplit
 
 LOGGER = logging.getLogger(__name__)
-BUCKET = "pictures"
+BUCKET = "files"
 
 
 class FakeS3:
@@ -79,7 +79,7 @@ class FakeS3:
             def answer(self, status: int, body: bytes = b""):
                 self.send_response(status)
                 if body:
-                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)

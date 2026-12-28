@@ -9,10 +9,9 @@ use log::{info, warn};
 
 use super::*;
 use crate::icons::Icon;
-use crate::images;
 use crate::places::{NewPlace, PlaceError, country_tag};
 use crate::remote_control::{Socket, StreamerRequest, StreamerResponse};
-use crate::snapshots::Snapshots;
+use crate::storage::{self, Storage};
 
 pub(super) async fn handle_remote_control_streamer(
     State(api): State<Arc<Api>>,
@@ -71,7 +70,7 @@ async fn handle_request(
         StreamerRequest::SetCurrentPlacePicture { image } => image,
         request => return change_places(api, page_id, request),
     };
-    let Some(snapshots) = &api.snapshots else {
+    let Some(storage) = &api.storage else {
         return Err("Place pictures from Moblin are not set up here.".to_string());
     };
     if !api
@@ -86,28 +85,23 @@ async fn handle_request(
         .places
         .unpictured_current(page_id, at)
         .map_err(places::moblin_place_error)?;
-    let jpeg = tokio::task::spawn_blocking(move || {
-        Some(image)
-            .filter(|image| image.len() <= 4_000_000)
-            .and_then(|image| BASE64_STANDARD.decode(image).ok())
-            .and_then(|image| images::place(&image))
-    })
-    .await
-    .ok()
-    .flatten()
-    .ok_or("That picture could not be read.")?;
-    let key = Snapshots::key(&place, &jpeg);
+    let jpeg = Some(image)
+        .filter(|image| image.len() <= 4_000_000)
+        .and_then(|image| BASE64_STANDARD.decode(image).ok())
+        .filter(|image| image.starts_with(&[0xff, 0xd8, 0xff]))
+        .ok_or("A place's picture is a JPEG of at most 3 MB.")?;
+    let key = format!("places/{place}/{}.jpg", storage::version(&jpeg));
     let size = jpeg.len();
-    if let Err(error) = snapshots.put(&key, jpeg).await {
+    if let Err(error) = storage.put(&key, jpeg).await {
         warn!("failed to store snapshot {key} of page {page_id}: {error:#}");
         return Err(places::moblin_place_error(PlaceError::NotSaved));
     }
     api.backups.before(page_id, crate::backups::Cause::Moblin);
     if let Err(error) = api
         .places
-        .set_snapshot(page_id, &place, &key, &snapshots.url(&key))
+        .set_snapshot(page_id, &place, &key, &storage.url(&key))
     {
-        if let Err(error) = snapshots.delete(&key).await {
+        if let Err(error) = storage.delete(&key).await {
             warn!("failed to delete snapshot {key}: {error:#}");
         }
         return Err(places::moblin_place_error(error));
@@ -118,18 +112,18 @@ async fn handle_request(
 }
 
 pub async fn watch_snapshots(api: Arc<Api>) {
-    let Some(snapshots) = &api.snapshots else {
+    let Some(storage) = &api.storage else {
         return;
     };
     loop {
-        delete_unused_snapshots(&api, snapshots).await;
+        delete_unused_snapshots(&api, storage).await;
         tokio::time::sleep(api.timing.snapshots).await;
     }
 }
 
-async fn delete_unused_snapshots(api: &Api, snapshots: &Snapshots) {
+async fn delete_unused_snapshots(api: &Api, storage: &Storage) {
     for key in api.places.unused_snapshots() {
-        match snapshots.delete(&key).await {
+        match storage.delete(&key).await {
             Ok(()) => api.places.forget_snapshot(&key),
             Err(error) => warn!("failed to delete snapshot {key}: {error:#}"),
         }

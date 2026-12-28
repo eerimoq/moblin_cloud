@@ -56,7 +56,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 ## Rules across the projects
 
 - Moblin's remote control messages are a contract with the Moblin iOS app and must match `Moblin/RemoteControl/RemoteControl.swift`; changing them requires an app change too.
-- The WebSocket, Twitch and Kick callback and PayPal webhook paths are registered outside this repo (in Moblin and in Twitch's, Kick's and PayPal's consoles) and must not be renamed. `GET /pages/addresses` is a contract with the Moblin website's backend, which reads each page's `url`, `name` (the display name, or the handle without one) and `verified`.
+- The WebSocket, Twitch and Kick callback and PayPal webhook paths are registered outside this repo (in Moblin and in Twitch's, Kick's and PayPal's consoles) and must not be renamed. `/storage/` is in the picture links saved with the places of a copy that keeps its files in a directory, so it must not be renamed either. `GET /pages/addresses` is a contract with the Moblin website's backend, which reads each page's `url`, `name` (the display name, or the handle without one) and `verified`.
 - Tables are created with `CREATE TABLE IF NOT EXISTS`, which never changes an existing table, so a column added to one needs a step in `migrate` (`backend/src/database.rs`).
 - Nothing is polled: what changes on the backend is pushed as server-sent events. The exception is the map pages asking for the live streams again every 5 minutes, since a stream starts and ends during a visit and the map pages follow no changes.
 - There is no fake logic in the backend: the fakes are in `tests/utils/`, and the options pointing the backend at them and shortening its timers are for local development and the system tests only.

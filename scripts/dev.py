@@ -131,6 +131,8 @@ def start_backend(
             "http://localhost:5173/api",
             "--frontend-url",
             "http://localhost:5173",
+            "--storage-dir",
+            "storage",
             *args,
         ],
         BACKEND_DIR,

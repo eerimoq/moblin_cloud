@@ -95,7 +95,7 @@ pub(crate) fn build_api(
         paypal,
         stripe,
         youtube: YouTube::new(reqwest::Client::new(), "http://127.0.0.1:9".to_string()),
-        snapshots: None,
+        storage: None,
         orders: Orders::new(database.clone(), DEADLINE),
         allowances: Allowances::new(database.clone()),
         deliveries: Deliveries::new(database.clone()),

@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::put;
 
 use super::serve_local;
-use crate::snapshots::{Snapshots, Storage};
+use crate::storage::{Config, Storage};
 
 #[derive(Clone, Default)]
 pub(crate) struct FakeS3 {
@@ -19,11 +19,11 @@ pub(crate) struct FakeS3 {
 
 type Signed = Query<HashMap<String, String>>;
 
-pub(crate) async fn start_s3() -> (Snapshots, FakeS3) {
+pub(crate) async fn start_s3() -> (Storage, FakeS3) {
     let fake = FakeS3::default();
     let router = Router::new()
         .route(
-            "/pictures/{*key}",
+            "/files/{*key}",
             put(
                 |State(fake): State<FakeS3>,
                  Path(key): Path<String>,
@@ -63,17 +63,17 @@ pub(crate) async fn start_s3() -> (Snapshots, FakeS3) {
         )
         .with_state(fake.clone());
     let address = serve_local(router).await;
-    let snapshots = Snapshots::new(
+    let storage = Storage::s3(
         reqwest::Client::new(),
-        Storage {
+        Config {
             url: format!("http://{address}"),
-            bucket: "pictures".to_string(),
+            bucket: "files".to_string(),
             region: "auto".to_string(),
             access_key_id: "id".to_string(),
             secret_access_key: "secret".to_string(),
-            public_url: format!("http://{address}/pictures/"),
+            public_url: format!("http://{address}/files/"),
         },
     )
     .unwrap();
-    (snapshots, fake)
+    (storage, fake)
 }

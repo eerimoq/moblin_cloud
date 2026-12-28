@@ -199,11 +199,11 @@ class Backend:
             ["--stripe-secret-key", stripe["secret-key"]],
             ["--stripe-publishable-key", stripe["publishable-key"]],
             ["--youtube-url", self.fake_youtube.url],
-            ["--pictures-s3-url", self.fake_s3.url],
-            ["--pictures-s3-bucket", BUCKET],
-            ["--pictures-s3-access-key-id", "fake"],
-            ["--pictures-s3-secret-access-key", "fake"],
-            ["--pictures-url", self.fake_s3.public_url],
+            ["--storage-s3-url", self.fake_s3.url],
+            ["--storage-s3-bucket", BUCKET],
+            ["--storage-s3-access-key-id", "fake"],
+            ["--storage-s3-secret-access-key", "fake"],
+            ["--storage-url", self.fake_s3.public_url],
         ]
         without = set(without)
         return [argument for option in options if option[0] not in without for argument in option]

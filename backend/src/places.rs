@@ -1027,7 +1027,7 @@ pub fn replace(database: &Connection, page: &str, places: &[SavedPlace]) -> rusq
     }
     database.execute(
         "UPDATE places SET picture = NULL WHERE page = ?1
-         AND picture GLOB '*/' || id || '/' || ?2 || '.jpg'
+         AND picture GLOB '*/places/' || id || '/' || ?2 || '.jpg'
          AND NOT EXISTS (
              SELECT 1 FROM place_snapshots WHERE place = places.id
              AND substr(places.picture, -length(key) - 1) = '/' || key

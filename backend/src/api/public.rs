@@ -121,6 +121,23 @@ pub(super) async fn handle_page_image(
         .into_response())
 }
 
+pub(super) async fn handle_stored(
+    State(api): State<Arc<Api>>,
+    Path(key): Path<String>,
+) -> Result<Response, StatusCode> {
+    let storage = api.storage.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let content = storage.read(&key).await.ok_or(StatusCode::NOT_FOUND)?;
+    Ok((
+        [
+            (CONTENT_TYPE, crate::storage::content_type(&key)),
+            (CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            (X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        content,
+    )
+        .into_response())
+}
+
 pub(super) async fn handle_twitch_page(
     State(api): State<Arc<Api>>,
     Path(login): Path<String>,

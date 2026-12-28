@@ -1,3 +1,4 @@
+import base64
 import math
 import time
 from datetime import datetime
@@ -7,6 +8,7 @@ from datetime import timezone
 import requests
 
 from ..utils.context import Context
+from ..utils.fake_moblin import SNAPSHOT
 from ..utils.fake_twitch import user_id_of
 from ..utils.frontend import Dashboard
 from ..utils.test_case import TestCase
@@ -1111,10 +1113,10 @@ class PlacePictureFromMoblin(PlacesTestCase):
         self.assert_equal(moblin.set_current_place_picture()["result"], {"ok": {}})
         [place] = self.places(page_id)
         storage = self.backend.fake_s3
-        [key] = [key for key in storage.objects if key.startswith(f"{place['id']}/")]
+        [key] = [key for key in storage.objects if key.startswith(f"places/{place['id']}/")]
         self.assert_equal(place["picture"], f"{storage.public_url}/{key}")
         response = requests.get(place["picture"], timeout=10)
-        self.assert_equal([response.status_code, response.content[:3]], [200, b"\xff\xd8\xff"])
+        self.assert_equal([response.status_code, response.content], [200, base64.b64decode(SNAPSHOT)])
         self.assert_equal(moblin.get_places()["data"]["getPlaces"]["current"]["hasPicture"], True)
         refused("The current place already has a picture.")
         streamer.update_place(page_id, place["id"], {**visby, "picture": place["picture"]})
@@ -1125,7 +1127,7 @@ class PlacePictureFromMoblin(PlacesTestCase):
         self.assert_equal(moblin.set_current_place_picture()["result"], {"ok": {}})
         streamer.remove_place(page_id, place["id"])
         self.wait_until(
-            lambda: not any(key.startswith(f"{place['id']}/") for key in storage.objects),
+            lambda: not any(key.startswith(f"places/{place['id']}/") for key in storage.objects),
             "the removed place's picture to leave the storage",
         )
 

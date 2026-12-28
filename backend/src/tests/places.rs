@@ -2813,8 +2813,8 @@ fn a_snapshot_is_kept_until_its_place_shows_another_picture() {
         .unwrap()
         .id;
     assert_eq!(places.unpictured_current("page", noon), Ok(id.clone()));
-    let key = format!("{id}/0123456789abcdef.jpg");
-    let picture = format!("http://localhost:9000/pictures/{key}");
+    let key = format!("places/{id}/0123456789abcdef.jpg");
+    let picture = format!("http://localhost:9000/files/{key}");
     places.set_snapshot("page", &id, &key, &picture).unwrap();
     assert_eq!(
         places.unpictured_current("page", noon),
@@ -2852,7 +2852,7 @@ fn a_snapshot_is_kept_until_its_place_shows_another_picture() {
     super::replace(&database.lock(), "page", &backup).unwrap();
     assert!(!places.feed("page", noon, 0).current.unwrap().has_picture);
     let other = NewPlace {
-        picture: Some(format!("https://example.com/{id}/square.jpg")),
+        picture: Some(format!("https://example.com/places/{id}/square.jpg")),
         ..place("Stockholm", today)
     };
     places.update("page", &id, other).unwrap();

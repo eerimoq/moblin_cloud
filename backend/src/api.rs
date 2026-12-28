@@ -31,7 +31,7 @@ use crate::paypal::PayPal;
 use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
-use crate::snapshots::Snapshots;
+use crate::storage::Storage;
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
 use crate::youtube::YouTube;
@@ -132,7 +132,7 @@ pub struct Api {
     pub paypal: Option<PayPal>,
     pub stripe: Option<Stripe>,
     pub youtube: YouTube,
-    pub snapshots: Option<Snapshots>,
+    pub storage: Option<Storage>,
     pub orders: Orders,
     pub allowances: Allowances,
     pub deliveries: Deliveries,
@@ -400,6 +400,7 @@ pub fn router(api: Arc<Api>) -> Router {
         )
         .route("/pages/{id}", get(handle_page))
         .route("/pages/{id}/image", get(handle_page_image))
+        .route("/storage/{*key}", get(handle_stored))
         .route("/pages/{id}/events", get(handle_public_page_events))
         .route("/pages/{id}/places", get(handle_places))
         .route("/places/tiles/{z}/{x}/{y}", get(handle_place_tile))
