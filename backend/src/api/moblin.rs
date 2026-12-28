@@ -6,12 +6,13 @@ use axum::response::Response;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use log::{info, warn};
+use uuid::Uuid;
 
 use super::*;
 use crate::icons::Icon;
 use crate::places::{NewPlace, PlaceError, country_tag};
 use crate::remote_control::{Socket, StreamerRequest, StreamerResponse};
-use crate::storage::{self, Storage};
+use crate::storage::Storage;
 
 pub(super) async fn handle_remote_control_streamer(
     State(api): State<Arc<Api>>,
@@ -90,7 +91,7 @@ async fn handle_request(
         .and_then(|image| BASE64_STANDARD.decode(image).ok())
         .filter(|image| image.starts_with(&[0xff, 0xd8, 0xff]))
         .ok_or("A place's picture is a JPEG of at most 3 MB.")?;
-    let key = format!("places/{place}/{}.jpg", storage::version(&jpeg));
+    let key = format!("places/{place}/{}.jpg", Uuid::new_v4().simple());
     let size = jpeg.len();
     if let Err(error) = storage.put(&key, jpeg).await {
         warn!("failed to store snapshot {key} of page {page_id}: {error:#}");
@@ -122,10 +123,10 @@ pub async fn watch_snapshots(api: Arc<Api>) {
 }
 
 async fn delete_unused_snapshots(api: &Api, storage: &Storage) {
-    for key in api.places.unused_snapshots() {
-        match storage.delete(&key).await {
-            Ok(()) => api.places.forget_snapshot(&key),
-            Err(error) => warn!("failed to delete snapshot {key}: {error:#}"),
+    for (key, place) in api.places.take_unused_snapshots() {
+        if let Err(error) = storage.delete(&key).await {
+            warn!("failed to delete snapshot {key}: {error:#}");
+            api.places.remember_snapshot(&key, &place);
         }
     }
 }

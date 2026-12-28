@@ -745,7 +745,7 @@ async fn moblin_sends_a_picture_for_the_current_place_without_one() {
     assert!(!unused().await);
     *s3.down.lock().unwrap() = false;
     assert!(unused().await);
-    assert!(api.places.unused_snapshots().is_empty());
+    assert!(api.places.take_unused_snapshots().is_empty());
     assert_eq!(
         ask(&mut socket, 8, picture(&snapshot)).await,
         json!({"id": 8, "result": {"ok": {}}})

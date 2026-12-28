@@ -5,7 +5,6 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, Url};
-use ring::digest::{SHA256, digest};
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 use uuid::Uuid;
 
@@ -30,13 +29,6 @@ enum Place {
 pub struct Storage {
     place: Place,
     public_url: String,
-}
-
-pub fn version(content: &[u8]) -> String {
-    digest(&SHA256, content).as_ref()[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 fn is_key(key: &str) -> bool {

@@ -1032,7 +1032,7 @@ pub fn replace(database: &Connection, page: &str, places: &[SavedPlace]) -> rusq
              SELECT 1 FROM place_snapshots WHERE place = places.id
              AND substr(places.picture, -length(key) - 1) = '/' || key
          )",
-        [page, &"[0-9a-f]".repeat(16)],
+        [page, &"[0-9a-f]".repeat(32)],
     )?;
     Ok(())
 }
@@ -1678,26 +1678,35 @@ impl Places {
         Ok(transaction.commit()?)
     }
 
-    pub fn unused_snapshots(&self) -> Vec<String> {
-        query_all(
-            &self.database.read(),
-            "SELECT key FROM place_snapshots WHERE NOT EXISTS (
-                 SELECT 1 FROM places WHERE id = place
-                 AND substr(picture, -length(key) - 1) = '/' || key
-             ) LIMIT 100",
-            [],
-            |row| row.get(0),
-            "read the unused snapshots",
-        )
+    pub fn take_unused_snapshots(&self) -> Vec<(String, String)> {
+        let mut database = self.database.lock();
+        let taken = database.transaction().and_then(|transaction| {
+            let unused = transaction
+                .prepare(
+                    "DELETE FROM place_snapshots WHERE key IN (
+                         SELECT key FROM place_snapshots WHERE NOT EXISTS (
+                             SELECT 1 FROM places WHERE id = place
+                             AND substr(picture, -length(key) - 1) = '/' || key
+                         ) LIMIT 100
+                     ) RETURNING key, place",
+                )?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            transaction.commit()?;
+            Ok(unused)
+        });
+        taken.unwrap_or_else(|error| {
+            warn!("failed to take the unused snapshots: {error:#}");
+            Vec::new()
+        })
     }
 
-    pub fn forget_snapshot(&self, key: &str) {
-        if let Err(error) = self
-            .database
-            .lock()
-            .execute("DELETE FROM place_snapshots WHERE key = ?1", [key])
-        {
-            warn!("failed to forget snapshot {key}: {error:#}");
+    pub fn remember_snapshot(&self, key: &str, place: &str) {
+        if let Err(error) = self.database.lock().execute(
+            "INSERT OR REPLACE INTO place_snapshots (key, place) VALUES (?1, ?2)",
+            [key, place],
+        ) {
+            warn!("failed to remember snapshot {key}: {error:#}");
         }
     }
 
