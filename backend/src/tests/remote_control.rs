@@ -528,6 +528,7 @@ fn messages_to_streamer_match_moblin() {
                         date: Some("2025-06-01".to_string()),
                         end_date: Some("2025-06-03".to_string()),
                         public: true,
+                        has_picture: true,
                     },
                     Summary {
                         id: "b".to_string(),
@@ -537,13 +538,14 @@ fn messages_to_streamer_match_moblin() {
                         date: None,
                         end_date: None,
                         public: false,
+                        has_picture: false,
                     },
                 ],
                 more: true,
                 current: None,
             })),
         }),
-        r#"{"response":{"id":3,"result":{"ok":{}},"data":{"getPlaces":{"places":[{"id":"a","name":"Stockholm","latitude":59.33,"longitude":18.07,"date":"2025-06-01","endDate":"2025-06-03","public":true},{"id":"b","name":"Someday","latitude":1.5,"longitude":-2.5,"public":false}],"more":true}}}}"#
+        r#"{"response":{"id":3,"result":{"ok":{}},"data":{"getPlaces":{"places":[{"id":"a","name":"Stockholm","latitude":59.33,"longitude":18.07,"date":"2025-06-01","endDate":"2025-06-03","public":true,"hasPicture":true},{"id":"b","name":"Someday","latitude":1.5,"longitude":-2.5,"public":false,"hasPicture":false}],"more":true}}}}"#
     );
     assert_eq!(
         encode(&MessageToStreamer::Response {
@@ -560,10 +562,11 @@ fn messages_to_streamer_match_moblin() {
                     date: Some("2025-06-01".to_string()),
                     end_date: None,
                     public: true,
+                    has_picture: false,
                 }),
             })),
         }),
-        r#"{"response":{"id":4,"result":{"ok":{}},"data":{"getPlaces":{"places":[],"more":false,"current":{"id":"a","name":"Stockholm","latitude":59.33,"longitude":18.07,"date":"2025-06-01","public":true}}}}}"#
+        r#"{"response":{"id":4,"result":{"ok":{}},"data":{"getPlaces":{"places":[],"more":false,"current":{"id":"a","name":"Stockholm","latitude":59.33,"longitude":18.07,"date":"2025-06-01","public":true,"hasPicture":false}}}}}"#
     );
     assert_eq!(
         encode(&MessageToStreamer::Response {
@@ -972,18 +975,15 @@ async fn a_disconnect_forgets_the_status_and_state() {
     let old = streamers.connect("page", "device", Arc::default()).unwrap();
     let watch = streamers.watch(("page", "device"), Some("viewer"));
     let on_icon = |_: &'static Icon| {};
-    let no_requests = |_: StreamerRequest| Ok(None);
     streamers.handle(
         ("page", "device", old.number),
         decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
         &on_icon,
-        &no_requests,
     );
     streamers.handle(
         ("page", "device", old.number),
         decode(r#"{"event":{"data":{"state":{"data":{"streaming":true}}}}}"#),
         &on_icon,
-        &no_requests,
     );
     let snapshot = streamers.watch(("page", "device"), Some("viewer")).snapshot;
     assert_eq!(snapshot.status["general"]["batteryLevel"], 50);
@@ -1014,7 +1014,6 @@ async fn status_is_only_asked_for_until_moblin_pushes_all_of_it() {
         count
     };
     let on_icon = |_: &'static Icon| {};
-    let no_requests = |_: StreamerRequest| Ok(None);
     assert_eq!(asked(), 1);
     sleep(Duration::from_secs(6)).await;
     assert_eq!(asked(), 1);
@@ -1022,7 +1021,6 @@ async fn status_is_only_asked_for_until_moblin_pushes_all_of_it() {
         ("page", "device", connection.number),
         decode(r#"{"event":{"data":{"status":{"topRight":{}}}}}"#),
         &on_icon,
-        &no_requests,
     );
     sleep(Duration::from_secs(5)).await;
     assert_eq!(asked(), 1);
@@ -1030,7 +1028,6 @@ async fn status_is_only_asked_for_until_moblin_pushes_all_of_it() {
         ("page", "device", connection.number),
         decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
         &on_icon,
-        &no_requests,
     );
     sleep(Duration::from_secs(11)).await;
     assert_eq!(asked(), 0);
@@ -1072,7 +1069,6 @@ async fn filter_changes_are_merged_into_the_state() {
     let session = streamers.connect("page", "device", Arc::default()).unwrap();
     let mut watch = streamers.watch(("page", "device"), Some("viewer"));
     let on_icon = |_: &'static Icon| {};
-    let no_requests = |_: StreamerRequest| Ok(None);
     for filters in [
         r#"[{"movie":{}},true,{"sepia":{}},false]"#,
         r#"[{"sepia":{}},true,{"crt":{}},true]"#,
@@ -1083,7 +1079,6 @@ async fn filter_changes_are_merged_into_the_state() {
                 r#"{{"event":{{"data":{{"state":{{"data":{{"filters":{filters}}}}}}}}}}}"#
             )),
             &on_icon,
-            &no_requests,
         );
     }
     let merged = serde_json::json!([{"movie": {}}, true, {"sepia": {}}, true, {"crt": {}}, true]);
@@ -1158,23 +1153,16 @@ fn moblins_requests_match_moblin() {
 
 #[tokio::test]
 async fn moblins_requests_are_always_answered() {
-    let streamers = Streamers::new(Duration::ZERO);
-    let session = streamers.connect("page", "device", Arc::default()).unwrap();
-    let on_icon = |_: &'static Icon| {};
-    let on_request = |request: StreamerRequest| match request {
+    let on_request = async |request: StreamerRequest| match request {
         StreamerRequest::DeletePlace { .. } => Ok(None),
         _ => Err("No.".to_string()),
     };
-    let answer = |message: &str| {
-        streamers.handle(
-            ("page", "device", session.number),
-            decode(message),
-            &on_icon,
-            &on_request,
-        )
+    let answer = async |message: &str| match decode(message) {
+        MessageToAssistant::Request { id, data } => Some(answer(id, data, &on_request).await),
+        _ => None,
     };
     assert_eq!(
-        answer(r#"{"request":{"id":1,"data":{"deletePlace":{"id":"a"}}}}"#),
+        answer(r#"{"request":{"id":1,"data":{"deletePlace":{"id":"a"}}}}"#).await,
         Some(MessageToStreamer::Response {
             id: 1,
             result: Outcome::Ok {},
@@ -1182,7 +1170,7 @@ async fn moblins_requests_are_always_answered() {
         })
     );
     assert_eq!(
-        answer(r#"{"request":{"id":2,"data":{"getPlaces":{"offset":0}}}}"#),
+        answer(r#"{"request":{"id":2,"data":{"getPlaces":{"offset":0}}}}"#).await,
         Some(MessageToStreamer::Response {
             id: 2,
             result: Outcome::Error {},
@@ -1192,7 +1180,7 @@ async fn moblins_requests_are_always_answered() {
         })
     );
     assert_eq!(
-        answer(r#"{"request":{"id":3,"data":{"getWeather":{}}}}"#),
+        answer(r#"{"request":{"id":3,"data":{"getWeather":{}}}}"#).await,
         Some(MessageToStreamer::Response {
             id: 3,
             result: Outcome::UnknownRequest {},

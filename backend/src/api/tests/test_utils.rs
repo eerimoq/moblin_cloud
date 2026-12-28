@@ -34,12 +34,14 @@ use crate::youtube::YouTube;
 
 mod fake_kick;
 mod fake_paypal;
+mod fake_s3;
 mod fake_stripe;
 mod fake_twitch;
 mod fake_youtube;
 
 pub(crate) use fake_kick::*;
 pub(crate) use fake_paypal::*;
+pub(crate) use fake_s3::*;
 pub(crate) use fake_stripe::*;
 pub(crate) use fake_twitch::*;
 pub(crate) use fake_youtube::*;
@@ -93,6 +95,7 @@ pub(crate) fn build_api(
         paypal,
         stripe,
         youtube: YouTube::new(reqwest::Client::new(), "http://127.0.0.1:9".to_string()),
+        snapshots: None,
         orders: Orders::new(database.clone(), DEADLINE),
         allowances: Allowances::new(database.clone()),
         deliveries: Deliveries::new(database.clone()),

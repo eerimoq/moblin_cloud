@@ -3,12 +3,16 @@ use std::sync::Arc;
 use axum::extract::{Path, State, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::response::Response;
-use log::info;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use log::{info, warn};
 
 use super::*;
 use crate::icons::Icon;
-use crate::places::{NewPlace, country_tag};
+use crate::images;
+use crate::places::{NewPlace, PlaceError, country_tag};
 use crate::remote_control::{Socket, StreamerRequest, StreamerResponse};
+use crate::snapshots::Snapshots;
 
 pub(super) async fn handle_remote_control_streamer(
     State(api): State<Arc<Api>>,
@@ -58,7 +62,81 @@ fn handle_icon(api: &Api, page_id: &str, icon: &Icon) {
     api.pages.set_icon(page_id, icon.id);
 }
 
-fn handle_request(
+async fn handle_request(
+    api: &Api,
+    page_id: &str,
+    request: StreamerRequest,
+) -> Result<Option<StreamerResponse>, String> {
+    let image = match request {
+        StreamerRequest::SetCurrentPlacePicture { image } => image,
+        request => return change_places(api, page_id, request),
+    };
+    let Some(snapshots) = &api.snapshots else {
+        return Err("Place pictures from Moblin are not set up here.".to_string());
+    };
+    if !api
+        .accounts
+        .of_page(page_id)
+        .is_some_and(|account| account.premium)
+    {
+        return Err("Place pictures from Moblin are only for premium accounts.".to_string());
+    }
+    let at = crate::deliveries::now();
+    let place = api
+        .places
+        .unpictured_current(page_id, at)
+        .map_err(places::moblin_place_error)?;
+    let jpeg = tokio::task::spawn_blocking(move || {
+        Some(image)
+            .filter(|image| image.len() <= 4_000_000)
+            .and_then(|image| BASE64_STANDARD.decode(image).ok())
+            .and_then(|image| images::place(&image))
+    })
+    .await
+    .ok()
+    .flatten()
+    .ok_or("That picture could not be read.")?;
+    let key = Snapshots::key(&place, &jpeg);
+    let size = jpeg.len();
+    if let Err(error) = snapshots.put(&key, jpeg).await {
+        warn!("failed to store snapshot {key} of page {page_id}: {error:#}");
+        return Err(places::moblin_place_error(PlaceError::NotSaved));
+    }
+    api.backups.before(page_id, crate::backups::Cause::Moblin);
+    if let Err(error) = api
+        .places
+        .set_snapshot(page_id, &place, &key, &snapshots.url(&key))
+    {
+        if let Err(error) = snapshots.delete(&key).await {
+            warn!("failed to delete snapshot {key}: {error:#}");
+        }
+        return Err(places::moblin_place_error(error));
+    }
+    info!("page {page_id} stored snapshot {key} of {size} bytes");
+    api.changed(page_id, Change::Page);
+    Ok(None)
+}
+
+pub async fn watch_snapshots(api: Arc<Api>) {
+    let Some(snapshots) = &api.snapshots else {
+        return;
+    };
+    loop {
+        delete_unused_snapshots(&api, snapshots).await;
+        tokio::time::sleep(api.timing.snapshots).await;
+    }
+}
+
+async fn delete_unused_snapshots(api: &Api, snapshots: &Snapshots) {
+    for key in api.places.unused_snapshots() {
+        match snapshots.delete(&key).await {
+            Ok(()) => api.places.forget_snapshot(&key),
+            Err(error) => warn!("failed to delete snapshot {key}: {error:#}"),
+        }
+    }
+}
+
+fn change_places(
     api: &Api,
     page_id: &str,
     request: StreamerRequest,
@@ -121,6 +199,7 @@ fn handle_request(
             public,
         ),
         StreamerRequest::DeletePlace { id } => api.places.remove(page_id, &id),
+        StreamerRequest::SetCurrentPlacePicture { .. } => return Ok(None),
     };
     changed.map_err(places::moblin_place_error)?;
     api.changed(page_id, Change::Page);

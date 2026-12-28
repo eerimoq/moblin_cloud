@@ -31,6 +31,7 @@ use crate::paypal::PayPal;
 use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
+use crate::snapshots::Snapshots;
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
 use crate::youtube::YouTube;
@@ -77,6 +78,7 @@ use effects::*;
 use events::*;
 use mcp::*;
 use media::*;
+pub use moblin::watch_snapshots;
 use moblin::*;
 use monitor::*;
 use oauth::*;
@@ -104,6 +106,7 @@ pub struct Timing {
     pub moblin_answer: Duration,
     pub live: Duration,
     pub clips: Duration,
+    pub snapshots: Duration,
 }
 
 impl Default for Timing {
@@ -115,6 +118,7 @@ impl Default for Timing {
             moblin_answer: Duration::from_secs(5),
             live: Duration::from_secs(60),
             clips: Duration::from_secs(15 * 60),
+            snapshots: Duration::from_secs(10 * 60),
         }
     }
 }
@@ -128,6 +132,7 @@ pub struct Api {
     pub paypal: Option<PayPal>,
     pub stripe: Option<Stripe>,
     pub youtube: YouTube,
+    pub snapshots: Option<Snapshots>,
     pub orders: Orders,
     pub allowances: Allowances,
     pub deliveries: Deliveries,

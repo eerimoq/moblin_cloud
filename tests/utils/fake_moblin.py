@@ -963,6 +963,11 @@ class FakeMoblin:
         if kind == "widgets" and picked is not None and same_id(picked, item_id):
             self.send_media()
 
+    def snapshot(self) -> str:
+        width, height = 640, 360
+        rows = b"".join(b"\x00" + bytes((y * 255 // height, 90, 160)) * width for y in range(height))
+        return base64.b64encode(png(width, height, rows)).decode()
+
     def video_source_snapshot(self, widget_id: str) -> bytes | None:
         found = find(self.database["widgets"], widget_id)
         if found is None or found.get("type") != "Video source":

@@ -24,6 +24,7 @@ mod places;
 mod rate_limit;
 mod remote_control;
 mod requests;
+mod snapshots;
 mod stripe;
 mod subscribers;
 mod traffic;
@@ -60,6 +61,7 @@ use crate::paypal::PayPal;
 use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
+use crate::snapshots::{Snapshots, Storage};
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
 use crate::youtube::YouTube;
@@ -151,6 +153,40 @@ struct Cli {
     /// Base URL of YouTube to look videos up at instead of YouTube's, for a fake YouTube in tests.
     #[arg(long, value_name = "URL")]
     youtube_url: Option<String>,
+    /// URL of an S3 compatible storage to keep the place pictures Moblin sends in. Without it
+    /// Moblin can't send any.
+    #[arg(
+        long,
+        env = "PICTURES_S3_URL",
+        value_name = "URL",
+        requires_all = ["pictures_s3_bucket", "pictures_s3_access_key_id", "pictures_s3_secret_access_key", "pictures_url"]
+    )]
+    pictures_s3_url: Option<String>,
+    /// Bucket of the place pictures.
+    #[arg(long, env = "PICTURES_S3_BUCKET", requires = "pictures_s3_url")]
+    pictures_s3_bucket: Option<String>,
+    /// Region of the place pictures' bucket.
+    #[arg(long, env = "PICTURES_S3_REGION", default_value = "auto")]
+    pictures_s3_region: String,
+    /// Access key ID that may put and delete objects in the place pictures' bucket.
+    #[arg(long, env = "PICTURES_S3_ACCESS_KEY_ID", requires = "pictures_s3_url")]
+    pictures_s3_access_key_id: Option<String>,
+    /// Secret access key of the access key ID.
+    #[arg(
+        long,
+        env = "PICTURES_S3_SECRET_ACCESS_KEY",
+        hide_env_values = true,
+        requires = "pictures_s3_url"
+    )]
+    pictures_s3_secret_access_key: Option<String>,
+    /// Public URL the objects of the place pictures' bucket are read at.
+    #[arg(
+        long,
+        env = "PICTURES_URL",
+        value_name = "URL",
+        requires = "pictures_s3_url"
+    )]
+    pictures_url: Option<String>,
     /// Session signing secret. Random without it.
     #[arg(long, env = "SESSION_SECRET", hide_env_values = true)]
     session_secret: Option<String>,
@@ -189,6 +225,8 @@ struct Cli {
     live_interval: u64,
     #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().clips.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
     clips_interval: u64,
+    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().snapshots.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    snapshots_interval: u64,
 }
 
 fn extension_client_id(value: &str) -> Result<String, String> {
@@ -368,6 +406,38 @@ async fn main() -> Result<()> {
             None
         }
     };
+    let snapshots = match (
+        cli.pictures_s3_url,
+        cli.pictures_s3_bucket,
+        cli.pictures_s3_access_key_id,
+        cli.pictures_s3_secret_access_key,
+        cli.pictures_url,
+    ) {
+        (
+            Some(url),
+            Some(bucket),
+            Some(access_key_id),
+            Some(secret_access_key),
+            Some(public_url),
+        ) => {
+            info!("keeping Moblin's place pictures in {bucket} at {url}");
+            Some(Snapshots::new(
+                http_client(),
+                Storage {
+                    url,
+                    bucket,
+                    region: cli.pictures_s3_region,
+                    access_key_id,
+                    secret_access_key,
+                    public_url,
+                },
+            )?)
+        }
+        _ => {
+            warn!("no S3 storage, Moblin can't send place pictures");
+            None
+        }
+    };
     let api = Arc::new(Api {
         remote_control,
         pages,
@@ -382,6 +452,7 @@ async fn main() -> Result<()> {
                 .inspect(|url| warn!("looking videos up at {url} instead of YouTube"))
                 .unwrap_or_else(|| youtube::URL.to_string()),
         ),
+        snapshots,
         orders: Orders::new(database.clone(), Duration::from_secs(cli.payment_deadline)),
         allowances: Allowances::new(database.clone()),
         deliveries,
@@ -411,6 +482,7 @@ async fn main() -> Result<()> {
             moblin_answer: Duration::from_secs(cli.moblin_answer_timeout),
             live: Duration::from_secs(cli.live_interval),
             clips: Duration::from_secs(cli.clips_interval),
+            snapshots: Duration::from_secs(cli.snapshots_interval),
         },
     });
     tokio::spawn({
@@ -424,6 +496,7 @@ async fn main() -> Result<()> {
     tokio::spawn(api::settle_orders(api.clone()));
     tokio::spawn(api::watch_live(api.clone()));
     tokio::spawn(api::watch_clips(api.clone()));
+    tokio::spawn(api::watch_snapshots(api.clone()));
     tokio::spawn({
         let api = api.clone();
         async move {

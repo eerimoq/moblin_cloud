@@ -431,6 +431,10 @@ impl Database {
                      version TEXT NOT NULL,
                      data BLOB NOT NULL
                  );
+                 CREATE TABLE IF NOT EXISTS place_snapshots (
+                     key TEXT PRIMARY KEY,
+                     place TEXT NOT NULL
+                 );
                  CREATE TABLE IF NOT EXISTS page_icons (
                      id TEXT PRIMARY KEY,
                      icon TEXT NOT NULL

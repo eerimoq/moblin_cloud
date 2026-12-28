@@ -70,6 +70,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - The `patchScene`, `patchWidget`, `patchStream`, `patchChat` and `patchMacro` requests need a Moblin that has them. Only the AI apps send them, so an older Moblin refuses every change an AI app makes to its scenes, widgets, streams, macros and chat settings. The dashboard still sends the update requests, and moves to patches once a Moblin with them is released.
 - The `live` event needs a Moblin and a backend that both have it. An older backend ignores it, and an older Moblin never sends it, so its places are only live through the Twitch check of the premium accounts. It only says that Moblin streams, never where the streamer is.
 - Moblin asks the backend too: a `request` from Moblin is answered with a `response` to Moblin, the same envelopes as the other way, with their own request and response types (`getPlaces`, `createPlace`, `updatePlace`, `deletePlace`). They need a Moblin and a backend that both have them: an older Moblin never asks, and an older backend never answers, so Moblin gives up after 10 seconds.
+- The `setCurrentPlacePicture` request and the `hasPicture` of `getPlaces`' places need a Moblin and a backend that both have them. An older backend answers `unknownRequest` and lists the places without `hasPicture`, and a backend without a storage for the pictures refuses with a sentence.
 - A tag publishes the Docker images and a push to main deploys the frontend, so never create a tag or dispatch a deploy workflow to test a change.
 
 ## Conventions

@@ -114,6 +114,13 @@ Everything is optional, but nobody can sign in without Twitch or Kick.
   `PAYPAL_SANDBOX=true` uses PayPal's sandbox.
 - Stripe: a Stripe Connect platform, with `STRIPE_SECRET_KEY` and
   `STRIPE_PUBLISHABLE_KEY`. A test mode key takes test payments.
+- Place pictures from Moblin: a bucket in an S3 compatible storage whose objects
+  anyone can read, like Cloudflare R2 with a public domain. Set `PICTURES_S3_URL` to
+  the storage's S3 address, `PICTURES_S3_BUCKET`, `PICTURES_S3_ACCESS_KEY_ID` and
+  `PICTURES_S3_SECRET_ACCESS_KEY` of a key that may put and delete objects, and
+  `PICTURES_URL` to the address the bucket's objects are read at. `PICTURES_S3_REGION`
+  is `auto` unless the storage needs one. Without them Moblin can't send a picture
+  for a place.
 - `ADMINS`: comma separated `twitch:<Twitch user ID>` or `kick:<Kick user ID>`
   (a bare ID is a Twitch one) of the accounts that see the admin page. The
   admin page makes accounts premium, admins included, verifies and bans accounts and can

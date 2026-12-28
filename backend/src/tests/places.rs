@@ -2797,3 +2797,66 @@ fn a_saved_place_is_current_by_the_days_where_it_now_is() {
         .unwrap();
     assert!(!current(noon));
 }
+
+#[test]
+fn a_snapshot_is_kept_until_its_place_shows_another_picture() {
+    let database = Database::temporary();
+    let places = Places::new(database.clone());
+    let today = Some("2026-12-17");
+    let noon = 1_797_465_600 + 12 * 3600;
+    assert_eq!(
+        places.unpictured_current("page", noon),
+        Err(PlaceError::NoCurrent)
+    );
+    let id = places
+        .create("page", place("Stockholm", today), true)
+        .unwrap()
+        .id;
+    assert_eq!(places.unpictured_current("page", noon), Ok(id.clone()));
+    let key = format!("{id}/0123456789abcdef.jpg");
+    let picture = format!("http://localhost:9000/pictures/{key}");
+    places.set_snapshot("page", &id, &key, &picture).unwrap();
+    assert_eq!(
+        places.unpictured_current("page", noon),
+        Err(PlaceError::Pictured)
+    );
+    assert_eq!(
+        places.set_snapshot("page", &id, &key, &picture),
+        Err(PlaceError::Pictured)
+    );
+    assert_eq!(
+        places.set_snapshot("other", &id, &key, &picture),
+        Err(PlaceError::NoCurrent)
+    );
+    assert!(places.feed("page", noon, 0).current.unwrap().has_picture);
+    let pictured = |picture: &str| NewPlace {
+        picture: Some(picture.to_string()),
+        ..place("Stockholm", today)
+    };
+    assert_eq!(
+        places.update("page", &id, pictured("http://localhost:9000/other.jpg")),
+        Err(PlaceError::Invalid)
+    );
+    let saved = places.update("page", &id, pictured(&picture)).unwrap();
+    assert_eq!(saved.details.picture, Some(picture.clone()));
+    assert!(places.unused_snapshots().is_empty());
+    let backup = super::saved(&database.lock(), "page").unwrap();
+    places
+        .update("page", &id, place("Stockholm", today))
+        .unwrap();
+    assert_eq!(places.unused_snapshots(), std::slice::from_ref(&key));
+    super::replace(&database.lock(), "page", &backup).unwrap();
+    assert!(places.unused_snapshots().is_empty());
+    assert!(places.feed("page", noon, 0).current.unwrap().has_picture);
+    places.forget_snapshot(&key);
+    super::replace(&database.lock(), "page", &backup).unwrap();
+    assert!(!places.feed("page", noon, 0).current.unwrap().has_picture);
+    let other = NewPlace {
+        picture: Some(format!("https://example.com/{id}/square.jpg")),
+        ..place("Stockholm", today)
+    };
+    places.update("page", &id, other).unwrap();
+    let backup = super::saved(&database.lock(), "page").unwrap();
+    super::replace(&database.lock(), "page", &backup).unwrap();
+    assert!(places.feed("page", noon, 0).current.unwrap().has_picture);
+}

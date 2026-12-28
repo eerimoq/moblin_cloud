@@ -15,6 +15,8 @@ from .config import FRONTEND_URL
 from .config import Config
 from .fake_kick import FakeKick
 from .fake_paypal import FakePayPal
+from .fake_s3 import BUCKET
+from .fake_s3 import FakeS3
 from .fake_stripe import FakeStripe
 from .fake_twitch import FakeTwitch
 from .fake_twitch import user_id_of as twitch_user_id_of
@@ -70,11 +72,13 @@ class Backend:
         self.fake_paypal = FakePayPal()
         self.fake_stripe = FakeStripe()
         self.fake_youtube = FakeYouTube()
+        self.fake_s3 = FakeS3()
 
     def __enter__(self):
         self.fake_paypal.start()
         self.fake_stripe.start()
         self.fake_youtube.start()
+        self.fake_s3.start()
         self.start()
         return self
 
@@ -83,6 +87,7 @@ class Backend:
         self.fake_paypal.stop()
         self.fake_stripe.stop()
         self.fake_youtube.stop()
+        self.fake_s3.stop()
 
     def start(self, without: Iterable[str] = (), extra: Iterable[str] = ()):
         """Starts the backend, without the given options, like "--session-secret", and with the extra
@@ -182,6 +187,7 @@ class Backend:
             ["--moblin-answer-timeout", "2"],
             ["--live-interval", "1"],
             ["--clips-interval", "1"],
+            ["--snapshots-interval", "1"],
             ["--twitch-sign-in-url", self.fake_twitch.url],
             ["--kick-sign-in-url", self.fake_kick.url],
             ["--paypal-url", self.fake_paypal.url],
@@ -193,6 +199,11 @@ class Backend:
             ["--stripe-secret-key", stripe["secret-key"]],
             ["--stripe-publishable-key", stripe["publishable-key"]],
             ["--youtube-url", self.fake_youtube.url],
+            ["--pictures-s3-url", self.fake_s3.url],
+            ["--pictures-s3-bucket", BUCKET],
+            ["--pictures-s3-access-key-id", "fake"],
+            ["--pictures-s3-secret-access-key", "fake"],
+            ["--pictures-url", self.fake_s3.public_url],
         ]
         without = set(without)
         return [argument for option in options if option[0] not in without for argument in option]

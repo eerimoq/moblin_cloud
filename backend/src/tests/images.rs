@@ -63,3 +63,23 @@ fn bad_images_are_refused() {
     cut.truncate(cut.len() / 2);
     assert_eq!(banner(&cut), None);
 }
+
+#[test]
+fn place_pictures_are_shrunk_and_never_enlarged() {
+    assert_eq!(
+        decode(&place(&png(1920, 1080)).unwrap()).dimensions(),
+        (1280, 720)
+    );
+    assert_eq!(
+        decode(&place(&png(1080, 1920)).unwrap()).dimensions(),
+        (720, 1280)
+    );
+    assert_eq!(
+        decode(&place(&png(640, 360)).unwrap()).dimensions(),
+        (640, 360)
+    );
+    assert_eq!(place(&png(300, 300)), None);
+    assert_eq!(place(&png(400, 100)), None);
+    assert_eq!(place(&png(4001, 1000)), None);
+    assert_eq!(place(b"not an image"), None);
+}

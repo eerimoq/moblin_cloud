@@ -142,6 +142,9 @@ pub enum StreamerRequest {
     DeletePlace {
         id: String,
     },
+    SetCurrentPlacePicture {
+        image: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -149,6 +152,24 @@ pub enum StreamerRequest {
 pub enum StreamerResponse {
     GetPlaces(Feed),
     Error { message: String },
+}
+
+async fn answer<Answer>(
+    id: u64,
+    data: Value,
+    on_request: &impl Fn(StreamerRequest) -> Answer,
+) -> MessageToStreamer
+where
+    Answer: Future<Output = Result<Option<StreamerResponse>, String>>,
+{
+    let (result, data) = match serde_json::from_value(data) {
+        Ok(request) => match on_request(request).await {
+            Ok(data) => (Outcome::Ok {}, data),
+            Err(message) => (Outcome::Error {}, Some(StreamerResponse::Error { message })),
+        },
+        Err(_) => (Outcome::UnknownRequest {}, None),
+    };
+    MessageToStreamer::Response { id, result, data }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -1531,13 +1552,15 @@ impl Streamers {
         })
     }
 
-    pub async fn serve(
+    pub async fn serve<Answer>(
         &self,
         connection: Connection,
         socket: Socket,
         on_icon: impl Fn(&'static Icon),
-        on_request: impl Fn(StreamerRequest) -> Result<Option<StreamerResponse>, String>,
-    ) {
+        on_request: impl Fn(StreamerRequest) -> Answer,
+    ) where
+        Answer: Future<Output = Result<Option<StreamerResponse>, String>> + Send,
+    {
         let Connection {
             page_id,
             device,
@@ -1572,13 +1595,16 @@ impl Streamers {
                 {
                     match message {
                         Message::Text(text) => {
-                            if let Some(message) = self.receive(text.as_str(), socket_traffic)
-                                && let Some(reply) = self.handle(
-                                    (&page_id, &device, number),
-                                    message,
-                                    &on_icon,
-                                    &on_request,
-                                )
+                            let reply = match self.receive(text.as_str(), socket_traffic) {
+                                Some(MessageToAssistant::Request { id, data }) => {
+                                    Some(answer(id, data, &on_request).await)
+                                }
+                                Some(message) => {
+                                    self.handle((&page_id, &device, number), message, &on_icon)
+                                }
+                                None => None,
+                            };
+                            if let Some(reply) = reply
                                 && let Some(replies) = replies.upgrade()
                             {
                                 let _ = replies.send(reply);
@@ -1624,7 +1650,6 @@ impl Streamers {
         (page_id, device, number): (&str, &str, u64),
         message: MessageToAssistant,
         on_icon: &impl Fn(&'static Icon),
-        on_request: &impl Fn(StreamerRequest) -> Result<Option<StreamerResponse>, String>,
     ) -> Option<MessageToStreamer> {
         match message {
             MessageToAssistant::Ping {} => return Some(MessageToStreamer::Pong {}),
@@ -1766,19 +1791,7 @@ impl Streamers {
                     self.changes.notify(page_id, Change::Page);
                 }
             }
-            MessageToAssistant::Request { id, data } => {
-                let (result, data) = match serde_json::from_value(data) {
-                    Ok(request) => match on_request(request) {
-                        Ok(data) => (Outcome::Ok {}, data),
-                        Err(message) => {
-                            (Outcome::Error {}, Some(StreamerResponse::Error { message }))
-                        }
-                    },
-                    Err(_) => (Outcome::UnknownRequest {}, None),
-                };
-                return Some(MessageToStreamer::Response { id, result, data });
-            }
-            MessageToAssistant::Identify { .. } => {}
+            MessageToAssistant::Request { .. } | MessageToAssistant::Identify { .. } => {}
         }
         None
     }

@@ -47,7 +47,7 @@ fn place_error(error: PlaceError) -> Failure {
             StatusCode::NOT_FOUND,
             "This place is no longer on the map.",
         ),
-        PlaceError::NotSaved => unavailable(),
+        PlaceError::NotSaved | PlaceError::NoCurrent | PlaceError::Pictured => unavailable(),
     }
 }
 
@@ -60,6 +60,8 @@ pub(super) fn moblin_place_error(error: PlaceError) -> String {
         PlaceError::Undated => "A published place needs a date.".to_string(),
         PlaceError::Unknown => "This place is no longer on the map.".to_string(),
         PlaceError::NotSaved => "This is unavailable right now. Try again later.".to_string(),
+        PlaceError::NoCurrent => "There is no current place.".to_string(),
+        PlaceError::Pictured => "The current place already has a picture.".to_string(),
     }
 }
 

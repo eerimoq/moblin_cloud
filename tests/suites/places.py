@@ -1020,6 +1020,7 @@ class PlacesFromMoblin(PlacesTestCase):
             key: midsummer[key]
             for key in ["id", "name", "latitude", "longitude", "date", "endDate", "public"]
         }
+        stockholm["hasPicture"] = True
         listed = moblin.get_places()
         self.assert_equal(
             [listed["result"], listed["data"]],
@@ -1036,6 +1037,7 @@ class PlacesFromMoblin(PlacesTestCase):
         self.assert_equal([created["result"], "data" in created], [{"ok": {}}, False])
         [public] = self.places(page_id)
         visby["id"] = public["id"]
+        visby["hasPicture"] = False
         self.assert_equal([public["name"], public["tags"]], ["Visby", ["sweden"]])
         self.assert_equal(
             moblin.get_places()["data"]["getPlaces"],
@@ -1049,7 +1051,7 @@ class PlacesFromMoblin(PlacesTestCase):
             {"places": [visby, moved], "more": False, "current": visby},
         )
         kept = {**midsummer, **moved}
-        del kept["endDate"], kept["public"]
+        del kept["endDate"], kept["public"], kept["hasPicture"]
         self.assert_equal(self.places(page_id)[1], kept)
         undated = {key: value for key, value in moved.items() if key != "date"}
         refused = moblin.update_place(undated)
@@ -1083,6 +1085,51 @@ class PlacesFromMoblin(PlacesTestCase):
         )
 
 
+class PlacePictureFromMoblin(PlacesTestCase):
+    """Keep a snapshot a premium streamer's Moblin sends as the picture of the current place when it has none, and delete it from the storage once the place no longer shows it."""
+
+    def run(self):
+        moblin = self.context.moblin
+        streamer = self.sign_in("mapsnapshot")
+        page_id = streamer.page_id()
+        moblin.connect_to_backend(streamer.moblin_cloud_key())
+        today = datetime.now(timezone.utc).date().isoformat()
+        visby = {"name": "Visby", "latitude": 57.64, "longitude": 18.29, "date": today}
+
+        def refused(message: str):
+            answer = moblin.set_current_place_picture()
+            self.assert_equal(
+                [answer["result"], answer["data"]], [{"error": {}}, {"error": {"message": message}}]
+            )
+
+        refused("Place pictures from Moblin are only for premium accounts.")
+        admin = self.sign_in("admin")
+        admin.set_premium(self.account_id_of(admin, "mapsnapshot"), True)
+        refused("There is no current place.")
+        self.assert_equal(moblin.create_place({**visby, "public": True})["result"], {"ok": {}})
+        self.assert_equal(moblin.get_places()["data"]["getPlaces"]["current"]["hasPicture"], False)
+        self.assert_equal(moblin.set_current_place_picture()["result"], {"ok": {}})
+        [place] = self.places(page_id)
+        storage = self.backend.fake_s3
+        [key] = [key for key in storage.objects if key.startswith(f"{place['id']}/")]
+        self.assert_equal(place["picture"], f"{storage.public_url}/{key}")
+        response = requests.get(place["picture"], timeout=10)
+        self.assert_equal([response.status_code, response.content[:3]], [200, b"\xff\xd8\xff"])
+        self.assert_equal(moblin.get_places()["data"]["getPlaces"]["current"]["hasPicture"], True)
+        refused("The current place already has a picture.")
+        streamer.update_place(page_id, place["id"], {**visby, "picture": place["picture"]})
+        time.sleep(2)
+        self.assert_true(key in storage.objects)
+        streamer.update_place(page_id, place["id"], visby)
+        self.wait_until(lambda: key not in storage.objects, "the removed picture to leave the storage")
+        self.assert_equal(moblin.set_current_place_picture()["result"], {"ok": {}})
+        streamer.remove_place(page_id, place["id"])
+        self.wait_until(
+            lambda: not any(key.startswith(f"{place['id']}/") for key in storage.objects),
+            "the removed place's picture to leave the storage",
+        )
+
+
 def tests(context: Context):
     return [
         PlacesMap(context),
@@ -1105,4 +1152,5 @@ def tests(context: Context):
         PlacesLive(context),
         PlacesLiveFromMoblin(context),
         PlacesFromMoblin(context),
+        PlacePictureFromMoblin(context),
     ]

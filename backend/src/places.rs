@@ -134,6 +134,8 @@ pub struct Summary {
     #[serde(rename = "endDate", skip_serializing_if = "Option::is_none")]
     pub end_date: Option<String>,
     pub public: bool,
+    #[serde(rename = "hasPicture")]
+    pub has_picture: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -362,6 +364,8 @@ pub enum PlaceError {
     Undated,
     Unknown,
     NotSaved,
+    NoCurrent,
+    Pictured,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -556,6 +560,7 @@ fn summary(row: &Row) -> rusqlite::Result<Summary> {
         public: row.get(4)?,
         latitude: row.get(5)?,
         longitude: row.get(6)?,
+        has_picture: row.get(7)?,
     })
 }
 
@@ -866,6 +871,23 @@ fn forget_clips(database: &Connection, id: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+fn is_snapshot(database: &Connection, page: &str, id: &str, picture: &str) -> bool {
+    database
+        .query_row(
+            "SELECT 1 FROM place_snapshots
+             WHERE place = ?2 AND substr(?3, -length(key) - 1) = '/' || key
+             AND ?3 = (SELECT picture FROM places WHERE page = ?1 AND id = ?2)",
+            [page, id, picture],
+            |_| Ok(()),
+        )
+        .optional()
+        .unwrap_or_else(|error| {
+            warn!("failed to read the snapshot of place {id}: {error:#}");
+            None
+        })
+        .is_some()
+}
+
 fn set_tags(database: &Connection, id: &str, tags: &[String], cell: i64) -> rusqlite::Result<()> {
     database.execute("DELETE FROM place_tags WHERE place = ?1", [id])?;
     for (position, tag) in tags.iter().enumerate() {
@@ -1003,6 +1025,15 @@ pub fn replace(database: &Connection, page: &str, places: &[SavedPlace]) -> rusq
             )?;
         }
     }
+    database.execute(
+        "UPDATE places SET picture = NULL WHERE page = ?1
+         AND picture GLOB '*/' || id || '/' || ?2 || '.jpg'
+         AND NOT EXISTS (
+             SELECT 1 FROM place_snapshots WHERE place = places.id
+             AND substr(places.picture, -length(key) - 1) = '/' || key
+         )",
+        [page, &"[0-9a-f]".repeat(16)],
+    )?;
     Ok(())
 }
 
@@ -1564,8 +1595,8 @@ impl Places {
         let current = self.current(page, now);
         let mut places: Vec<Summary> = query_all(
             &self.database.read(),
-            "SELECT id, name, date, end_date, public, latitude, longitude FROM places
-             WHERE page = ?1
+            "SELECT id, name, date, end_date, public, latitude, longitude, picture IS NOT NULL
+             FROM places WHERE page = ?1
              ORDER BY date IS NULL, date DESC, rowid DESC LIMIT 26 OFFSET ?2",
             params![page, offset.min(2000)],
             summary,
@@ -1585,7 +1616,7 @@ impl Places {
             &self.database.read(),
             &format!(
                 "SELECT places.id, places.name, places.date, places.end_date, places.public,
-                 places.latitude, places.longitude
+                 places.latitude, places.longitude, places.picture IS NOT NULL
                  FROM places WHERE places.page = ?2 AND {CURRENT} LIMIT 1"
             ),
             params![now, page],
@@ -1593,6 +1624,81 @@ impl Places {
             "read the current place",
         );
         current.into_iter().next()
+    }
+
+    pub fn unpictured_current(&self, page: &str, at: u64) -> Result<String, PlaceError> {
+        let (id, pictured): (String, bool) = self
+            .database
+            .read()
+            .query_row(
+                &format!(
+                    "SELECT places.id, places.picture IS NOT NULL
+                     FROM places WHERE places.page = ?2 AND {CURRENT} LIMIT 1"
+                ),
+                params![at, page],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?
+            .ok_or(PlaceError::NoCurrent)?;
+        if pictured {
+            return Err(PlaceError::Pictured);
+        }
+        Ok(id)
+    }
+
+    pub fn set_snapshot(
+        &self,
+        page: &str,
+        id: &str,
+        key: &str,
+        picture: &str,
+    ) -> Result<(), PlaceError> {
+        let mut database = self.database.lock();
+        let transaction = database.transaction()?;
+        let pictured: bool = transaction
+            .query_row(
+                "SELECT picture IS NOT NULL FROM places WHERE page = ?1 AND id = ?2 AND public",
+                [page, id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .ok_or(PlaceError::NoCurrent)?;
+        if pictured {
+            return Err(PlaceError::Pictured);
+        }
+        transaction.execute(
+            "INSERT OR REPLACE INTO place_snapshots (key, place) VALUES (?1, ?2)",
+            [key, id],
+        )?;
+        transaction.execute(
+            "UPDATE places SET picture = ?2, updated_at = ?3 WHERE id = ?1",
+            params![id, picture, now()],
+        )?;
+        transaction.execute("DELETE FROM unpictured_places WHERE place = ?1", [id])?;
+        Ok(transaction.commit()?)
+    }
+
+    pub fn unused_snapshots(&self) -> Vec<String> {
+        query_all(
+            &self.database.read(),
+            "SELECT key FROM place_snapshots WHERE NOT EXISTS (
+                 SELECT 1 FROM places WHERE id = place
+                 AND substr(picture, -length(key) - 1) = '/' || key
+             ) LIMIT 100",
+            [],
+            |row| row.get(0),
+            "read the unused snapshots",
+        )
+    }
+
+    pub fn forget_snapshot(&self, key: &str) {
+        if let Err(error) = self
+            .database
+            .lock()
+            .execute("DELETE FROM place_snapshots WHERE key = ?1", [key])
+        {
+            warn!("failed to forget snapshot {key}: {error:#}");
+        }
     }
 
     pub fn add(&self, page: &str, place: NewPlace) -> Result<Place, PlaceError> {
@@ -1711,9 +1817,15 @@ impl Places {
         Ok(added)
     }
 
-    pub fn update(&self, page: &str, id: &str, place: NewPlace) -> Result<Place, PlaceError> {
-        let details = place.normalize()?;
+    pub fn update(&self, page: &str, id: &str, mut place: NewPlace) -> Result<Place, PlaceError> {
         let mut database = self.database.lock();
+        let snapshot = place
+            .picture
+            .take_if(|picture| is_snapshot(&database, page, id, picture));
+        let mut details = place.normalize()?;
+        if snapshot.is_some() {
+            details.picture = snapshot;
+        }
         let transaction = database.transaction()?;
         let public = transaction
             .query_row(
