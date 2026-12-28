@@ -89,9 +89,6 @@ export default function DeviceView(props: {
 
   return (
     <>
-      <Show when={loaded() && streaming() && !connected()}>
-        <NotConnected name={props.nameOf(shown()!.device) ?? feed().name()} />
-      </Show>
       <Show when={loaded()}>
         <div class="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
           <SectionMenu
@@ -153,7 +150,12 @@ export default function DeviceView(props: {
                     {t("The streamer has not let you control Moblin.")}
                   </p>
                 </Show>
-                <div class={windowed() ? "flex h-[max(420px,calc(100dvh-20rem))] flex-col" : ""}>
+                <div
+                  class={[
+                    "relative",
+                    windowed() ? "flex h-[max(420px,calc(100dvh-20rem))] flex-col" : "",
+                  ]}
+                >
                   <MoblinScreen
                     fit={windowed()}
                     window={windowed()}
@@ -170,6 +172,10 @@ export default function DeviceView(props: {
                     onControl={(control) => feed().control(control)}
                     onRequest={feed().request}
                     onEffect={(effect) => feed().effect(effect)}
+                  />
+                  <NotConnected
+                    feed={feed()}
+                    name={props.nameOf(shown()!.device) ?? feed().name()}
                   />
                 </div>
                 <MomMessage

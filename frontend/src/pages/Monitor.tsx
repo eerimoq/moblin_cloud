@@ -616,9 +616,7 @@ function PhonePanel(props: {
           onRequest={props.feed.request}
           onEffect={props.feed.effect}
         />
-        <Show when={props.feed.loaded() && !online()}>
-          <NotConnected name={props.device.name} pane />
-        </Show>
+        <NotConnected feed={props.feed} name={props.device.name} />
       </div>
     </div>
   );
