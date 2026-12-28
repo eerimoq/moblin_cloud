@@ -10,6 +10,7 @@ import {
   runWithOwner,
 } from "solid-js";
 import { removeWhere } from "../../store";
+import { readStored, store } from "../../storage";
 import { BackendError } from "../../data/backend";
 import {
   encodeScene,
@@ -63,6 +64,7 @@ export type EditorState = {
   preview: string | null;
   portrait: boolean;
   sceneId: string | null;
+  switchToScene: boolean;
   selection: string | null;
   showingSettings: boolean;
   undos: EditorUndo[];
@@ -82,6 +84,9 @@ export type Editor = {
   secrets: Accessor<boolean>;
   readOnly: Accessor<boolean>;
   scene: Accessor<SettingsScene | undefined>;
+  sceneLive: Accessor<boolean>;
+  resetScene: () => void;
+  setSwitchToScene: (on: boolean) => void;
   selectScene: (id: string) => void;
   layoutChangeStarted: (sceneId: string, sceneWidgetId: string) => void;
   layoutChangeEnded: () => void;
@@ -160,6 +165,7 @@ export function createEditor(
         preview: null,
         portrait: false,
         sceneId: null,
+        switchToScene: readStored("sceneEditorSwitchToScene") !== "0",
         selection: null,
         showingSettings: false,
         undos: [],
@@ -293,6 +299,11 @@ export function createEditor(
         return state.scenes.find((candidate) => candidate.enabled && sameId(candidate.id, current));
       });
 
+      const sceneLive = createMemo(() => {
+        const edited = scene();
+        return edited !== undefined && sameId(edited.id, currentScene());
+      });
+
       const markDirty = () => {
         setDirty(true);
         if (timer !== undefined || syncing || disposed) {
@@ -407,7 +418,15 @@ export function createEditor(
                 });
               }
             }
-            for (const scene of scenes) {
+            const disables = (scene: SettingsScene) =>
+              !scene.enabled &&
+              synced.scenes.some(
+                (candidate) => candidate.enabled && sameId(candidate.id, scene.id),
+              );
+            for (const scene of [
+              ...scenes.filter((scene) => !disables(scene)),
+              ...scenes.filter(disables),
+            ]) {
               const old = synced.scenes.find((candidate) => sameId(candidate.id, scene.id));
               if (!old) {
                 await step({ createScene: { scene: encodeScene(scene) } }, () =>
@@ -517,6 +536,23 @@ export function createEditor(
         secrets,
         readOnly,
         scene,
+        sceneLive,
+        resetScene: () => {
+          const current = currentScene();
+          setState((draft) => {
+            draft.sceneId = draft.switchToScene || readOnly() ? null : (current ?? null);
+          });
+        },
+        setSwitchToScene: (on) => {
+          store("sceneEditorSwitchToScene", on ? null : "0");
+          setState((draft) => {
+            draft.switchToScene = on;
+          });
+          const edited = scene();
+          if (edited) {
+            editor.selectScene(edited.id);
+          }
+        },
         selectScene: (id) => {
           const viewOnly = readOnly();
           const current = currentScene();
@@ -530,8 +566,9 @@ export function createEditor(
             if (!edited || !sameId(edited.id, id)) {
               draft.undos = [];
             }
-            if (viewOnly) {
+            if (viewOnly || !draft.switchToScene) {
               draft.sceneId = id;
+              pendingSwitch = null;
             } else if (
               picked.enabled &&
               !synced.scenes.some((scene) => scene.enabled && sameId(scene.id, id))

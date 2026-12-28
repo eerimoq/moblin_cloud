@@ -46,7 +46,10 @@ export default function SceneEditor(props: {
   const selected = createMemo(() =>
     outlines().find((outline) => outline.id === editor.state.selection),
   );
-  onSettled(() => editor.clearUndos());
+  onSettled(() => {
+    editor.resetScene();
+    editor.clearUndos();
+  });
   const landscape = () => props.width > props.height;
   const panelHeight = () => props.height * 0.45;
   const area = (): Size =>
@@ -229,10 +232,12 @@ export default function SceneEditor(props: {
               />
             )}
           </Show>
-          <Show when={scene() && !scene()!.enabled}>
-            <div class="absolute inset-0 flex items-end justify-end bg-black p-[4px] text-[13px] text-white">
-              {t("Disabled scene")}
-            </div>
+          <Show when={editor.sceneLive() ? undefined : scene()}>
+            {(shown) => (
+              <div class="absolute inset-0 flex items-end justify-end bg-black p-[4px] text-[13px] text-white">
+                {shown().enabled ? t("Scene not live") : t("Disabled scene")}
+              </div>
+            )}
           </Show>
           <Show when={fit().width > 0}>
             <Canvas

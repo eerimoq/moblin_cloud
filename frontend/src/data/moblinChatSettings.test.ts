@@ -38,12 +38,12 @@ describe("normalizeChat", () => {
         enabled: true,
         value: "nightbot",
         messageWords: [],
-        showOnScreen: false,
+        showOnScreen: true,
         showInActivityFeed: false,
-        textToSpeech: false,
-        chatBot: false,
-        poll: false,
-        print: false,
+        textToSpeech: true,
+        chatBot: true,
+        poll: true,
+        print: true,
       },
     ]);
     expect(chat.nicknames.nicknames).toEqual([

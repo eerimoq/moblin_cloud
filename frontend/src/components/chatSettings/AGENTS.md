@@ -10,6 +10,7 @@ A copy of Moblin's chat settings (everything under `Settings/Chat/`) in the phon
 - Assistants with only `view` access read the chat but change nothing, like the stream settings.
 - A Moblin from before alias ids sends aliases without them, so `normalizeChat` derives them from the index. That Moblin ignores the ids sent and replaces all aliases.
 - `normalizeChat` fills missing keys with Moblin's decode defaults, which are not always those of a new object (a decoded filter is enabled, a new one is not), and keeps any field it does not know, so a newer Moblin's settings survive an update.
+- A Moblin without `textToSpeechSharedChat` and `textToSpeechFilterMentionsOnlyAtStart` ignores them, so their toggles are back on the next refetch there.
 - A Moblin without the requests answers `getChat` with `unknownRequest`, which the backend answers 409 like a refusal. Nothing else refuses `getChat`, so the store says that this Moblin can't be configured remotely.
 
 Left out on purpose:

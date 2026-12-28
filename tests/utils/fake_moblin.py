@@ -525,6 +525,9 @@ class FakeMoblin:
     def enabled_scenes(self) -> list[dict]:
         return [scene for scene in self.database["scenes"] if scene.get("enabled", True)]
 
+    def is_last_enabled_scene(self, scene: dict) -> bool:
+        return scene.get("enabled", True) and len(self.enabled_scenes()) == 1
+
     def scenes_changed(self):
         selected = self.state["scene"]
         enabled = self.enabled_scenes()
@@ -927,6 +930,8 @@ class FakeMoblin:
         index = index_of(items, item["id"])
         if index is None:
             return ERROR, None
+        if kind == "scenes" and not item.get("enabled", True) and self.is_last_enabled_scene(items[index]):
+            return ERROR, None
         items[index] = item
         self.remove_dead_scene_widgets()
         self.scenes_changed()
@@ -937,6 +942,8 @@ class FakeMoblin:
         items = self.database[kind]
         index = index_of(items, item_id)
         if index is None:
+            return ERROR, None
+        if kind == "scenes" and self.is_last_enabled_scene(items[index]):
             return ERROR, None
         del items[index]
         if kind == "scenes":

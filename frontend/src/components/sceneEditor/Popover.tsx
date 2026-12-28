@@ -1,6 +1,8 @@
 import { createEffect, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Icon, { type IconName } from "../Icon";
+import { Toggle } from "../MoblinParts";
+import { t } from "../../i18n";
 
 export function Popover(props: {
   open: boolean;
@@ -55,6 +57,7 @@ export function Popover(props: {
 export function PopoverList(props: {
   title: string;
   maxHeight: number;
+  header?: JSX.Element;
   footer?: JSX.Element;
   children: JSX.Element;
 }) {
@@ -66,6 +69,9 @@ export function PopoverList(props: {
       <span class="shrink-0 px-[16px] pt-[14px] pb-[4px] text-[12px] text-phone-border uppercase">
         {props.title}
       </span>
+      <Show when={props.header}>
+        <div class="flex shrink-0 flex-col px-[5px]">{props.header}</div>
+      </Show>
       <div class="flex min-h-0 flex-col overflow-y-auto px-[5px] [scrollbar-width:none]">
         {props.children}
       </div>
@@ -96,22 +102,50 @@ export function PopoverRow(props: {
   tinted?: boolean;
   disabled?: boolean;
   onClick: () => void;
+  onDelete?: () => void;
 }) {
   return (
-    <button
-      type="button"
-      class={[
-        "flex items-center gap-[8px] p-[11px] text-left text-[17px] disabled:text-phone-border",
-        props.tinted ? "text-phone-tint" : "text-white",
-      ]}
-      disabled={props.disabled}
-      onClick={() => props.onClick()}
-    >
-      <Icon name={props.icon} class="size-[20px] w-[32px] shrink-0" />
-      <span class="min-w-0 flex-1 truncate">{props.text}</span>
-      <Show when={props.checked}>
-        <Icon name="check" class="size-[18px] shrink-0" />
+    <div class="flex shrink-0 items-center">
+      <button
+        type="button"
+        class={[
+          "flex min-w-0 flex-1 items-center gap-[8px] p-[11px] text-left text-[17px] disabled:text-phone-border",
+          props.tinted ? "text-phone-tint" : "text-white",
+        ]}
+        disabled={props.disabled}
+        onClick={() => props.onClick()}
+      >
+        <Icon name={props.icon} class="size-[20px] w-[32px] shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{props.text}</span>
+        <Show when={props.checked}>
+          <Icon name="check" class="size-[18px] shrink-0" />
+        </Show>
+      </button>
+      <Show when={props.onDelete}>
+        {(onDelete) => (
+          <button
+            type="button"
+            aria-label={t("Delete")}
+            class="grid size-[44px] shrink-0 place-items-center text-phone-live"
+            onClick={() => onDelete()()}
+          >
+            <Icon name="trash" class="size-[20px]" />
+          </button>
+        )}
       </Show>
-    </button>
+    </div>
+  );
+}
+
+export function PopoverToggle(props: {
+  label: string;
+  on: boolean;
+  onToggle: (on: boolean) => void;
+}) {
+  return (
+    <div class="flex shrink-0 items-center gap-[8px] p-[11px] text-[17px] text-white">
+      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+      <Toggle label={props.label} on={props.on} disabled={false} onToggle={props.onToggle} />
+    </div>
   );
 }

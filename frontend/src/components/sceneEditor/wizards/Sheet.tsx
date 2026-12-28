@@ -1,6 +1,6 @@
-import { For, Show } from "solid-js";
+import { For } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon, { type IconName } from "../../Icon";
+import Icon from "../../Icon";
 import { ButtonRow, Section } from "../Form";
 import { createStack, NavigationView, type Page, type Stack } from "../Stack";
 import { t } from "../../../i18n";
@@ -54,34 +54,6 @@ export function NextRow(props: { disabled?: boolean; onClick: () => void }) {
 
 export function CreateRow(props: { disabled?: boolean; onClick: () => void }) {
   return <WizardButtonRow label={t("Create")} disabled={props.disabled} onClick={props.onClick} />;
-}
-
-export function CheckList<T extends { id: string }>(props: {
-  items: T[];
-  label: (item: T) => string;
-  icon?: (item: T) => IconName;
-  checked: (item: T) => boolean;
-  onToggle: (item: T) => void;
-}) {
-  return (
-    <Show when={props.items.length > 0}>
-      <div class="flex shrink-0 flex-col divide-y divide-phone-separator overflow-hidden rounded-[10px] bg-phone-row">
-        {props.items.map((item) => (
-          <button
-            type="button"
-            class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px]"
-            onClick={() => props.onToggle(item)}
-          >
-            <Show when={props.icon}>
-              {(icon) => <Icon name={icon()(item)} class="size-[18px] shrink-0 text-phone-tint" />}
-            </Show>
-            <span class="min-w-0 flex-1 truncate">{props.label(item)}</span>
-            {props.checked(item) ? <Icon name="check" class="size-[22px] text-phone-tint" /> : null}
-          </button>
-        ))}
-      </div>
-    </Show>
-  );
 }
 
 export function InlineField(props: {

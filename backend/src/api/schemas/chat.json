@@ -80,8 +80,10 @@
     }
   },
   "textToSpeechSubscribersOnly": "boolean",
+  "textToSpeechSharedChat": "boolean, also say messages from other channels in a shared chat session",
   "textToSpeechFilter": "boolean, do not say messages that are likely spam or bot commands",
   "textToSpeechFilterMentions": "boolean, do not say messages with mentions, except of the streamer",
+  "textToSpeechFilterMentionsOnlyAtStart": "boolean, only filter mentions at the start of the message, used when textToSpeechFilterMentions",
   "textToSpeechBluetoothSpeakerOnly": "boolean, only say messages on a Bluetooth speaker or headset",
   "mirrored": "boolean",
   "botEnabled": "boolean",

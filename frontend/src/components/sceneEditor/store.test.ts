@@ -175,3 +175,62 @@ test("a layout change is undone, an unchanged one is not kept and another scene 
   expect(editor.state.undos).toEqual([]);
   editor.dispose();
 });
+
+test("a scene is disabled after another is enabled, and not switched to with switch to scene off", async () => {
+  const sent: Control[] = [];
+  const answers: Record<string, unknown> = {
+    getScenes: {
+      scenes: [
+        { id: mainId, name: "Main", widgets: [] },
+        { id: brbId, name: "BRB", enabled: false, widgets: [] },
+      ],
+    },
+    getWidgets: { widgets: [] },
+    getVideoSources: { videoSources: [] },
+    getAlertsMediaGallery: { gallery: {} },
+    getEditorOptions: {
+      options: { scoreboardPlayers: [], canvasSize: { width: 1920, height: 1080 } },
+    },
+  };
+  const request = async <T>(control: Control): Promise<T> => {
+    sent.push(control);
+    return (answers[Object.keys(control)[0]!] ?? {}) as T;
+  };
+  const control = async (control: Control) => {
+    sent.push(control);
+  };
+  const editor = createEditor(
+    request,
+    control,
+    () => mainId,
+    () => false,
+    () => false,
+  );
+  await vi.runAllTimersAsync();
+  sent.length = 0;
+  expect(editor.sceneLive()).toBe(true);
+  editor.setSwitchToScene(false);
+  editor.editScene(mainId, (draft) => {
+    draft.enabled = false;
+  });
+  editor.editScene(brbId, (draft) => {
+    draft.enabled = true;
+  });
+  editor.selectScene(brbId);
+  flush();
+  expect(editor.state.sceneId).toBe(brbId);
+  expect(editor.sceneLive()).toBe(false);
+  await editor.flush();
+  await vi.runAllTimersAsync();
+  expect(
+    sent.map(
+      (control) => (control as { updateScene: { scene: { name: string } } }).updateScene.scene.name,
+    ),
+  ).toEqual(["BRB", "Main"]);
+  expect(editor.state.sceneId).toBe(brbId);
+  editor.setSwitchToScene(true);
+  await vi.runAllTimersAsync();
+  expect(Object.keys(sent.at(-1)!)).toEqual(["setScene"]);
+  expect(editor.state.sceneId).toBeNull();
+  editor.dispose();
+});

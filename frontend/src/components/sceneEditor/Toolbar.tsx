@@ -3,7 +3,7 @@ import Icon, { type IconName } from "../Icon";
 import { ask, choose } from "../Modal";
 import { sceneWidgetColors } from "./Canvas";
 import { widgetIcon } from "./icons";
-import { Popover, PopoverList, PopoverRow, PopoverSectionTitle } from "./Popover";
+import { Popover, PopoverList, PopoverRow, PopoverSectionTitle, PopoverToggle } from "./Popover";
 import type { Editor } from "./store";
 import {
   defaultSceneWidget,
@@ -197,6 +197,16 @@ export default function Toolbar(props: {
     }
   };
 
+  const lastEnabledScene = () =>
+    props.scene?.enabled === true &&
+    props.editor.state.scenes.filter((scene) => scene.enabled).length === 1;
+
+  const deleteWidget = async (widgetId: string, name: string) => {
+    if ((await choose(name, [t("Delete widget")])) === 0) {
+      props.editor.removeWidget(widgetId);
+    }
+  };
+
   const toggleSceneEnabled = () => {
     const scene = props.scene;
     if (!scene) {
@@ -325,6 +335,7 @@ export default function Toolbar(props: {
                     <ToolButton
                       icon={scene().enabled ? "eye" : "eye-off"}
                       label={scene().enabled ? t("Disable scene") : t("Enable scene")}
+                      disabled={lastEnabledScene()}
                       onClick={toggleSceneEnabled}
                     />
                     <PopoverButton
@@ -347,6 +358,7 @@ export default function Toolbar(props: {
                       icon="trash"
                       label={t("Delete scene")}
                       red
+                      disabled={lastEnabledScene()}
                       onClick={() => void deleteScene()}
                     />
                   </Show>
@@ -427,7 +439,16 @@ export default function Toolbar(props: {
         <Popover open={open() === "scenes"} side={side()} onClose={close}>
           <PopoverList
             maxHeight={popoverMaxHeight()}
-            title={props.editor.readOnly() ? t("Show scene") : t("Switch to scene")}
+            title={t("Scene")}
+            header={
+              <Show when={!props.editor.readOnly()}>
+                <PopoverToggle
+                  label={t("Switch to scene")}
+                  on={props.editor.state.switchToScene}
+                  onToggle={(on) => props.editor.setSwitchToScene(on)}
+                />
+              </Show>
+            }
             footer={
               <Show when={!props.editor.readOnly()}>
                 <PopoverRow
@@ -486,6 +507,7 @@ export default function Toolbar(props: {
                   icon={widgetIcon(widget.type)}
                   text={widget.name}
                   onClick={() => addWidget(widget.id)}
+                  onDelete={() => void deleteWidget(widget.id, widget.name)}
                 />
               )}
             </For>

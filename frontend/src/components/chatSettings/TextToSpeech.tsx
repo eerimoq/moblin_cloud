@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { PickerRow, Secret, Section, TextRow, setter, PageRow } from "../sceneEditor/Form";
 import { languageName, VoicesPage } from "../sceneEditor/settings/widgets/Voices";
 import { ChatSlider, ChatToggle, type ChatFormProps } from "./ChatSettings";
@@ -104,6 +105,9 @@ export function TextToSpeechSettings(props: ChatFormProps) {
           field="textToSpeechSubscribersOnly"
         />
       </Section>
+      <Section footer={t("Also say messages from other channels in a shared chat session.")}>
+        <ChatToggle form={props} label={t("Shared chat")} field="textToSpeechSharedChat" />
+      </Section>
       <Section footer={t("Do not say messages that are likely spam or bot commands.")}>
         <ChatToggle form={props} label={t("Filter")} field="textToSpeechFilter" />
       </Section>
@@ -111,6 +115,13 @@ export function TextToSpeechSettings(props: ChatFormProps) {
         footer={t("Do not say messages that contains mentions, except when you are mentioned.")}
       >
         <ChatToggle form={props} label={t("Filter mentions")} field="textToSpeechFilterMentions" />
+        <Show when={props.chat.textToSpeechFilterMentions}>
+          <ChatToggle
+            form={props}
+            label={t("Only at the start of the message")}
+            field="textToSpeechFilterMentionsOnlyAtStart"
+          />
+        </Show>
       </Section>
       <Section
         footer={t("Only say messages when a Bluetooth speaker or headset is the audio output.")}

@@ -256,8 +256,7 @@ export function WidgetWizard(props: {
               </Show>
               <CreateRow
                 disabled={
-                  widget().browser.source === "URL" &&
-                  (widget().browser.url === "" || validUrl(widget().browser.url) !== null)
+                  widget().browser.source === "URL" && validUrl(widget().browser.url) !== null
                 }
                 onClick={create}
               />

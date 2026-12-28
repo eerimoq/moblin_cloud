@@ -1,7 +1,7 @@
 {
   "name": "string, unique among the scenes",
   "id": "uuid",
-  "enabled": "boolean",
+  "enabled": "boolean, the only enabled scene can neither be disabled nor deleted",
   "cameraPosition": "Back | Front | RTMP | External | SRT(LA) | SRT client | RIST | RTSP | WHIP | WHEP | Mobcam | Media player | Screen capture | Back triple | Back dual | Back wide dual | None, a video source's position from get_editor_options",
   "backCameraId": "string, a video source's id, only when cameraPosition is Back",
   "frontCameraId": "string, a video source's id, only when cameraPosition is Front",

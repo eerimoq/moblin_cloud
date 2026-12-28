@@ -107,8 +107,10 @@ export type SettingsChat = {
   textToSpeechSayVolume: number;
   textToSpeechLanguageVoices: Record<string, SettingsVoice>;
   textToSpeechSubscribersOnly: boolean;
+  textToSpeechSharedChat: boolean;
   textToSpeechFilter: boolean;
   textToSpeechFilterMentions: boolean;
+  textToSpeechFilterMentionsOnlyAtStart: boolean;
   textToSpeechBluetoothSpeakerOnly: boolean;
   textToSpeechPauseBetweenMessages: number;
   ttsMonster: { apiToken: string };
@@ -151,12 +153,12 @@ export const defaultChatFilter = (id: string, enabled: boolean): ChatFilter => (
   enabled,
   value: "",
   messageWords: [],
-  showOnScreen: false,
+  showOnScreen: true,
   showInActivityFeed: false,
-  textToSpeech: false,
-  chatBot: false,
-  poll: false,
-  print: false,
+  textToSpeech: true,
+  chatBot: true,
+  poll: true,
+  print: true,
 });
 
 export const newChatFilter = () => defaultChatFilter(newUuid(), false);
@@ -209,8 +211,10 @@ export const defaultChat = (): SettingsChat => ({
   textToSpeechSayVolume: 0.6,
   textToSpeechLanguageVoices: {},
   textToSpeechSubscribersOnly: false,
+  textToSpeechSharedChat: true,
   textToSpeechFilter: true,
   textToSpeechFilterMentions: true,
+  textToSpeechFilterMentionsOnlyAtStart: false,
   textToSpeechBluetoothSpeakerOnly: false,
   textToSpeechPauseBetweenMessages: 1,
   ttsMonster: { apiToken: "" },
