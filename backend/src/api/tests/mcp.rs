@@ -791,40 +791,74 @@ async fn only_the_changes_are_sent_and_never_another_id() {
 }
 
 #[tokio::test]
-async fn changes_never_set_secrets_even_for_the_owner() {
+async fn only_an_app_with_secrets_sees_and_sets_them() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
-    let token = app_token(&api, "1", all());
+    let without = app_token(&api, "1", all());
+    let with = app_token(
+        &api,
+        "1",
+        json!({"remoteControl": "control", "secrets": true}),
+    );
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let id = SCENE.to_lowercase();
-    for (kind, request, tool, target) in [
-        (
-            Some("stream"),
-            "patchStream",
-            "update_item",
-            json!({"id": id}),
-        ),
-        (
-            Some("widget"),
-            "patchWidget",
-            "update_item",
-            json!({"id": id}),
-        ),
-        (None, "patchChat", "update_chat_settings", json!({})),
-    ] {
-        let mut forwarded = target.clone();
-        forwarded["patch"] = json!({"url": "rtmp://other.example/key"});
-        forwarded["secrets"] = json!(false);
-        let mut arguments = target;
-        if let Some(kind) = kind {
-            arguments["kind"] = json!(kind);
-        }
-        arguments["changes"] = forwarded["patch"].clone();
+    for (token, secrets) in [(&without, false), (&with, true)] {
+        let pages = call(&address, token, "list_pages", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(pages["pages"][0]["maySeeSecrets"], secrets);
         let (result, ()) = tokio::join!(
-            call(&address, &token, tool, arguments),
-            expect(&mut socket, json!({ request: forwarded }), Value::Null)
+            call(
+                &address,
+                token,
+                "get_item",
+                json!({"kind": "stream", "id": id})
+            ),
+            expect(
+                &mut socket,
+                json!({"getStream": {"id": id, "secrets": secrets}}),
+                json!({"getStream": {"stream": {"id": id}}})
+            )
         );
-        assert_eq!(result, Ok(json!({"done": true})));
+        assert_eq!(result, Ok(json!({"id": id})));
+        let (result, ()) = tokio::join!(
+            call(&address, token, "get_chat_settings", json!({})),
+            expect(
+                &mut socket,
+                json!({"getChat": {"secrets": secrets}}),
+                json!({"getChat": {"chat": {"enabled": true}}})
+            )
+        );
+        assert_eq!(result, Ok(json!({"enabled": true})));
+        for (kind, request, tool, target) in [
+            (
+                Some("stream"),
+                "patchStream",
+                "update_item",
+                json!({"id": id}),
+            ),
+            (
+                Some("widget"),
+                "patchWidget",
+                "update_item",
+                json!({"id": id}),
+            ),
+            (None, "patchChat", "update_chat_settings", json!({})),
+        ] {
+            let mut forwarded = target.clone();
+            forwarded["patch"] = json!({"url": "rtmp://other.example/key"});
+            forwarded["secrets"] = json!(secrets);
+            let mut arguments = target;
+            if let Some(kind) = kind {
+                arguments["kind"] = json!(kind);
+            }
+            arguments["changes"] = forwarded["patch"].clone();
+            let (result, ()) = tokio::join!(
+                call(&address, token, tool, arguments),
+                expect(&mut socket, json!({ request: forwarded }), Value::Null)
+            );
+            assert_eq!(result, Ok(json!({"done": true})));
+        }
     }
 }
 
@@ -938,7 +972,7 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
     let mut socket = connect(&address, &moblin_cloud_key).await;
-    let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let viewer = app_token(&api, "1", json!({"remoteControl": "view", "secrets": true}));
     let location = json!({
         "enabled": true,
         "privacyRegions": [{"id": "A", "latitude": 57.7, "longitude": 11.9}]
@@ -955,7 +989,11 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
     let names = tool_names(&address, &viewer).await;
     assert!(!names.contains(&"update_location_settings".to_string()));
     assert!(!names.contains(&"reset_location_data".to_string()));
-    let token = app_token(&api, "1", all());
+    let token = app_token(
+        &api,
+        "1",
+        json!({"remoteControl": "control", "secrets": true}),
+    );
     let (result, ()) = tokio::join!(
         call(
             &address,
@@ -987,28 +1025,33 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
 }
 
 #[tokio::test]
-async fn an_old_moblins_widget_keys_are_not_passed_on() {
+async fn an_old_moblins_widget_keys_are_only_passed_on_to_an_app_with_secrets() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
-    let token = app_token(&api, "1", all());
+    let without = app_token(&api, "1", all());
+    let with = app_token(&api, "1", json!({"remoteControl": "view", "secrets": true}));
     let mut socket = connect(&address, &moblin_cloud_key).await;
-    for (key, passed_on) in [("", true), ("the-key", false)] {
+    for (token, secrets, key, passed_on) in [
+        (&without, false, "", true),
+        (&without, false, "the-key", false),
+        (&with, true, "the-key", true),
+    ] {
         let widget = json!({"id": SCENE, "name": "Alerts", "alerts": {"ai": {"apiKey": key}}});
         let (result, ()) = tokio::join!(
             call(
                 &address,
-                &token,
+                token,
                 "get_item",
                 json!({"kind": "widget", "id": SCENE})
             ),
             expect(
                 &mut socket,
-                json!({"getWidgets": {"secrets": false}}),
+                json!({"getWidgets": {"secrets": secrets}}),
                 json!({"getWidgets": {"widgets": [widget]}})
             )
         );
         assert_eq!(result.is_ok(), passed_on);
-        assert!(!format!("{result:?}").contains("the-key"));
+        assert_eq!(format!("{result:?}").contains("the-key"), secrets);
     }
     assert_eq!(counter(&api, "toolCallsFailed:old-moblin"), 1);
 }
@@ -1254,6 +1297,17 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
     assert_eq!(pages["pages"][1]["id"], page_id);
     assert_eq!(pages["pages"][1]["remoteControl"], "view");
     assert_eq!(pages["pages"][1]["mayEditSettings"], true);
+    assert_eq!(pages["pages"][1]["maySeeSecrets"], false);
+    api.accounts
+        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::Secrets, true)
+        .unwrap();
+    let with = app_token(&api, "2", json!({"remoteControl": "view", "secrets": true}));
+    for (token, secrets) in [(&token, false), (&with, true)] {
+        let pages = call(&address, token, "list_pages", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(pages["pages"][1]["maySeeSecrets"], secrets);
+    }
     let links = |page: &Value| ["url", "travelsUrl", "dashboardUrl"].map(|name| page[name].clone());
     assert_eq!(
         links(&pages["pages"][0]),

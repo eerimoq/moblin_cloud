@@ -138,7 +138,7 @@ export default function ConnectedApps(props: {
       </Show>
       <p class="text-[15px] text-muted">
         {t(
-          "What an AI reads is sent to whoever runs it. Your key, payment accounts and stream keys are never shared with it.",
+          "What an AI reads is sent to whoever runs it. Your Moblin Cloud key and payment accounts are never shared with it, and stream keys and other secrets only if you allow it.",
         )}
       </p>
       <Show when={apps()?.apps.length}>
@@ -209,6 +209,18 @@ export default function ConnectedApps(props: {
                         help={t("Start the stream. Ending it is always allowed.")}
                         onChange={(goLive) =>
                           change(app().id, (permissions) => ({ ...permissions, goLive }))
+                        }
+                      />
+                      <PermissionBox
+                        checked={app().permissions.secrets}
+                        disabled={app().permissions.remoteControl === "none"}
+                        text={t("Secrets")}
+                        label={t("Let {name} see and change secrets", { name: app().name })}
+                        help={t(
+                          "See and change stream URLs, keys, passwords, webhooks and API keys in Moblin's settings.",
+                        )}
+                        onChange={(secrets) =>
+                          change(app().id, (permissions) => ({ ...permissions, secrets }))
                         }
                       />
                     </div>

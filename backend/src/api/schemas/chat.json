@@ -121,6 +121,8 @@
   },
   "botSendLowBatteryWarning": "boolean",
   "botCommandAi": {
+    "baseUrl": "string, secret, an http or https URL",
+    "apiKey": "string, secret",
     "model": "string",
     "role": "string, the personality the AI command answers with"
   },
@@ -182,5 +184,11 @@
   "background": "boolean, keep the chat alive when Moblin is in the background",
   "sharedChatIcons": "boolean",
   "bigGifScale": "number, 1 to 10",
-  "compactEvents": "boolean"
+  "compactEvents": "boolean",
+  "ttsMonster": {
+    "apiToken": "string, secret"
+  },
+  "elevenLabs": {
+    "apiKey": "string, secret"
+  }
 }

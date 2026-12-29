@@ -99,6 +99,15 @@ export default function AppPermissionsField(props: {
         onChange={(preview) => props.onChange({ ...props.permissions, preview })}
       />
       <Choice
+        label={t("Secrets")}
+        text={t(
+          "See and change stream URLs, keys, passwords, webhooks and API keys in Moblin's settings.",
+        )}
+        checked={props.permissions.secrets}
+        disabled={props.permissions.remoteControl === "none"}
+        onChange={(secrets) => props.onChange({ ...props.permissions, secrets })}
+      />
+      <Choice
         label={t("Edit settings")}
         text={t("Change page settings and places, and see unpublished places.")}
         checked={props.permissions.editSettings}

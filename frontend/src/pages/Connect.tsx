@@ -94,7 +94,7 @@ function Consent(props: {
             </div>
             <p class="text-[15px] text-muted">
               {t(
-                "On pages you assist it can never do more than you may, and only if the streamer lets you use AI apps there. What an AI reads is sent to whoever runs it. Your key, payment accounts and stream keys are never shared with it.",
+                "On pages you assist it can never do more than you may, and only if the streamer lets you use AI apps there. What an AI reads is sent to whoever runs it. Your Moblin Cloud key and payment accounts are never shared with it, and stream keys and other secrets only if you allow it.",
               )}
             </p>
             <div class="flex flex-wrap gap-3">

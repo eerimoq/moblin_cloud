@@ -2,6 +2,7 @@
   "name": "string, not empty and unique among the streams",
   "id": "uuid",
   "enabled": "boolean, read only, true for the stream Moblin uses",
+  "url": "string, secret, where to stream with the stream key in it, an rtmp, rtmps, srt, srtla, rist, whip, whips or mobcam address, not changed while live or recording",
   "twitchChannelName": "string",
   "twitchChannelId": "string",
   "twitchChatAlerts": {
@@ -63,6 +64,8 @@
   "openStreamingPlatformUrl": "string, a ws:// or wss:// address",
   "openStreamingPlatformChannelId": "string",
   "obsWebSocketEnabled": "boolean",
+  "obsWebSocketUrl": "string, secret, a ws:// or wss:// address",
+  "obsWebSocketPassword": "string, secret",
   "obsSourceName": "string, the OBS source that shows this stream",
   "obsMainScene": "string, an OBS scene's name",
   "obsBrbScene": "string, an OBS scene's name",
@@ -72,6 +75,8 @@
   "obsAutoStartRecording": "boolean",
   "obsAutoStopRecording": "boolean",
   "streamingDirectlyToObs": "boolean",
+  "discordSnapshotWebhook": "string, secret, a Discord webhook URL",
+  "discordChatBotSnapshotWebhook": "string, secret, a Discord webhook URL",
   "discordSnapshotWebhookOnlyWhenLive": "boolean",
   "resolution": "4032x3024 | 3840x2160 | 2560x1440 | 1920x1440 | 1920x1080 | 1664x936 | 1280x720 | 1024x768 | 960x540 | 854x480 | 640x360 | 426x240, not changed while live or recording",
   "fps": "integer, one of 120, 100, 60, 50, 30, 25, 15, not changed while live or recording",
@@ -132,6 +137,12 @@
     "bonding": "boolean"
   },
   "whip": {
+    "headers": [
+      {
+        "name": "string, secret, Authorization, no other can be added",
+        "value": "string, secret, starts with Bearer and a space"
+      }
+    ],
     "httpTransport": "one of {\"standard\": {}} | {\"remoteControl\": {}}"
   },
   "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic",
@@ -155,6 +166,8 @@
     "cleanSnapshots": "boolean, take snapshots without widgets"
   },
   "realtimeIrlEnabled": "boolean",
+  "realtimeIrlBaseUrl": "string, secret, an http or https URL",
+  "realtimeIrlPushKey": "string, secret",
   "portrait": "boolean, not changed while live or recording",
   "backgroundStreaming": "boolean",
   "backgroundStreamingPiP": "boolean, picture in picture when backgroundStreaming is true",
@@ -181,16 +194,19 @@
     "alignment": "TopLeft | TopRight | BottomLeft | BottomRight | TopCenter | BottomCenter | LeftCenter | RightCenter | Center"
   },
   "goLiveNotificationDiscordMessage": "string",
+  "goLiveNotificationDiscordWebhookUrl": "string, secret, a Discord webhook URL",
   "goLiveNotificationMoblinWebsite": "boolean",
   "multiStreaming": {
     "destinations": [
       {
         "name": "string, not empty, unique in the stream, entries are matched by position",
+        "url": "string, secret, an rtmp:// or rtmps:// address, not changed while live or recording",
         "enabled": "boolean, only changed for RTMP streams, not while live or recording"
       }
     ]
   },
   "previewStream": {
+    "url": "string, secret, a whip:// or whips:// address, or empty",
     "resolution": "854x480 | 640x360 | 426x240",
     "bitrate": "integer, bits per second, one of 2000000, 1500000, 1000000, 500000, 250000"
   },

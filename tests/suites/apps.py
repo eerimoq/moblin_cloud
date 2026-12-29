@@ -150,6 +150,39 @@ class AppsFrame(AppsTestCase):
         self.assert_not_in("get_frame", client.tools())
 
 
+class AppsSecrets(AppsTestCase):
+    """See and change a stream's URL, only with the app's own permission for the secrets."""
+
+    def run(self):
+        blind = self.connected_client(remoteControl="control")
+        stream_id = blind.call("list_items", {"kind": "stream"})["items"][1]["id"]
+        stream = {"kind": "stream", "id": stream_id}
+
+        def saved_url() -> str:
+            return self.control({"getStream": {"id": stream_id, "secrets": True}})["stream"]["url"]
+
+        url = saved_url()
+        self.assert_equal(url, "rtmps://kick.example/app/key")
+        self.assert_equal(blind.call("get_item", stream)["url"], "rtmps://")
+        blind.call("update_item", {**stream, "changes": {"url": "rtmp://other.example/app/key"}})
+        self.assert_equal(saved_url(), url)
+        client = self.connected_client(remoteControl="control", secrets=True)
+        self.assert_equal(client.call("list_pages")["pages"][0]["maySeeSecrets"], True)
+        self.assert_equal(client.call("get_item", stream)["url"], url)
+        try:
+            client.call("update_item", {**stream, "changes": {"url": "rtmp://other.example/app/key"}})
+            self.assert_equal(saved_url(), "rtmp://other.example/app/key")
+        finally:
+            client.call("update_item", {**stream, "changes": {"url": url}})
+        self.assert_not_in("privacyRegions", client.call("get_location_settings"))
+        client.call("update_location_settings", {"changes": {"privacyRegions": []}})
+        self.assert_equal(len(self.moblin.privacy_regions()), 1)
+        apps = self.dashboard.get("/account/apps")["apps"]
+        app = next(app for app in apps if app["permissions"]["secrets"])
+        self.dashboard.post(f"/account/apps/{app['id']}/permissions", {"remoteControl": "view"})
+        self.assert_equal(client.call("get_item", stream)["url"], "rtmps://")
+
+
 class AppsToken(AppsTestCase):
     """Use an app token, for an AI app that can't sign in."""
 
@@ -198,6 +231,7 @@ def tests(context: Context):
         AppsConnect(context),
         AppsControl(context),
         AppsFrame(context),
+        AppsSecrets(context),
         AppsToken(context),
         AppsAssistant(context),
     ]

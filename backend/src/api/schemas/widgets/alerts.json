@@ -98,9 +98,14 @@
       ]
     },
     "ai": {
+      "baseUrl": "string, secret, an http or https URL",
+      "apiKey": "string, secret",
       "model": "string",
       "role": "string, the AI's personality"
     },
-    "aiEnabled": "boolean"
+    "aiEnabled": "boolean",
+    "ttsMonster": {
+      "apiToken": "string, secret"
+    }
   }
 }

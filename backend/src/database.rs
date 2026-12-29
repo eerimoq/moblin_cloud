@@ -149,6 +149,12 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         "preview",
         "INTEGER NOT NULL DEFAULT 0",
     )?;
+    add_column(
+        connection,
+        "app_grants",
+        "secrets",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
     for table in ["twitch_assistants", "kick_assistants"] {
         if has_column(connection, table, "edit_tips")? {
             connection.execute(
@@ -578,7 +584,8 @@ impl Database {
                      secret TEXT NOT NULL,
                      previous TEXT,
                      rotated_at INTEGER NOT NULL DEFAULT 0,
-                     preview INTEGER NOT NULL DEFAULT 0
+                     preview INTEGER NOT NULL DEFAULT 0,
+                     secrets INTEGER NOT NULL DEFAULT 0
                  );
                  CREATE INDEX IF NOT EXISTS app_grants_account ON app_grants (account);
                  CREATE UNIQUE INDEX IF NOT EXISTS app_grants_secret ON app_grants (secret);

@@ -215,7 +215,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             View,
             Reads,
             "get_item",
-            "Get all settings of one scene, widget, stream or macro. A scene's widgets are the widgets it shows, each entry with the widget's id as widgetId and where it is. Keys, passwords and what follows :// in a stream's addresses are left out.",
+            "Get all settings of one scene, widget, stream or macro. A scene's widgets are the widgets it shows, each entry with the widget's id as widgetId and where it is. Secrets, which are keys, passwords, webhooks and what follows :// in a stream's addresses, are left out without maySeeSecrets in list_pages. Never put a secret in a chat message or anywhere else viewers see it.",
             json!({ "kind": kind, "id": {"type": "string", "description": "Id from list_items."} }),
             &["kind", "id"],
         ),
@@ -223,7 +223,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             View,
             Reads,
             "get_schema",
-            "Get the fields of a scene, widget, stream, macro or the chat, audio, display, camera or location settings, with their types and allowed values. Read it before creating or changing one instead of guessing. A value is the field's type and what it is, a | b lists the allowed values, [ ] is a list of the entry in it and { } an object. What can't be set, like keys, passwords, addresses and what Moblin works out itself, is not in it. A Moblin older than the newest may not have every field.",
+            "Get the fields of a scene, widget, stream, macro or the chat, audio, display, camera or location settings, with their types and allowed values. Read it before creating or changing one instead of guessing. A value is the field's type and what it is, a | b lists the allowed values, [ ] is a list of the entry in it and { } an object. A field marked secret is only given and changed with maySeeSecrets in list_pages, and a change to it is ignored without. What can't be set, like what Moblin works out itself, is not in it. A Moblin older than the newest may not have every field.",
             json!({
                 "kind": {"type": "string", "enum": ["scene", "widget", "stream", "macro", "chat", "audio", "display", "camera", "location"]},
                 "type": {"type": "string", "enum": widgets, "description": "A widget's type, as list_items shows it. Needed for a widget."},
@@ -234,7 +234,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             View,
             Reads,
             "get_chat_settings",
-            "Get all of a Moblin's chat settings. Its keys are left out.",
+            "Get all of a Moblin's chat settings. Its secrets, like API keys, are left out without maySeeSecrets in list_pages.",
             json!({}),
             &[],
         ),
@@ -473,7 +473,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "create_item",
-            "Create a scene, widget, stream or macro and get its id. get_schema has its fields and their allowed values, and get_item a similar one to copy. A new widget is in no scene unless sceneIds names some, where it gets Moblin's usual place for its type, which update_item on the scene changes. Keys and a stream's address can't be set: the streamer enters them in Moblin. A new alerts, wheel of luck or browser widget shows nothing from the tip page until set_moblin_cloud_widget picks it.",
+            "Create a scene, widget, stream or macro and get its id. get_schema has its fields and their allowed values, and get_item a similar one to copy. A new widget is in no scene unless sceneIds names some, where it gets Moblin's usual place for its type, which update_item on the scene changes. Secrets, like keys and a stream's address, are only set with maySeeSecrets in list_pages. Without it the streamer enters them in Moblin. A new alerts, wheel of luck or browser widget shows nothing from the tip page until set_moblin_cloud_widget picks it.",
             json!({
                 "kind": kind,
                 "item": {"type": "object", "description": "Its settings, with a name. The id is made for you."},
@@ -485,7 +485,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Destroys,
             "update_item",
-            "Change a scene, widget, stream or macro. Give only the fields to change, and null to clear one. get_schema has the fields and their allowed values. A list sets its entries and their order, so give every entry of a scene's widgets to change one of them: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Keys, passwords and addresses you were not given stay as they are. A widget is placed by its entry in a scene's widgets: x and y are percent of the canvas width and height, not pixels, from -100 to 100, counted from the edge or corner its alignment names, or from the center for a center alignment, and size, width and height are percent of the canvas too. For a distance in pixels, get canvasSize from get_editor_options with kind options and use 100 * pixels / canvas width for x and 100 * pixels / canvas height for y, so the same padding in pixels is a different x and y. To put a widget in a corner, give it that alignment and a small x and y. To add a widget to a scene, add an entry like the scene's others with its widgetId and a new UUID as its id. A widget is in a scene only once. If you have get_frame, look at the result with it.",
+            "Change a scene, widget, stream or macro. Give only the fields to change, and null to clear one. get_schema has the fields and their allowed values. A list sets its entries and their order, so give every entry of a scene's widgets to change one of them: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Without maySeeSecrets in list_pages, keys, passwords and addresses stay as they are, whatever the changes say. A stream's url can't be changed while live or recording. A widget is placed by its entry in a scene's widgets: x and y are percent of the canvas width and height, not pixels, from -100 to 100, counted from the edge or corner its alignment names, or from the center for a center alignment, and size, width and height are percent of the canvas too. For a distance in pixels, get canvasSize from get_editor_options with kind options and use 100 * pixels / canvas width for x and 100 * pixels / canvas height for y, so the same padding in pixels is a different x and y. To put a widget in a corner, give it that alignment and a small x and y. To add a widget to a scene, add an entry like the scene's others with its widgetId and a new UUID as its id. A widget is in a scene only once. If you have get_frame, look at the result with it.",
             json!({
                 "kind": kind,
                 "id": {"type": "string", "description": "Id from list_items."},
@@ -505,7 +505,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Destroys,
             "update_chat_settings",
-            "Change a Moblin's chat settings. Give only the fields to change, as get_chat_settings shows them, and null to clear one. get_schema with kind chat has the fields and their allowed values. A list sets its entries and their order: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Its keys stay as they are.",
+            "Change a Moblin's chat settings. Give only the fields to change, as get_chat_settings shows them, and null to clear one. get_schema with kind chat has the fields and their allowed values. A list sets its entries and their order: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Without maySeeSecrets in list_pages its secrets stay as they are, whatever the changes say.",
             json!({"changes": {"type": "object"}}),
             &["changes"],
         ),
@@ -838,7 +838,7 @@ impl Call<'_> {
         }
         let permissions = self.caller.app.permissions;
         let rights = &mut user.rights;
-        rights.secrets = false;
+        rights.secrets &= permissions.secrets;
         rights.preview &= permissions.preview;
         rights.go_live &= permissions.go_live;
         rights.edit_settings &= permissions.edit_settings;
@@ -899,7 +899,13 @@ impl Call<'_> {
     }
 
     async fn send(&self, control: Control) -> Result<Value, Failure> {
-        let (user, device) = self.device()?;
+        let (mut user, device) = self.device()?;
+        if matches!(
+            control,
+            Control::GetLocation { .. } | Control::PatchLocation { .. }
+        ) {
+            user.rights.secrets = false;
+        }
         let reads = control.reads_only();
         let answer = send_control(self.api, &user, &device, Some(control))
             .await
@@ -984,6 +990,7 @@ impl Call<'_> {
                     "mayGoLive": user.rights.go_live,
                     "mayPreview": user.rights.preview && user.rights.remote_control >= Access::View,
                     "mayEditSettings": user.rights.edit_settings,
+                    "maySeeSecrets": user.rights.secrets && user.rights.remote_control >= Access::View,
                     "devices": devices,
                 });
                 if user.owner() {
@@ -1085,7 +1092,11 @@ impl Call<'_> {
             }
         };
         match items {
-            Value::Array(items) if matches!(kind, Kind::Widget) && items.iter().any(has_keys) => {
+            Value::Array(items)
+                if matches!(kind, Kind::Widget)
+                    && items.iter().any(has_keys)
+                    && !self.user()?.rights.secrets =>
+            {
                 Err(failure(
                     "old-moblin",
                     StatusCode::CONFLICT,

@@ -6,6 +6,7 @@ export type AppPermissions = {
   goLive: boolean;
   preview: boolean;
   editSettings: boolean;
+  secrets: boolean;
 };
 
 export type App = {
@@ -26,6 +27,7 @@ export const readOnly: AppPermissions = {
   goLive: false,
   preview: false,
   editSettings: false,
+  secrets: false,
 };
 
 export const withRemoteControl = (
@@ -36,6 +38,7 @@ export const withRemoteControl = (
   remoteControl,
   goLive: permissions.goLive && remoteControl === "control",
   preview: permissions.preview && remoteControl !== "none",
+  secrets: permissions.secrets && remoteControl !== "none",
 });
 
 export const mcpUrl = () => new URL(`${backendUrl}/mcp`, location.href).href;

@@ -109,12 +109,18 @@ const permissions = (): Permission[] => [
     title: t("Go live"),
     text: t("Start the stream. Ending it is always allowed."),
   },
+  {
+    icon: "key",
+    title: t("Secrets"),
+    text: t(
+      "See and change stream URLs, keys, passwords, webhooks and API keys in Moblin's settings.",
+    ),
+  },
 ];
 
 const never = () => [
   t("Your Moblin Cloud key"),
   t("Your payment accounts"),
-  t("Stream keys, passwords and other secrets"),
   t("Where you are, other than what a preview picture shows"),
   t("A way to pay, refund or change your account"),
 ];
