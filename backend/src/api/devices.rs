@@ -20,10 +20,10 @@ use super::events::while_permitted;
 use super::*;
 
 #[derive(Serialize)]
-struct SnapshotResponse {
+struct SnapshotResponse<'a> {
     name: String,
     #[serde(flatten)]
-    snapshot: Snapshot,
+    snapshot: &'a Snapshot,
 }
 
 pub(super) fn known_device(
@@ -48,14 +48,13 @@ fn secrets_flag(user: &PageUser, control: &mut Control) {
 }
 
 fn control_failure(control: &Control, error: RequestError) -> Failure {
-    if control.editor() && error == RequestError::Failed {
+    if error == RequestError::Failed
+        && let Some(edits) = control.edits()
+    {
         return failure(
             "refused",
             StatusCode::CONFLICT,
-            &format!(
-                "Moblin refused the change. Reload the {} and try again.",
-                control.edits()
-            ),
+            &format!("Moblin refused the change. Reload the {edits} and try again."),
         );
     }
     request_failure(error)
@@ -95,7 +94,7 @@ pub(super) async fn handle_device_events(
         .event("snapshot")
         .json_data(SnapshotResponse {
             name: known.name,
-            snapshot: watch.snapshot.clone(),
+            snapshot: &watch.snapshot,
         })
         .ok();
     let stream = unfold(watch, |mut watch| async move {
@@ -135,7 +134,7 @@ pub(super) async fn handle_device_preview(
     previewer(&api, &headers, &page_id)?;
     known_device(&api, &page_id, &device)?;
     let watch = api.remote_control.watch_preview((&page_id, &device));
-    let first = watch.frame.as_deref().and_then(frame_event);
+    let first = watch.frame.as_deref().and_then(|frame| frame_event(frame));
     let stream = unfold(watch, |mut watch| async move {
         loop {
             match watch.frames.recv().await {

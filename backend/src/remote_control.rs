@@ -633,41 +633,6 @@ impl Control {
         }
     }
 
-    pub(crate) fn editor(&self) -> bool {
-        matches!(
-            self,
-            Self::GetScenes {}
-                | Self::GetWidgets { .. }
-                | Self::GetStream { .. }
-                | Self::GetVideoSources {}
-                | Self::GetAlertsMediaGallery {}
-                | Self::GetEditorOptions {}
-                | Self::CreateScene { .. }
-                | Self::UpdateScene { .. }
-                | Self::PatchScene { .. }
-                | Self::DeleteScene { .. }
-                | Self::CreateStream { .. }
-                | Self::UpdateStream { .. }
-                | Self::PatchStream { .. }
-                | Self::DeleteStream { .. }
-                | Self::GetChat { .. }
-                | Self::UpdateChat { .. }
-                | Self::PatchChat { .. }
-                | Self::GetMacros {}
-                | Self::CreateMacro { .. }
-                | Self::UpdateMacro { .. }
-                | Self::PatchMacro { .. }
-                | Self::DeleteMacro { .. }
-                | Self::SetMacrosOrder { .. }
-                | Self::CreateWidget { .. }
-                | Self::UpdateWidget { .. }
-                | Self::PatchWidget { .. }
-                | Self::DeleteWidget { .. }
-                | Self::SetScoreboardPlayers { .. }
-                | Self::GetVideoSourceSnapshot { .. }
-        )
-    }
-
     pub(crate) fn secrets_mut(&mut self) -> Option<&mut bool> {
         match self {
             Self::GetStream { secrets, .. }
@@ -699,8 +664,8 @@ impl Control {
         )
     }
 
-    pub(crate) fn edits(&self) -> &'static str {
-        match self {
+    pub(crate) fn edits(&self) -> Option<&'static str> {
+        Some(match self {
             Self::GetStream { .. }
             | Self::CreateStream { .. }
             | Self::UpdateStream { .. }
@@ -715,8 +680,23 @@ impl Control {
             | Self::PatchMacro { .. }
             | Self::DeleteMacro { .. }
             | Self::SetMacrosOrder { .. } => "macros",
-            _ => "scenes",
-        }
+            Self::GetScenes {}
+            | Self::GetWidgets { .. }
+            | Self::GetVideoSources {}
+            | Self::GetAlertsMediaGallery {}
+            | Self::GetEditorOptions {}
+            | Self::CreateScene { .. }
+            | Self::UpdateScene { .. }
+            | Self::PatchScene { .. }
+            | Self::DeleteScene { .. }
+            | Self::CreateWidget { .. }
+            | Self::UpdateWidget { .. }
+            | Self::PatchWidget { .. }
+            | Self::DeleteWidget { .. }
+            | Self::SetScoreboardPlayers { .. }
+            | Self::GetVideoSourceSnapshot { .. } => "scenes",
+            _ => return None,
+        })
     }
 
     fn wait(&self, answer: Duration) -> Duration {
@@ -835,25 +815,12 @@ pub struct Snapshot {
 }
 
 struct Monitor {
-    poll: Option<AbortHandle>,
+    poll: AbortHandle,
     watchers: HashMap<Option<String>, usize>,
     status: Value,
     state: Value,
     settings: Option<Value>,
     events: broadcast::Sender<Arc<Update>>,
-}
-
-impl Default for Monitor {
-    fn default() -> Self {
-        Self {
-            poll: None,
-            watchers: HashMap::new(),
-            status: empty_status(),
-            state: Value::Object(Default::default()),
-            settings: None,
-            events: broadcast::channel(256).0,
-        }
-    }
 }
 
 fn merge_filters(filters: Option<&Value>, changes: &Value) -> Value {
@@ -885,14 +852,33 @@ fn empty_status() -> Value {
     serde_json::json!({"general": {}, "topLeft": {}, "topRight": {}})
 }
 
+fn empty_state() -> Value {
+    Value::Object(Map::new())
+}
+
+fn key(page_id: &str, device: &str) -> (String, String) {
+    (page_id.to_string(), device.to_string())
+}
+
 impl Monitor {
+    fn new(poll: AbortHandle) -> Self {
+        Self {
+            poll,
+            watchers: HashMap::new(),
+            status: empty_status(),
+            state: empty_state(),
+            settings: None,
+            events: broadcast::channel(256).0,
+        }
+    }
+
     fn publish(&self, update: Update) {
         let _ = self.events.send(Arc::new(update));
     }
 
     fn disconnected(&mut self) {
         self.status = empty_status();
-        self.state = Value::Object(Default::default());
+        self.state = empty_state();
         self.publish(Update::Connection { connected: false });
     }
 
@@ -939,13 +925,13 @@ impl Monitor {
 
 struct PreviewMonitor {
     watchers: usize,
-    frame: Option<Arc<str>>,
-    frames: broadcast::Sender<Arc<str>>,
+    frame: Option<Arc<String>>,
+    frames: broadcast::Sender<Arc<String>>,
 }
 
 pub struct PreviewWatch {
-    pub frame: Option<Arc<str>>,
-    pub frames: broadcast::Receiver<Arc<str>>,
+    pub frame: Option<Arc<String>>,
+    pub frames: broadcast::Receiver<Arc<String>>,
     _guard: PreviewGuard,
 }
 
@@ -958,7 +944,7 @@ struct PreviewGuard {
 impl Drop for PreviewGuard {
     fn drop(&mut self) {
         let mut sessions = self.sessions.lock().unwrap();
-        let key = (self.page_id.clone(), self.device.clone());
+        let key = key(&self.page_id, &self.device);
         let Some(preview) = sessions.previews.get_mut(&key) else {
             return;
         };
@@ -967,7 +953,7 @@ impl Drop for PreviewGuard {
             return;
         }
         sessions.previews.remove(&key);
-        if let Some(session) = sessions.get_mut(&self.page_id, &self.device, None)
+        if let Some(session) = sessions.connected_mut(&self.page_id, &self.device)
             && session.preview_requested
         {
             session.preview_requested = false;
@@ -1008,14 +994,10 @@ impl Drop for WatchGuard {
         if !monitor.watchers.is_empty() {
             return;
         }
-        if let Some(poll) = sessions
-            .monitors
-            .remove(&(self.page_id.clone(), self.device.clone()))
-            .and_then(|monitor| monitor.poll)
-        {
-            poll.abort();
+        if let Some(monitor) = sessions.monitors.remove(&key(&self.page_id, &self.device)) {
+            monitor.poll.abort();
         }
-        if let Some(session) = sessions.get_mut(&self.page_id, &self.device, None)
+        if let Some(session) = sessions.connected_mut(&self.page_id, &self.device)
             && session.status_requested
         {
             session.status_requested = false;
@@ -1092,9 +1074,6 @@ impl Session {
     }
 
     fn start_status(&mut self) {
-        if self.reconnecting {
-            return;
-        }
         if !self.status_requested {
             self.status_requested = true;
             self.send(Request::StartStatus {
@@ -1109,7 +1088,7 @@ impl Session {
     }
 
     fn start_preview(&mut self) {
-        if !self.reconnecting && !self.preview_requested {
+        if !self.preview_requested {
             self.preview_requested = true;
             self.send(Request::StartPreview {});
         }
@@ -1138,9 +1117,13 @@ impl Sessions {
         })
     }
 
+    fn connected_mut(&mut self, page_id: &str, device: &str) -> Option<&mut Session> {
+        self.get_mut(page_id, device, None)
+            .filter(|session| !session.reconnecting)
+    }
+
     fn monitor_mut(&mut self, page_id: &str, device: &str) -> Option<&mut Monitor> {
-        self.monitors
-            .get_mut(&(page_id.to_string(), device.to_string()))
+        self.monitors.get_mut(&key(page_id, device))
     }
 
     fn monitor_of(
@@ -1242,8 +1225,7 @@ async fn poll_status(sessions: Arc<Mutex<Sessions>>, page_id: String, device: St
     loop {
         sleep(Duration::from_secs(5)).await;
         let mut sessions = sessions.lock().unwrap();
-        if let Some(session) = sessions.get_mut(&page_id, &device, None)
-            && !session.reconnecting
+        if let Some(session) = sessions.connected_mut(&page_id, &device)
             && !session.status_pushed
         {
             session.send(Request::GetStatus {});
@@ -1635,22 +1617,14 @@ impl Streamers {
             } => {
                 let mut sessions = self.sessions.lock().unwrap();
                 if let Some((traffic, monitor)) = sessions.monitor_of(page_id, device, number) {
-                    if let Some(settings) = data
-                        .as_ref()
-                        .and_then(|data| data.get("getSettings"))
-                        .and_then(|settings| settings.get("data"))
-                        .filter(|settings| settings.is_object())
-                    {
+                    let answer = data.as_ref().unwrap_or(&Value::Null);
+                    if let settings @ Value::Object(_) = &answer["getSettings"]["data"] {
                         monitor.settings = Some(settings.clone());
                         monitor.publish(Update::Settings {
                             data: settings.clone(),
                         });
                     }
-                    if let Some(status) = data
-                        .as_ref()
-                        .and_then(|data| data.get("getStatus"))
-                        .filter(|status| status.is_object())
-                    {
+                    if let status @ Value::Object(_) = &answer["getStatus"] {
                         monitor.merge_status(
                             status.get("general").cloned(),
                             status.get("topLeft").cloned(),
@@ -1685,9 +1659,8 @@ impl Streamers {
                 }
             }
             MessageToAssistant::Event {
-                data: Event::State { data },
+                data: Event::State { mut data },
             } => {
-                let mut data = data;
                 let mut sessions = self.sessions.lock().unwrap();
                 if let Some((_, monitor)) = sessions.monitor_of(page_id, device, number)
                     && let Some(changes) = data.as_object_mut()
@@ -1707,11 +1680,9 @@ impl Streamers {
                 let mut sessions = self.sessions.lock().unwrap();
                 if preview.len() <= 2_000_000
                     && sessions.get_mut(page_id, device, Some(number)).is_some()
-                    && let Some(watched) = sessions
-                        .previews
-                        .get_mut(&(page_id.to_string(), device.to_string()))
+                    && let Some(watched) = sessions.previews.get_mut(&key(page_id, device))
                 {
-                    let frame: Arc<str> = preview.into();
+                    let frame = Arc::new(preview);
                     watched.frame = Some(frame.clone());
                     let _ = watched.frames.send(frame);
                 }
@@ -1801,46 +1772,48 @@ impl Streamers {
 
     fn resume_watching(&self, page_id: &str, device: &str, number: u64) {
         let mut sessions = self.sessions.lock().unwrap();
-        if sessions
-            .previews
-            .contains_key(&(page_id.to_string(), device.to_string()))
-            && let Some(session) = sessions.get_mut(page_id, device, Some(number))
-        {
-            session.start_preview();
-        }
-        if sessions.monitor_mut(page_id, device).is_none() {
-            return;
-        }
+        let key = key(page_id, device);
+        let previewed = sessions.previews.contains_key(&key);
+        let monitored = sessions.monitors.contains_key(&key);
         if let Some(session) = sessions.get_mut(page_id, device, Some(number)) {
-            session.start_status();
+            if previewed {
+                session.start_preview();
+            }
+            if monitored {
+                session.start_status();
+            }
         }
-        if let Some(monitor) = sessions.monitor_mut(page_id, device) {
+        if let Some(monitor) = sessions.monitors.get(&key) {
             monitor.publish(Update::Connection { connected: true });
         }
     }
 
+    pub fn snapshot(&self, (page_id, device): (&str, &str)) -> Option<Snapshot> {
+        let mut sessions = self.sessions.lock().unwrap();
+        let traffic = sessions
+            .connected_mut(page_id, device)
+            .map(|session| session.socket_traffic.totals());
+        Some(sessions.monitor_mut(page_id, device)?.snapshot(traffic))
+    }
+
     pub fn watch(&self, (page_id, device): (&str, &str), watcher: Option<&str>) -> Watch {
         let mut sessions = self.sessions.lock().unwrap();
-        let traffic = match sessions.get_mut(page_id, device, None) {
-            Some(session) => {
-                session.start_status();
-                (!session.reconnecting).then(|| session.socket_traffic.totals())
-            }
-            None => None,
-        };
+        let traffic = sessions.connected_mut(page_id, device).map(|session| {
+            session.start_status();
+            session.socket_traffic.totals()
+        });
         let monitor = sessions
             .monitors
-            .entry((page_id.to_string(), device.to_string()))
-            .or_insert_with(|| Monitor {
-                poll: Some(
+            .entry(key(page_id, device))
+            .or_insert_with(|| {
+                Monitor::new(
                     tokio::spawn(poll_status(
                         self.sessions.clone(),
                         page_id.to_string(),
                         device.to_string(),
                     ))
                     .abort_handle(),
-                ),
-                ..Monitor::default()
+                )
             });
         let watcher = watcher.map(str::to_string);
         let count = monitor.watchers.entry(watcher.clone()).or_default();
@@ -1863,12 +1836,12 @@ impl Streamers {
 
     pub fn watch_preview(&self, (page_id, device): (&str, &str)) -> PreviewWatch {
         let mut sessions = self.sessions.lock().unwrap();
-        if let Some(session) = sessions.get_mut(page_id, device, None) {
+        if let Some(session) = sessions.connected_mut(page_id, device) {
             session.start_preview();
         }
         let preview = sessions
             .previews
-            .entry((page_id.to_string(), device.to_string()))
+            .entry(key(page_id, device))
             .or_insert_with(|| PreviewMonitor {
                 watchers: 0,
                 frame: None,
@@ -1911,7 +1884,7 @@ impl Streamers {
         }
         if changes_settings
             && sessions.monitor_mut(page_id, device).is_some()
-            && let Some(session) = sessions.get_mut(page_id, device, None)
+            && let Some(session) = sessions.connected_mut(page_id, device)
         {
             session.send(Request::GetSettings {});
         }
@@ -1975,8 +1948,7 @@ impl Streamers {
         let (number, request_id, receiver) = {
             let mut sessions = self.sessions.lock().unwrap();
             let session = sessions
-                .get_mut(page_id, device, None)
-                .filter(|session| !session.reconnecting)
+                .connected_mut(page_id, device)
                 .ok_or(RequestError::Offline)?;
             if session.sender.is_closed() {
                 return Err(RequestError::Offline);

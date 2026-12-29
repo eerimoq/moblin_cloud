@@ -871,8 +871,7 @@ impl Call<'_> {
         let (user, device) = self.device()?;
         let page_id = user.streamer.page_id.as_str();
         let name = known_device(self.api, page_id, &device)?.name;
-        let watch = || self.api.remote_control.watch((page_id, &device), None);
-        let mut watching = watch();
+        let mut watching = self.api.remote_control.watch((page_id, &device), None);
         let mut snapshot = watching.snapshot.clone();
         let filled = |value: &Value| value.as_object().is_some_and(|value| !value.is_empty());
         let answered = async {
@@ -884,7 +883,9 @@ impl Call<'_> {
                 if let Err(RecvError::Closed) = watching.events.recv().await {
                     break;
                 }
-                snapshot = watch().snapshot;
+                if let Some(latest) = self.api.remote_control.snapshot((page_id, &device)) {
+                    snapshot = latest;
+                }
             }
         };
         let _ = timeout(self.api.timing.moblin_answer, answered).await;

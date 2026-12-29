@@ -150,17 +150,11 @@ export type PublicTips = PublicPayment & {
   currency: string;
 };
 
-export type PublicEffects = PublicPayment & {
-  price: number;
-  currency: string;
-};
+export type PublicEffects = PublicPayment & Price;
 
 export type EffectOption = { id: string; kind: "sound" };
 
-export type PublicMedia = PublicPayment & {
-  price: number;
-  currency: string;
-};
+export type PublicMedia = PublicPayment & Price;
 
 export type MediaOffer = {
   media: PublicMedia | null;
@@ -264,19 +258,20 @@ export type Identity = {
   avatar: string | null;
 };
 
-export type Profile = Page & {
-  twitch: Identity | null;
-  kick: Identity | null;
-  handle?: string | null;
-  name?: string | null;
-  image: string | null;
-  icon: string | null;
-  map: boolean;
-  verified?: boolean;
-};
+type Identities = { twitch: Identity | null; kick: Identity | null };
+
+export type Profile = Page &
+  Identities & {
+    handle?: string | null;
+    name?: string | null;
+    image: string | null;
+    icon: string | null;
+    map: boolean;
+    verified?: boolean;
+  };
 
 export const identityOf = (
-  profile: { twitch: Identity | null; kick: Identity | null },
+  profile: Identities,
   platform: Platform | null,
 ): (Identity & { platform: Platform }) | null => {
   for (const name of platform ? [platform] : platforms) {
@@ -289,12 +284,7 @@ export const identityOf = (
 };
 
 export const shownStreamer = (
-  profile: {
-    twitch: Identity | null;
-    kick: Identity | null;
-    name?: string | null;
-    verified?: boolean;
-  },
+  profile: Identities & { name?: string | null; verified?: boolean },
   platform: Platform | null,
 ): (Identity & { platform: Platform; verified: boolean }) | null => {
   const identity = identityOf(profile, platform);
@@ -308,7 +298,7 @@ export const shownStreamer = (
 };
 
 export const identitiesOf = (
-  profile: { twitch: Identity | null; kick: Identity | null },
+  profile: Identities,
   platform: Platform | null,
 ): (Identity & { platform: Platform })[] =>
   [...platforms]
@@ -319,7 +309,7 @@ export const identitiesOf = (
     });
 
 export const pageImageUrl = (id: string, version: string) =>
-  `${backendUrl}/pages/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`;
+  `${backendUrl}/pages${pagePath(id, `/image?v=${encodeURIComponent(version)}`)}`;
 
 export const streamerProfile = (id: string) => call<Profile>(pagePath(id));
 
@@ -336,10 +326,14 @@ export const viewerSignInUrl = (platform: Platform, id: string) =>
 
 export type Perk = "spin" | "effect" | "media";
 
-const perkSegments: Record<Perk, string> = { spin: "spin", effect: "effects", media: "media" };
-
 export const fetchAllowance = (id: string, perk: Perk, viewer: string) =>
-  call<Allowance>(pagePath(id, `/${perkSegments[perk]}/subscriber`), undefined, viewer);
+  call<Allowance>(pagePath(id, `/${segments[perk]}/subscriber`), undefined, viewer);
+
+const buyer = (user: string, message: string, provider: Provider) => ({
+  user: user || null,
+  message: message || null,
+  provider,
+});
 
 export const streamerTips = async (id: string) =>
   (await call<{ tips: PublicTips | null }>(pagePath(id, "/tips"))).tips;
@@ -350,11 +344,7 @@ export const orderTip = (
   user: string,
   message: string,
   provider: Provider,
-) =>
-  call<Order>(
-    pagePath(id, "/tips/orders"),
-    post({ amount, user: user || null, message: message || null, provider }),
-  );
+) => call<Order>(pagePath(id, "/tips/orders"), post({ amount, ...buyer(user, message, provider) }));
 
 export const streamerEffects = (id: string) =>
   call<{
@@ -385,7 +375,7 @@ export const orderEffect = (
 ) =>
   call<Order>(
     pagePath(id, "/effects/orders"),
-    post({ effect, price, user: user || null, message: message || null, provider }),
+    post({ effect, price, ...buyer(user, message, provider) }),
   );
 
 export const streamerMedia = (id: string) => call<MediaOffer>(pagePath(id, "/media"));
@@ -412,14 +402,14 @@ export const orderMedia = (
 ) =>
   call<Order>(
     pagePath(id, "/media/orders"),
-    post({ ...video, price, user: user || null, message: message || null, provider }),
+    post({ ...video, price, ...buyer(user, message, provider) }),
   );
 
 export type Wheel = {
   options: { text: string; weight: number }[];
 };
 
-export const pageEventsUrl = (id: string) => `${backendUrl}/pages/${encodeURIComponent(id)}/events`;
+export const pageEventsUrl = (id: string) => `${backendUrl}/pages${pagePath(id, "/events")}`;
 
 export const streamerSpin = (id: string) =>
   call<{
@@ -445,13 +435,7 @@ export const orderSpin = (
 ) =>
   call<Order>(
     pagePath(id, "/spin/orders"),
-    post({
-      spins: option.spins,
-      price: option.price,
-      user: user || null,
-      message: message || null,
-      provider,
-    }),
+    post({ spins: option.spins, price: option.price, ...buyer(user, message, provider) }),
   );
 
 export const idOfTwitchId = async (userId: string) =>

@@ -5,6 +5,17 @@ fn encode(message: &MessageToStreamer) -> String {
     serde_json::to_string(message).unwrap()
 }
 
+impl Streamers {
+    fn receive_event(&self, number: u64, message: &str) -> Option<MessageToStreamer> {
+        self.handle(
+            ("page", "device", number),
+            decode(message),
+            &|_| {},
+            &|_| Ok(None),
+        )
+    }
+}
+
 fn decode(text: &str) -> MessageToAssistant {
     serde_json::from_str(text).unwrap()
 }
@@ -971,19 +982,13 @@ async fn a_disconnect_forgets_the_status_and_state() {
     let streamers = Streamers::new(Duration::ZERO);
     let old = streamers.connect("page", "device", Arc::default()).unwrap();
     let watch = streamers.watch(("page", "device"), Some("viewer"));
-    let on_icon = |_: &'static Icon| {};
-    let no_requests = |_: StreamerRequest| Ok(None);
-    streamers.handle(
-        ("page", "device", old.number),
-        decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
-        &on_icon,
-        &no_requests,
+    streamers.receive_event(
+        old.number,
+        r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#,
     );
-    streamers.handle(
-        ("page", "device", old.number),
-        decode(r#"{"event":{"data":{"state":{"data":{"streaming":true}}}}}"#),
-        &on_icon,
-        &no_requests,
+    streamers.receive_event(
+        old.number,
+        r#"{"event":{"data":{"state":{"data":{"streaming":true}}}}}"#,
     );
     let snapshot = streamers.watch(("page", "device"), Some("viewer")).snapshot;
     assert_eq!(snapshot.status["general"]["batteryLevel"], 50);
@@ -1013,24 +1018,18 @@ async fn status_is_only_asked_for_until_moblin_pushes_all_of_it() {
         }
         count
     };
-    let on_icon = |_: &'static Icon| {};
-    let no_requests = |_: StreamerRequest| Ok(None);
     assert_eq!(asked(), 1);
     sleep(Duration::from_secs(6)).await;
     assert_eq!(asked(), 1);
-    streamers.handle(
-        ("page", "device", connection.number),
-        decode(r#"{"event":{"data":{"status":{"topRight":{}}}}}"#),
-        &on_icon,
-        &no_requests,
+    streamers.receive_event(
+        connection.number,
+        r#"{"event":{"data":{"status":{"topRight":{}}}}}"#,
     );
     sleep(Duration::from_secs(5)).await;
     assert_eq!(asked(), 1);
-    streamers.handle(
-        ("page", "device", connection.number),
-        decode(r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#),
-        &on_icon,
-        &no_requests,
+    streamers.receive_event(
+        connection.number,
+        r#"{"event":{"data":{"status":{"general":{"batteryLevel":50},"topRight":{}}}}}"#,
     );
     sleep(Duration::from_secs(11)).await;
     assert_eq!(asked(), 0);
@@ -1071,19 +1070,13 @@ async fn filter_changes_are_merged_into_the_state() {
     let streamers = Streamers::new(Duration::ZERO);
     let session = streamers.connect("page", "device", Arc::default()).unwrap();
     let mut watch = streamers.watch(("page", "device"), Some("viewer"));
-    let on_icon = |_: &'static Icon| {};
-    let no_requests = |_: StreamerRequest| Ok(None);
     for filters in [
         r#"[{"movie":{}},true,{"sepia":{}},false]"#,
         r#"[{"sepia":{}},true,{"crt":{}},true]"#,
     ] {
-        streamers.handle(
-            ("page", "device", session.number),
-            decode(&format!(
-                r#"{{"event":{{"data":{{"state":{{"data":{{"filters":{filters}}}}}}}}}}}"#
-            )),
-            &on_icon,
-            &no_requests,
+        streamers.receive_event(
+            session.number,
+            &format!(r#"{{"event":{{"data":{{"state":{{"data":{{"filters":{filters}}}}}}}}}}}"#),
         );
     }
     let merged = serde_json::json!([{"movie": {}}, true, {"sepia": {}}, true, {"crt": {}}, true]);
