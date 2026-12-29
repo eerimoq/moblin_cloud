@@ -2629,7 +2629,7 @@ function MoblinSettings(props: {
     if (
       !(await ask(
         t(
-          "Every device disconnects and the current Moblin Cloud key stops working. Paste the new one in Moblin on each device to reconnect.",
+          "Every device disconnects and the current Moblin Cloud key stops working. Log in again in Moblin on each device to reconnect.",
         ),
         t("Reset key"),
       ))
@@ -2678,7 +2678,7 @@ function MoblinSettings(props: {
       <h2 class="text-xl font-bold">Moblin</h2>
       <p class="text-ink-2">
         {t(
-          "Use the same key on up to 5 devices running Moblin. In Moblin, go to Settings → Moblin Cloud, paste the key and turn on Enabled.",
+          "Connect up to 5 devices running Moblin. In Moblin, go to Settings → Moblin Cloud and log in with the account you use here. An older Moblin has no login: paste the key there and turn on Enabled.",
         )}
       </p>
       <p class="text-ink-2">
