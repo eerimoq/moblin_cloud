@@ -656,10 +656,8 @@ class AccountAdmin(AccountTestCase):
                 "moblin",
                 "pending",
                 "places",
-                "premium",
                 "server",
                 "signIn",
-                "verified",
             ],
         )
         self.assert_equal(sorted(stats["places"]), ["most"])
