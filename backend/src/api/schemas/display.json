@@ -1,0 +1,70 @@
+{
+  "quickButtons": {
+    "enableScroll": "boolean, the quick buttons scroll instead of all being squeezed in",
+    "twoColumns": "boolean",
+    "bigButtons": "boolean",
+    "showName": "boolean, the name under each quick button, never shown in portrait"
+  },
+  "buttons": [
+    {
+      "id": "uuid, of a button that is there, since buttons can't be added or removed",
+      "type": "string, what the button does, like Torch, Mute or Record, can't be changed",
+      "enabled": "boolean, shown in the control bar, a button that is on can't be disabled",
+      "page": "integer, 1 to 5, the control bar page it is on",
+      "backgroundColor": {
+        "red": "integer, 0 to 255",
+        "green": "integer, 0 to 255",
+        "blue": "integer, 0 to 255"
+      }
+    }
+  ],
+  "streamButtonColor": {
+    "red": "integer, 0 to 255",
+    "green": "integer, 0 to 255",
+    "blue": "integer, 0 to 255"
+  },
+  "show": {
+    "stream": "boolean, the stream's name and settings, top left",
+    "cameras": "boolean, top left",
+    "microphone": "boolean, top left",
+    "zoom": "boolean, top left",
+    "obsStatus": "boolean, OBS remote control, top left",
+    "events": "boolean, alerts, top left",
+    "chat": "boolean, top left",
+    "viewers": "boolean, top left",
+    "audioLevel": "boolean, top right",
+    "cpu": "boolean, the system monitor, top right",
+    "location": "boolean, top right",
+    "rtmpSpeed": "boolean, the ingests, top right",
+    "moblink": "boolean, top right",
+    "remoteControl": "boolean, top right",
+    "moblinCloud": "boolean, top right",
+    "djiDevices": "boolean, top right",
+    "gameController": "boolean, top right",
+    "speed": "boolean, the bitrate, top right",
+    "uptime": "boolean, top right",
+    "bonding": "boolean, top right",
+    "bondingRtts": "boolean, top right",
+    "catPrinter": "boolean, top right",
+    "heartRateDevice": "boolean, the workout devices, top right",
+    "zoomPresets": "boolean, the zoom buttons",
+    "zoomSlider": "boolean"
+  },
+  "bigAudioLevelMeter": "boolean",
+  "zoomAndSceneButtonsLayout": "Stacked | One row | Vertical zoom | Vertical scenes | Vertical, only used in landscape",
+  "zoomAndSceneBigButtons": "boolean",
+  "externalDisplayContent": "Stream | Clean stream | Chat | Mirror, what an external monitor shows",
+  "networkInterfaceNames": [
+    {
+      "id": "uuid, of an interface that is there, since Moblin adds them as it sees them",
+      "interfaceName": "string, the Ethernet interface, like en5, can't be changed",
+      "name": "string, shown instead of the interface's name"
+    }
+  ],
+  "lowBitrateWarning": "boolean",
+  "startStopRecordingConfirmations": "boolean",
+  "vibrate": "boolean, vibrate the phone on its most important warnings",
+  "autoRotateToPortrait": "boolean, turn the user interface when the phone is held in portrait",
+  "portrait": "boolean, the user interface in portrait whatever the stream is",
+  "portraitVideoOffsetFromTop": "number, 0 to 1, where the video is with portrait on"
+}

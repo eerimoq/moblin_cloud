@@ -848,6 +848,89 @@
         "Moblin/Various/Model/ModelRemoteControlAudio.swift"
       ],
       "commit": "f47334d42"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinDisplaySettings.ts",
+        "frontend/src/data/moblinDisplaySettings.test.ts"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsDisplay.swift",
+        "Moblin/Various/Settings/SettingsQuickButtons.swift",
+        "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "frontend/src/components/displaySettings/store.ts",
+        "frontend/src/components/displaySettings/store.test.ts",
+        "frontend/src/components/displaySettings/DisplaySettings.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Display/DisplaySettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "frontend/src/components/displaySettings/QuickButtons.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Display/QuickButtons/QuickButtonsSettingsView.swift",
+        "Moblin/View/Settings/Display/QuickButtons/QuickButtonsButtonSettingsView.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "frontend/src/components/displaySettings/StreamButton.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Display/StreamButton/StreamButtonsSettingsView.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "frontend/src/components/displaySettings/LocalOverlaysStatus.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Display/LocalOverlays/LocalOverlaysStatusSettingsView.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "frontend/src/components/displaySettings/ZoomAndSceneControls.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Display/LocalOverlays/LocalOverlaysZoomAndSceneControlsSettingsView.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "frontend/src/components/displaySettings/NetworkInterfaceNames.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Display/NetworkInterfaceNames/LocalOverlaysNetworkInterfaceNamesSettingsView.swift"
+      ],
+      "commit": "e0bdb9b5a"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/display.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsDisplay.swift",
+        "Moblin/Various/Settings/SettingsQuickButtons.swift",
+        "Moblin/Various/Settings/Settings.swift",
+        "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift",
+        "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
+      ],
+      "commit": "e0bdb9b5a"
     }
   ]
 }

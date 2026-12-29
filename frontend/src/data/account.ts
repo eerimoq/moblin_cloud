@@ -260,6 +260,8 @@ type EditorControl =
   | { updateChat: { chat: object } }
   | { getAudio: object }
   | { updateAudio: { audio: object } }
+  | { getDisplay: object }
+  | { updateDisplay: { display: object } }
   | { getMacros: object }
   | { createMacro: { macro: object } }
   | { updateMacro: { macro: object } }

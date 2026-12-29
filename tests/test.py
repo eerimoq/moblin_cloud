@@ -6,6 +6,7 @@ from .suites import audio_settings
 from .suites import chat_settings
 from .suites import deliveries
 from .suites import devices
+from .suites import display_settings
 from .suites import effects
 from .suites import events
 from .suites import images
@@ -40,6 +41,7 @@ def create_suites(context):
         scene_editor.tests(context),
         stream_settings.tests(context),
         audio_settings.tests(context),
+        display_settings.tests(context),
         chat_settings.tests(context),
         macros_settings.tests(context),
         apps.tests(context),

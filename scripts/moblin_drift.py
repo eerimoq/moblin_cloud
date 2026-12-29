@@ -20,6 +20,8 @@ COVERED = [
     "frontend/src/data/moblinChatSettings.ts",
     "frontend/src/components/audioSettings",
     "frontend/src/data/moblinAudioSettings.ts",
+    "frontend/src/components/displaySettings",
+    "frontend/src/data/moblinDisplaySettings.ts",
     "frontend/src/components/macrosSettings",
     "frontend/src/data/moblinMacros.ts",
     "backend/src/api/schemas",

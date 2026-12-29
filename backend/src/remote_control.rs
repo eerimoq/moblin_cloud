@@ -405,6 +405,13 @@ pub enum Control {
     PatchAudio {
         patch: Map<String, Value>,
     },
+    GetDisplay {},
+    UpdateDisplay {
+        display: Value,
+    },
+    PatchDisplay {
+        patch: Map<String, Value>,
+    },
     GetMacros {},
     CreateMacro {
         #[serde(rename = "macro")]
@@ -543,6 +550,9 @@ impl Control {
             Self::GetAudio {} => "getAudio",
             Self::UpdateAudio { .. } => "updateAudio",
             Self::PatchAudio { .. } => "patchAudio",
+            Self::GetDisplay {} => "getDisplay",
+            Self::UpdateDisplay { .. } => "updateDisplay",
+            Self::PatchDisplay { .. } => "patchDisplay",
             Self::GetMacros {} => "getMacros",
             Self::CreateMacro { .. } => "createMacro",
             Self::UpdateMacro { .. } => "updateMacro",
@@ -594,6 +604,7 @@ impl Control {
             Self::GetStream { .. } => Some("stream"),
             Self::GetChat { .. } => Some("chat"),
             Self::GetAudio {} => Some("audio"),
+            Self::GetDisplay {} => Some("display"),
             Self::GetMacros {} => Some("macros"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
@@ -628,6 +639,7 @@ impl Control {
                 | Self::GetStream { .. }
                 | Self::GetChat { .. }
                 | Self::GetAudio {}
+                | Self::GetDisplay {}
                 | Self::GetMacros {}
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
@@ -647,6 +659,9 @@ impl Control {
             }
             Self::GetAudio {} | Self::UpdateAudio { .. } | Self::PatchAudio { .. } => {
                 "audio settings"
+            }
+            Self::GetDisplay {} | Self::UpdateDisplay { .. } | Self::PatchDisplay { .. } => {
+                "display settings"
             }
             Self::GetMacros {}
             | Self::CreateMacro { .. }

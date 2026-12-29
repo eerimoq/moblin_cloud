@@ -97,6 +97,13 @@ class AppsControl(AppsTestCase):
         self.assert_equal(client.call("get_audio_settings"), {**audio, "gainDb": 6})
         client.call("update_audio_settings", {"changes": {"gainDb": audio["gainDb"]}})
         self.assert_in("audioOutputToInputChannelsMap", client.call("get_schema", {"kind": "audio"}))
+        display = client.call("get_display_settings")
+        client.call("update_display_settings", {"changes": {"show": {"chat": False}}})
+        self.assert_equal(
+            client.call("get_display_settings"), {**display, "show": {**display["show"], "chat": False}}
+        )
+        client.call("update_display_settings", {"changes": {"show": {"chat": display["show"]["chat"]}}})
+        self.assert_in("networkInterfaceNames", client.call("get_schema", {"kind": "display"}))
 
 
 class AppsFrame(AppsTestCase):

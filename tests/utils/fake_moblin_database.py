@@ -28,6 +28,16 @@ def widget(widget_id: str, name: str, kind: str, **settings) -> dict:
     return {"id": widget_id, "name": name, "type": kind, "enabled": True, "effects": [], **settings}
 
 
+def quick_button(button_id: str, button_type: str, page: int = 1, enabled: bool = True) -> dict:
+    return {
+        "id": button_id,
+        "type": button_type,
+        "enabled": enabled,
+        "backgroundColor": {"red": 63, "green": 63, "blue": 63},
+        "page": page,
+    }
+
+
 def database(ids: dict[str, str], icon: str) -> dict:
     return {
         "streams": [
@@ -144,6 +154,72 @@ def database(ids: dict[str, str], icon: str) -> dict:
             "bluetoothOutputOnly": True,
             "mixerSampleRate": 48000,
             "mixerChannels": "Mono",
+        },
+        "display": {
+            "quickButtons": {
+                "twoColumns": True,
+                "bigButtons": False,
+                "showName": True,
+                "enableScroll": True,
+                "blackScreenShowChat": False,
+                "blackScreenShowStatus": False,
+                "backgroundImageCropX": 0.0,
+                "backgroundImageCropY": 0.0,
+                "backgroundImageCropWidth": 1.0,
+                "backgroundImageCropHeight": 1.0,
+                "backgroundImageOpacity": 1.0,
+            },
+            "buttons": [
+                quick_button(ids["Q1"], "Torch"),
+                quick_button(ids["Q2"], "Mute"),
+                quick_button(ids["Q3"], "Record"),
+                quick_button(ids["Q4"], "Black screen"),
+                quick_button(ids["Q5"], "Widgets", page=2),
+                quick_button(ids["Q6"], "Grid", page=2, enabled=False),
+            ],
+            "streamButtonColor": {"red": 255, "green": 59, "blue": 48},
+            "show": {
+                "chat": True,
+                "viewers": True,
+                "uptime": True,
+                "stream": False,
+                "speed": True,
+                "audioLevel": True,
+                "zoom": False,
+                "zoomPresets": True,
+                "zoomSlider": False,
+                "microphone": False,
+                "audioBar": True,
+                "cameras": False,
+                "obsStatus": True,
+                "rtmpSpeed": True,
+                "gameController": True,
+                "location": False,
+                "remoteControl": True,
+                "moblinCloud": True,
+                "bonding": True,
+                "events": True,
+                "djiDevices": True,
+                "bondingRtts": False,
+                "moblink": True,
+                "catPrinter": True,
+                "heartRateDevice": True,
+                "cpu": False,
+            },
+            "bigAudioLevelMeter": False,
+            "zoomAndSceneButtonsLayout": "Stacked",
+            "zoomAndSceneBigButtons": False,
+            "externalDisplayContent": "Stream",
+            "networkInterfaceNames": [
+                {"id": ids["N1"], "interfaceName": "en5", "name": "Modem"},
+                {"id": ids["N2"], "interfaceName": "en6", "name": ""},
+            ],
+            "lowBitrateWarning": True,
+            "startStopRecordingConfirmations": True,
+            "vibrate": False,
+            "autoRotateToPortrait": False,
+            "portrait": False,
+            "portraitVideoOffsetFromTop": 0.0,
         },
         "moblinCloud": {"alertsWidgetId": None, "wheelOfLuckWidgetId": None, "mediaShareWidgetId": None},
         "zoom": {"back": [{"id": ids["Z1"], "name": "1x", "x": 1}, {"id": ids["Z2"], "name": "2x", "x": 2}]},

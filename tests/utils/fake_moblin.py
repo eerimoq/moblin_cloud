@@ -74,6 +74,28 @@ AUDIO_CHANNEL_RANGES: dict[str, tuple[float, float]] = {
     "channel1": (-1, float("inf")),
     "channel2": (-1, float("inf")),
 }
+DISPLAY_DEFAULTS = {
+    "bigAudioLevelMeter": False,
+    "zoomAndSceneButtonsLayout": "Stacked",
+    "zoomAndSceneBigButtons": False,
+    "externalDisplayContent": "Stream",
+    "lowBitrateWarning": True,
+    "startStopRecordingConfirmations": True,
+    "vibrate": False,
+    "autoRotateToPortrait": False,
+    "portrait": False,
+    "portraitVideoOffsetFromTop": 0.0,
+    "streamButtonColor": {"red": 255, "green": 59, "blue": 48},
+}
+DISPLAY_PICKS = {
+    "zoomAndSceneButtonsLayout": ["Stacked", "One row", "Vertical zoom", "Vertical scenes", "Vertical"],
+    "externalDisplayContent": ["Stream", "Clean stream", "Chat", "Mirror"],
+}
+DISPLAY_RANGES: dict[str, tuple[float, float]] = {"portraitVideoOffsetFromTop": (0, 1)}
+DISPLAY_QUICK_BUTTONS = {"twoColumns": True, "bigButtons": False, "showName": True, "enableScroll": True}
+DISPLAY_SHOW_OFF = ["stream", "zoom", "zoomSlider", "microphone", "cameras", "location", "bondingRtts", "cpu"]
+DISPLAY_BUTTON_STATES = {"Torch": "torchOn", "Mute": "muted", "Record": "recording"}
+DISPLAY_BUTTON_COLOR = {"red": 63, "green": 63, "blue": 63}
 CHAT_PHONE_ONLY = [
     "predefinedMessages",
     "predefinedMessagesFilter",
@@ -304,6 +326,14 @@ class FakeMoblin:
                 "G6",
                 "L1",
                 "H1",
+                "Q1",
+                "Q2",
+                "Q3",
+                "Q4",
+                "Q5",
+                "Q6",
+                "N1",
+                "N2",
             ]
         }
         self.database = database(self.ids, self.icon)
@@ -635,6 +665,9 @@ class FakeMoblin:
             "getAudio": lambda: (OK, {"getAudio": {"audio": self.database["audio"]}}),
             "updateAudio": lambda: self.update_audio(body["audio"]),
             "patchAudio": lambda: self.patch(self.database["audio"], [], body, self.update_audio),
+            "getDisplay": lambda: (OK, {"getDisplay": {"display": self.database["display"]}}),
+            "updateDisplay": lambda: self.update_display(body["display"]),
+            "patchDisplay": lambda: self.patch_display(body),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
             "updateMacro": lambda: self.update_macro(body["macro"]),
@@ -834,6 +867,77 @@ class FakeMoblin:
         if not valid:
             return ERROR, None
         self.database["audio"] = {**old, **new, "audioOutputToInputChannelsMap": channels}
+        return OK, None
+
+    def patch_display(self, body: dict) -> tuple[dict, dict | None]:
+        def picked(display: dict) -> tuple[dict, dict | None]:
+            if any(display[key] not in values for key, values in DISPLAY_PICKS.items()):
+                return ERROR, None
+            return self.update_display(display)
+
+        return self.patch(self.database["display"], [], body, picked)
+
+    def display_button(self, old: list[dict], new: dict) -> dict | None:
+        button = find(old, new.get("id", ""))
+        if button is None or new.get("type") != button["type"]:
+            return None
+        page = new.get("page", 1)
+        enabled = new.get("enabled", True)
+        is_on = self.state.get(DISPLAY_BUTTON_STATES.get(button["type"], ""), False)
+        if page != button["page"] and page not in range(1, 6):
+            return None
+        if enabled != button["enabled"] and is_on and not enabled:
+            return None
+        color = new.get("backgroundColor", DISPLAY_BUTTON_COLOR)
+        return {**button, "enabled": enabled, "page": page, "backgroundColor": color}
+
+    @staticmethod
+    def display_network_interface_name(old: list[dict], new: dict) -> dict | None:
+        name = find(old, new.get("id", ""))
+        if name is None or new.get("interfaceName", "") != name["interfaceName"]:
+            return None
+        return {**name, "name": new.get("name", "")}
+
+    def update_display(self, display: dict) -> tuple[dict, dict | None]:
+        old = self.database["display"]
+        new = {**DISPLAY_DEFAULTS, **{key: display[key] for key in DISPLAY_DEFAULTS if key in display}}
+        for key, values in DISPLAY_PICKS.items():
+            if new[key] not in values:
+                new[key] = DISPLAY_DEFAULTS[key]
+        quick_buttons = {
+            key: display.get("quickButtons", {}).get(key, default)
+            for key, default in DISPLAY_QUICK_BUTTONS.items()
+        }
+        show = {
+            key: display.get("show", {}).get(key, key not in DISPLAY_SHOW_OFF)
+            for key in old["show"]
+            if key != "audioBar"
+        }
+        buttons = [self.display_button(old["buttons"], button) for button in display.get("buttons", [])]
+        names = [
+            self.display_network_interface_name(old["networkInterfaceNames"], name)
+            for name in display.get("networkInterfaceNames", [])
+        ]
+        valid = (
+            in_ranges(old, new, DISPLAY_RANGES)
+            and len(buttons) == len(old["buttons"])
+            and None not in buttons
+            and None not in names
+            and all(
+                len({item["id"].upper() for item in items if item}) == len(items)
+                for items in [buttons, names]
+            )
+        )
+        if not valid:
+            return ERROR, None
+        self.database["display"] = {
+            **old,
+            **new,
+            "quickButtons": {**old["quickButtons"], **quick_buttons},
+            "show": {**old["show"], **show},
+            "buttons": buttons,
+            "networkInterfaceNames": names,
+        }
         return OK, None
 
     def valid_macro_action(self, old: dict, new: dict, macro_ids: set[str]) -> bool:
