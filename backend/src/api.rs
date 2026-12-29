@@ -188,6 +188,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/auth/kick/login", get(handle_kick_login))
         .route("/auth/kick/callback", get(handle_kick_callback))
         .route("/auth/session", post(handle_session))
+        .route("/auth/moblin", post(handle_moblin))
         .route("/account", get(handle_account))
         .route("/account/link", post(handle_account_link))
         .route("/account/unlink/{platform}", post(handle_account_unlink))

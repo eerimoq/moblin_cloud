@@ -10,7 +10,7 @@ use log::{info, warn};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{AccountError, Platform};
-use crate::auth::{STATE_COOKIE, SignIn, StateError, Target, Terminal, is_challenge};
+use crate::auth::{Grant, STATE_COOKIE, SignIn, StateError, Target, Terminal, is_challenge};
 
 use super::*;
 
@@ -20,6 +20,7 @@ pub(super) struct LoginQuery {
     page_id: Option<String>,
     link: Option<String>,
     port: Option<u16>,
+    app: Option<String>,
     challenge: Option<String>,
 }
 
@@ -50,12 +51,18 @@ fn login(
     {
         return Err(StatusCode::NOT_FOUND);
     }
-    let terminal = match (query.port, query.challenge) {
+    let target = match (query.port, query.app.as_deref()) {
+        (Some(port), None) => Some(Target::Port(port)),
+        (None, Some("moblin")) => Some(Target::Moblin),
+        (None, None) => None,
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    let terminal = match (target, query.challenge) {
         (Some(_), _) | (_, Some(_)) if query.page_id.is_some() || query.link.is_some() => {
             return Err(StatusCode::BAD_REQUEST);
         }
-        (Some(port), Some(challenge)) => {
-            Some(Terminal::new(Target::Port(port), challenge).ok_or(StatusCode::BAD_REQUEST)?)
+        (Some(target), Some(challenge)) => {
+            Some(Terminal::new(target, challenge).ok_or(StatusCode::BAD_REQUEST)?)
         }
         (None, None) => None,
         _ => return Err(StatusCode::BAD_REQUEST),
@@ -280,7 +287,11 @@ async fn signed_in_redirect(
     let Some(terminal) = state.terminal else {
         return Redirect::to(&format!("{dashboard}#session={session}"));
     };
-    match api.auth.terminal_code(terminal.challenge, session) {
+    let grant = match terminal.target {
+        Target::Port(_) => Grant::Session(session),
+        Target::Moblin => Grant::Account(account.id),
+    };
+    match api.auth.terminal_code(terminal.challenge, grant) {
         Some(code) => Redirect::to(&terminal.target.url(&format!("code={code}"))),
         None => failed(false, Some(&terminal.target)),
     }
@@ -309,6 +320,29 @@ pub(super) async fn handle_session(
             "Signing in failed. Try again.".to_string(),
         ))?;
     Ok(Json(SessionResponse { session }))
+}
+
+#[derive(Serialize)]
+pub(super) struct MoblinResponse {
+    key: String,
+}
+
+pub(super) async fn handle_moblin(
+    State(api): State<Arc<Api>>,
+    Json(request): Json<SessionRequest>,
+) -> Result<Json<MoblinResponse>, (StatusCode, String)> {
+    let account = api
+        .auth
+        .account_of_code(&request.code, &request.verifier)
+        .and_then(|id| api.accounts.get(&id))
+        .filter(|account| !account.banned)
+        .ok_or((
+            StatusCode::BAD_REQUEST,
+            "Signing in failed. Try again.".to_string(),
+        ))?;
+    Ok(Json(MoblinResponse {
+        key: account.moblin_cloud_key,
+    }))
 }
 
 pub(super) enum ViewerSignInError {

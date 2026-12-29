@@ -991,6 +991,165 @@ async fn only_allowed_accounts_sign_in_while_restricted() {
 }
 
 #[tokio::test]
+async fn moblins_sign_in_for_their_moblin_cloud_key() {
+    let twitch = start_twitch().await;
+    let (kick, fake) = start_kick().await;
+    let (address, api) = start_api_with(
+        None,
+        None,
+        Some(twitch_app(&twitch)),
+        Some(kick_app(&kick)),
+        None,
+    )
+    .await;
+    let flow = SignInFlow::new(&address, fake);
+    let challenge = crate::auth::challenge_of("verifier");
+    let exchange = async |path: &str, code: &str, verifier: &str| {
+        let response = flow
+            .client
+            .post(format!("http://{address}{path}"))
+            .json(&json!({"code": code, "verifier": verifier}))
+            .send()
+            .await
+            .unwrap();
+        let status = response.status();
+        (status, response.text().await.unwrap())
+    };
+    let code = async |platform: &str, platform_code: &str| {
+        let (query, cookie) = flow
+            .start(&format!(
+                "/auth/{platform}/login?app=moblin&challenge={challenge}"
+            ))
+            .await;
+        let moblin = flow
+            .finish(platform, platform_code, &query["state"], &cookie)
+            .await;
+        moblin
+            .strip_prefix("moblin-cloud://sign-in?code=")
+            .unwrap_or_else(|| panic!("{moblin}"))
+            .to_string()
+    };
+    let account = account_of(&address, &session_of(&flow.sign_in("twitch", "c").await)).await;
+    for (path, force_verify) in [
+        (
+            format!("/auth/twitch/login?app=moblin&challenge={challenge}"),
+            Some("true"),
+        ),
+        (
+            format!("/auth/twitch/login?port=1234&challenge={challenge}"),
+            None,
+        ),
+        ("/auth/twitch/login".to_string(), None),
+    ] {
+        let (query, _) = flow.start(&path).await;
+        assert_eq!(
+            query.get("force_verify").map(String::as_str),
+            force_verify,
+            "{path}"
+        );
+    }
+    let moblin = code("twitch", "c").await;
+    assert_eq!(
+        exchange("/auth/moblin", &moblin, "other").await,
+        (
+            StatusCode::BAD_REQUEST,
+            "Signing in failed. Try again.".to_string()
+        )
+    );
+    assert_eq!(
+        exchange("/auth/moblin", &moblin, "verifier").await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let moblin = code("twitch", "c").await;
+    assert_eq!(
+        exchange("/auth/session", &moblin, "verifier").await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let moblin = code("twitch", "c").await;
+    let (status, body) = exchange("/auth/moblin", &moblin, "verifier").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        json!({"key": moblin_cloud_key_of(&account)})
+    );
+    assert_eq!(
+        exchange("/auth/moblin", &moblin, "verifier").await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let (query, cookie) = flow
+        .start(&format!(
+            "/auth/twitch/login?port=1234&challenge={challenge}"
+        ))
+        .await;
+    let terminal = flow.finish("twitch", "c", &query["state"], &cookie).await;
+    let terminal = terminal
+        .strip_prefix("http://127.0.0.1:1234/?code=")
+        .unwrap();
+    assert_eq!(
+        exchange("/auth/moblin", terminal, "verifier").await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let moblin = code("kick", "kick-a").await;
+    let (status, body) = exchange("/auth/moblin", &moblin, "verifier").await;
+    assert_eq!(status, StatusCode::OK);
+    let kick_id = api
+        .accounts
+        .account_of_identity(Platform::Kick, "123")
+        .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        json!({"key": api.accounts.get(&kick_id).unwrap().moblin_cloud_key})
+    );
+    let (query, cookie) = flow
+        .start(&format!(
+            "/auth/kick/login?app=moblin&challenge={challenge}"
+        ))
+        .await;
+    assert_eq!(
+        flow.finish("kick", "unknown", &query["state"], &cookie)
+            .await,
+        "moblin-cloud://sign-in?signInFailed"
+    );
+    let moblin = code("twitch", "c").await;
+    let id = api
+        .accounts
+        .account_of_identity(Platform::Twitch, "42")
+        .unwrap();
+    api.accounts.set_banned(&id, true).unwrap();
+    assert_eq!(
+        exchange("/auth/moblin", &moblin, "verifier").await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let (query, cookie) = flow
+        .start(&format!(
+            "/auth/twitch/login?app=moblin&challenge={challenge}"
+        ))
+        .await;
+    assert_eq!(
+        flow.finish("twitch", "c", &query["state"], &cookie).await,
+        "moblin-cloud://sign-in?signInBanned"
+    );
+    api.accounts.set_banned(&id, false).unwrap();
+    let page_id = account["settings"]["id"].as_str().unwrap();
+    for path in [
+        "/auth/twitch/login?app=moblin".to_string(),
+        "/auth/twitch/login?app=moblin&challenge=short".to_string(),
+        format!("/auth/twitch/login?app=other&challenge={challenge}"),
+        format!("/auth/twitch/login?app=moblin&port=1&challenge={challenge}"),
+        format!("/auth/twitch/login?app=moblin&challenge={challenge}&page={page_id}"),
+        format!("/auth/twitch/login?app=moblin&challenge={challenge}&link={challenge}"),
+    ] {
+        let response = flow
+            .client
+            .get(format!("http://{address}{path}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
+    }
+}
+
+#[tokio::test]
 async fn banned_accounts_are_told_so_when_they_sign_in() {
     let twitch = start_twitch().await;
     let (kick, fake) = start_kick().await;

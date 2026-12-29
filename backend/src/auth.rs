@@ -171,12 +171,14 @@ pub struct SignInState {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Target {
     Port(u16),
+    Moblin,
 }
 
 impl Target {
     pub fn url(&self, query: &str) -> String {
         match self {
             Self::Port(port) => format!("http://127.0.0.1:{port}/?{query}"),
+            Self::Moblin => format!("moblin-cloud://sign-in?{query}"),
         }
     }
 }
@@ -200,10 +202,16 @@ pub fn is_challenge(text: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
+#[derive(Debug, PartialEq)]
+pub enum Grant {
+    Session(String),
+    Account(String),
+}
+
 struct TerminalCode {
     created: Instant,
     challenge: String,
-    session: String,
+    grant: Grant,
 }
 
 pub fn challenge_of(verifier: &str) -> String {
@@ -316,6 +324,9 @@ impl Auth {
         terminal: Option<Terminal>,
     ) -> Option<(String, String)> {
         let app = self.twitch.as_ref()?;
+        let moblin = terminal
+            .as_ref()
+            .is_some_and(|terminal| terminal.target == Target::Moblin);
         let state = self.new_state(SignInState {
             page_id: page_id.map(str::to_string),
             link,
@@ -335,7 +346,9 @@ impl Auth {
                 ("response_type", "code"),
                 ("scope", scope),
                 ("state", state.as_str()),
-            ],
+            ]
+            .into_iter()
+            .chain(moblin.then_some(("force_verify", "true"))),
         )
         .ok()
         .map(|url| (url.into(), state))
@@ -406,7 +419,7 @@ impl Auth {
         Some(token)
     }
 
-    pub fn terminal_code(&self, challenge: String, session: String) -> Option<String> {
+    pub fn terminal_code(&self, challenge: String, grant: Grant) -> Option<String> {
         let code = self.random_token()?;
         let mut codes = self.codes.lock().unwrap();
         if codes.len() >= MAX_PENDING {
@@ -420,16 +433,30 @@ impl Auth {
             TerminalCode {
                 created: Instant::now(),
                 challenge,
-                session,
+                grant,
             },
         );
         Some(code)
     }
 
-    pub fn session_of_code(&self, code: &str, verifier: &str) -> Option<String> {
+    fn grant_of_code(&self, code: &str, verifier: &str) -> Option<Grant> {
         let code = self.codes.lock().unwrap().remove(code)?;
         (code.created.elapsed() < CODE_LIFETIME && challenge_of(verifier) == code.challenge)
-            .then_some(code.session)
+            .then_some(code.grant)
+    }
+
+    pub fn session_of_code(&self, code: &str, verifier: &str) -> Option<String> {
+        match self.grant_of_code(code, verifier)? {
+            Grant::Session(session) => Some(session),
+            Grant::Account(_) => None,
+        }
+    }
+
+    pub fn account_of_code(&self, code: &str, verifier: &str) -> Option<String> {
+        match self.grant_of_code(code, verifier)? {
+            Grant::Account(account) => Some(account),
+            Grant::Session(_) => None,
+        }
     }
 
     pub fn consume_state(

@@ -49,24 +49,45 @@ fn terminal_codes_are_single_use_and_need_the_verifier() {
     assert!(Terminal::new(Target::Port(1234), "short".to_string()).is_none());
     assert!(Terminal::new(Target::Port(1234), format!("{}+", &challenge[1..])).is_none());
     let code = auth
-        .terminal_code(challenge.clone(), "session".to_string())
+        .terminal_code(challenge.clone(), Grant::Session("session".to_string()))
         .unwrap();
     assert_eq!(auth.session_of_code(&code, "other"), None);
     assert_eq!(auth.session_of_code(&code, "verifier"), None);
     let code = auth
-        .terminal_code(challenge.clone(), "session".to_string())
+        .terminal_code(challenge.clone(), Grant::Session("session".to_string()))
         .unwrap();
     assert_eq!(
         auth.session_of_code(&code, "verifier"),
         Some("session".to_string())
     );
     assert_eq!(auth.session_of_code(&code, "verifier"), None);
+    let code = auth
+        .terminal_code(challenge.clone(), Grant::Account("1".to_string()))
+        .unwrap();
+    assert_eq!(auth.session_of_code(&code, "verifier"), None);
+    assert_eq!(auth.account_of_code(&code, "verifier"), None);
+    let code = auth
+        .terminal_code(challenge.clone(), Grant::Account("1".to_string()))
+        .unwrap();
+    assert_eq!(auth.account_of_code(&code, "other"), None);
+    let code = auth
+        .terminal_code(challenge.clone(), Grant::Account("1".to_string()))
+        .unwrap();
+    assert_eq!(
+        auth.account_of_code(&code, "verifier"),
+        Some("1".to_string())
+    );
+    assert_eq!(auth.account_of_code(&code, "verifier"), None);
+    let code = auth
+        .terminal_code(challenge.clone(), Grant::Session("session".to_string()))
+        .unwrap();
+    assert_eq!(auth.account_of_code(&code, "verifier"), None);
     auth.codes.lock().unwrap().insert(
         "old".to_string(),
         TerminalCode {
             created: Instant::now() - CODE_LIFETIME * 2,
             challenge,
-            session: "session".to_string(),
+            grant: Grant::Session("session".to_string()),
         },
     );
     assert_eq!(auth.session_of_code("old", "verifier"), None);
