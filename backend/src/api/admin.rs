@@ -154,6 +154,13 @@ fn resident_memory() -> Option<u64> {
 pub(super) struct DatabaseStats {
     bytes: u64,
     files: Vec<DatabaseFile>,
+    tables: Vec<DatabaseTable>,
+}
+
+#[derive(Serialize)]
+pub(super) struct DatabaseTable {
+    name: String,
+    rows: u64,
 }
 
 #[derive(Serialize)]
@@ -171,6 +178,11 @@ fn database_stats(database: &Database) -> DatabaseStats {
     DatabaseStats {
         bytes: files.iter().map(|file| file.bytes).sum(),
         files,
+        tables: database
+            .tables()
+            .into_iter()
+            .map(|(name, rows)| DatabaseTable { name, rows })
+            .collect(),
     }
 }
 

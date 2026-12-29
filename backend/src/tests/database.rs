@@ -43,6 +43,30 @@ fn files_are_the_files_on_disk() {
 }
 
 #[test]
+fn tables_are_listed_with_their_rows() {
+    let path = temporary_path("tables");
+    let database = Database::open(&path).unwrap();
+    database
+        .lock()
+        .execute(
+            "INSERT INTO pages (id, settings) VALUES ('a', '{}'), ('b', '{}')",
+            [],
+        )
+        .unwrap();
+    let tables = database.tables();
+    assert_eq!(tables[0], ("pages".to_string(), 2));
+    assert!(tables.contains(&("accounts".to_string(), 0)));
+    assert!(tables.iter().all(|(name, _)| !name.starts_with("sqlite_")));
+    assert!(
+        tables
+            .windows(2)
+            .all(|pair| pair[0].1 > pair[1].1 || (pair[0].1 == pair[1].1 && pair[0].0 < pair[1].0))
+    );
+    drop(database);
+    remove(&path);
+}
+
+#[test]
 fn the_old_page_id_index_is_dropped() {
     let path = old("index", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL DEFAULT 0, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0);
              CREATE INDEX accounts_page_id ON accounts (page_id);

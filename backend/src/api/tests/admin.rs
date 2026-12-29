@@ -46,6 +46,12 @@ async fn admin_stats() {
     let server = stats.as_object_mut().unwrap().remove("server").unwrap();
     let database = stats.as_object_mut().unwrap().remove("database").unwrap();
     assert!(database["bytes"].as_u64().unwrap() > 0);
+    assert!(
+        database["tables"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({"name": "places", "rows": 3}))
+    );
     let mut messages = stats["moblin"]
         .as_object_mut()
         .unwrap()

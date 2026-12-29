@@ -708,6 +708,36 @@ function StatusTable(props: { statuses: (readonly [number, number])[]; total: nu
   );
 }
 
+function DatabaseTablesTable(props: { tables: { name: string; rows: number }[] }) {
+  return (
+    <TopTable
+      columns={[
+        {
+          label: "Database table",
+          hint: "Every table of the SQLite database, most rows first, counted when this page was loaded.",
+        },
+        { label: "Rows", width: "w-32" },
+      ]}
+      items={props.tables}
+      emptyText="No tables."
+    >
+      {(table) => (
+        <tr>
+          <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">{table().name}</td>
+          <td
+            class={[
+              "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4",
+              { "text-muted/40": table().rows === 0 },
+            ]}
+          >
+            {format(table().rows)}
+          </td>
+        </tr>
+      )}
+    </TopTable>
+  );
+}
+
 const statusesFrom = (statuses: Record<string, number>, from: number) =>
   Object.entries(statuses).reduce(
     (sum, [status, count]) =>
@@ -1815,6 +1845,9 @@ function Loaded(props: {
             </Part>
           </Show>
           <DatabaseTable database={props.stats.database} />
+          <Show when={props.stats.database.tables}>
+            {(tables) => <DatabaseTablesTable tables={tables()} />}
+          </Show>
           <Part
             title="Requests"
             hint="Counted in memory since the backend started, so a restart starts over."

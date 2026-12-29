@@ -431,7 +431,11 @@ export type AdminStats = {
     connected: { account: AccountSummary; device: string; since: number }[];
   };
   pending: { orders: number; deliveries: number };
-  database: { bytes: number; files: { name: string; bytes: number }[] };
+  database: {
+    bytes: number;
+    files: { name: string; bytes: number }[];
+    tables?: { name: string; rows: number }[];
+  };
   counters: { name: string; today: number; week: number; total: number }[];
   signIn: SignInAccess;
   banned: AccountSummary[];

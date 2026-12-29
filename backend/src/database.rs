@@ -654,6 +654,32 @@ impl Database {
             })
             .collect()
     }
+
+    pub fn tables(&self) -> Vec<(String, u64)> {
+        let reader = self.read();
+        let names: Vec<String> = query_all(
+            &reader,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+            [],
+            |row| row.get(0),
+            "list the tables",
+        );
+        let mut tables: Vec<(String, u64)> = names
+            .into_iter()
+            .filter_map(|name| {
+                let rows = query_one(
+                    &reader,
+                    &format!("SELECT COUNT(*) FROM \"{name}\""),
+                    [],
+                    |row| row.get(0),
+                    format_args!("count the rows of {name}"),
+                )?;
+                Some((name, rows))
+            })
+            .collect();
+        tables.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        tables
+    }
 }
 
 #[cfg(test)]

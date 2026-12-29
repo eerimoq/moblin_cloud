@@ -92,6 +92,6 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 
 ## Admin
 
-`GET /admin/overview` is for the site operator, from `--admins` (a bare id is a Twitch one, and any other prefix is refused at start). Unfinished orders and pending deliveries are plain column counts, and no JSON is read.
+`GET /admin/overview` is for the site operator, from `--admins` (a bare id is a Twitch one, and any other prefix is refused at start). Unfinished orders and pending deliveries are plain column counts, and no JSON is read. It also counts the rows of every table, on a reader so no write waits for it, so its cost grows with the tables: it is only asked for when an admin loads the page, never streamed.
 
 The `/admin/sign-in` routes are admin only too, and change who may sign in, as are the `/admin/accounts` routes that list and find accounts, make them premium, verify them and ban them. They answer the new sign in state, the new list of banned accounts or, for premium and verified, the new account counts, all of which the stats also carry, so the page needs no separate stream. The premium and verified accounts themselves are only listed 10 at a time, like all accounts, so neither the stats nor an answer grows with them.
