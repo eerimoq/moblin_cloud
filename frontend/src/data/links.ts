@@ -16,10 +16,8 @@ declare global {
   }
 }
 
-export const cloudTravelsUrl = (handle: string | null | undefined, login: string, place?: string) =>
-  `${(window.config.frontendUrl?.trim() || "https://cloud.moblin.app").replace(/\/+$/, "")}/${
-    handle ? encodeURIComponent(handle) : `twitch/${encodeURIComponent(login)}`
-  }/travels${place ? `#${encodeURIComponent(place)}` : ""}`;
+export const cloudTravelsUrl = (handle: string, place?: string) =>
+  `${(window.config.frontendUrl?.trim() || "https://cloud.moblin.app").replace(/\/+$/, "")}/${encodeURIComponent(handle)}/travels${place ? `#${encodeURIComponent(place)}` : ""}`;
 
 export const isCompactLanding = () => window.config.landingPage === "compact";
 
@@ -77,27 +75,9 @@ export const pageUrl = (path: string) => new URL(path, location.origin).href;
 export const travelsPath = (platform: string | null, name: string) =>
   `${pagePath(platform, name)}/travels`;
 
-export type StreamerPaths = { overview: string | null; tip: string; travels: string };
-
 export function namedPaths(handle: string) {
   const overview = pagePath(null, handle);
   return { overview, tip: `${overview}/tip`, travels: travelsPath(null, handle) };
-}
-
-export function streamerPaths(
-  handle: string | null | undefined,
-  channel: { platform: string; login: string } | null,
-): StreamerPaths | null {
-  if (handle) {
-    return namedPaths(handle);
-  }
-  return channel
-    ? {
-        overview: null,
-        tip: pagePath(channel.platform, channel.login),
-        travels: travelsPath(channel.platform, channel.login),
-      }
-    : null;
 }
 
 export const monitorUrl = (page: string) => `${asset(pages.monitor)}${encodeURIComponent(page)}`;

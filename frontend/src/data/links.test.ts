@@ -45,46 +45,26 @@ describe("mapTiles", () => {
 });
 
 describe("cloudTravelsUrl", () => {
-  it("is the travels on Moblin Cloud, under the account name when there is one", async () => {
+  it("is the travels on Moblin Cloud, under the account name", async () => {
     vi.stubGlobal("window", { config: {} });
     const { cloudTravelsUrl } = await import("./links");
-    expect(cloudTravelsUrl("traveler", "erik")).toBe("https://cloud.moblin.app/traveler/travels");
-    expect(cloudTravelsUrl(null, "erik", "a b")).toBe(
-      "https://cloud.moblin.app/twitch/erik/travels#a%20b",
+    expect(cloudTravelsUrl("traveler")).toBe("https://cloud.moblin.app/traveler/travels");
+    expect(cloudTravelsUrl("traveler", "a b")).toBe(
+      "https://cloud.moblin.app/traveler/travels#a%20b",
     );
     window.config.frontendUrl = " https://example.com/ ";
-    expect(cloudTravelsUrl("traveler", "erik", "place")).toBe(
-      "https://example.com/traveler/travels#place",
-    );
+    expect(cloudTravelsUrl("traveler", "place")).toBe("https://example.com/traveler/travels#place");
   });
 });
 
-describe("streamerPaths", () => {
+describe("namedPaths", () => {
   it("puts the tip page and the travels under the account name", async () => {
     vi.stubGlobal("window", { config: {} });
-    const { streamerPaths } = await import("./links");
-    expect(streamerPaths("traveler", { platform: "twitch", login: "erik" })).toEqual({
+    const { namedPaths } = await import("./links");
+    expect(namedPaths("traveler")).toEqual({
       overview: "/traveler",
       tip: "/traveler/tip",
       travels: "/traveler/travels",
     });
-    expect(streamerPaths("traveler", null)).toEqual({
-      overview: "/traveler",
-      tip: "/traveler/tip",
-      travels: "/traveler/travels",
-    });
-  });
-
-  it("keeps the channel's addresses without an account name", async () => {
-    vi.stubGlobal("window", { config: {} });
-    const { streamerPaths } = await import("./links");
-    for (const handle of [null, undefined, ""]) {
-      expect(streamerPaths(handle, { platform: "kick", login: "erik" })).toEqual({
-        overview: null,
-        tip: "/kick/erik",
-        travels: "/kick/erik/travels",
-      });
-    }
-    expect(streamerPaths(null, null)).toBe(null);
   });
 });

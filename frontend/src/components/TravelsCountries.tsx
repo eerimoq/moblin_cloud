@@ -3,7 +3,7 @@ import { countryFlag, updatedLately } from "../data/places";
 import { language, t } from "../i18n";
 
 export default function TravelsCountries<
-  T extends { tag: string; code: string; updatedAt?: number },
+  T extends { tag: string; code: string; updatedAt: number },
 >(props: { countries: T[]; detail: (country: T) => string; onPick: (tag: string) => void }) {
   const names = () => new Intl.DisplayNames([language], { type: "region" });
 

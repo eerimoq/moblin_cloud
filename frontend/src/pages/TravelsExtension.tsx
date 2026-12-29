@@ -52,8 +52,8 @@ export default function TravelsExtension() {
     return current && shownStreamer(current, "twitch");
   };
   const address = (place?: string) => {
-    const login = profile()?.twitch?.login;
-    return login ? cloudTravelsUrl(profile()?.handle, login, place) : null;
+    const current = profile();
+    return current ? cloudTravelsUrl(current.handle, place) : null;
   };
   let channel: string | null = null;
   let stop: (() => void) | undefined;

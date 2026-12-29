@@ -1378,7 +1378,7 @@ function AssistantList(props: {
                   </PermissionRow>
                   <PermissionRow title={t("AI apps")}>
                     <PermissionBox
-                      checked={assistant().aiApps ?? false}
+                      checked={assistant().aiApps}
                       text={t("Use AI apps")}
                       label={t("Let {name} use AI apps on your page", { name: assistant().name })}
                       help={t(
@@ -2371,7 +2371,7 @@ function Admin(props: {
               page={page()}
               readOnly={!account().editSettings}
               premium={account().premium}
-              autoClips={account().autoClips ?? false}
+              autoClips={account().autoClips}
               twitch={account().twitch !== null}
               streamer={assisting() ? account().name : null}
               owner={{

@@ -194,7 +194,7 @@ function paymentOf(current: PublicPayment): Payment | null {
           environment: current.environment,
         }
       : null;
-  const stripe = current.stripe ?? null;
+  const stripe = current.stripe;
   return paypal || stripe ? { paypal, stripe } : null;
 }
 

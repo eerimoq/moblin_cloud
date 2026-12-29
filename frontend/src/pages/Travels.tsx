@@ -280,7 +280,7 @@ export default function Travels() {
     return profile ? shownStreamer(profile, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
-  const paths = () => pathsOf(shownMap()?.profile ?? null, route()?.platform ?? null);
+  const paths = () => pathsOf(shownMap()?.profile ?? null);
   const overview = () => paths()?.overview;
   const home = () => {
     const found = streamer();
@@ -403,6 +403,7 @@ export default function Travels() {
       date: stream.date,
       endDate: stream.endDate,
       picture: stream.picture,
+      updatedAt: 0,
     })),
   );
   const liveTravelers = createMemo(() => {
@@ -1662,7 +1663,7 @@ export default function Travels() {
             const profile = entry().map?.profile;
             return profile ? shownStreamer(profile, null) : null;
           };
-          const path = () => pathsOf(entry().map?.profile ?? null, null)?.travels;
+          const path = () => pathsOf(entry().map?.profile ?? null)?.travels;
           const name = () =>
             streamer()?.name ?? (entry().map === null ? t("Unknown streamer") : "…");
           return (

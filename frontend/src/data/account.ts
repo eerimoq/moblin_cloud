@@ -32,7 +32,7 @@ export type Device = {
 export type Account = {
   name: string;
   handle: string;
-  displayName?: string | null;
+  displayName: string | null;
   avatar: string | null;
   twitch: Identity | null;
   kick: Identity | null;
@@ -41,8 +41,8 @@ export type Account = {
   settings: Settings;
   admin: boolean;
   premium: boolean;
-  verified?: boolean;
-  autoClips?: boolean;
+  verified: boolean;
+  autoClips: boolean;
   preview: boolean;
   goLive: boolean;
   editSettings: boolean;
@@ -65,7 +65,7 @@ export type Assistant = {
   editSettings: boolean;
   remoteControl: Access;
   secrets: boolean;
-  aiApps?: boolean;
+  aiApps: boolean;
   lastActive: number | null;
   lastRemoteControl: number | null;
 };
@@ -369,7 +369,7 @@ export type SignInAccess = {
 export type AccountSummary = {
   id: string;
   name: string;
-  handle?: string | null;
+  handle: string;
   avatar: string | null;
   identities: { platform: Platform; userId: string; login: string }[];
   premium: boolean;
@@ -434,7 +434,7 @@ export type AdminStats = {
   database: {
     bytes: number;
     files: { name: string; bytes: number }[];
-    tables?: { name: string; rows: number }[];
+    tables: { name: string; rows: number }[];
   };
   counters: { name: string; today: number; week: number; total: number }[];
   signIn: SignInAccess;

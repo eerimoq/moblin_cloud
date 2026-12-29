@@ -152,27 +152,20 @@ export function spotGroups(
   };
 }
 
-export type Place = PlaceDetails & { id: string; updatedAt?: number; public?: boolean };
+export type Place = PlaceDetails & { id: string; updatedAt: number; public?: boolean };
 
 const placesPath = (page: string, rest = "") =>
   `/account/pages/${encodeURIComponent(page)}/places${rest}`;
 
-type ListedPlaces = {
-  places: (Omit<Place, "tags" | "spots"> & { tags?: string[]; spots?: PlaceSpot[] })[];
-};
-
-const listedPlaces = (listed: ListedPlaces): Place[] =>
-  listed.places.map((place) => ({ ...place, tags: place.tags ?? [], spots: place.spots ?? [] }));
-
 export const streamerPlaces = async (id: string): Promise<Place[]> =>
-  listedPlaces(await call<ListedPlaces>(`/pages/${encodeURIComponent(id)}/places`));
+  (await call<{ places: Place[] }>(`/pages/${encodeURIComponent(id)}/places`)).places;
 
 export const ownPlaces = async (
   session: string,
   page: string,
 ): Promise<{ places: Place[]; current: string | null }> => {
-  const listed = await call<ListedPlaces & { current?: string }>(placesPath(page), session);
-  return { places: listedPlaces(listed), current: listed.current ?? null };
+  const listed = await call<{ places: Place[]; current?: string }>(placesPath(page), session);
+  return { places: listed.places, current: listed.current ?? null };
 };
 
 export const isPublished = (place: { public?: boolean }) => place.public !== false;
@@ -275,11 +268,11 @@ export const pickedUpdated = (search: string) =>
 const updatedPairs = (updated: boolean): [string, string][] =>
   updated ? [["sort", "updated"]] : [];
 
-export const recentlyUpdated = <T extends { updatedAt?: number }>(places: T[]) =>
-  [...places].sort((first, second) => (second.updatedAt ?? 0) - (first.updatedAt ?? 0));
+export const recentlyUpdated = <T extends { updatedAt: number }>(places: T[]) =>
+  [...places].sort((first, second) => second.updatedAt - first.updatedAt);
 
-export const updatedLately = (updatedAt: number | undefined, now = Date.now()) =>
-  updatedAt !== undefined && now / 1000 - updatedAt < 24 * 60 * 60;
+export const updatedLately = (updatedAt: number, now = Date.now()) =>
+  now / 1000 - updatedAt < 24 * 60 * 60;
 
 export function updatedText(updatedAt: number, language: string, now = Date.now()) {
   const days = Math.max(0, Math.floor((now / 1000 - updatedAt) / 86_400));
@@ -561,7 +554,7 @@ export type SharedPlace = {
   date?: string;
   endDate?: string;
   picture?: string;
-  updatedAt?: number;
+  updatedAt: number;
 };
 
 export type TileEntry =
@@ -570,12 +563,12 @@ export type TileEntry =
       latitude: number;
       longitude: number;
       count: number;
-      south?: number;
-      west?: number;
-      north?: number;
-      east?: number;
-      updatedAt?: number;
-      pages?: string[];
+      south: number;
+      west: number;
+      north: number;
+      east: number;
+      updatedAt: number;
+      pages: string[];
     };
 
 export const countText = (count: number) => (count < 100 ? String(count) : "100+");
@@ -831,18 +824,6 @@ export function withoutApart<
   });
 }
 
-export function groupBox(group: {
-  south?: number;
-  west?: number;
-  north?: number;
-  east?: number;
-}): [number, number, number, number] | undefined {
-  const { south, west, north, east } = group;
-  return south === undefined || west === undefined || north === undefined || east === undefined
-    ? undefined
-    : [south, west, north, east];
-}
-
 export type Tile = { z: number; x: number; y: number };
 
 export type View = { west: number; south: number; east: number; north: number };
@@ -852,10 +833,10 @@ export type Streamers = Record<
   {
     twitch: Identity | null;
     kick: Identity | null;
-    name?: string | null;
-    handle?: string | null;
-    accent?: string | null;
-    verified?: boolean;
+    name: string;
+    handle: string;
+    accent: string;
+    verified: boolean;
   }
 >;
 
@@ -886,16 +867,16 @@ export type SharedCountry = Visits & { tag: string; streamers: number };
 export type ListedCountry = SharedCountry & { code: string };
 
 export const placeTile = ({ z, x, y }: Tile, filters: TileFilters) =>
-  call<{ places: TileEntry[]; tags?: TagCount[]; streamers?: Streamers }>(
+  call<{ places: TileEntry[]; tags: TagCount[]; streamers: Streamers }>(
     `/places/tiles/${z}/${x}/${y}${tileSearch(filters)}`,
   );
 
 export const placeLatest = (view: View, filters: TileFilters) =>
   call<{
-    latest?: SharedPlace[];
-    travelers?: Traveler[];
-    countries?: SharedCountry[];
-    streamers?: Streamers;
+    latest: SharedPlace[];
+    travelers: Traveler[];
+    countries: SharedCountry[];
+    streamers: Streamers;
   }>(`/places/latest${latestSearch(view, filters)}`);
 
 export const placeCountries = (search: string) => call<string[]>(`/places/countries${search}`);
@@ -907,24 +888,19 @@ export type LiveStream = {
   picture?: string;
   latitude: number;
   longitude: number;
-  platform?: "twitch" | "kick";
+  platform: "twitch" | "kick";
   login: string;
   title: string;
   viewers: number;
   startedAt: string;
   thumbnail?: string;
   tags: string[];
-  date?: string;
+  date: string;
   endDate?: string;
 };
 
-export const liveStreams = async () => {
-  const answer = await call<{ streams?: LiveStream[]; streamers?: Streamers }>("/places/live");
-  return {
-    streams: (answer.streams ?? []).map((stream) => ({ ...stream, tags: stream.tags ?? [] })),
-    streamers: answer.streamers ?? {},
-  };
-};
+export const liveStreams = () =>
+  call<{ streams: LiveStream[]; streamers: Streamers }>("/places/live");
 
 export const liveFirst = <T>(entries: T[], live: (entry: T) => boolean) => [
   ...entries.filter(live),
@@ -995,11 +971,11 @@ const dayFirst = (first: string | undefined, second: string | undefined, soonest
           ? first.localeCompare(second)
           : second.localeCompare(first);
 
-type Dated = { date?: string; updatedAt?: number };
+type Dated = { date?: string; updatedAt: number };
 
 export const shownOrder = (days: Days, updated: boolean) => (first: Dated, second: Dated) =>
   updated
-    ? (second.updatedAt ?? 0) - (first.updatedAt ?? 0)
+    ? second.updatedAt - first.updatedAt
     : dayFirst(first.date, second.date, soonestFirst(days));
 
 export const latestIn = (view: View, places: SharedPlace[], days: Days = {}, updated = false) =>
@@ -1044,7 +1020,7 @@ export function travelerOf(page: string, places: Place[], days: Days): Traveler 
   return {
     page,
     count: places.length,
-    updatedAt: Math.max(...places.map((place) => place.updatedAt ?? 0)),
+    updatedAt: Math.max(...places.map((place) => place.updatedAt)),
     date: first.date,
     south: Math.min(...latitudes),
     west: Math.min(...longitudes),
@@ -1231,18 +1207,7 @@ function imageLink(link: string): string | null {
   return found?.kind === "image" ? found.link : null;
 }
 
-export function placePicture(place: PlaceDetails): string | null {
-  if (place.picture !== undefined) {
-    return imageLink(place.picture ?? "");
-  }
-  for (const { url } of place.links) {
-    const found = imageLink(url);
-    if (found) {
-      return found;
-    }
-  }
-  return null;
-}
+export const placePicture = (place: PlaceDetails) => imageLink(place.picture ?? "");
 
 export const listedPlace = (place: Place, language: string) => ({
   id: place.id,
@@ -1252,9 +1217,6 @@ export const listedPlace = (place: Place, language: string) => ({
 });
 
 export type PlacePicture = { url: string; title: string };
-
-export const cardPicture = (place: PlaceDetails) =>
-  place.picture === undefined ? null : placePicture(place);
 
 export const spotPicture = (spot: PlaceSpot) => imageLink(spot.picture ?? "");
 
@@ -1568,7 +1530,7 @@ export type Country = {
 };
 
 export function countriesIn(
-  places: { tags: string[]; date?: string; updatedAt?: number }[],
+  places: { tags: string[]; date?: string; updatedAt: number }[],
   days: Days = {},
   updated = false,
 ): Country[] {
@@ -1578,7 +1540,7 @@ export function countriesIn(
         const code = countryCode(tag);
         return code === null
           ? []
-          : [{ tag, code, count: 1, updatedAt: place.updatedAt ?? 0, date: place.date }];
+          : [{ tag, code, count: 1, updatedAt: place.updatedAt, date: place.date }];
       }),
     ),
     (country) => country.tag,

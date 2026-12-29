@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { asset } from "../asset";
 import { fetchAccount, readSession, type Account } from "../data/account";
 import { moblinIconUrl } from "../data/backend";
-import { pages, streamerPaths, type StreamerPaths } from "../data/links";
+import { namedPaths, pages } from "../data/links";
 import {
   channelText,
   channelUrl,
@@ -187,7 +187,7 @@ export function StreamerHeader(props: {
   unknown: boolean;
   dashboard: DashboardLink | null;
 }) {
-  const home = () => pathsOf(props.profile, props.platform)?.overview;
+  const home = () => pathsOf(props.profile)?.overview;
   const shown = () => {
     const profile = props.profile;
     const streamer = profile && shownStreamer(profile, props.platform);
@@ -291,5 +291,4 @@ export function PoweredBy() {
   );
 }
 
-export const pathsOf = (profile: Profile | null, platform: Platform | null): StreamerPaths | null =>
-  profile && streamerPaths(profile.handle, identityOf(profile, platform));
+export const pathsOf = (profile: Profile | null) => profile && namedPaths(profile.handle);

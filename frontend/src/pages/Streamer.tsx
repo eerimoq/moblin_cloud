@@ -136,7 +136,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
     const current = profile();
     return current && shownStreamer(current, platform());
   };
-  const paths = () => pathsOf(profile(), platform());
+  const paths = () => pathsOf(profile());
   onSettled(() => {
     void (async () => {
       let found: string;

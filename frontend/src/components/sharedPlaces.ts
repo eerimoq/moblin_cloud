@@ -2,7 +2,6 @@ import {
   commonTags,
   countriesInView,
   filtersSearch,
-  groupBox,
   groupName,
   latestIn,
   latestSearch,
@@ -83,7 +82,7 @@ export function sharedPlaces(options: {
       pins: found.flatMap(({ key, z, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {
-            const [page, another] = entry.pages ?? [];
+            const [page, another] = entry.pages;
             const owner = another === undefined && entry.count < 100 ? streamers[page] : undefined;
             const streamer = owner && shownStreamer(owner, null);
             return {
@@ -93,7 +92,7 @@ export function sharedPlaces(options: {
               name: groupName(entry.count),
               count: entry.count,
               level: z + 3,
-              box: groupBox(entry),
+              box: [entry.south, entry.west, entry.north, entry.east],
               recent: updatedLately(entry.updatedAt),
               ...(streamer && {
                 face: { name: streamer.name, avatar: streamer.avatar ?? undefined },
@@ -106,7 +105,7 @@ export function sharedPlaces(options: {
           return {
             ...entry,
             ...streamerPin(streamer),
-            accent: owner?.accent ?? undefined,
+            accent: owner?.accent,
             recent: updatedLately(entry.updatedAt),
           };
         }),
@@ -118,7 +117,7 @@ export function sharedPlaces(options: {
 
   const fetched = <T>(
     key: string,
-    request: () => Promise<T & { streamers?: Streamers }>,
+    request: () => Promise<T & { streamers: Streamers }>,
     keep: (answer: T) => void,
   ) => {
     if (asked.has(key)) {
@@ -151,8 +150,7 @@ export function sharedPlaces(options: {
         fetched(
           key,
           () => placeTile(tile, filters),
-          (answer) =>
-            tiles.set(key, { key, z: tile.z, places: answer.places, tags: answer.tags ?? [] }),
+          (answer) => tiles.set(key, { key, z: tile.z, places: answer.places, tags: answer.tags }),
         );
       }
     }
@@ -168,9 +166,9 @@ export function sharedPlaces(options: {
         () => placeLatest(view, filters),
         (answer) =>
           lists.set(list, {
-            latest: answer.latest ?? [],
-            travelers: answer.travelers ?? [],
-            countries: answer.countries ?? [],
+            latest: answer.latest,
+            travelers: answer.travelers,
+            countries: answer.countries,
           }),
       );
     }

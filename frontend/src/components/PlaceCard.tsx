@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import {
   attachment,
-  cardPicture,
+  placePicture,
   dateText,
   spotGroups,
   spotPicture,
@@ -301,7 +301,7 @@ export default function PlaceCard(props: {
       <Show when={props.place.text}>
         {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>
-      <Show when={cardPicture(props.place)}>{(link) => <Picture link={link()} />}</Show>
+      <Show when={placePicture(props.place)}>{(link) => <Picture link={link()} />}</Show>
       <For each={groups().loose}>
         {(link) => (
           <PlaceAttachment

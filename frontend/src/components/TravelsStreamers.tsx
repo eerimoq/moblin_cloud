@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { streamerPaths } from "../data/links";
+import { namedPaths } from "../data/links";
 import {
   dateText,
   liveFirst,
@@ -40,9 +40,8 @@ export default function TravelsStreamers(props: {
     liveFirst(props.travelers, (traveler) => props.live.has(traveler.page)).flatMap((traveler) => {
       const found = props.streamers[traveler.page];
       const streamer = found && shownStreamer(found, null);
-      const paths = streamer && streamerPaths(found.handle, streamer);
-      return streamer && paths
-        ? [{ traveler, streamer, accent: found.accent, path: paths.travels }]
+      return streamer
+        ? [{ traveler, streamer, accent: found.accent, path: namedPaths(found.handle).travels }]
         : [];
     });
   return (

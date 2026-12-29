@@ -76,7 +76,7 @@ export function withLive(
               name: stream.name,
               picture: stream.thumbnail ?? stream.picture,
               ...streamerPin(streamer),
-              accent: owner.accent ?? undefined,
+              accent: owner.accent,
               live: true,
             },
           ]

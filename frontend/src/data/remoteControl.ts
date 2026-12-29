@@ -142,7 +142,7 @@ export type PublicPayment = {
   clientId: string | null;
   merchantId: string | null;
   environment: "production" | "sandbox" | null;
-  stripe?: StripeConfig | null;
+  stripe: StripeConfig | null;
 };
 
 export type PublicTips = PublicPayment & {
@@ -262,12 +262,13 @@ type Identities = { twitch: Identity | null; kick: Identity | null };
 
 export type Profile = Page &
   Identities & {
-    handle?: string | null;
-    name?: string | null;
+    handle: string;
+    name: string;
+    accent: string;
     image: string | null;
     icon: string | null;
     map: boolean;
-    verified?: boolean;
+    verified: boolean;
   };
 
 export const identityOf = (
@@ -284,17 +285,11 @@ export const identityOf = (
 };
 
 export const shownStreamer = (
-  profile: Identities & { name?: string | null; verified?: boolean },
+  profile: Identities & { name: string; verified: boolean },
   platform: Platform | null,
 ): (Identity & { platform: Platform; verified: boolean }) | null => {
   const identity = identityOf(profile, platform);
-  return (
-    identity && {
-      ...identity,
-      name: profile.name || identity.name,
-      verified: profile.verified ?? false,
-    }
-  );
+  return identity && { ...identity, name: profile.name, verified: profile.verified };
 };
 
 export const identitiesOf = (

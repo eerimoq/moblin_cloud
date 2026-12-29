@@ -72,7 +72,6 @@ import {
   withKickThumbnails,
   withPassedLinks,
   newPictures,
-  groupBox,
   pickedTags,
   pinTilts,
   withoutApart,
@@ -80,7 +79,6 @@ import {
   withNearGroups,
   type Pin,
   placesIn,
-  cardPicture,
   spotPicture,
   placePicture,
   tagKey,
@@ -106,7 +104,7 @@ describe("travelerOf", () => {
     latitude: number,
     longitude: number,
     date?: string,
-    updatedAt?: number,
+    updatedAt = 0,
   ) => ({
     id,
     name: id,
@@ -214,59 +212,9 @@ describe("placePicture", () => {
     expect(placePicture({ ...place(), picture: "http://example.com/a.jpg" })).toBeNull();
   });
 
-  it("is the first linked image from a backend without pictures", () => {
-    expect(
-      placePicture(
-        place(
-          "https://youtu.be/dQw4w9WgXcQ",
-          "https://example.com/blog/tokyo",
-          "https://example.com/a.webp",
-          "https://example.com/b.png",
-        ),
-      ),
-    ).toBe("https://example.com/a.webp");
-  });
-
-  it("is nothing without a linked image from a backend without pictures", () => {
+  it("is nothing without a linked image or a picture", () => {
     expect(placePicture(place())).toBeNull();
-    expect(
-      placePicture(place("https://youtu.be/dQw4w9WgXcQ", "http://example.com/a.jpg")),
-    ).toBeNull();
-  });
-});
-
-describe("cardPicture", () => {
-  const place = (picture: string | null, ...urls: string[]) => ({
-    latitude: 1,
-    longitude: 2,
-    name: "Tokyo",
-    picture,
-    links: urls.map((url) => ({ url })),
-    spots: [],
-    tags: [],
-  });
-
-  it("is the picture, linked too or not", () => {
-    expect(cardPicture(place("https://example.com/a.jpg", "https://example.com/b.jpg"))).toBe(
-      "https://example.com/a.jpg",
-    );
-    expect(cardPicture(place("https://example.com/a.jpg"))).toBe("https://example.com/a.jpg");
-    expect(
-      cardPicture(
-        place(
-          "https://example.com/a.jpg",
-          "https://youtu.be/dQw4w9WgXcQ",
-          " https://example.com/a.jpg",
-        ),
-      ),
-    ).toBe("https://example.com/a.jpg");
-  });
-
-  it("is nothing without a picture, which the links show", () => {
-    expect(cardPicture(place(null, "https://example.com/a.jpg"))).toBeNull();
-    expect(
-      cardPicture({ ...place(null, "https://example.com/a.jpg"), picture: undefined }),
-    ).toBeNull();
+    expect(placePicture(place("https://example.com/a.webp"))).toBeNull();
   });
 });
 
@@ -614,6 +562,7 @@ describe("listedPlace", () => {
           links: [],
           spots: [],
           tags: [],
+          updatedAt: 0,
         },
         "en",
       ),
@@ -790,7 +739,7 @@ describe("countriesIn", () => {
     { tags: ["norway"], date: "2025-07-01", updatedAt: 50 },
     { tags: ["sweden"], date: "2025-03-01", updatedAt: 300 },
     { tags: ["food"], date: "2025-09-01", updatedAt: 400 },
-    { tags: ["denmark"] },
+    { tags: ["denmark"], updatedAt: 0 },
   ];
 
   it("counts the places of each country, latest first, and leaves out places without one", () => {
@@ -876,6 +825,7 @@ describe("loadedPlace", () => {
       links: [],
       spots: [],
       tags: ["sweden", "city"],
+      updatedAt: 0,
     },
     {
       id: "b",
@@ -886,6 +836,7 @@ describe("loadedPlace", () => {
       links: [],
       spots: [],
       tags: ["japan"],
+      updatedAt: 0,
     },
   ];
 
@@ -1001,6 +952,7 @@ describe("latestIn", () => {
     longitude,
     name,
     date,
+    updatedAt: 0,
   });
   const names = (places: { name: string }[]) => places.map((found) => found.name);
 
@@ -1047,7 +999,7 @@ describe("latestIn", () => {
     ]);
   });
 
-  it("is the most recently updated first when asked, those without a time last", () => {
+  it("is the most recently updated first when asked", () => {
     const places = [
       { ...place("Solna", 59.36, 18, "2024-03-01"), updatedAt: 300 },
       place("Old", 59.3, 18.1, "2026-01-01"),
@@ -1209,18 +1161,6 @@ describe("pinTilts", () => {
     expect(pinTilts([pin("a", 1, 2, 3), pin("b", 1, 2)])).toEqual(
       new Map([["b", { tilt: 0, spread: 0 }]]),
     );
-  });
-});
-
-describe("groupBox", () => {
-  it("is the box around a group's places", () => {
-    expect(groupBox({ south: 59.33, west: 18, north: 59.36, east: 18.07 })).toEqual([
-      59.33, 18, 59.36, 18.07,
-    ]);
-  });
-
-  it("is missing for a group from a backend that does not send it", () => {
-    expect(groupBox({})).toBeUndefined();
   });
 });
 
@@ -1419,9 +1359,9 @@ describe("the days filter", () => {
 
   it("sorts a streamer's places by when they were updated, keeping the order of ties", () => {
     const places = [
-      { name: "Old" },
+      { name: "Old", updatedAt: 0 },
       { name: "Second", updatedAt: 200 },
-      { name: "Older" },
+      { name: "Older", updatedAt: 0 },
       { name: "First", updatedAt: 100 },
       { name: "Third", updatedAt: 300 },
     ];
@@ -1440,7 +1380,6 @@ describe("the days filter", () => {
     expect(updatedLately(now / 1000, now)).toBe(true);
     expect(updatedLately(now / 1000 - 24 * 60 * 60 + 1, now)).toBe(true);
     expect(updatedLately(now / 1000 - 24 * 60 * 60, now)).toBe(false);
-    expect(updatedLately(undefined, now)).toBe(false);
   });
 
   it("merges the streamers of the tiles in view, ordered like the places", () => {
@@ -1549,6 +1488,7 @@ describe("the days filter", () => {
       longitude: 18.07,
       name,
       date,
+      updatedAt: 0,
     });
     const view = { west: 17.9, south: 59.2, east: 18.2, north: 59.4 };
     const places = [place("Later", "2031-03-01"), place("Soon", "2031-02-01")];

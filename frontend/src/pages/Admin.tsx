@@ -1153,7 +1153,7 @@ function SignIn(props: {
 
 const identitiesText = (account: AccountSummary) =>
   [
-    ...(account.handle && account.handle !== account.name ? [`@${account.handle}`] : []),
+    ...(account.handle !== account.name ? [`@${account.handle}`] : []),
     ...account.identities.map(identityText),
     `signed up ${new Date(account.signedUp * 1000).toLocaleDateString("en")}`,
   ].join(", ");
@@ -1845,9 +1845,7 @@ function Loaded(props: {
             </Part>
           </Show>
           <DatabaseTable database={props.stats.database} />
-          <Show when={props.stats.database.tables}>
-            {(tables) => <DatabaseTablesTable tables={tables()} />}
-          </Show>
+          <DatabaseTablesTable tables={props.stats.database.tables} />
           <Part
             title="Requests"
             hint="Counted in memory since the backend started, so a restart starts over."

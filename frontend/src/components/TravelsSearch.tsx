@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { streamerPaths } from "../data/links";
+import { namedPaths } from "../data/links";
 import {
   findStreamers,
   findTags,
@@ -70,19 +70,18 @@ export default function TravelsSearch(props: {
     }
     return people().flatMap((person) => {
       const streamer = shownStreamer(person, null);
-      const paths = streamerPaths(person.handle, streamer);
       const starts = [
         person.handle,
-        person.name?.toLowerCase(),
+        person.name.toLowerCase(),
         person.twitch?.login,
         person.kick?.login,
       ].some((name) => name?.startsWith(start));
-      return streamer && paths && starts && person.page !== props.current?.page
+      return streamer && starts && person.page !== props.current?.page
         ? [
             {
               page: person.page,
               streamer,
-              path: paths.travels,
+              path: namedPaths(person.handle).travels,
               accent: person.accent,
               picked: props.streamers.includes(person.page),
             },
@@ -214,7 +213,7 @@ export default function TravelsSearch(props: {
         <ul class="-mx-2 flex flex-col" aria-label={t("Streamers")}>
           <For each={found()} keyed={(person) => person.page}>
             {(person) => (
-              <li {...accentAttributes(person().accent ?? "blue")} class="flex items-center gap-1">
+              <li {...accentAttributes(person().accent)} class="flex items-center gap-1">
                 <a
                   href={`${person().path}${props.search}`}
                   class="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 transition-colors hover:bg-ghost data-active:bg-ghost"
