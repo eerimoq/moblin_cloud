@@ -446,6 +446,16 @@ async fn controls_reach_the_only_connected_moblin() {
             json!({"triggerReaction": {"reaction": {"pizzaChef": {}}}}),
         ),
         (
+            "trigger_reaction",
+            json!({"reaction": "applause"}),
+            json!({"triggerReaction": {"reaction": {"applause": {}}}}),
+        ),
+        (
+            "set_filter",
+            json!({"filter": "fishEye", "on": false}),
+            json!({"setFilter": {"filter": {"fishEye": {}}, "on": false}}),
+        ),
+        (
             "set_tally",
             json!({"tally": "standby"}),
             json!({"showTally": {
@@ -466,18 +476,11 @@ async fn controls_reach_the_only_connected_moblin() {
         );
         assert_eq!(result, Ok(json!({"done": true})), "{tool}");
     }
-    for (tool, arguments, error) in [
-        (
-            "trigger_reaction",
-            json!({"reaction": "applause"}),
-            "The arguments are not valid",
-        ),
-        (
-            "set_tally",
-            json!({"tally": "ON AIR"}),
-            "The tally must be live, preview, standby or off.",
-        ),
-    ] {
+    for (tool, arguments, error) in [(
+        "set_tally",
+        json!({"tally": "ON AIR"}),
+        "The tally must be live, preview, standby or off.",
+    )] {
         let failed = call(&address, &token, tool, arguments).await.unwrap_err();
         assert!(failed.starts_with(error), "{failed}");
     }
@@ -1296,8 +1299,8 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
         ),
         (
             "trigger_reaction",
-            json!({"reaction": "bogus"}),
-            "The arguments are not valid: reaction: unknown variant `bogus`, expected one of `fireworks`, `balloons`, `hearts`, `confetti`, `lasers`, `rain`, `glasses`, `sparkle`, `pope`, `pizzaChef`, `clown`, `poop`, `dragon`, `megaCook`, `swarmIt`.",
+            json!({"reaction": 7}),
+            "The arguments are not valid: reaction: invalid type: integer `7`, expected a string.",
         ),
         ("spin_wheel", json!({}), "No Moblin is connected."),
         (

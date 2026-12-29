@@ -67,6 +67,23 @@ CHAT_PHONE_ONLY = [
     "showFirstTimeChatterMessage",
     "showNewFollowerMessage",
 ]
+REACTIONS = {
+    "fireworks",
+    "balloons",
+    "hearts",
+    "confetti",
+    "lasers",
+    "rain",
+    "glasses",
+    "sparkle",
+    "pope",
+    "pizzaChef",
+    "clown",
+    "poop",
+    "dragon",
+    "megaCook",
+    "swarmIt",
+}
 MACRO_FILTERS = {
     "Movie",
     "4:3",
@@ -1122,6 +1139,7 @@ class FakeMoblin:
 
     def handle(self, data: dict) -> tuple[dict, dict | None]:
         kind, body = next(iter(data.items()))
+        result: dict = {"ok": {}}
         if kind == "importSettings":
             self.import_settings(body["data"])
         elif kind == "getStatus":
@@ -1147,9 +1165,12 @@ class FakeMoblin:
         elif (answer := self.scene_request(kind, body)) is not None:
             LOGGER.debug("Scene request %s", kind)
             return answer
+        elif kind == "triggerReaction" and next(iter(body["reaction"])) not in REACTIONS:
+            LOGGER.debug("Unknown reaction %s", body)
+            result = {"unknownRequest": {}}
         elif kind == "tip" and "message" in body["kind"] and self.refuse_tips:
             LOGGER.debug("Refusing tip %s", body)
-            return {"error": {}}, None
+            result = {"error": {}}
         elif kind == "tip":
             request_id = body.get("requestId")
             if request_id in self.handled_request_ids:
@@ -1162,7 +1183,7 @@ class FakeMoblin:
                     self.play_media(body)
         else:
             return self.control(kind, body)
-        return {"ok": {}}, None
+        return result, None
 
     def control(self, kind: str, body: dict) -> tuple[dict, dict | None]:
         LOGGER.debug("Control %s %s", kind, body)

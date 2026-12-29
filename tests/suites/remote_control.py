@@ -197,6 +197,14 @@ class RemoteControlDeviceStatus(RemoteControlTestCase):
             status = events.wait_for("status")
             self.assert_in("audioInfo", status["topRight"])
             self.assert_equal(status["sample"]["bonding"][0]["name"], "Cellular")
+            self.dashboard.control_device(page_id, device, {"triggerReaction": {"reaction": {"hearts": {}}}})
+            self.assert_backend_error(
+                502,
+                lambda: self.dashboard.control_device(
+                    page_id, device, {"triggerReaction": {"reaction": {"thumbsUp": {}}}}
+                ),
+                "Moblin could not answer. Try again.",
+            )
             self.dashboard.control_device(page_id, device, {"setMute": {"on": True}})
             self.wait_until(
                 lambda: events.wait_for("state")["data"].get("muted") is True, "the mute to be reported"

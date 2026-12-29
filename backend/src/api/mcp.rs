@@ -362,11 +362,8 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "trigger_reaction",
-            "Show a reaction on the stream. Every viewer sees it. fireworks, balloons, hearts, confetti, lasers and rain only work with the front camera, and the others only on faces in video sources with face effects enabled.",
-            json!({"reaction": {"type": "string", "enum": [
-                "fireworks", "balloons", "hearts", "confetti", "lasers", "rain", "glasses", "sparkle",
-                "pope", "pizzaChef", "clown", "poop", "dragon", "megaCook", "swarmIt",
-            ]}}),
+            "Show a reaction on the stream. Every viewer sees it. fireworks, balloons, hearts, confetti, lasers and rain only work with the front camera, and the others only on faces in video sources with face effects enabled. reaction is one of fireworks, balloons, hearts, confetti, lasers, rain, glasses, sparkle, pope, pizzaChef, clown, poop, dragon, megaCook and swarmIt. A newer Moblin may have more, and Moblin refuses one it does not have.",
+            json!({"reaction": {"type": "string"}}),
             &["reaction"],
         ),
         device_tool(
@@ -381,14 +378,8 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "set_filter",
-            "Turn a video filter on or off.",
-            json!({
-                "filter": {"type": "string", "enum": [
-                    "pixellate", "movie", "grayScale", "sepia", "triple", "twin", "fourThree", "crt",
-                    "pinch", "whirlpool", "poll", "blurFaces", "privacy", "beauty", "moblinInMouth", "cameraMan",
-                ]},
-                "on": {"type": "boolean"},
-            }),
+            "Turn a video filter on or off. filter is one of pixellate, movie, grayScale, sepia, triple, twin, fourThree, crt, pinch, whirlpool, poll, blurFaces, privacy, beauty, moblinInMouth and cameraMan. A newer Moblin may have more, and Moblin refuses one it does not have.",
+            json!({"filter": {"type": "string"}, "on": {"type": "boolean"}}),
             &["filter", "on"],
         ),
         device_tool(
@@ -598,15 +589,6 @@ fn no_moblin(mut error: Failure) -> Failure {
         error.text = "No Moblin is connected.".to_string();
     }
     error
-}
-
-fn named<T: DeserializeOwned>(name: &str, value: &str) -> Result<T, Failure> {
-    T::deserialize(json!({ value: {} })).map_err(|error| {
-        invalid(&format!(
-            "The arguments are not valid: {name}: {}.",
-            plain(&error)
-        ))
-    })
 }
 
 fn place_rules(mut error: Failure) -> Failure {
@@ -1534,7 +1516,7 @@ impl Call<'_> {
             "trigger_reaction" => {
                 let reaction: String = self.arg("reaction")?;
                 Control::TriggerReaction {
-                    reaction: named("reaction", &reaction)?,
+                    reaction: json!({ reaction: {} }),
                 }
             }
             "set_tally" => {
@@ -1556,7 +1538,7 @@ impl Call<'_> {
             "set_filter" => {
                 let SetFilter { filter, on } = self.args()?;
                 Control::SetFilter {
-                    filter: named("filter", &filter)?,
+                    filter: json!({ filter: {} }),
                     on,
                 }
             }

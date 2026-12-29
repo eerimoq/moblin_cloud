@@ -319,11 +319,11 @@ pub enum Control {
         on: bool,
     },
     SetFilter {
-        filter: Filter,
+        filter: Value,
         on: bool,
     },
     TriggerReaction {
-        reaction: Reaction,
+        reaction: Value,
     },
     StartMacro {
         id: Uuid,
@@ -488,47 +488,6 @@ fn has_uuid_id(object: &Value) -> bool {
         .get("id")
         .and_then(Value::as_str)
         .is_some_and(|id| Uuid::parse_str(id).is_ok())
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Filter {
-    Pixellate {},
-    Movie {},
-    GrayScale {},
-    Sepia {},
-    Triple {},
-    Twin {},
-    FourThree {},
-    Crt {},
-    Pinch {},
-    Whirlpool {},
-    Poll {},
-    BlurFaces {},
-    Privacy {},
-    Beauty {},
-    MoblinInMouth {},
-    CameraMan {},
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Reaction {
-    Fireworks {},
-    Balloons {},
-    Hearts {},
-    Confetti {},
-    Lasers {},
-    Rain {},
-    Glasses {},
-    Sparkle {},
-    Pope {},
-    PizzaChef {},
-    Clown {},
-    Poop {},
-    Dragon {},
-    MegaCook {},
-    SwarmIt {},
 }
 
 impl Control {

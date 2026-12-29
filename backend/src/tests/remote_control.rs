@@ -352,7 +352,7 @@ fn messages_to_streamer_match_moblin() {
         control(
             20,
             Control::SetFilter {
-                filter: Filter::GrayScale {},
+                filter: serde_json::json!({"grayScale": {}}),
                 on: true
             }
         ),
@@ -369,32 +369,24 @@ fn messages_to_streamer_match_moblin() {
         control(
             26,
             Control::TriggerReaction {
-                reaction: Reaction::PizzaChef {}
+                reaction: serde_json::json!({"pizzaChef": {}})
             }
         ),
         r#"{"request":{"id":26,"data":{"triggerReaction":{"reaction":{"pizzaChef":{}}}}}}"#
     );
-    for (reaction, name) in [
-        (Reaction::MegaCook {}, "megaCook"),
-        (Reaction::SwarmIt {}, "swarmIt"),
-    ] {
-        assert_eq!(
-            control(27, Control::TriggerReaction { reaction }),
-            format!(
-                r#"{{"request":{{"id":27,"data":{{"triggerReaction":{{"reaction":{{"{name}":{{}}}}}}}}}}}}"#
-            )
-        );
-    }
-    assert!(
-        serde_json::from_str::<Control>(r#"{"setFilter":{"filter":"movie","on":true}}"#).is_err()
+    assert_eq!(
+        control(
+            27,
+            serde_json::from_str(r#"{"triggerReaction":{"reaction":{"thumbsUp":{}}}}"#).unwrap()
+        ),
+        r#"{"request":{"id":27,"data":{"triggerReaction":{"reaction":{"thumbsUp":{}}}}}}"#
     );
-    assert!(
-        serde_json::from_str::<Control>(r#"{"triggerReaction":{"reaction":{"hearts":{}}}}"#)
-            .is_ok()
-    );
-    assert!(
-        serde_json::from_str::<Control>(r#"{"triggerReaction":{"reaction":{"thumbsUp":{}}}}"#)
-            .is_err()
+    assert_eq!(
+        control(
+            28,
+            serde_json::from_str(r#"{"setFilter":{"filter":{"fishEye":{}},"on":false}}"#).unwrap()
+        ),
+        r#"{"request":{"id":28,"data":{"setFilter":{"filter":{"fishEye":{}},"on":false}}}}"#
     );
     assert!(serde_json::from_str::<Control>(r#"{"setStream":{"id":"A"}}"#).is_err());
     assert!(serde_json::from_str::<Control>(r#"{"setScene":{"id":"C2"}}"#).is_err());

@@ -20,7 +20,7 @@
       "record": "boolean, for function Record, true starts and false stops",
       "mute": "boolean, for function Mute",
       "torch": "boolean, for function Torch",
-      "reaction": "one of {\"fireworks\": {}} | {\"balloons\": {}} | {\"hearts\": {}} | {\"confetti\": {}} | {\"lasers\": {}} | {\"rain\": {}} | {\"glasses\": {}} | {\"sparkle\": {}} | {\"pope\": {}} | {\"pizzaChef\": {}} | {\"clown\": {}} | {\"poop\": {}} | {\"dragon\": {}} | {\"megaCook\": {}} | {\"swarmIt\": {}}, for function Reaction",
+      "reaction": "{\"<name>\": {}}, where name is one of fireworks | balloons | hearts | confetti | lasers | rain | glasses | sparkle | pope | pizzaChef | clown | poop | dragon | megaCook | swarmIt, or another one a newer Moblin has, for function Reaction",
       "ifValue": "string, for function If, may hold text variables, compared as numbers when both are",
       "ifComparison": "= | != | < | <= | > | >= | Contains, for function If",
       "ifOtherValue": "string, for function If, what ifValue is compared with",
