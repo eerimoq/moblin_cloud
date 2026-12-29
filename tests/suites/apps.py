@@ -166,6 +166,7 @@ class AppsSecrets(AppsTestCase):
         self.assert_equal(blind.call("get_item", stream)["url"], "rtmps://")
         blind.call("update_item", {**stream, "changes": {"url": "rtmp://other.example/app/key"}})
         self.assert_equal(saved_url(), url)
+        self.moblin.set_live(False)
         client = self.connected_client(remoteControl="control", secrets=True)
         self.assert_equal(client.call("list_pages")["pages"][0]["maySeeSecrets"], True)
         self.assert_equal(client.call("get_item", stream)["url"], url)
@@ -181,6 +182,10 @@ class AppsSecrets(AppsTestCase):
         app = next(app for app in apps if app["permissions"]["secrets"])
         self.dashboard.post(f"/account/apps/{app['id']}/permissions", {"remoteControl": "view"})
         self.assert_equal(client.call("get_item", stream)["url"], "rtmps://")
+
+    def teardown(self):
+        self.moblin.set_live(True)
+        super().teardown()
 
 
 class AppsToken(AppsTestCase):

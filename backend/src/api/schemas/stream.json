@@ -2,7 +2,7 @@
   "name": "string, not empty and unique among the streams",
   "id": "uuid",
   "enabled": "boolean, read only, true for the stream Moblin uses",
-  "url": "string, secret, where to stream with the stream key in it, an rtmp, rtmps, srt, srtla, rist, whip, whips or mobcam address, not changed while live or recording",
+  "url": "string, secret, where to stream, not changed while live or recording, one of rtmp://a.rtmp.youtube.com/live2/<stream key> | rtmps://<host>/app/<stream key> | srt://<host>:<port>?streamid=<stream id> | srtla://<host>:<port>?streamid=<stream id> | rist://<host>:<port> | whip://<host>:<port>/<path> for http | whips://<host>/<path> for https | mobcam://localhost:7790 for a computer over USB. The stream key is the last part of an RTMP path, the port is needed for SRT, SRTLA and RIST, and streamid only if the server has one. Use the server and key the streamer gives you, never make them up",
   "twitchChannelName": "string",
   "twitchChannelId": "string",
   "twitchChatAlerts": {
@@ -200,13 +200,13 @@
     "destinations": [
       {
         "name": "string, not empty, unique in the stream, entries are matched by position",
-        "url": "string, secret, an rtmp:// or rtmps:// address, not changed while live or recording",
+        "url": "string, secret, an rtmp:// or rtmps:// address like the stream's url, not changed while live or recording",
         "enabled": "boolean, only changed for RTMP streams, not while live or recording"
       }
     ]
   },
   "previewStream": {
-    "url": "string, secret, a whip:// or whips:// address, or empty",
+    "url": "string, secret, a whip:// or whips:// address like the stream's url, or empty",
     "resolution": "854x480 | 640x360 | 426x240",
     "bitrate": "integer, bits per second, one of 2000000, 1500000, 1000000, 500000, 250000"
   },
