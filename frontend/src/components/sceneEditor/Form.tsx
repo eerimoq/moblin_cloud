@@ -324,6 +324,7 @@ export function NumberRow(props: {
   minimum?: number;
   maximum?: number;
   integer?: boolean;
+  disabled?: boolean;
   footers?: string[];
   onSubmit: (value: number) => void;
 }) {
@@ -332,6 +333,7 @@ export function NumberRow(props: {
       stack={props.stack}
       label={props.label}
       value={String(props.value)}
+      disabled={props.disabled}
       footers={props.footers}
       validate={(text) => {
         const number = Number(text.trim());
@@ -457,6 +459,7 @@ export function SliderRow(props: {
   maximum: number;
   step: number;
   format?: (value: number) => string;
+  wide?: boolean;
   onChange: (value: number) => void;
   onCommit?: (value: number) => void;
 }) {
@@ -479,7 +482,12 @@ export function SliderRow(props: {
         />
         <Show when={props.format}>
           {(format) => (
-            <span class="w-[56px] shrink-0 text-right text-phone-border">
+            <span
+              class={[
+                "shrink-0 text-right whitespace-nowrap text-phone-border",
+                props.wide ? "w-[72px]" : "w-[56px]",
+              ]}
+            >
               {format()(props.value)}
             </span>
           )}
