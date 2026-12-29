@@ -1157,7 +1157,7 @@ export const removePlace = (session: string, page: string, id: string) =>
   call<void>(placesPath(page, `/${encodeURIComponent(id)}/remove`), session, post());
 
 export const publishPlaces = (session: string, page: string, ids: string[], published: boolean) =>
-  call<{ undated: number } | undefined>(
+  call<{ undated: number }>(
     placesPath(page, "/publish"),
     session,
     post({ places: ids, public: published }),

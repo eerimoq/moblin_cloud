@@ -232,8 +232,7 @@ export default function TravelsSettings(props: {
 
   const publish = (ids: string[], published: boolean) =>
     run(async () => {
-      const answer = await publishPlaces(props.session, props.page, ids, published);
-      const undated = answer?.undated ?? 0;
+      const { undated } = await publishPlaces(props.session, props.page, ids, published);
       if (undated > 0) {
         setError(
           undated === 1
