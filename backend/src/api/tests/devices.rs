@@ -490,6 +490,36 @@ async fn scene_editor_requests_answer_moblins_data() {
         response.json::<Value>().await.unwrap(),
         json!({"display": display})
     );
+    let camera = json!({"tapToFocus": true});
+    let call = tokio::spawn(control(json!({"updateCamera": {"camera": camera}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(
+        request["request"]["data"],
+        json!({"updateCamera": {"camera": camera}})
+    );
+    refuse(&mut socket, &request).await;
+    let response = call.await.unwrap().unwrap();
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "Moblin refused the change. Reload the camera settings and try again.",
+    )
+    .await;
+    let call = tokio::spawn(control(json!({"getCamera": {}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(request["request"]["data"], json!({"getCamera": {}}));
+    answer(
+        &mut socket,
+        &request,
+        json!({"getCamera": {"camera": camera}}),
+    )
+    .await;
+    let response = call.await.unwrap().unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"camera": camera})
+    );
     let call = tokio::spawn(control(json!({"getChat": {}})));
     let request = receive(&mut socket).await;
     assert_eq!(
@@ -626,6 +656,14 @@ async fn scene_editor_requests_answer_moblins_data() {
     )
     .await;
     assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
+    let response = as_viewer(json!({"updateCamera": {"camera": {}}}))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let call = tokio::spawn(as_viewer(json!({"getCamera": {}})));
+    let request = receive(&mut socket).await;
+    answer(&mut socket, &request, json!({"getCamera": {"camera": {}}})).await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
     for change in [
         json!({"createMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
         json!({"updateMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
@@ -637,6 +675,7 @@ async fn scene_editor_requests_answer_moblins_data() {
         json!({"patchChat": {"patch": {}}}),
         json!({"patchAudio": {"patch": {}}}),
         json!({"patchDisplay": {"patch": {}}}),
+        json!({"patchCamera": {"patch": {}}}),
         json!({"setMacrosOrder": {"ids": []}}),
     ] {
         let response = as_viewer(change).await.unwrap();

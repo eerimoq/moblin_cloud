@@ -222,7 +222,35 @@ def database(ids: dict[str, str], icon: str) -> dict:
             "portraitVideoOffsetFromTop": 0.0,
         },
         "moblinCloud": {"alertsWidgetId": None, "wheelOfLuckWidgetId": None, "mediaShareWidgetId": None},
-        "zoom": {"back": [{"id": ids["Z1"], "name": "1x", "x": 1}, {"id": ids["Z2"], "name": "2x", "x": 2}]},
+        "camera": {
+            "zoom": {
+                "back": [{"id": ids["Z1"], "name": "1x", "x": 1}, {"id": ids["Z2"], "name": "2x", "x": 2}],
+                "front": [{"id": ids["Z3"], "name": "1x", "x": 1}],
+                "switchToBack": {"level": 1.0, "x": 1.0, "enabled": False},
+                "switchToFront": {"level": 1.0, "x": 1.0, "enabled": False},
+                "speed": 5.0,
+                "backgroundColor": {"red": 142, "green": 142, "blue": 147, "opacity": 0.6},
+            },
+            "tapToFocus": False,
+            "videoStabilizationMode": "Off",
+            "color": {
+                "space": "Standard RGB",
+                "lutEnabled": True,
+                "lut": ids["L1"],
+                "bundledLuts": [
+                    {"id": ids["L1"], "type": "bundled", "name": "Apple Log To Rec 709", "enabled": False},
+                    {"id": ids["L2"], "type": "bundled", "name": "Moblin Meme", "enabled": False},
+                ],
+                "diskLuts": [],
+                "diskLutsPng": [{"id": ids["L3"], "type": "disk", "name": "Warm", "enabled": False}],
+                "diskLutsCube": [{"id": ids["L4"], "type": "diskCube", "name": "Film", "enabled": False}],
+            },
+            "mirrorFrontCamera": "Stream and screen",
+            "alwaysAttachCameraPreview": False,
+            "alwaysAttachPhotoShoot": False,
+            "controlsEnabled": False,
+            "fixedHorizon": False,
+        },
         "iconImage": icon,
         "macros": {
             "macros": [

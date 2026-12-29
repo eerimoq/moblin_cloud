@@ -1,0 +1,55 @@
+{
+  "zoom": {
+    "speed": "number, 1 to 10, how fast the zoom moves",
+    "back": [
+      {
+        "id": "uuid, of a preset that is there or a new one of its own, a preset left out is removed and at least one is kept",
+        "x": "number, at least 0.5 and at most what the back camera can do, the zoom the preset sets, which also names it"
+      }
+    ],
+    "front": [
+      {
+        "id": "uuid, of a preset that is there or a new one of its own, a preset left out is removed and at least one is kept",
+        "x": "number, at least 0.5 and at most what the front camera can do, the zoom the preset sets, which also names it"
+      }
+    ],
+    "switchToBack": {
+      "enabled": "boolean, set the zoom when switching to the back camera",
+      "x": "number, within what the back camera can do"
+    },
+    "switchToFront": {
+      "enabled": "boolean, set the zoom when switching to the front camera",
+      "x": "number, within what the front camera can do"
+    },
+    "backgroundColor": {
+      "red": "integer, 0 to 255",
+      "green": "integer, 0 to 255",
+      "blue": "integer, 0 to 255",
+      "opacity": "number or null, 0 to 1"
+    }
+  },
+  "videoStabilizationMode": "Off | Standard | Cinematic | Cinematic extended enhanced, the last needs iOS 18",
+  "fixedHorizon": "boolean, keeps the horizon level when the phone is tilted",
+  "mirrorFrontCamera": "Stream and screen | Screen only | Off",
+  "tapToFocus": "boolean, does not work well with interactive chat",
+  "controlsEnabled": "boolean, the camera controls, which take over the volume buttons",
+  "alwaysAttachCameraPreview": "boolean, the Camera preview quick button shows the preview at once, which uses slightly more of the phone",
+  "alwaysAttachPhotoShoot": "boolean, the Photo shoot quick button starts at once, which uses slightly more of the phone",
+  "color": {
+    "space": "Standard RGB | P3 D65 | HLG BT2020 | Apple Log | Apple Log 2, the last three only on a phone that has them, can't be changed while live or recording",
+    "lutEnabled": "boolean, apply the Apple Log LUT when the color space is Apple Log",
+    "lut": "uuid, the Apple Log LUT, one of bundledLuts, diskLutsCube or diskLutsPng",
+    "diskLutsCube": [
+      {
+        "id": "uuid, of a .cube LUT that is there, since LUTs can't be added, one left out is deleted from the phone",
+        "name": "string"
+      }
+    ],
+    "diskLutsPng": [
+      {
+        "id": "uuid, of a .png LUT that is there, since LUTs can't be added, one left out is deleted from the phone",
+        "name": "string"
+      }
+    ]
+  }
+}

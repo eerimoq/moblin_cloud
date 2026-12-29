@@ -412,6 +412,13 @@ pub enum Control {
     PatchDisplay {
         patch: Map<String, Value>,
     },
+    GetCamera {},
+    UpdateCamera {
+        camera: Value,
+    },
+    PatchCamera {
+        patch: Map<String, Value>,
+    },
     GetMacros {},
     CreateMacro {
         #[serde(rename = "macro")]
@@ -553,6 +560,9 @@ impl Control {
             Self::GetDisplay {} => "getDisplay",
             Self::UpdateDisplay { .. } => "updateDisplay",
             Self::PatchDisplay { .. } => "patchDisplay",
+            Self::GetCamera {} => "getCamera",
+            Self::UpdateCamera { .. } => "updateCamera",
+            Self::PatchCamera { .. } => "patchCamera",
             Self::GetMacros {} => "getMacros",
             Self::CreateMacro { .. } => "createMacro",
             Self::UpdateMacro { .. } => "updateMacro",
@@ -605,6 +615,7 @@ impl Control {
             Self::GetChat { .. } => Some("chat"),
             Self::GetAudio {} => Some("audio"),
             Self::GetDisplay {} => Some("display"),
+            Self::GetCamera {} => Some("camera"),
             Self::GetMacros {} => Some("macros"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
@@ -640,6 +651,7 @@ impl Control {
                 | Self::GetChat { .. }
                 | Self::GetAudio {}
                 | Self::GetDisplay {}
+                | Self::GetCamera {}
                 | Self::GetMacros {}
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
@@ -662,6 +674,9 @@ impl Control {
             }
             Self::GetDisplay {} | Self::UpdateDisplay { .. } | Self::PatchDisplay { .. } => {
                 "display settings"
+            }
+            Self::GetCamera {} | Self::UpdateCamera { .. } | Self::PatchCamera { .. } => {
+                "camera settings"
             }
             Self::GetMacros {}
             | Self::CreateMacro { .. }

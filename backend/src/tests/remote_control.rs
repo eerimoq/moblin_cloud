@@ -196,6 +196,12 @@ fn messages_to_streamer_match_moblin() {
             r#"{"patchDisplay":{"patch":{"name":"Remote"}}}"#,
         ),
         (
+            Control::PatchCamera {
+                patch: patch.clone(),
+            },
+            r#"{"patchCamera":{"patch":{"name":"Remote"}}}"#,
+        ),
+        (
             Control::PatchMacro {
                 id,
                 patch: patch.clone(),
@@ -246,6 +252,16 @@ fn messages_to_streamer_match_moblin() {
             display: serde_json::json!({"vibrate": true})
         }),
         r#"{"request":{"id":20,"data":{"updateDisplay":{"display":{"vibrate":true}}}}}"#
+    );
+    assert_eq!(
+        editor(Control::GetCamera {}),
+        r#"{"request":{"id":20,"data":{"getCamera":{}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateCamera {
+            camera: serde_json::json!({"tapToFocus": true})
+        }),
+        r#"{"request":{"id":20,"data":{"updateCamera":{"camera":{"tapToFocus":true}}}}}"#
     );
     assert_eq!(
         editor(Control::GetMacros {}),
@@ -851,6 +867,8 @@ fn editor_controls_are_checked() {
         r#"{"updateAudio":{}}"#,
         r#"{"patchDisplay":{"patch":[]}}"#,
         r#"{"updateDisplay":{}}"#,
+        r#"{"patchCamera":{"patch":[]}}"#,
+        r#"{"updateCamera":{}}"#,
     ] {
         assert!(serde_json::from_str::<Control>(unknown).is_err());
     }

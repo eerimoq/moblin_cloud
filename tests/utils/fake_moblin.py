@@ -96,6 +96,23 @@ DISPLAY_QUICK_BUTTONS = {"twoColumns": True, "bigButtons": False, "showName": Tr
 DISPLAY_SHOW_OFF = ["stream", "zoom", "zoomSlider", "microphone", "cameras", "location", "bondingRtts", "cpu"]
 DISPLAY_BUTTON_STATES = {"Torch": "torchOn", "Mute": "muted", "Record": "recording"}
 DISPLAY_BUTTON_COLOR = {"red": 63, "green": 63, "blue": 63}
+CAMERA_DEFAULTS = {
+    "tapToFocus": False,
+    "videoStabilizationMode": "Off",
+    "mirrorFrontCamera": "Stream and screen",
+    "alwaysAttachCameraPreview": False,
+    "alwaysAttachPhotoShoot": False,
+    "controlsEnabled": False,
+    "fixedHorizon": False,
+}
+CAMERA_PICKS = {
+    "videoStabilizationMode": ["Off", "Standard", "Cinematic", "Cinematic extended enhanced"],
+    "mirrorFrontCamera": ["Stream and screen", "Screen only", "Off"],
+}
+CAMERA_COLOR_SPACES = ["Standard RGB", "P3 D65", "HLG BT2020", "Apple Log", "Apple Log 2"]
+CAMERA_SUPPORTED_COLOR_SPACES = ["Standard RGB", "P3 D65", "HLG BT2020"]
+CAMERA_ZOOM_X = {"back": (0.5, 15.0), "front": (1.0, 5.0)}
+CAMERA_ZOOM_COLOR = {"red": 142, "green": 142, "blue": 147, "opacity": 0.6}
 CHAT_PHONE_ONLY = [
     "predefinedMessages",
     "predefinedMessagesFilter",
@@ -290,6 +307,11 @@ class FakeMoblin:
                 "B2",
                 "Z1",
                 "Z2",
+                "Z3",
+                "L1",
+                "L2",
+                "L3",
+                "L4",
                 "P1",
                 "P2",
                 "S1",
@@ -668,6 +690,9 @@ class FakeMoblin:
             "getDisplay": lambda: (OK, {"getDisplay": {"display": self.database["display"]}}),
             "updateDisplay": lambda: self.update_display(body["display"]),
             "patchDisplay": lambda: self.patch_display(body),
+            "getCamera": lambda: (OK, {"getCamera": {"camera": self.database["camera"]}}),
+            "updateCamera": lambda: self.update_camera(body["camera"]),
+            "patchCamera": lambda: self.patch_camera(body),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
             "updateMacro": lambda: self.update_macro(body["macro"]),
@@ -867,6 +892,100 @@ class FakeMoblin:
         if not valid:
             return ERROR, None
         self.database["audio"] = {**old, **new, "audioOutputToInputChannelsMap": channels}
+        return OK, None
+
+    def patch_camera(self, body: dict) -> tuple[dict, dict | None]:
+        def picked(camera: dict) -> tuple[dict, dict | None]:
+            picks = [camera[key] in values for key, values in CAMERA_PICKS.items()]
+            if not all(picks) or camera["color"]["space"] not in CAMERA_COLOR_SPACES:
+                return ERROR, None
+            return self.update_camera(camera)
+
+        return self.patch(self.database["camera"], [], body, picked)
+
+    @staticmethod
+    def camera_zoom_presets(old: list[dict], new: list[dict], max_x: float) -> list[dict] | None:
+        presets = []
+        for new_preset in new:
+            preset = find(old, new_preset.get("id", ""))
+            x = new_preset.get("x", 1.0)
+            if (preset is None or preset["x"] != x) and not 0.5 <= x <= max_x:
+                return None
+            if "id" not in new_preset:
+                return None
+            if preset is None or preset["x"] != x:
+                preset = {"id": new_preset["id"], "name": f"{x:.1f}x".replace(".0", ""), "x": x}
+            presets.append(preset)
+        if not presets or len({preset["id"].upper() for preset in presets}) != len(presets):
+            return None
+        return presets
+
+    @staticmethod
+    def camera_zoom_switch_to(old: dict, new: dict, zoom_x: tuple[float, float]) -> dict | None:
+        x = new.get("x", 1.0)
+        if x != old["x"] and not zoom_x[0] <= x <= zoom_x[1]:
+            return None
+        return {**old, "enabled": new.get("enabled", False), "x": x}
+
+    def camera_zoom(self, old: dict, new: dict) -> dict | None:
+        speed = new.get("speed", 5.0)
+        zoom = {
+            "back": self.camera_zoom_presets(old["back"], new.get("back", []), CAMERA_ZOOM_X["back"][1]),
+            "front": self.camera_zoom_presets(old["front"], new.get("front", []), CAMERA_ZOOM_X["front"][1]),
+            "switchToBack": self.camera_zoom_switch_to(
+                old["switchToBack"], new.get("switchToBack", {}), CAMERA_ZOOM_X["back"]
+            ),
+            "switchToFront": self.camera_zoom_switch_to(
+                old["switchToFront"], new.get("switchToFront", {}), CAMERA_ZOOM_X["front"]
+            ),
+            "speed": speed,
+            "backgroundColor": new.get("backgroundColor", CAMERA_ZOOM_COLOR),
+        }
+        if None in zoom.values() or (speed != old["speed"] and not 1 <= speed <= 10):
+            return None
+        return zoom
+
+    @staticmethod
+    def camera_disk_luts(old: list[dict], new: list[dict]) -> list[dict] | None:
+        luts = [find(old, lut.get("id", "")) for lut in new]
+        if None in luts or len({lut["id"].upper() for lut in luts if lut}) != len(luts):
+            return None
+        return [{**lut, "name": new_lut.get("name", "")} for lut, new_lut in zip(luts, new) if lut]
+
+    def camera_color(self, old: dict, new: dict) -> dict | None:
+        space = new.get("space", "Standard RGB")
+        if space not in CAMERA_COLOR_SPACES:
+            space = "Standard RGB"
+        locked = self.state["streaming"] or self.state["recording"]
+        if space != old["space"] and (locked or space not in CAMERA_SUPPORTED_COLOR_SPACES):
+            return None
+        cube = self.camera_disk_luts(old["diskLutsCube"], new.get("diskLutsCube", []))
+        pngs = self.camera_disk_luts(old["diskLutsPng"], new.get("diskLutsPng", []))
+        if cube is None or pngs is None:
+            return None
+        lut = new.get("lut", "")
+        if not same_id(lut, old["lut"]) and find([*old["bundledLuts"], *cube, *pngs], lut) is None:
+            return None
+        return {
+            **old,
+            "space": space,
+            "lutEnabled": new.get("lutEnabled", True),
+            "lut": lut,
+            "diskLutsCube": cube,
+            "diskLutsPng": pngs,
+        }
+
+    def update_camera(self, camera: dict) -> tuple[dict, dict | None]:
+        old = self.database["camera"]
+        new = {**CAMERA_DEFAULTS, **{key: camera[key] for key in CAMERA_DEFAULTS if key in camera}}
+        for key, values in CAMERA_PICKS.items():
+            if new[key] not in values:
+                new[key] = CAMERA_DEFAULTS[key]
+        zoom = self.camera_zoom(old["zoom"], camera.get("zoom", {}))
+        color = self.camera_color(old["color"], camera.get("color", {}))
+        if zoom is None or color is None:
+            return ERROR, None
+        self.database["camera"] = {**old, **new, "zoom": {**old["zoom"], **zoom}, "color": color}
         return OK, None
 
     def patch_display(self, body: dict) -> tuple[dict, dict | None]:
@@ -1161,7 +1280,7 @@ class FakeMoblin:
             "zoomPresets": {
                 camera: [
                     {"id": preset["id"], "name": preset["name"], "x": float(preset["x"])}
-                    for preset in self.database["zoom"].get(camera, [])
+                    for preset in self.database["camera"]["zoom"].get(camera, [])
                 ]
                 for camera in ("front", "back")
             },
@@ -1432,7 +1551,9 @@ class FakeMoblin:
         return kind not in items or find(items[kind], body["id"]) is not None
 
     def zoom_preset(self, preset: str) -> dict:
-        zoom = next((item["x"] for item in self.database["zoom"]["back"] if item["id"] == preset), 1.0)
+        zoom = next(
+            (item["x"] for item in self.database["camera"]["zoom"]["back"] if item["id"] == preset), 1.0
+        )
         return {"zoomPreset": preset, "zoom": float(zoom)}
 
     def status(self) -> dict:

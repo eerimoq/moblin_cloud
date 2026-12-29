@@ -262,6 +262,8 @@ type EditorControl =
   | { updateAudio: { audio: object } }
   | { getDisplay: object }
   | { updateDisplay: { display: object } }
+  | { getCamera: object }
+  | { updateCamera: { camera: object } }
   | { getMacros: object }
   | { createMacro: { macro: object } }
   | { updateMacro: { macro: object } }

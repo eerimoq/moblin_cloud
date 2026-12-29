@@ -173,6 +173,7 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "update_chat_settings",
             "update_audio_settings",
             "update_display_settings",
+            "update_camera_settings",
             "set_moblin_cloud_widget",
             "update_page_settings",
             "update_place",
@@ -897,6 +898,41 @@ async fn the_display_settings_are_read_and_patched() {
 }
 
 #[tokio::test]
+async fn the_camera_settings_are_read_and_patched() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let camera = json!({"tapToFocus": true});
+    let (result, ()) = tokio::join!(
+        call(&address, &viewer, "get_camera_settings", json!({})),
+        expect(
+            &mut socket,
+            json!({"getCamera": {}}),
+            json!({"getCamera": {"camera": camera}})
+        )
+    );
+    assert_eq!(result, Ok(camera));
+    let names = tool_names(&address, &viewer).await;
+    assert!(!names.contains(&"update_camera_settings".to_string()));
+    let token = app_token(&api, "1", all());
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "update_camera_settings",
+            json!({"changes": {"zoom": {"speed": 3}}})
+        ),
+        expect(
+            &mut socket,
+            json!({"patchCamera": {"patch": {"zoom": {"speed": 3}}}}),
+            Value::Null
+        )
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+}
+
+#[tokio::test]
 async fn an_old_moblins_widget_keys_are_not_passed_on() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
@@ -1419,12 +1455,14 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     let (address, api) = start_api(None).await;
     streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "view"}));
-    for kind in ["scene", "stream", "macro", "chat", "audio", "display"] {
+    for kind in [
+        "scene", "stream", "macro", "chat", "audio", "display", "camera",
+    ] {
         let schema = call(&address, &token, "get_schema", json!({"kind": kind}))
             .await
             .unwrap();
         assert!(
-            schema["id"] == "uuid" || ["chat", "audio", "display"].contains(&kind),
+            schema["id"] == "uuid" || ["chat", "audio", "display", "camera"].contains(&kind),
             "{kind}"
         );
         assert!(schema.as_object().unwrap().len() > 5, "{kind}");
@@ -1445,6 +1483,9 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     }
     assert_eq!(
         call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
-        Err("The kind must be scene, widget, stream, macro, chat, audio or display.".to_string())
+        Err(
+            "The kind must be scene, widget, stream, macro, chat, audio, display or camera."
+                .to_string()
+        )
     );
 }

@@ -3,6 +3,7 @@ from .suites import account
 from .suites import apps
 from .suites import assistants
 from .suites import audio_settings
+from .suites import camera_settings
 from .suites import chat_settings
 from .suites import deliveries
 from .suites import devices
@@ -42,6 +43,7 @@ def create_suites(context):
         stream_settings.tests(context),
         audio_settings.tests(context),
         display_settings.tests(context),
+        camera_settings.tests(context),
         chat_settings.tests(context),
         macros_settings.tests(context),
         apps.tests(context),

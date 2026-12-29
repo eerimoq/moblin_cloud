@@ -104,6 +104,13 @@ class AppsControl(AppsTestCase):
         )
         client.call("update_display_settings", {"changes": {"show": {"chat": display["show"]["chat"]}}})
         self.assert_in("networkInterfaceNames", client.call("get_schema", {"kind": "display"}))
+        camera = client.call("get_camera_settings")
+        client.call("update_camera_settings", {"changes": {"zoom": {"speed": 3}}})
+        self.assert_equal(
+            client.call("get_camera_settings"), {**camera, "zoom": {**camera["zoom"], "speed": 3}}
+        )
+        client.call("update_camera_settings", {"changes": {"zoom": {"speed": camera["zoom"]["speed"]}}})
+        self.assert_in("videoStabilizationMode", client.call("get_schema", {"kind": "camera"}))
 
 
 class AppsFrame(AppsTestCase):

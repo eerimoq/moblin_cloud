@@ -58,7 +58,7 @@
         "Moblin/View/ControlBar/QuickButton/SceneEditor/SceneEditorView.swift",
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "2a738d94f"
     },
     {
       "files": [
@@ -149,7 +149,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Effects"
       ],
-      "commit": "8333e986e"
+      "commit": "2a738d94f"
     },
     {
       "files": [
@@ -344,7 +344,7 @@
         "Moblin/Various/Model/ModelStreamWizard.swift",
         "Moblin/Various/Model/ModelStream.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "2a738d94f"
     },
     {
       "files": [
@@ -386,7 +386,7 @@
         "Moblin/View/Settings/Streams/Stream/Srt/StreamSrtAdaptiveBitrateSettingsView.swift",
         "Moblin/View/Settings/Streams/Stream/Srt/StreamSrtConnectionPriority2View.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "2a738d94f"
     },
     {
       "files": [
@@ -783,7 +783,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/RemoteControl/RemoteControlSceneConfigValidation.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "2a738d94f"
     },
     {
       "files": [
@@ -930,7 +930,67 @@
         "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
       ],
-      "commit": "e0bdb9b5a"
+      "commit": "2a738d94f"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinCameraSettings.ts",
+        "frontend/src/data/moblinCameraSettings.test.ts"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsCamera.swift",
+        "Moblin/RemoteControl/RemoteControlCameraConfigValidation.swift"
+      ],
+      "commit": "2a738d94f"
+    },
+    {
+      "files": [
+        "frontend/src/components/cameraSettings/store.ts",
+        "frontend/src/components/cameraSettings/store.test.ts",
+        "frontend/src/components/cameraSettings/CameraSettings.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Camera/CameraSettingsView.swift",
+        "Moblin/View/Settings/Camera/CameraControls/CameraControlsView.swift",
+        "Moblin/View/Settings/Camera/FixedHorizon/FixedHorizonView.swift",
+        "Moblin/View/Settings/Camera/MirrorFrontCamera/MirrorFrontCameraView.swift",
+        "Moblin/View/Settings/Camera/TapScreenToFocus/TapScreenToFocusSettingsView.swift",
+        "Moblin/View/Settings/Camera/VideoStabilization/VideoStabilizationSettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlCamera.swift"
+      ],
+      "commit": "2a738d94f"
+    },
+    {
+      "files": [
+        "frontend/src/components/cameraSettings/Zoom.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Camera/Zoom/ZoomSettingsView.swift",
+        "Moblin/View/Settings/Camera/Zoom/ZoomPresetSettingsView.swift",
+        "Moblin/View/Settings/Camera/Zoom/ZoomSwitchToSettingsView.swift"
+      ],
+      "commit": "2a738d94f"
+    },
+    {
+      "files": [
+        "frontend/src/components/cameraSettings/Luts.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Camera/CameraSettingsView.swift"
+      ],
+      "commit": "2a738d94f"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/camera.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsCamera.swift",
+        "Moblin/Various/Settings/Settings.swift",
+        "Moblin/RemoteControl/RemoteControlCameraConfigValidation.swift",
+        "Moblin/Various/Model/ModelRemoteControlCamera.swift"
+      ],
+      "commit": "2a738d94f"
     }
   ]
 }
