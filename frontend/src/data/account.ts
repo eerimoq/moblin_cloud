@@ -171,6 +171,7 @@ export type DeviceState = {
   muted?: boolean;
   stealthMode?: boolean;
   torchOn?: boolean;
+  torchLevel?: number;
   batteryCharging?: boolean;
   gimbalTracking?: boolean;
   filters?: unknown[];
@@ -211,7 +212,7 @@ export type Control =
   | { setLive: { on: boolean } }
   | { setMute: { on: boolean } }
   | { setStealthMode: { on: boolean } }
-  | { setTorch: { on: boolean } }
+  | { setTorch: { on: boolean; level?: number } }
   | { setZoom: { x: number } }
   | { setZoomPreset: { id: string } }
   | { setStream: { id: string } }

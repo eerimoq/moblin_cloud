@@ -298,8 +298,11 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "set_torch",
-            "Turn the phone's torch on or off.",
-            on(),
+            "Turn the phone's torch on or off, and set its brightness when level is given. The front camera's torch has no brightness. A Moblin without torchLevel in get_status is too old for level and ignores it.",
+            json!({
+                "on": {"type": "boolean", "description": "true to turn on."},
+                "level": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "The brightness, from 0.01 to 1, which is the brightest, like torchLevel in get_status. Not changed when left out."},
+            }),
             &["on"],
         ),
         device_tool(
@@ -1606,9 +1609,16 @@ impl Call<'_> {
             "set_mute" => Control::SetMute {
                 on: self.arg("on")?,
             },
-            "set_torch" => Control::SetTorch {
-                on: self.arg("on")?,
-            },
+            "set_torch" => {
+                let control = Control::SetTorch {
+                    on: self.arg("on")?,
+                    level: self.arg("level")?,
+                };
+                if !control.valid() {
+                    return Err(invalid("The level must be from 0.01 to 1."));
+                }
+                control
+            }
             "switch_scene" => Control::SetScene {
                 id: self.arg("id")?,
             },

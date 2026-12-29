@@ -550,6 +550,40 @@ fn messages_to_streamer_match_moblin() {
         text: text.to_string(),
         name: None,
     };
+    assert_eq!(
+        control(
+            29,
+            Control::SetTorch {
+                on: true,
+                level: Some(0.4)
+            }
+        ),
+        r#"{"request":{"id":29,"data":{"setTorch":{"on":true,"level":0.4}}}}"#
+    );
+    assert_eq!(
+        control(
+            30,
+            Control::SetTorch {
+                on: false,
+                level: None
+            }
+        ),
+        r#"{"request":{"id":30,"data":{"setTorch":{"on":false}}}}"#
+    );
+    for (level, valid) in [
+        (None, true),
+        (Some(0.0), false),
+        (Some(0.01), true),
+        (Some(0.5), true),
+        (Some(1.0), true),
+        (Some(1.01), false),
+    ] {
+        assert_eq!(
+            Control::SetTorch { on: true, level }.valid(),
+            valid,
+            "{level:?}"
+        );
+    }
     assert!(message("Hi!").valid());
     assert!(!message(" ").valid());
     assert!(message(&"å".repeat(300)).valid());

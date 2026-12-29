@@ -352,6 +352,8 @@ class DevicesControls(DevicesTestCase):
             {"showTally": {**LIVE_TALLY, "background": {"red": 256, "green": 0, "blue": 0}}},
             {"showTally": {"message": "LIVE"}},
             {"setScene": {"id": "not-a-uuid"}},
+            {"setTorch": {"on": True, "level": 0}},
+            {"setTorch": {"on": True, "level": 1.1}},
             {"importSettings": {"data": ""}},
             {"setMute": {"on": True}, "setTorch": {"on": True}},
         ]:
@@ -402,6 +404,7 @@ class DevicesEveryControl(DevicesTestCase):
             {"setLive": {"on": False}},
             {"setStealthMode": {"on": True}},
             {"setTorch": {"on": True}},
+            {"setTorch": {"on": True, "level": 0.5}},
             {"setZoom": {"x": 2.5}},
             {"setZoomPreset": {"id": some_id}},
             {"setStream": {"id": some_id}},

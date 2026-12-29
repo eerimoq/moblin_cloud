@@ -403,6 +403,7 @@ class FakeMoblin:
             "muted": False,
             "stealthMode": False,
             "torchOn": False,
+            "torchLevel": 1.0,
             "gimbalTracking": False,
             "filters": [],
             "macros": [
@@ -1390,7 +1391,7 @@ class FakeMoblin:
         top, bottom = (
             ((40, 30, 70), (120, 40, 160)) if scene == self.ids["C2"] else ((70, 130, 200), (40, 90, 50))
         )
-        light = 40 if self.state["torchOn"] else 0
+        light = int(40 * self.state["torchLevel"]) if self.state["torchOn"] else 0
         line = int(time.time() * 40) % width
         bar_width = max(2, int(6 * float(self.state["zoom"])))
         canvas = bytearray()
@@ -1544,7 +1545,10 @@ class FakeMoblin:
             "setLive": lambda: {"streaming": body["on"]},
             "setRecord": lambda: {"recording": body["on"]},
             "setStealthMode": lambda: {"stealthMode": body["on"]},
-            "setTorch": lambda: {"torchOn": body["on"]},
+            "setTorch": lambda: {
+                "torchOn": body["on"],
+                "torchLevel": max(0.01, min(1.0, body.get("level", self.state["torchLevel"]))),
+            },
             "setZoom": lambda: {"zoom": body["x"]},
             "setZoomPreset": lambda: self.zoom_preset(body["id"].upper()),
             "setScene": lambda: {"scene": body["id"].upper()},

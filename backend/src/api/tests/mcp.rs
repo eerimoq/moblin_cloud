@@ -419,6 +419,16 @@ async fn controls_reach_the_only_connected_moblin() {
             json!({"setZoomPreset": {"id": SCENE.to_lowercase()}}),
         ),
         (
+            "set_torch",
+            json!({"on": true, "level": 0.5}),
+            json!({"setTorch": {"on": true, "level": 0.5}}),
+        ),
+        (
+            "set_torch",
+            json!({"on": false}),
+            json!({"setTorch": {"on": false}}),
+        ),
+        (
             "set_stealth_mode",
             json!({"on": true}),
             json!({"setStealthMode": {"on": true}}),
@@ -1555,6 +1565,11 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
             "set_zoom",
             json!({"zoom": "2x"}),
             "The arguments are not valid: zoom: invalid type: string \"2x\", expected a number.",
+        ),
+        (
+            "set_torch",
+            json!({"on": true, "level": 50}),
+            "The level must be from 0.01 to 1.",
         ),
         (
             "update_place",

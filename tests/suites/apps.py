@@ -75,9 +75,15 @@ class AppsControl(AppsTestCase):
                 lambda: client.call("get_status")["state"].get("scene") == scenes[1]["id"],
                 "the scene to be switched",
             )
+            client.call("set_torch", {"on": True, "level": 0.5})
+            self.wait_until(
+                lambda: client.call("get_status")["state"].get("torchLevel") == 0.5,
+                "the torch to be dimmed",
+            )
         finally:
             events.close()
             client.call("switch_scene", {"id": scenes[0]["id"]})
+            client.call("set_torch", {"on": False, "level": 1})
         self.assert_tool_error(
             lambda: client.call("set_live", {"on": True}),
             "This app may not go live. The streamer can allow it under AI apps in Moblin Cloud's dashboard.",

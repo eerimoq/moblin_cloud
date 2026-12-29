@@ -282,6 +282,8 @@ pub enum Control {
     },
     SetTorch {
         on: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        level: Option<f32>,
     },
     SetZoom {
         x: f32,
@@ -613,6 +615,9 @@ impl Control {
                 !text.trim().is_empty() && text.chars().count() <= 300
             }
             Self::ShowTally(tally) => tally.message.chars().count() <= 30,
+            Self::SetTorch {
+                level: Some(level), ..
+            } => (0.01..=1.0).contains(level),
             Self::CreateScene { scene: object }
             | Self::UpdateScene { scene: object }
             | Self::CreateStream { stream: object, .. }

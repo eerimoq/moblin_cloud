@@ -329,6 +329,39 @@ function Segments(props: {
   );
 }
 
+function TorchLevel(props: {
+  level: number;
+  width: number;
+  disabled: boolean;
+  onPick: (level: number) => Promise<void>;
+}) {
+  return (
+    <div class="flex flex-col items-end gap-px">
+      <span class="pr-[7px] text-[13px] uppercase">{t("Torch brightness")}</span>
+      <div
+        class="flex h-[40px] items-center rounded-[7px] border border-phone-border/30 bg-phone-chip px-[7px]"
+        style={{ width: `${props.width}px` }}
+      >
+        <input
+          type="range"
+          min="0.01"
+          max="1"
+          step="0.01"
+          aria-label={t("Torch brightness")}
+          class="min-w-0 flex-1 accent-phone-tint disabled:opacity-50"
+          value={props.level}
+          disabled={props.disabled}
+          onChange={async (event) => {
+            const slider = event.currentTarget;
+            await props.onPick(Number(slider.value));
+            slider.value = String(props.level);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Battery(props: { level: number | undefined; charging: boolean | undefined }) {
   return (
     <Show when={props.level !== undefined} fallback={<span class="w-[38px]" />}>
@@ -696,6 +729,20 @@ export default function MoblinScreen(props: {
       />
     </Show>
   );
+  const torchLevel = () =>
+    props.state.torchOn && props.state.zoomCamera?.position !== "front"
+      ? props.state.torchLevel
+      : undefined;
+  const torchPicker = () => (
+    <Show when={torchLevel() !== undefined}>
+      <TorchLevel
+        level={torchLevel() ?? 1}
+        width={Math.min(250, areaWidth() - 20)}
+        disabled={disabled("setTorch")}
+        onPick={(level) => props.onControl({ setTorch: { on: true, level } })}
+      />
+    </Show>
+  );
   const scenePicker = () => (
     <Show when={scenes().length > 0}>
       <Segments
@@ -785,6 +832,7 @@ export default function MoblinScreen(props: {
                   </div>
                 </Show>
                 <div class="absolute right-[16px] bottom-[18px] flex flex-col items-end gap-[6px]">
+                  {torchPicker()}
                   {zoomPicker()}
                   {scenePicker()}
                 </div>
