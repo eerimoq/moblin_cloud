@@ -520,6 +520,39 @@ async fn scene_editor_requests_answer_moblins_data() {
         response.json::<Value>().await.unwrap(),
         json!({"camera": camera})
     );
+    let location = json!({"enabled": true});
+    let call = tokio::spawn(control(json!({"updateLocation": {"location": location}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(
+        request["request"]["data"],
+        json!({"updateLocation": {"location": location, "secrets": true}})
+    );
+    refuse(&mut socket, &request).await;
+    let response = call.await.unwrap().unwrap();
+    assert_answer(
+        response,
+        StatusCode::CONFLICT,
+        "Moblin refused the change. Reload the location settings and try again.",
+    )
+    .await;
+    let call = tokio::spawn(control(json!({"getLocation": {}})));
+    let request = receive(&mut socket).await;
+    assert_eq!(
+        request["request"]["data"],
+        json!({"getLocation": {"secrets": true}})
+    );
+    answer(
+        &mut socket,
+        &request,
+        json!({"getLocation": {"location": location}}),
+    )
+    .await;
+    let response = call.await.unwrap().unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"location": location})
+    );
     let call = tokio::spawn(control(json!({"getChat": {}})));
     let request = receive(&mut socket).await;
     assert_eq!(
@@ -664,6 +697,19 @@ async fn scene_editor_requests_answer_moblins_data() {
     let request = receive(&mut socket).await;
     answer(&mut socket, &request, json!({"getCamera": {"camera": {}}})).await;
     assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
+    let response = as_viewer(json!({"updateLocation": {"location": {}}}))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let call = tokio::spawn(as_viewer(json!({"getLocation": {}})));
+    let request = receive(&mut socket).await;
+    answer(
+        &mut socket,
+        &request,
+        json!({"getLocation": {"location": {}}}),
+    )
+    .await;
+    assert_eq!(call.await.unwrap().unwrap().status(), StatusCode::OK);
     for change in [
         json!({"createMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
         json!({"updateMacro": {"macro": {"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}}}),
@@ -676,6 +722,8 @@ async fn scene_editor_requests_answer_moblins_data() {
         json!({"patchAudio": {"patch": {}}}),
         json!({"patchDisplay": {"patch": {}}}),
         json!({"patchCamera": {"patch": {}}}),
+        json!({"patchLocation": {"patch": {}}}),
+        json!({"resetLocationData": {"split": false}}),
         json!({"setMacrosOrder": {"ids": []}}),
     ] {
         let response = as_viewer(change).await.unwrap();
@@ -1443,6 +1491,18 @@ async fn assistants_get_secrets_only_when_allowed() {
         (
             json!({"patchChat": {"patch": stream, "secrets": true}}),
             json!({"patchChat": {"patch": stream, "secrets": false}}),
+        ),
+        (
+            json!({"getLocation": {"secrets": true}}),
+            json!({"getLocation": {"secrets": false}}),
+        ),
+        (
+            json!({"updateLocation": {"location": stream, "secrets": true}}),
+            json!({"updateLocation": {"location": stream, "secrets": false}}),
+        ),
+        (
+            json!({"patchLocation": {"patch": stream, "secrets": true}}),
+            json!({"patchLocation": {"patch": stream, "secrets": false}}),
         ),
         (
             json!({"patchWidget": {"id": id, "patch": stream}}),

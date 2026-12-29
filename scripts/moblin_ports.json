@@ -991,6 +991,31 @@
         "Moblin/Various/Model/ModelRemoteControlCamera.swift"
       ],
       "commit": "2a738d94f"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinLocationSettings.ts",
+        "frontend/src/data/moblinLocationSettings.test.ts",
+        "backend/src/api/schemas/location.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsLocation.swift",
+        "Moblin/Various/Model/ModelRemoteControlLocation.swift"
+      ],
+      "commit": "294e20a45"
+    },
+    {
+      "files": [
+        "frontend/src/components/locationSettings/store.ts",
+        "frontend/src/components/locationSettings/store.test.ts",
+        "frontend/src/components/locationSettings/LocationSettings.tsx",
+        "frontend/src/components/locationSettings/PrivacyRegionMap.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Location/LocationSettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlLocation.swift"
+      ],
+      "commit": "294e20a45"
     }
   ]
 }

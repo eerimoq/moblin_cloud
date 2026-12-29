@@ -113,6 +113,28 @@ CAMERA_COLOR_SPACES = ["Standard RGB", "P3 D65", "HLG BT2020", "Apple Log", "App
 CAMERA_SUPPORTED_COLOR_SPACES = ["Standard RGB", "P3 D65", "HLG BT2020"]
 CAMERA_ZOOM_X = {"back": (0.5, 15.0), "front": (1.0, 5.0)}
 CAMERA_ZOOM_COLOR = {"red": 142, "green": 142, "blue": 147, "opacity": 0.6}
+LOCATION_DEFAULTS = {
+    "enabled": False,
+    "resetWhenGoingLive": False,
+    "desiredAccuracy": {"best": {}},
+    "distanceFilter": {"none": {}},
+}
+LOCATION_PICKS = {
+    "desiredAccuracy": ["best", "nearestTenMeters", "hundredMeters"],
+    "distanceFilter": [
+        "none",
+        "oneMeter",
+        "threeMeters",
+        "fiveMeters",
+        "tenMeters",
+        "twentyMeters",
+        "fiftyMeters",
+        "hundredMeters",
+        "twoHundredMeters",
+    ],
+}
+LOCATION_SPLIT_DATA = ["splitDistance", "splitAltitudeAscent", "splitAltitudeDescent"]
+LOCATION_DATA = ["distance", "altitudeAscent", "altitudeDescent", *LOCATION_SPLIT_DATA]
 CHAT_PHONE_ONLY = [
     "predefinedMessages",
     "predefinedMessagesFilter",
@@ -200,8 +222,13 @@ def element_id(element: Any) -> str | None:
     return None
 
 
+def is_enum_case(value: Any) -> bool:
+    return isinstance(value, dict) and list(value.values()) == [{}]
+
+
 def merge_patch(value: Any, patch: Any) -> Any:
-    if isinstance(value, dict) and isinstance(patch, dict):
+    replaces = is_enum_case(value) and is_enum_case(patch)
+    if isinstance(value, dict) and isinstance(patch, dict) and not replaces:
         merged = dict(value)
         for name, member in patch.items():
             member = merge_patch(merged.get(name), member)
@@ -214,7 +241,7 @@ def merge_patch(value: Any, patch: Any) -> Any:
         return merged
     if isinstance(value, list) and isinstance(patch, list):
         return merge_patch_list(value, patch)
-    if value is None or patch is None:
+    if value is None or patch is None or replaces:
         return patch
     kinds: list[type | tuple[type, ...]] = [bool, (int, float), str]
     kind = next((kind for kind in kinds if isinstance(value, kind)), None)
@@ -312,6 +339,7 @@ class FakeMoblin:
                 "L2",
                 "L3",
                 "L4",
+                "R1",
                 "P1",
                 "P2",
                 "S1",
@@ -693,6 +721,10 @@ class FakeMoblin:
             "getCamera": lambda: (OK, {"getCamera": {"camera": self.database["camera"]}}),
             "updateCamera": lambda: self.update_camera(body["camera"]),
             "patchCamera": lambda: self.patch_camera(body),
+            "getLocation": lambda: (OK, {"getLocation": {"location": self.location(body["secrets"])}}),
+            "updateLocation": lambda: self.update_location(body["location"], body["secrets"]),
+            "patchLocation": lambda: self.patch_location(body),
+            "resetLocationData": lambda: self.reset_location_data(body["split"]),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
             "updateMacro": lambda: self.update_macro(body["macro"]),
@@ -892,6 +924,61 @@ class FakeMoblin:
         if not valid:
             return ERROR, None
         self.database["audio"] = {**old, **new, "audioOutputToInputChannelsMap": channels}
+        return OK, None
+
+    def location(self, secrets: bool) -> dict:
+        location = copy.deepcopy(self.database["location"])
+        return location if secrets else {**location, "privacyRegions": []}
+
+    @staticmethod
+    def privacy_regions_allowed(regions: Any) -> bool:
+        ranges = {
+            "latitude": (-90, 90),
+            "longitude": (-180, 180),
+            "latitudeDelta": (0, 180),
+            "longitudeDelta": (0, 360),
+        }
+        if not isinstance(regions, list) or len(regions) > 50:
+            return False
+        ids = [element_id(region) for region in regions]
+        if None in ids or len(set(ids)) != len(ids):
+            return False
+        return all(
+            isinstance(region.get(key), (int, float))
+            and not isinstance(region[key], bool)
+            and low <= region[key] <= high
+            and (not key.endswith("Delta") or region[key] > 0)
+            for region in regions
+            for key, (low, high) in ranges.items()
+        )
+
+    @staticmethod
+    def location_picked(location: dict, key: str) -> bool:
+        return is_enum_case(location[key]) and next(iter(location[key])) in LOCATION_PICKS[key]
+
+    def patch_location(self, body: dict) -> tuple[dict, dict | None]:
+        def picked(location: dict) -> tuple[dict, dict | None]:
+            if not all(self.location_picked(location, key) for key in LOCATION_PICKS):
+                return ERROR, None
+            return self.update_location(location, body["secrets"])
+
+        return self.patch(self.location(body["secrets"]), [], body, picked)
+
+    def update_location(self, location: dict, secrets: bool) -> tuple[dict, dict | None]:
+        new = {**LOCATION_DEFAULTS, **{key: location[key] for key in LOCATION_DEFAULTS if key in location}}
+        if secrets:
+            new["privacyRegions"] = location.get("privacyRegions", [])
+            if not self.privacy_regions_allowed(new["privacyRegions"]):
+                return ERROR, None
+        for key in LOCATION_PICKS:
+            if not self.location_picked(new, key):
+                new[key] = LOCATION_DEFAULTS[key]
+        self.database["location"] = {**self.database["location"], **new}
+        return OK, None
+
+    def reset_location_data(self, split: bool) -> tuple[dict, dict | None]:
+        for key in LOCATION_SPLIT_DATA if split else LOCATION_DATA:
+            self.database["location"][key] = 0.0
         return OK, None
 
     def patch_camera(self, body: dict) -> tuple[dict, dict | None]:

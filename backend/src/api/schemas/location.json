@@ -1,0 +1,6 @@
+{
+  "enabled": "boolean, Moblin uses the phone's location, which the map and other widgets, the travels map and services like RealtimeIRL then get",
+  "desiredAccuracy": "one of {\"best\": {}} | {\"nearestTenMeters\": {}} | {\"hundredMeters\": {}}",
+  "distanceFilter": "one of {\"none\": {}} | {\"oneMeter\": {}} | {\"threeMeters\": {}} | {\"fiveMeters\": {}} | {\"tenMeters\": {}} | {\"twentyMeters\": {}} | {\"fiftyMeters\": {}} | {\"hundredMeters\": {}} | {\"twoHundredMeters\": {}}, how far the phone moves before Moblin takes a new location",
+  "resetWhenGoingLive": "boolean, reset the distances, average speed and slope when going live"
+}

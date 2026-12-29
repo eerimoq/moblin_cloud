@@ -68,7 +68,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - Never load a sharing service's own button or script: the share menu's services are plain links to their share pages, so a viewer only reaches one by picking it.
 - The dashboard's place search asks OpenStreetMap's Nominatim from the streamer's browser, never a viewer's. Its usage policy forbids searching while typing and more than a request a second, so it only searches when the form is sent and never while a search is running, and the results credit OpenStreetMap. A new place's country tag takes at most one reverse lookup a second.
 - The country outlines are bundled for the same reason, since a viewer's browser must not ask Nominatim or Overpass: `public/countries/<code>.json`, written by `just country-outlines` from Natural Earth's ISO edition, except Serbia and Kosovo, which are OpenStreetMap's, so an outline is what Nominatim gave the places the country tag for. They are left out of oxfmt (`.prettierignore`), since formatted they are a third bigger.
-- Leaflet is only loaded by the map pages, the dashboard's Travels section and the overview's map, which is why they are lazy. The overview only loads its map once the travels card is near the screen, so a viewer who came to tip does not reach the tile servers. `PlaceEditor` is lazy too, so a viewer never loads it.
+- Leaflet is only loaded by the map pages, the dashboard's Travels section, the overview's map and the location settings' privacy regions, which is why they are lazy. The overview only loads its map once the travels card is near the screen, so a viewer who came to tip does not reach the tile servers. `PlaceEditor` is lazy too, so a viewer never loads it.
 
 ### Places
 

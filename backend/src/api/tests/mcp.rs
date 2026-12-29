@@ -174,6 +174,7 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "update_audio_settings",
             "update_display_settings",
             "update_camera_settings",
+            "reset_location_data",
             "set_moblin_cloud_widget",
             "update_page_settings",
             "update_place",
@@ -933,6 +934,59 @@ async fn the_camera_settings_are_read_and_patched() {
 }
 
 #[tokio::test]
+async fn the_location_settings_are_read_and_patched_without_the_privacy_regions() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let location = json!({
+        "enabled": true,
+        "privacyRegions": [{"id": "A", "latitude": 57.7, "longitude": 11.9}]
+    });
+    let (result, ()) = tokio::join!(
+        call(&address, &viewer, "get_location_settings", json!({})),
+        expect(
+            &mut socket,
+            json!({"getLocation": {"secrets": false}}),
+            json!({"getLocation": {"location": location}})
+        )
+    );
+    assert_eq!(result, Ok(json!({"enabled": true})));
+    let names = tool_names(&address, &viewer).await;
+    assert!(!names.contains(&"update_location_settings".to_string()));
+    assert!(!names.contains(&"reset_location_data".to_string()));
+    let token = app_token(&api, "1", all());
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "update_location_settings",
+            json!({"changes": {"enabled": false, "privacyRegions": []}})
+        ),
+        expect(
+            &mut socket,
+            json!({"patchLocation": {"patch": {"enabled": false}, "secrets": false}}),
+            Value::Null
+        )
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "reset_location_data",
+            json!({"split": true})
+        ),
+        expect(
+            &mut socket,
+            json!({"resetLocationData": {"split": true}}),
+            Value::Null
+        )
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+}
+
+#[tokio::test]
 async fn an_old_moblins_widget_keys_are_not_passed_on() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
@@ -1456,16 +1510,17 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "view"}));
     for kind in [
-        "scene", "stream", "macro", "chat", "audio", "display", "camera",
+        "scene", "stream", "macro", "chat", "audio", "display", "camera", "location",
     ] {
         let schema = call(&address, &token, "get_schema", json!({"kind": kind}))
             .await
             .unwrap();
         assert!(
-            schema["id"] == "uuid" || ["chat", "audio", "display", "camera"].contains(&kind),
+            schema["id"] == "uuid"
+                || ["chat", "audio", "display", "camera", "location"].contains(&kind),
             "{kind}"
         );
-        assert!(schema.as_object().unwrap().len() > 5, "{kind}");
+        assert!(schema.as_object().unwrap().len() > 3, "{kind}");
     }
     let types = WIDGET_SCHEMAS.map(|(name, _)| name);
     assert_eq!(
@@ -1484,7 +1539,7 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     assert_eq!(
         call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
         Err(
-            "The kind must be scene, widget, stream, macro, chat, audio, display or camera."
+            "The kind must be scene, widget, stream, macro, chat, audio, display, camera or location."
                 .to_string()
         )
     );

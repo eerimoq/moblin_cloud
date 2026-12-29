@@ -419,6 +419,23 @@ pub enum Control {
     PatchCamera {
         patch: Map<String, Value>,
     },
+    GetLocation {
+        #[serde(default)]
+        secrets: bool,
+    },
+    UpdateLocation {
+        location: Value,
+        #[serde(default)]
+        secrets: bool,
+    },
+    PatchLocation {
+        patch: Map<String, Value>,
+        #[serde(default)]
+        secrets: bool,
+    },
+    ResetLocationData {
+        split: bool,
+    },
     GetMacros {},
     CreateMacro {
         #[serde(rename = "macro")]
@@ -563,6 +580,10 @@ impl Control {
             Self::GetCamera {} => "getCamera",
             Self::UpdateCamera { .. } => "updateCamera",
             Self::PatchCamera { .. } => "patchCamera",
+            Self::GetLocation { .. } => "getLocation",
+            Self::UpdateLocation { .. } => "updateLocation",
+            Self::PatchLocation { .. } => "patchLocation",
+            Self::ResetLocationData { .. } => "resetLocationData",
             Self::GetMacros {} => "getMacros",
             Self::CreateMacro { .. } => "createMacro",
             Self::UpdateMacro { .. } => "updateMacro",
@@ -616,6 +637,7 @@ impl Control {
             Self::GetAudio {} => Some("audio"),
             Self::GetDisplay {} => Some("display"),
             Self::GetCamera {} => Some("camera"),
+            Self::GetLocation { .. } => Some("location"),
             Self::GetMacros {} => Some("macros"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
@@ -634,6 +656,9 @@ impl Control {
             | Self::GetChat { secrets }
             | Self::UpdateChat { secrets, .. }
             | Self::PatchChat { secrets, .. }
+            | Self::GetLocation { secrets }
+            | Self::UpdateLocation { secrets, .. }
+            | Self::PatchLocation { secrets, .. }
             | Self::GetWidgets { secrets }
             | Self::CreateWidget { secrets, .. }
             | Self::UpdateWidget { secrets, .. }
@@ -652,6 +677,7 @@ impl Control {
                 | Self::GetAudio {}
                 | Self::GetDisplay {}
                 | Self::GetCamera {}
+                | Self::GetLocation { .. }
                 | Self::GetMacros {}
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
@@ -678,6 +704,10 @@ impl Control {
             Self::GetCamera {} | Self::UpdateCamera { .. } | Self::PatchCamera { .. } => {
                 "camera settings"
             }
+            Self::GetLocation { .. }
+            | Self::UpdateLocation { .. }
+            | Self::PatchLocation { .. }
+            | Self::ResetLocationData { .. } => "location settings",
             Self::GetMacros {}
             | Self::CreateMacro { .. }
             | Self::UpdateMacro { .. }

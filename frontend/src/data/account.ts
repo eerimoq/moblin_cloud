@@ -264,6 +264,9 @@ type EditorControl =
   | { updateDisplay: { display: object } }
   | { getCamera: object }
   | { updateCamera: { camera: object } }
+  | { getLocation: object }
+  | { updateLocation: { location: object } }
+  | { resetLocationData: { split: boolean } }
   | { getMacros: object }
   | { createMacro: { macro: object } }
   | { updateMacro: { macro: object } }

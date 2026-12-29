@@ -111,6 +111,21 @@ class AppsControl(AppsTestCase):
         )
         client.call("update_camera_settings", {"changes": {"zoom": {"speed": camera["zoom"]["speed"]}}})
         self.assert_in("videoStabilizationMode", client.call("get_schema", {"kind": "camera"}))
+        location = client.call("get_location_settings")
+        self.assert_not_in("privacyRegions", location)
+        client.call(
+            "update_location_settings",
+            {"changes": {"distanceFilter": {"tenMeters": {}}, "privacyRegions": []}},
+        )
+        self.assert_equal(
+            client.call("get_location_settings"), {**location, "distanceFilter": {"tenMeters": {}}}
+        )
+        client.call("update_location_settings", {"changes": {"distanceFilter": location["distanceFilter"]}})
+        self.assert_equal(len(self.moblin.privacy_regions()), 1)
+        client.call("reset_location_data", {"split": True})
+        reset = client.call("get_location_settings")
+        self.assert_equal([reset["splitDistance"], reset["distance"]], [0, location["distance"]])
+        self.assert_in("distanceFilter", client.call("get_schema", {"kind": "location"}))
 
 
 class AppsFrame(AppsTestCase):

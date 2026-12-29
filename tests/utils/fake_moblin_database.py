@@ -222,6 +222,27 @@ def database(ids: dict[str, str], icon: str) -> dict:
             "portraitVideoOffsetFromTop": 0.0,
         },
         "moblinCloud": {"alertsWidgetId": None, "wheelOfLuckWidgetId": None, "mediaShareWidgetId": None},
+        "location": {
+            "enabled": True,
+            "privacyRegions": [
+                {
+                    "id": ids["R1"],
+                    "latitude": 57.7,
+                    "longitude": 11.9,
+                    "latitudeDelta": 0.02,
+                    "longitudeDelta": 0.02,
+                }
+            ],
+            "distance": 1200.0,
+            "splitDistance": 300.0,
+            "altitudeAscent": 40.0,
+            "altitudeDescent": 25.0,
+            "splitAltitudeAscent": 10.0,
+            "splitAltitudeDescent": 5.0,
+            "resetWhenGoingLive": False,
+            "desiredAccuracy": {"best": {}},
+            "distanceFilter": {"none": {}},
+        },
         "camera": {
             "zoom": {
                 "back": [{"id": ids["Z1"], "name": "1x", "x": 1}, {"id": ids["Z2"], "name": "2x", "x": 2}],

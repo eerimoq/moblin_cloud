@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import re
@@ -529,6 +530,10 @@ class Moblin:
 
     def set_live(self, on: bool):
         self.request({"setLive": {"on": on}})
+
+    def privacy_regions(self) -> list[dict]:
+        assert self._fake is not None
+        return copy.deepcopy(self._fake.database["location"]["privacyRegions"])
 
 
 def wheel_option(text: str, weight: int = 1) -> dict:

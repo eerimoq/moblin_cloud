@@ -13,6 +13,7 @@ from .suites import events
 from .suites import images
 from .suites import kick
 from .suites import lifecycle
+from .suites import location_settings
 from .suites import macros_settings
 from .suites import media
 from .suites import monitor
@@ -44,6 +45,7 @@ def create_suites(context):
         audio_settings.tests(context),
         display_settings.tests(context),
         camera_settings.tests(context),
+        location_settings.tests(context),
         chat_settings.tests(context),
         macros_settings.tests(context),
         apps.tests(context),

@@ -202,6 +202,17 @@ fn messages_to_streamer_match_moblin() {
             r#"{"patchCamera":{"patch":{"name":"Remote"}}}"#,
         ),
         (
+            Control::PatchLocation {
+                patch: patch.clone(),
+                secrets: false,
+            },
+            r#"{"patchLocation":{"patch":{"name":"Remote"},"secrets":false}}"#,
+        ),
+        (
+            Control::ResetLocationData { split: true },
+            r#"{"resetLocationData":{"split":true}}"#,
+        ),
+        (
             Control::PatchMacro {
                 id,
                 patch: patch.clone(),
@@ -262,6 +273,17 @@ fn messages_to_streamer_match_moblin() {
             camera: serde_json::json!({"tapToFocus": true})
         }),
         r#"{"request":{"id":20,"data":{"updateCamera":{"camera":{"tapToFocus":true}}}}}"#
+    );
+    assert_eq!(
+        editor(Control::GetLocation { secrets: true }),
+        r#"{"request":{"id":20,"data":{"getLocation":{"secrets":true}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateLocation {
+            location: serde_json::json!({"enabled": true}),
+            secrets: false,
+        }),
+        r#"{"request":{"id":20,"data":{"updateLocation":{"location":{"enabled":true},"secrets":false}}}}"#
     );
     assert_eq!(
         editor(Control::GetMacros {}),
@@ -869,6 +891,9 @@ fn editor_controls_are_checked() {
         r#"{"updateDisplay":{}}"#,
         r#"{"patchCamera":{"patch":[]}}"#,
         r#"{"updateCamera":{}}"#,
+        r#"{"patchLocation":{"patch":[]}}"#,
+        r#"{"updateLocation":{}}"#,
+        r#"{"resetLocationData":{}}"#,
     ] {
         assert!(serde_json::from_str::<Control>(unknown).is_err());
     }
