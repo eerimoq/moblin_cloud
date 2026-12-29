@@ -34,6 +34,7 @@ import SceneWidgetsPanel from "./sceneEditor/SceneWidgetsPanel";
 
 const StreamsSettings = lazy(() => import("./streamSettings/StreamsSettings"));
 const ChatSettings = lazy(() => import("./chatSettings/ChatSettings"));
+const AudioSettings = lazy(() => import("./audioSettings/AudioSettings"));
 const MacrosSettings = lazy(() => import("./macrosSettings/MacrosSettings"));
 
 export type Panel =
@@ -429,6 +430,7 @@ type SettingsPage =
   | "root"
   | "streams"
   | "chat"
+  | "audio"
   | "macros"
   | "moblinCloud"
   | "helpAndSupport"
@@ -442,6 +444,7 @@ function Settings(props: { remote: Remote }) {
     root: t("Settings"),
     streams: t("Streams"),
     chat: t("Chat"),
+    audio: t("Audio"),
     macros: t("Macros"),
     moblinCloud: t("Moblin Cloud"),
     helpAndSupport: t("Help and support"),
@@ -453,6 +456,7 @@ function Settings(props: { remote: Remote }) {
     root: "root",
     streams: "root",
     chat: "root",
+    audio: "root",
     macros: "root",
     moblinCloud: "root",
     helpAndSupport: "root",
@@ -494,6 +498,11 @@ function Settings(props: { remote: Remote }) {
           <ChatSettings remote={props.remote} onBack={() => setPage("root")} />
         </LoadingBoundary>
       </Match>
+      <Match when={page() === "audio"}>
+        <LoadingBoundary fallback={loadingPage()}>
+          <AudioSettings remote={props.remote} onBack={() => setPage("root")} />
+        </LoadingBoundary>
+      </Match>
       <Match when={page() === "macros"}>
         <LoadingBoundary fallback={loadingPage()}>
           <MacrosSettings remote={props.remote} onBack={() => setPage("root")} />
@@ -513,6 +522,7 @@ function Settings(props: { remote: Remote }) {
               <Group footer={t("Only the settings Moblin shares over remote control are here.")}>
                 <NavRow icon="broadcast" label={t("Streams")} onClick={() => setPage("streams")} />
                 <NavRow icon="chat" label={t("Chat")} onClick={() => setPage("chat")} />
+                <NavRow icon="waveform" label={t("Audio")} onClick={() => setPage("audio")} />
                 <NavRow icon="list" label={t("Macros")} onClick={() => setPage("macros")} />
                 <NavRow
                   icon="cloud"

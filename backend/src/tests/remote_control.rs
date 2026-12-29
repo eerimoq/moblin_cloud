@@ -184,6 +184,12 @@ fn messages_to_streamer_match_moblin() {
             r#"{"patchChat":{"patch":{"name":"Remote"},"secrets":false}}"#,
         ),
         (
+            Control::PatchAudio {
+                patch: patch.clone(),
+            },
+            r#"{"patchAudio":{"patch":{"name":"Remote"}}}"#,
+        ),
+        (
             Control::PatchMacro {
                 id,
                 patch: patch.clone(),
@@ -214,6 +220,16 @@ fn messages_to_streamer_match_moblin() {
             secrets: true
         }),
         r#"{"request":{"id":20,"data":{"updateChat":{"chat":{"enabled":false},"secrets":true}}}}"#
+    );
+    assert_eq!(
+        editor(Control::GetAudio {}),
+        r#"{"request":{"id":20,"data":{"getAudio":{}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateAudio {
+            audio: serde_json::json!({"gainDb": 3})
+        }),
+        r#"{"request":{"id":20,"data":{"updateAudio":{"audio":{"gainDb":3}}}}}"#
     );
     assert_eq!(
         editor(Control::GetMacros {}),
@@ -815,6 +831,8 @@ fn editor_controls_are_checked() {
         r#"{"patchScene":{"id":"3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B","patch":[]}}"#,
         r#"{"patchScene":{"patch":{}}}"#,
         r#"{"patchChat":{"patch":"enabled"}}"#,
+        r#"{"patchAudio":{"patch":[]}}"#,
+        r#"{"updateAudio":{}}"#,
     ] {
         assert!(serde_json::from_str::<Control>(unknown).is_err());
     }

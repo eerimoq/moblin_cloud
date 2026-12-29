@@ -398,6 +398,13 @@ pub enum Control {
         #[serde(default)]
         secrets: bool,
     },
+    GetAudio {},
+    UpdateAudio {
+        audio: Value,
+    },
+    PatchAudio {
+        patch: Map<String, Value>,
+    },
     GetMacros {},
     CreateMacro {
         #[serde(rename = "macro")]
@@ -533,6 +540,9 @@ impl Control {
             Self::GetChat { .. } => "getChat",
             Self::UpdateChat { .. } => "updateChat",
             Self::PatchChat { .. } => "patchChat",
+            Self::GetAudio {} => "getAudio",
+            Self::UpdateAudio { .. } => "updateAudio",
+            Self::PatchAudio { .. } => "patchAudio",
             Self::GetMacros {} => "getMacros",
             Self::CreateMacro { .. } => "createMacro",
             Self::UpdateMacro { .. } => "updateMacro",
@@ -583,6 +593,7 @@ impl Control {
             Self::GetWidgets { .. } => Some("widgets"),
             Self::GetStream { .. } => Some("stream"),
             Self::GetChat { .. } => Some("chat"),
+            Self::GetAudio {} => Some("audio"),
             Self::GetMacros {} => Some("macros"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
@@ -616,6 +627,7 @@ impl Control {
                 | Self::GetWidgets { .. }
                 | Self::GetStream { .. }
                 | Self::GetChat { .. }
+                | Self::GetAudio {}
                 | Self::GetMacros {}
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
@@ -632,6 +644,9 @@ impl Control {
             | Self::DeleteStream { .. } => "streams",
             Self::GetChat { .. } | Self::UpdateChat { .. } | Self::PatchChat { .. } => {
                 "chat settings"
+            }
+            Self::GetAudio {} | Self::UpdateAudio { .. } | Self::PatchAudio { .. } => {
+                "audio settings"
             }
             Self::GetMacros {}
             | Self::CreateMacro { .. }

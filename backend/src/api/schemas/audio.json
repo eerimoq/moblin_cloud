@@ -1,0 +1,11 @@
+{
+  "gainDb": "number, 0 to 24, the output gain in dB, 0 leaves the input level unchanged",
+  "preferStereoMic": "boolean, only works when the front or back mic is selected",
+  "bluetoothOutputOnly": "boolean, makes most Bluetooth speakers work better",
+  "audioOutputToInputChannelsMap": {
+    "channel1": "integer, at least -1, the input channel sent to output channel 1, counted from 0, -1 for none, the only output channel mono audio uses, can't be changed while live or recording",
+    "channel2": "integer, at least -1, the input channel sent to output channel 2, counted from 0, -1 for none, which stereo audio also uses, can't be changed while live or recording"
+  },
+  "mixerSampleRate": "48000 | 44100, the audio mixer's output sample rate, 44100 only when the stream's audioCodec is AAC, refused when the audio mixer, which is turned on in Moblin's debug settings, is off, and while live or recording",
+  "mixerChannels": "Mono | Stereo, the audio mixer's output channels, refused when the audio mixer, which is turned on in Moblin's debug settings, is off, and while live or recording"
+}

@@ -814,6 +814,40 @@
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
       "commit": "1ccc9129b"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinAudioSettings.ts",
+        "frontend/src/data/moblinAudioSettings.test.ts"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsAudio.swift",
+        "Moblin/RemoteControl/RemoteControlAudioConfigValidation.swift"
+      ],
+      "commit": "f47334d42"
+    },
+    {
+      "files": [
+        "frontend/src/components/audioSettings/store.ts",
+        "frontend/src/components/audioSettings/store.test.ts",
+        "frontend/src/components/audioSettings/AudioSettings.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Audio/AudioSettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlAudio.swift"
+      ],
+      "commit": "f47334d42"
+    },
+    {
+      "files": [
+        "backend/src/api/schemas/audio.json"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsAudio.swift",
+        "Moblin/RemoteControl/RemoteControlAudioConfigValidation.swift",
+        "Moblin/Various/Model/ModelRemoteControlAudio.swift"
+      ],
+      "commit": "f47334d42"
     }
   ]
 }

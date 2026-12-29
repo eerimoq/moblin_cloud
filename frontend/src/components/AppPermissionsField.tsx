@@ -14,14 +14,14 @@ const levels: { access: Access; label: string; text: string }[] = [
     access: "view",
     label: t("View only"),
     text: t(
-      "See what Moblin is doing and its scenes, widgets, streams, macros and chat settings, and send chat messages.",
+      "See what Moblin is doing and its scenes, widgets, streams, macros and chat and audio settings, and send chat messages.",
     ),
   },
   {
     access: "control",
     label: t("View and control"),
     text: t(
-      "Also switch scenes, mute, record and end the stream, and change and delete scenes, widgets, streams, macros and chat settings.",
+      "Also switch scenes, mute, record and end the stream, and change and delete scenes, widgets, streams, macros and chat and audio settings.",
     ),
   },
 ];

@@ -92,6 +92,11 @@ class AppsControl(AppsTestCase):
         client.call(
             "update_item", {"kind": "stream", "id": stream["id"], "changes": {"name": before["name"]}}
         )
+        audio = client.call("get_audio_settings")
+        client.call("update_audio_settings", {"changes": {"gainDb": 6}})
+        self.assert_equal(client.call("get_audio_settings"), {**audio, "gainDb": 6})
+        client.call("update_audio_settings", {"changes": {"gainDb": audio["gainDb"]}})
+        self.assert_in("audioOutputToInputChannelsMap", client.call("get_schema", {"kind": "audio"}))
 
 
 class AppsFrame(AppsTestCase):

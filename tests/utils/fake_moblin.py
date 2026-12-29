@@ -60,6 +60,20 @@ CHAT_RANGES = {
     "textToSpeechRate": (0.3, 0.6),
     "textToSpeechPauseBetweenMessages": (0.5, 15),
 }
+AUDIO_DEFAULTS = {
+    "gainDb": 0.0,
+    "preferStereoMic": False,
+    "bluetoothOutputOnly": True,
+    "mixerSampleRate": 48000,
+    "mixerChannels": "Mono",
+}
+AUDIO_MIXER: dict[str, list] = {"mixerSampleRate": [48000, 44100], "mixerChannels": ["Mono", "Stereo"]}
+AUDIO_CHANNELS = {"channel1": 0, "channel2": 1}
+AUDIO_RANGES: dict[str, tuple[float, float]] = {"gainDb": (0, 24)}
+AUDIO_CHANNEL_RANGES: dict[str, tuple[float, float]] = {
+    "channel1": (-1, float("inf")),
+    "channel2": (-1, float("inf")),
+}
 CHAT_PHONE_ONLY = [
     "predefinedMessages",
     "predefinedMessagesFilter",
@@ -185,6 +199,10 @@ def merge_patch_list(elements: list, patch: list) -> Any:
                 return REFUSED
         merged.append(element)
     return merged
+
+
+def in_ranges(old: dict, new: dict, ranges: dict[str, tuple[float, float]]) -> bool:
+    return all(new[key] == old[key] or low <= new[key] <= high for key, (low, high) in ranges.items())
 
 
 def index_of(items: list[dict], item_id: str) -> int | None:
@@ -614,6 +632,9 @@ class FakeMoblin:
                 self.kept(CHAT_SECRETS, body["chat"], self.database["chat"], body)
             ),
             "patchChat": lambda: self.patch(self.database["chat"], CHAT_SECRETS, body, self.update_chat),
+            "getAudio": lambda: (OK, {"getAudio": {"audio": self.database["audio"]}}),
+            "updateAudio": lambda: self.update_audio(body["audio"]),
+            "patchAudio": lambda: self.patch(self.database["audio"], [], body, self.update_audio),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
             "updateMacro": lambda: self.update_macro(body["macro"]),
@@ -793,6 +814,26 @@ class FakeMoblin:
             **{key: value for key, value in chat.items() if key not in CHAT_PHONE_ONLY},
             **{key: old[key] for key in CHAT_PHONE_ONLY if key in old},
         }
+        return OK, None
+
+    def update_audio(self, audio: dict) -> tuple[dict, dict | None]:
+        old = self.database["audio"]
+        new = {**AUDIO_DEFAULTS, **{key: audio[key] for key in AUDIO_DEFAULTS if key in audio}}
+        channels = {**AUDIO_CHANNELS, **audio.get("audioOutputToInputChannelsMap", {})}
+        old_channels = old["audioOutputToInputChannelsMap"]
+        busy = self.state["streaming"] or self.state["recording"]
+        mixer = all(
+            new[key] == old[key] or (not busy and new[key] in values) for key, values in AUDIO_MIXER.items()
+        )
+        valid = (
+            in_ranges(old, new, AUDIO_RANGES)
+            and in_ranges(old_channels, channels, AUDIO_CHANNEL_RANGES)
+            and not (busy and channels != old_channels)
+            and mixer
+        )
+        if not valid:
+            return ERROR, None
+        self.database["audio"] = {**old, **new, "audioOutputToInputChannelsMap": channels}
         return OK, None
 
     def valid_macro_action(self, old: dict, new: dict, macro_ids: set[str]) -> bool:

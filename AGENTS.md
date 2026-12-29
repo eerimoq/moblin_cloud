@@ -20,6 +20,7 @@ Read the file for the part you are working on before changing it:
 - `frontend/src/components/sceneEditor/AGENTS.md` — the scene editor.
 - `frontend/src/components/streamSettings/AGENTS.md` — the stream settings.
 - `frontend/src/components/chatSettings/AGENTS.md` — the chat settings.
+- `frontend/src/components/audioSettings/AGENTS.md` — the audio settings.
 - `frontend/src/components/macrosSettings/AGENTS.md` — the macros settings.
 - `backend/AGENTS.md` — the backend's payments, deliveries, Moblin sessions, sign in, places and running a single test.
 - `backend/src/api/AGENTS.md` — the routes and who may call them.
@@ -51,7 +52,7 @@ just dev-frontend   # vite dev server; proxies /api -> localhost:8080
 
 The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes in their own process and start the backend and the frontend each in a new session, killing the whole process group on exit: killing only `cargo run` or `npm` leaves the backend or vite running.
 
-`just moblin-drift` (needs Moblin checked out at `../moblin`) lists, per port, the Moblin commits on `main` (`--ref` for another branch) not yet ported; `--diff` shows the Swift diffs and `--mark <file>...` marks files as ported. Only mark a file once its Swift changes are ported, never to silence the script's errors about missing files or commits. `scripts/moblin_ports.json` maps each scene editor, stream settings, chat settings and macros settings file, the backend's `remote_control.rs` and the fake Moblin to the Swift they port, so a new file in either needs an entry. A port with its own `branch` is compared with that Moblin branch instead of the default one.
+`just moblin-drift` (needs Moblin checked out at `../moblin`) lists, per port, the Moblin commits on `main` (`--ref` for another branch) not yet ported; `--diff` shows the Swift diffs and `--mark <file>...` marks files as ported. Only mark a file once its Swift changes are ported, never to silence the script's errors about missing files or commits. `scripts/moblin_ports.json` maps each scene editor, stream settings, chat settings, audio settings and macros settings file, the backend's `remote_control.rs` and the fake Moblin to the Swift they port, so a new file in either needs an entry. A port with its own `branch` is compared with that Moblin branch instead of the default one.
 
 ## Rules across the projects
 
@@ -66,6 +67,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 - `/mcp`, `/oauth/*` and `/.well-known/oauth-*` are known to every connected AI app and must not be renamed.
 - The `mediaShare` tip kind, the `mediaShare` event and the `setTipsMediaShareWidget` and `skipMediaShare` requests need a Moblin that has them. An older Moblin never sends the `mediaShare` event, so its page takes no videos.
 - The `getChat` and `updateChat` requests need a Moblin that has them. An older Moblin does not know them, so its chat settings can't be opened.
+- The `getAudio`, `updateAudio` and `patchAudio` requests need a Moblin that has them. An older Moblin does not know them, so its audio settings can't be opened and an AI app can't read or change them.
 - The `getMacros`, `createMacro`, `updateMacro`, `deleteMacro` and `setMacrosOrder` requests and the editor options' `djiDevices` need a Moblin that has them. An older Moblin does not know them, so its macros settings can't be opened, and its macros can only be run and stopped. A Moblin with `getMacros` but from before the per-macro requests opens them and refuses every change, since the `updateMacros` it had is no longer sent.
 - The `patchScene`, `patchWidget`, `patchStream`, `patchChat` and `patchMacro` requests need a Moblin that has them. Only the AI apps send them, so an older Moblin refuses every change an AI app makes to its scenes, widgets, streams, macros and chat settings. The dashboard still sends the update requests, and moves to patches once a Moblin with them is released.
 - The `live` event needs a Moblin and a backend that both have it. An older backend ignores it, and an older Moblin never sends it, so its places are only live through the Twitch check of the premium accounts. It only says that Moblin streams, never where the streamer is.

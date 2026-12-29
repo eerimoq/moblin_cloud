@@ -258,6 +258,8 @@ type EditorControl =
   | { deleteStream: { id: string } }
   | { getChat: object }
   | { updateChat: { chat: object } }
+  | { getAudio: object }
+  | { updateAudio: { audio: object } }
   | { getMacros: object }
   | { createMacro: { macro: object } }
   | { updateMacro: { macro: object } }

@@ -171,6 +171,7 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "update_item",
             "delete_item",
             "update_chat_settings",
+            "update_audio_settings",
             "set_moblin_cloud_widget",
             "update_page_settings",
             "update_place",
@@ -825,6 +826,41 @@ async fn changes_never_set_secrets_even_for_the_owner() {
 }
 
 #[tokio::test]
+async fn the_audio_settings_are_read_and_patched() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let audio = json!({"gainDb": 3});
+    let (result, ()) = tokio::join!(
+        call(&address, &viewer, "get_audio_settings", json!({})),
+        expect(
+            &mut socket,
+            json!({"getAudio": {}}),
+            json!({"getAudio": {"audio": audio}})
+        )
+    );
+    assert_eq!(result, Ok(audio));
+    let names = tool_names(&address, &viewer).await;
+    assert!(!names.contains(&"update_audio_settings".to_string()));
+    let token = app_token(&api, "1", all());
+    let (result, ()) = tokio::join!(
+        call(
+            &address,
+            &token,
+            "update_audio_settings",
+            json!({"changes": {"preferStereoMic": true}})
+        ),
+        expect(
+            &mut socket,
+            json!({"patchAudio": {"patch": {"preferStereoMic": true}}}),
+            Value::Null
+        )
+    );
+    assert_eq!(result, Ok(json!({"done": true})));
+}
+
+#[tokio::test]
 async fn an_old_moblins_widget_keys_are_not_passed_on() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
@@ -1347,11 +1383,14 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     let (address, api) = start_api(None).await;
     streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "view"}));
-    for kind in ["scene", "stream", "macro", "chat"] {
+    for kind in ["scene", "stream", "macro", "chat", "audio"] {
         let schema = call(&address, &token, "get_schema", json!({"kind": kind}))
             .await
             .unwrap();
-        assert!(schema["id"] == "uuid" || kind == "chat", "{kind}");
+        assert!(
+            schema["id"] == "uuid" || kind == "chat" || kind == "audio",
+            "{kind}"
+        );
         assert!(schema.as_object().unwrap().len() > 5, "{kind}");
     }
     let types = WIDGET_SCHEMAS.map(|(name, _)| name);
@@ -1370,6 +1409,6 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     }
     assert_eq!(
         call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
-        Err("The kind must be scene, widget, stream, macro or chat.".to_string())
+        Err("The kind must be scene, widget, stream, macro, chat or audio.".to_string())
     );
 }
