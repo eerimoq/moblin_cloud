@@ -188,7 +188,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Read,
             Reads,
             "list_places",
-            "List the places on the streamer's travels map, newest first, 50 at a time. A published place has its public link as url.",
+            "List the places on the streamer's travels map, newest first, 50 at a time. A published place has its public link as url. current is the published place the streamer is at now by the places' days, whatever the search and offset, and null when there is none.",
             json!({
                 "search": {"type": "string", "description": "Only places with this in their name or tags."},
                 "offset": {"type": "integer", "minimum": 0, "description": "How many to skip."},
@@ -1344,8 +1344,21 @@ impl Call<'_> {
                 .as_str()
                 .is_some_and(|text| text.to_lowercase().contains(&search))
         };
-        let found: Vec<Value> = self
-            .all_places()?
+        let listed = |place: &Value| {
+            self.linked(keep(
+                place,
+                &["id", "name", "date", "endDate", "public", "tags"],
+            ))
+        };
+        let all = self.all_places()?;
+        let current = self
+            .api
+            .places
+            .current(&self.user()?.streamer.page_id, crate::deliveries::now())
+            .and_then(|current| all.iter().find(|place| place["id"] == current.id))
+            .map(listed)
+            .transpose()?;
+        let found: Vec<Value> = all
             .into_iter()
             .filter(|place| {
                 has(&place["name"])
@@ -1359,14 +1372,10 @@ impl Call<'_> {
             .iter()
             .skip(offset)
             .take(50)
-            .map(|place| {
-                self.linked(keep(
-                    place,
-                    &["id", "name", "date", "endDate", "public", "tags"],
-                ))
-            })
+            .map(listed)
             .collect::<Result<_, _>>()?;
         Ok(json!({
+            "current": current,
             "total": found.len(),
             "more": offset.saturating_add(places.len()) < found.len(),
             "places": places,

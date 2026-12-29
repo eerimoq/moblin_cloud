@@ -1169,6 +1169,54 @@ async fn unpublished_places_need_edit() {
 }
 
 #[tokio::test]
+async fn the_places_have_the_current_one_whatever_the_search_and_offset() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", json!({"editSettings": true}));
+    let list = async |arguments: Value| {
+        call(&address, &token, "list_places", arguments)
+            .await
+            .unwrap()
+    };
+    let now = crate::deliveries::now();
+    let today = crate::live::day(now);
+    let tomorrow = crate::live::day(now + 24 * 60 * 60);
+    let place = call(
+        &address,
+        &token,
+        "add_place",
+        json!({"name": "Fika", "latitude": 59.3, "longitude": 18.0, "date": today, "endDate": tomorrow, "tags": ["cafe"]}),
+    )
+    .await
+    .unwrap();
+    let id = place["id"].as_str().unwrap();
+    assert_eq!(list(json!({})).await["current"], Value::Null);
+    call(
+        &address,
+        &token,
+        "publish_place",
+        json!({"place": id, "public": true}),
+    )
+    .await
+    .unwrap();
+    let current = json!({
+        "id": id,
+        "name": "Fika",
+        "date": today,
+        "endDate": tomorrow,
+        "public": true,
+        "tags": ["cafe"],
+        "url": format!("https://cloud.moblin.app/erik/travels#{id}"),
+    });
+    let places = list(json!({})).await;
+    assert_eq!(places["current"], current);
+    assert_eq!(places["places"], json!([current]));
+    let places = list(json!({"search": "museum", "offset": 1})).await;
+    assert_eq!(places["current"], current);
+    assert_eq!(places["places"], json!([]));
+}
+
+#[tokio::test]
 async fn changes_to_a_place_at_the_same_time_are_all_kept() {
     let (kick, _fake) = start_kick().await;
     let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
