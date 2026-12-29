@@ -202,7 +202,6 @@ pub fn is_challenge(text: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-#[derive(Debug, PartialEq)]
 pub enum Grant {
     Session(String),
     Account(String),

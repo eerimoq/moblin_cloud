@@ -446,14 +446,34 @@ impl SignInFlow {
         self.finish(platform, code, &query["state"], &cookie).await
     }
 
-    pub(crate) async fn link(&self, platform: &str, code: &str) -> String {
-        let (query, cookie) = self
-            .start(&format!(
-                "/auth/{platform}/login?link={}",
-                crate::auth::challenge_of(LINK_VERIFIER)
-            ))
-            .await;
+    pub(crate) async fn sign_in_with(&self, platform: &str, code: &str, query: &str) -> String {
+        let (query, cookie) = self.start(&format!("/auth/{platform}/login?{query}")).await;
         self.finish(platform, code, &query["state"], &cookie).await
+    }
+
+    pub(crate) async fn link(&self, platform: &str, code: &str) -> String {
+        self.sign_in_with(
+            platform,
+            code,
+            &format!("link={}", crate::auth::challenge_of(LINK_VERIFIER)),
+        )
+        .await
+    }
+
+    pub(crate) async fn exchange(
+        &self,
+        path: &str,
+        code: &str,
+        verifier: &str,
+    ) -> (StatusCode, String) {
+        let response = self
+            .client
+            .post(format!("http://{}{path}", self.address))
+            .json(&json!({"code": code, "verifier": verifier}))
+            .send()
+            .await
+            .unwrap();
+        (response.status(), response.text().await.unwrap())
     }
 }
 

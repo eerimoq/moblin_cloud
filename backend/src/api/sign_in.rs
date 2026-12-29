@@ -138,12 +138,15 @@ async fn signed_in_redirect(
 ) -> Redirect {
     let dashboard = format!("{}/dashboard/", api.auth.frontend_url);
     let account = format!("{}/account/", api.auth.frontend_url);
-    let failed = |link: bool, target: Option<&Target>| {
+    let told = |reason: &str, target: Option<&Target>| {
         Redirect::to(&match target {
-            Some(target) => target.url("signInFailed"),
-            None if link => format!("{account}#linkFailed"),
-            None => format!("{dashboard}#signInFailed"),
+            Some(target) => target.url(reason),
+            None => format!("{dashboard}#{reason}"),
         })
+    };
+    let failed = |link: bool, target: Option<&Target>| match target {
+        None if link => Redirect::to(&format!("{account}#linkFailed")),
+        _ => told("signInFailed", target),
     };
     let Some(state) = query.state else {
         return failed(false, None);
@@ -217,10 +220,7 @@ async fn signed_in_redirect(
             identity.user_id,
             identity.login
         );
-        return Redirect::to(&match target {
-            Some(target) => target.url("signInBanned"),
-            None => format!("{dashboard}#signInBanned"),
-        });
+        return told("signInBanned", target);
     }
     let candidate = Account {
         identities: existing
@@ -245,10 +245,7 @@ async fn signed_in_redirect(
             identity.user_id,
             identity.login
         );
-        return Redirect::to(&match target {
-            Some(target) => target.url("signInRefused"),
-            None => format!("{dashboard}#signInRefused"),
-        });
+        return told("signInRefused", target);
     }
     let moblin_cloud_key = api.remote_control.new_moblin_cloud_key();
     let (Some(page_id), Some(new_id)) = (
@@ -297,6 +294,13 @@ async fn signed_in_redirect(
     }
 }
 
+fn sign_in_failed() -> (StatusCode, String) {
+    (
+        StatusCode::BAD_REQUEST,
+        "Signing in failed. Try again.".to_string(),
+    )
+}
+
 #[derive(Deserialize)]
 pub(super) struct SessionRequest {
     code: String,
@@ -315,10 +319,7 @@ pub(super) async fn handle_session(
     let session = api
         .auth
         .session_of_code(&request.code, &request.verifier)
-        .ok_or((
-            StatusCode::BAD_REQUEST,
-            "Signing in failed. Try again.".to_string(),
-        ))?;
+        .ok_or_else(sign_in_failed)?;
     Ok(Json(SessionResponse { session }))
 }
 
@@ -336,10 +337,7 @@ pub(super) async fn handle_moblin(
         .account_of_code(&request.code, &request.verifier)
         .and_then(|id| api.accounts.get(&id))
         .filter(|account| !account.banned)
-        .ok_or((
-            StatusCode::BAD_REQUEST,
-            "Signing in failed. Try again.".to_string(),
-        ))?;
+        .ok_or_else(sign_in_failed)?;
     Ok(Json(MoblinResponse {
         key: account.moblin_cloud_key,
     }))

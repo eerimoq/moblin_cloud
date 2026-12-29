@@ -726,17 +726,8 @@ async fn terminals_sign_in_through_a_loopback_redirect() {
     .await;
     let flow = SignInFlow::new(&address, fake);
     let challenge = crate::auth::challenge_of("verifier");
-    let exchange = async |code: &str, verifier: &str| {
-        let response = flow
-            .client
-            .post(format!("http://{address}/auth/session"))
-            .json(&json!({"code": code, "verifier": verifier}))
-            .send()
-            .await
-            .unwrap();
-        let status = response.status();
-        (status, response.text().await.unwrap())
-    };
+    let exchange =
+        async |code: &str, verifier: &str| flow.exchange("/auth/session", code, verifier).await;
     let (query, cookie) = flow
         .start(&format!(
             "/auth/twitch/login?port=1234&challenge={challenge}"
@@ -1004,26 +995,16 @@ async fn moblins_sign_in_for_their_moblin_cloud_key() {
     .await;
     let flow = SignInFlow::new(&address, fake);
     let challenge = crate::auth::challenge_of("verifier");
-    let exchange = async |path: &str, code: &str, verifier: &str| {
-        let response = flow
-            .client
-            .post(format!("http://{address}{path}"))
-            .json(&json!({"code": code, "verifier": verifier}))
-            .send()
-            .await
-            .unwrap();
-        let status = response.status();
-        (status, response.text().await.unwrap())
+    let finish = async |platform: &str, platform_code: &str| {
+        flow.sign_in_with(
+            platform,
+            platform_code,
+            &format!("app=moblin&challenge={challenge}"),
+        )
+        .await
     };
     let code = async |platform: &str, platform_code: &str| {
-        let (query, cookie) = flow
-            .start(&format!(
-                "/auth/{platform}/login?app=moblin&challenge={challenge}"
-            ))
-            .await;
-        let moblin = flow
-            .finish(platform, platform_code, &query["state"], &cookie)
-            .await;
+        let moblin = finish(platform, platform_code).await;
         moblin
             .strip_prefix("moblin-cloud://sign-in?code=")
             .unwrap_or_else(|| panic!("{moblin}"))
@@ -1050,47 +1031,44 @@ async fn moblins_sign_in_for_their_moblin_cloud_key() {
     }
     let moblin = code("twitch", "c").await;
     assert_eq!(
-        exchange("/auth/moblin", &moblin, "other").await,
+        flow.exchange("/auth/moblin", &moblin, "other").await,
         (
             StatusCode::BAD_REQUEST,
             "Signing in failed. Try again.".to_string()
         )
     );
     assert_eq!(
-        exchange("/auth/moblin", &moblin, "verifier").await.0,
+        flow.exchange("/auth/moblin", &moblin, "verifier").await.0,
         StatusCode::BAD_REQUEST
     );
     let moblin = code("twitch", "c").await;
     assert_eq!(
-        exchange("/auth/session", &moblin, "verifier").await.0,
+        flow.exchange("/auth/session", &moblin, "verifier").await.0,
         StatusCode::BAD_REQUEST
     );
     let moblin = code("twitch", "c").await;
-    let (status, body) = exchange("/auth/moblin", &moblin, "verifier").await;
+    let (status, body) = flow.exchange("/auth/moblin", &moblin, "verifier").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         serde_json::from_str::<Value>(&body).unwrap(),
         json!({"key": moblin_cloud_key_of(&account)})
     );
     assert_eq!(
-        exchange("/auth/moblin", &moblin, "verifier").await.0,
+        flow.exchange("/auth/moblin", &moblin, "verifier").await.0,
         StatusCode::BAD_REQUEST
     );
-    let (query, cookie) = flow
-        .start(&format!(
-            "/auth/twitch/login?port=1234&challenge={challenge}"
-        ))
+    let terminal = flow
+        .sign_in_with("twitch", "c", &format!("port=1234&challenge={challenge}"))
         .await;
-    let terminal = flow.finish("twitch", "c", &query["state"], &cookie).await;
     let terminal = terminal
         .strip_prefix("http://127.0.0.1:1234/?code=")
         .unwrap();
     assert_eq!(
-        exchange("/auth/moblin", terminal, "verifier").await.0,
+        flow.exchange("/auth/moblin", terminal, "verifier").await.0,
         StatusCode::BAD_REQUEST
     );
     let moblin = code("kick", "kick-a").await;
-    let (status, body) = exchange("/auth/moblin", &moblin, "verifier").await;
+    let (status, body) = flow.exchange("/auth/moblin", &moblin, "verifier").await;
     assert_eq!(status, StatusCode::OK);
     let kick_id = api
         .accounts
@@ -1100,14 +1078,8 @@ async fn moblins_sign_in_for_their_moblin_cloud_key() {
         serde_json::from_str::<Value>(&body).unwrap(),
         json!({"key": api.accounts.get(&kick_id).unwrap().moblin_cloud_key})
     );
-    let (query, cookie) = flow
-        .start(&format!(
-            "/auth/kick/login?app=moblin&challenge={challenge}"
-        ))
-        .await;
     assert_eq!(
-        flow.finish("kick", "unknown", &query["state"], &cookie)
-            .await,
+        finish("kick", "unknown").await,
         "moblin-cloud://sign-in?signInFailed"
     );
     let moblin = code("twitch", "c").await;
@@ -1117,16 +1089,11 @@ async fn moblins_sign_in_for_their_moblin_cloud_key() {
         .unwrap();
     api.accounts.set_banned(&id, true).unwrap();
     assert_eq!(
-        exchange("/auth/moblin", &moblin, "verifier").await.0,
+        flow.exchange("/auth/moblin", &moblin, "verifier").await.0,
         StatusCode::BAD_REQUEST
     );
-    let (query, cookie) = flow
-        .start(&format!(
-            "/auth/twitch/login?app=moblin&challenge={challenge}"
-        ))
-        .await;
     assert_eq!(
-        flow.finish("twitch", "c", &query["state"], &cookie).await,
+        finish("twitch", "c").await,
         "moblin-cloud://sign-in?signInBanned"
     );
     api.accounts.set_banned(&id, false).unwrap();
@@ -1139,13 +1106,11 @@ async fn moblins_sign_in_for_their_moblin_cloud_key() {
         format!("/auth/twitch/login?app=moblin&challenge={challenge}&page={page_id}"),
         format!("/auth/twitch/login?app=moblin&challenge={challenge}&link={challenge}"),
     ] {
-        let response = flow
-            .client
-            .get(format!("http://{address}{path}"))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
+        assert_eq!(
+            fetch(&address, &path).await.status(),
+            StatusCode::BAD_REQUEST,
+            "{path}"
+        );
     }
 }
 
