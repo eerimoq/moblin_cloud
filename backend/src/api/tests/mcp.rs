@@ -1063,7 +1063,7 @@ async fn an_old_moblins_widget_keys_are_only_passed_on_to_an_app_with_secrets() 
         assert_eq!(result.is_ok(), passed_on);
         assert_eq!(format!("{result:?}").contains("the-key"), secrets);
     }
-    assert_eq!(counter(&api, "toolCallsFailed:old-moblin"), 1);
+    assert_eq!(api.tool_call_counts.stats().failed["old-moblin"], 1);
 }
 
 #[tokio::test]
@@ -1401,8 +1401,10 @@ async fn an_account_has_60_calls_a_minute_over_all_its_apps() {
         call(&address, &first, "list_pages", json!({})).await,
         Err("Too many calls. Wait a minute and try again.".to_string())
     );
-    assert_eq!(counter(&api, "toolCalls"), 60);
-    assert_eq!(counter(&api, "toolCallsFailed:too-many-calls"), 1);
+    let stats = api.tool_call_counts.stats();
+    assert_eq!(stats.done, 60);
+    assert_eq!(stats.failed, [("too-many-calls", 1)].into());
+    assert!(api.counters.all().is_empty());
 }
 
 #[tokio::test]

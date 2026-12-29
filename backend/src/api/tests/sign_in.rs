@@ -17,6 +17,7 @@ use crate::payments::{DEADLINE, Orders};
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
 use crate::subscribers::Allowances;
+use crate::tool_calls::ToolCalls;
 
 #[tokio::test]
 async fn streamers_sign_in_and_manage_their_page() {
@@ -670,6 +671,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
         restores: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
+        tool_call_counts: ToolCalls::default(),
         cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing::default(),

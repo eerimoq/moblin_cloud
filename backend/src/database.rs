@@ -72,6 +72,10 @@ fn exists(connection: &Connection, name: &str) -> rusqlite::Result<bool> {
 }
 
 fn migrate(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute(
+        "DELETE FROM counters WHERE name = 'toolCalls' OR name LIKE 'toolCallsFailed:%'",
+        [],
+    )?;
     for (column, definition) in [
         ("premium", "INTEGER NOT NULL DEFAULT 0"),
         ("banned", "INTEGER NOT NULL DEFAULT 0"),

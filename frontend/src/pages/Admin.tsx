@@ -868,6 +868,42 @@ function MessageTable(props: {
   );
 }
 
+function ToolCallTable(props: { calls: AdminStats["toolCalls"] }) {
+  const failures = () => Object.entries(props.calls.failed).sort((a, b) => b[1] - a[1]);
+  return (
+    <CountTable
+      columns={[
+        {
+          label: "Tool calls",
+          hint: "What AI apps did or read through the MCP server since the backend started, then how often it failed and why. Counted in memory, so a restart starts over.",
+        },
+        { label: "Calls", width: "w-24" },
+      ]}
+      empty={props.calls.done === 0 && failures().length === 0}
+      emptyText="No tool calls yet."
+    >
+      <tr>
+        <td class="px-4 py-0.5 text-[14px] sm:px-5">Done</td>
+        <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+          {format(props.calls.done)}
+        </td>
+      </tr>
+      <For keyed={false} each={failures()}>
+        {(failure) => (
+          <tr class={problemReasons.includes(failure()[0]) ? "text-amber-ink" : "text-ink-2"}>
+            <td class="px-4 py-0.5 text-[14px] sm:px-5">
+              {reasonLabels[failure()[0]] ?? failure()[0]}
+            </td>
+            <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
+              {format(failure()[1])}
+            </td>
+          </tr>
+        )}
+      </For>
+    </CountTable>
+  );
+}
+
 function Section(props: { shown: boolean; title: string; hint?: string; children: JSX.Element }) {
   return (
     <section hidden={!props.shown} class="flex flex-col gap-6">
@@ -1897,29 +1933,7 @@ function Loaded(props: {
             </div>
           </Part>
           <Part title="AI apps">
-            <StepTable
-              steps={[
-                counters().step(
-                  "toolCalls",
-                  "Tool calls",
-                  "What AI apps did or read through the MCP server.",
-                  [
-                    "invalid-arguments",
-                    "no-permission",
-                    "no-go-live",
-                    "no-ai-apps",
-                    "too-many-calls",
-                    "old-moblin",
-                    "not-found",
-                    "offline",
-                    "refused",
-                    "moblin-timeout",
-                    "moblin-error",
-                    "not-saved",
-                  ],
-                ),
-              ]}
-            />
+            <ToolCallTable calls={props.stats.toolCalls} />
           </Part>
           <Part title="Rick Roll">
             <StepTable

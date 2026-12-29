@@ -33,6 +33,7 @@ use crate::remote_control::Streamers;
 use crate::requests::Requests;
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
+use crate::tool_calls::ToolCalls;
 use crate::youtube::YouTube;
 
 mod account;
@@ -148,6 +149,7 @@ pub struct Api {
     pub restores: Mutex<HashMap<String, Vec<Instant>>>,
     pub kick_thumbnails: Mutex<HashMap<String, String>>,
     pub requests: Requests,
+    pub tool_call_counts: ToolCalls,
     pub cpu: Cpu,
     pub stopping: watch::Sender<bool>,
     pub timing: Timing,

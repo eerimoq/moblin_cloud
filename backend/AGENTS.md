@@ -15,7 +15,7 @@ Run a single test: `cargo test payments::tests::orders_survive_restarts`. The AP
 - Everything that only reads goes through `Database::read`, one of a pool of read-only connections, one per core, so a read never waits for a write or holds one up, and reads run side by side. A statement that writes fails on it, also a `DELETE` or `UPDATE` with `RETURNING`. Never take it while holding `Database::lock`: with every read connection taken by callers waiting for the lock, the two wait for each other.
 - It does not start without `--database` either, since the read connections need a file. The unit tests' `Database::temporary` files are in `moblin-cloud-tests` in the temporary folder, which the first one of a run empties.
 - `CREATE TABLE IF NOT EXISTS` never adds a column to an existing table, so a new column is also added by `migrate` in `database.rs`, checked with `pragma_table_info` and given a default. The `DROP INDEX IF EXISTS accounts_page_id` is there because databases from before November 2026 have that non-unique index, and `CREATE INDEX IF NOT EXISTS` only checks the name, which is why the unique one is `accounts_page_id_unique`.
-- Requests and the remote control traffic are counted in memory only, so a restart starts over.
+- Requests, the remote control traffic and the AI apps' tool calls are counted in memory only, so a restart starts over.
 
 ## Counters
 

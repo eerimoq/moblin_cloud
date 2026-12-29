@@ -1952,9 +1952,16 @@ impl ServerHandler for Mcp {
         let caller = caller(&context)?;
         let arguments = Value::Object(request.arguments.unwrap_or_default());
         let result = self.call(&caller, &request.name, arguments).await;
-        Ok(match counted(&self.api, "toolCalls", result) {
-            Ok(answer) => CallToolResult::success(vec![answer]),
-            Err(failure) => CallToolResult::error(vec![ContentBlock::text(failure.text)]),
+        let counts = &self.api.tool_call_counts;
+        Ok(match result {
+            Ok(answer) => {
+                counts.done();
+                CallToolResult::success(vec![answer])
+            }
+            Err(failure) => {
+                counts.failed(failure.reason);
+                CallToolResult::error(vec![ContentBlock::text(failure.text)])
+            }
         }
         .into())
     }

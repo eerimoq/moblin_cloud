@@ -447,6 +447,7 @@ export type AdminStats = {
     tables: { name: string; rows: number }[];
   };
   counters: { name: string; today: number; week: number; total: number }[];
+  toolCalls: { done: number; failed: Record<string, number> };
   signIn: SignInAccess;
   banned: AccountSummary[];
   admins: { platform: Platform; userId: string; account: AccountSummary | null }[];

@@ -15,6 +15,7 @@ use crate::deliveries;
 use crate::limits::Limits;
 use crate::rate_limit::RateLimitStats;
 use crate::requests::RequestStats;
+use crate::tool_calls::ToolCallStats;
 use crate::traffic::TrafficStats;
 
 use super::*;
@@ -29,6 +30,7 @@ pub(super) struct AdminStatsResponse {
     pending: PendingStats,
     database: DatabaseStats,
     counters: Vec<Counter>,
+    tool_calls: ToolCallStats,
     sign_in: SignInState,
     banned: Vec<AccountSummary>,
     admins: Vec<AdminSummary>,
@@ -275,6 +277,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         },
         database: database_stats(&api.database),
         counters: api.counters.all(),
+        tool_calls: api.tool_call_counts.stats(),
         sign_in: api.access.state(),
         banned: summaries(api.accounts.banned()),
         admins: admins(api),

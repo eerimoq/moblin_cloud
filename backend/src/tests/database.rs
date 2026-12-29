@@ -649,6 +649,24 @@ fn apps_get_the_preview_and_secrets_columns() {
 }
 
 #[test]
+fn the_old_tool_call_counters_are_removed() {
+    let path = old("tool-calls", "CREATE TABLE counters (name TEXT NOT NULL, day TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (name, day));
+             INSERT INTO counters VALUES ('toolCalls', '2026-12-01', 3), ('toolCallsFailed:offline', '2026-12-01', 2), ('tipOrders', '2026-12-01', 1);");
+    let database = Database::open(&path).unwrap();
+    let names: Vec<String> = database
+        .lock()
+        .prepare("SELECT name FROM counters")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(names, ["tipOrders"]);
+    drop(database);
+    remove(&path);
+}
+
+#[test]
 fn assistants_keep_who_may_edit_the_settings() {
     let path = old("edit-settings", "CREATE TABLE twitch_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));
              CREATE TABLE kick_assistants (broadcaster TEXT NOT NULL, assistant TEXT NOT NULL, login TEXT NOT NULL, name TEXT NOT NULL, preview INTEGER NOT NULL DEFAULT 0, go_live INTEGER NOT NULL DEFAULT 0, edit_tips INTEGER NOT NULL DEFAULT 0, remote_control INTEGER NOT NULL DEFAULT 0, secrets INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (broadcaster, assistant));

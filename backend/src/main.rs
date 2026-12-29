@@ -26,6 +26,7 @@ mod remote_control;
 mod requests;
 mod stripe;
 mod subscribers;
+mod tool_calls;
 mod traffic;
 mod youtube;
 mod zones;
@@ -62,6 +63,7 @@ use crate::remote_control::Streamers;
 use crate::requests::Requests;
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
+use crate::tool_calls::ToolCalls;
 use crate::youtube::YouTube;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -402,6 +404,7 @@ async fn main() -> Result<()> {
         restores: Mutex::default(),
         kick_thumbnails: Mutex::default(),
         requests: Requests::default(),
+        tool_call_counts: ToolCalls::default(),
         cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing {

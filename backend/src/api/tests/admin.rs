@@ -24,6 +24,9 @@ async fn admin_stats() {
     assert_eq!(account["admin"], true);
     api.counters.bump("tipOrders");
     api.counters.bump("tipOrders");
+    api.tool_call_counts.done();
+    api.tool_call_counts.done();
+    api.tool_call_counts.failed("offline");
     for (page, name) in [
         ("first", "Home"),
         ("second", "Harbour"),
@@ -124,6 +127,7 @@ async fn admin_stats() {
             "counters": [
                 {"name": "tipOrders", "today": 2, "week": 2, "total": 2},
             ],
+            "toolCalls": {"done": 2, "failed": {"offline": 1}},
             "signIn": {"restricted": false, "allowed": [], "requests": []},
             "banned": [],
             "admins": [
