@@ -45,9 +45,9 @@ fn sessions_are_verified() {
 fn terminal_codes_are_single_use_and_need_the_verifier() {
     let auth = new_auth("secret");
     let challenge = challenge_of("verifier");
-    assert!(Terminal::new(1234, challenge.clone()).is_some());
-    assert!(Terminal::new(1234, "short".to_string()).is_none());
-    assert!(Terminal::new(1234, format!("{}+", &challenge[1..])).is_none());
+    assert!(Terminal::new(Target::Port(1234), challenge.clone()).is_some());
+    assert!(Terminal::new(Target::Port(1234), "short".to_string()).is_none());
+    assert!(Terminal::new(Target::Port(1234), format!("{}+", &challenge[1..])).is_none());
     let code = auth
         .terminal_code(challenge.clone(), "session".to_string())
         .unwrap();

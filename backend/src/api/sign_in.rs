@@ -10,7 +10,7 @@ use log::{info, warn};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::{AccountError, Platform};
-use crate::auth::{STATE_COOKIE, SignIn, StateError, Terminal, is_challenge};
+use crate::auth::{STATE_COOKIE, SignIn, StateError, Target, Terminal, is_challenge};
 
 use super::*;
 
@@ -55,7 +55,7 @@ fn login(
             return Err(StatusCode::BAD_REQUEST);
         }
         (Some(port), Some(challenge)) => {
-            Some(Terminal::new(port, challenge).ok_or(StatusCode::BAD_REQUEST)?)
+            Some(Terminal::new(Target::Port(port), challenge).ok_or(StatusCode::BAD_REQUEST)?)
         }
         (None, None) => None,
         _ => return Err(StatusCode::BAD_REQUEST),
@@ -131,9 +131,9 @@ async fn signed_in_redirect(
 ) -> Redirect {
     let dashboard = format!("{}/dashboard/", api.auth.frontend_url);
     let account = format!("{}/account/", api.auth.frontend_url);
-    let failed = |link: bool, port: Option<u16>| {
-        Redirect::to(&match port {
-            Some(port) => format!("http://127.0.0.1:{port}/?signInFailed"),
+    let failed = |link: bool, target: Option<&Target>| {
+        Redirect::to(&match target {
+            Some(target) => target.url("signInFailed"),
             None if link => format!("{account}#linkFailed"),
             None => format!("{dashboard}#signInFailed"),
         })
@@ -170,7 +170,7 @@ async fn signed_in_redirect(
     if let Some(page_id) = state.page_id {
         return viewer_redirect(api, platform, &page_id, sign_in).await;
     }
-    let port = state.terminal.as_ref().map(|terminal| terminal.port);
+    let target = state.terminal.as_ref().map(|terminal| &terminal.target);
     let sign_in = match sign_in {
         Ok(sign_in) => sign_in,
         Err(error) => {
@@ -183,7 +183,7 @@ async fn signed_in_redirect(
                 },
                 platform.title()
             );
-            return failed(state.link.is_some(), port);
+            return failed(state.link.is_some(), target);
         }
     };
     let identity = &sign_in.identity;
@@ -210,8 +210,8 @@ async fn signed_in_redirect(
             identity.user_id,
             identity.login
         );
-        return Redirect::to(&match port {
-            Some(port) => format!("http://127.0.0.1:{port}/?signInBanned"),
+        return Redirect::to(&match target {
+            Some(target) => target.url("signInBanned"),
             None => format!("{dashboard}#signInBanned"),
         });
     }
@@ -238,8 +238,8 @@ async fn signed_in_redirect(
             identity.user_id,
             identity.login
         );
-        return Redirect::to(&match port {
-            Some(port) => format!("http://127.0.0.1:{port}/?signInRefused"),
+        return Redirect::to(&match target {
+            Some(target) => target.url("signInRefused"),
             None => format!("{dashboard}#signInRefused"),
         });
     }
@@ -253,7 +253,7 @@ async fn signed_in_redirect(
             platform.title(),
             identity.user_id
         );
-        return failed(false, port);
+        return failed(false, target);
     };
     let account = match api
         .accounts
@@ -266,7 +266,7 @@ async fn signed_in_redirect(
                 platform.title(),
                 identity.user_id
             );
-            return failed(false, port);
+            return failed(false, target);
         }
     };
     info!(
@@ -281,8 +281,8 @@ async fn signed_in_redirect(
         return Redirect::to(&format!("{dashboard}#session={session}"));
     };
     match api.auth.terminal_code(terminal.challenge, session) {
-        Some(code) => Redirect::to(&format!("http://127.0.0.1:{}/?code={code}", terminal.port)),
-        None => failed(false, Some(terminal.port)),
+        Some(code) => Redirect::to(&terminal.target.url(&format!("code={code}"))),
+        None => failed(false, Some(&terminal.target)),
     }
 }
 

@@ -169,14 +169,27 @@ pub struct SignInState {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    Port(u16),
+}
+
+impl Target {
+    pub fn url(&self, query: &str) -> String {
+        match self {
+            Self::Port(port) => format!("http://127.0.0.1:{port}/?{query}"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Terminal {
-    pub port: u16,
+    pub target: Target,
     pub challenge: String,
 }
 
 impl Terminal {
-    pub fn new(port: u16, challenge: String) -> Option<Self> {
-        is_challenge(&challenge).then_some(Self { port, challenge })
+    pub fn new(target: Target, challenge: String) -> Option<Self> {
+        is_challenge(&challenge).then_some(Self { target, challenge })
     }
 }
 
