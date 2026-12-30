@@ -291,4 +291,5 @@ export function PoweredBy() {
   );
 }
 
-export const pathsOf = (profile: Profile | null) => profile && namedPaths(profile.handle);
+export const pathsOf = (profile: { handle: string } | null) =>
+  profile && namedPaths(profile.handle);

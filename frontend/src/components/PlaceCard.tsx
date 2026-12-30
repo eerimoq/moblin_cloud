@@ -299,10 +299,10 @@ export default function PlaceCard(props: {
         </Show>
       </div>
       <Show when={props.live}>{(stream) => <LivePlayer stream={stream()} />}</Show>
+      <Show when={placePicture(props.place)}>{(link) => <Picture link={link()} eager />}</Show>
       <Show when={props.place.text}>
         {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>
-      <Show when={placePicture(props.place)}>{(link) => <Picture link={link()} eager />}</Show>
       <For each={groups().loose}>
         {(link) => (
           <PlaceAttachment
