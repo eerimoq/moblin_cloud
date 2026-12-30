@@ -391,6 +391,7 @@ fn streamer(account: &Account, accent: Option<String>) -> Value {
         "twitch": public_identity(account, Platform::Twitch),
         "kick": public_identity(account, Platform::Kick),
         "name": account.shown_name(),
+        "avatar": account.avatar(),
         "handle": account.handle,
         "accent": accent.as_deref().unwrap_or(ACCENTS[0]),
         "verified": account.verified,

@@ -345,8 +345,9 @@ impl Account {
     }
 
     pub fn avatar(&self) -> Option<&str> {
-        self.channel()
-            .and_then(|identity| identity.avatar.as_deref())
+        self.identities
+            .iter()
+            .find_map(|identity| identity.avatar.as_deref())
     }
 
     fn channel(&self) -> Option<&Identity> {

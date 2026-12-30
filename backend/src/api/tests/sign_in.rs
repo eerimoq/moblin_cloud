@@ -237,6 +237,7 @@ async fn streamers_sign_in_and_manage_their_page() {
             "kick": null,
             "handle": "erik",
             "name": "erik",
+            "avatar": "https://static-cdn.jtvnw.net/erik.png",
             "message": "Thanks for hanging out!",
             "accent": "pink",
             "font": null,
@@ -1159,7 +1160,7 @@ async fn banned_accounts_are_told_so_when_they_sign_in() {
 }
 
 #[tokio::test]
-async fn google_streamers_sign_in_without_showing_who_they_are() {
+async fn google_streamers_sign_in_showing_only_their_photo() {
     let (google, tokens) = start_google().await;
     let (address, api) = start_api_with_google(None, None, google).await;
     let flow = SignInFlow::new(&address, FakeKick::default());
@@ -1195,15 +1196,22 @@ async fn google_streamers_sign_in_without_showing_who_they_are() {
     let account = account_of(&address, &session).await;
     assert_eq!(account["name"], "streamer2");
     assert_eq!(account["handle"], "streamer2");
-    assert_eq!(account["avatar"], Value::Null);
+    assert_eq!(
+        account["avatar"],
+        "https://lh3.googleusercontent.com/a/erik"
+    );
     assert_eq!(
         account["google"],
-        json!({"login": "", "name": "Erik Lastname", "avatar": null})
+        json!({"login": "", "name": "Erik Lastname", "avatar": "https://lh3.googleusercontent.com/a/erik"})
     );
     let id = account["settings"]["id"].as_str().unwrap().to_string();
     let (status, profile) = get_json(&address, &format!("/pages/{id}")).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(profile["name"], "streamer2");
+    assert_eq!(
+        profile["avatar"],
+        "https://lh3.googleusercontent.com/a/erik"
+    );
     assert_eq!(profile["twitch"], Value::Null);
     assert_eq!(profile["kick"], Value::Null);
     assert_eq!(profile.get("google"), None);
@@ -1212,11 +1220,18 @@ async fn google_streamers_sign_in_without_showing_who_they_are() {
         .get(&api.auth.session_of(&session).unwrap().account)
         .unwrap();
     assert_eq!(stored.name(), "streamer2");
-    assert_eq!(stored.avatar(), None);
+    assert_eq!(
+        stored.avatar(),
+        Some("https://lh3.googleusercontent.com/a/erik")
+    );
     let other = session_of(&flow.sign_in("google", "google-b").await);
     let other = account_of(&address, &other).await;
     assert_eq!(other["name"], "streamer3");
-    assert_eq!(other["google"]["name"], "");
+    assert_eq!(other["avatar"], Value::Null);
+    assert_eq!(
+        other["google"],
+        json!({"login": "", "name": "", "avatar": null})
+    );
     for code in ["google-empty", "unknown"] {
         assert_eq!(
             flow.sign_in("google", code).await,

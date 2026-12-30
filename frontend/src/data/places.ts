@@ -834,6 +834,7 @@ export type Streamers = Record<
     twitch: Identity | null;
     kick: Identity | null;
     name: string;
+    avatar: string | null;
     handle: string;
     accent: string;
     verified: boolean;

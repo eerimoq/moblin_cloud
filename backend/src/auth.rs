@@ -705,6 +705,7 @@ impl Auth {
         struct GoogleUser {
             sub: String,
             name: Option<String>,
+            picture: Option<String>,
         }
         let user: GoogleUser = self
             .client
@@ -721,7 +722,7 @@ impl Auth {
                 user_id: user.sub,
                 login: String::new(),
                 name: user.name.unwrap_or_default(),
-                avatar: None,
+                avatar: user.picture.filter(|url| url.starts_with("https://")),
             },
             token: None,
         })

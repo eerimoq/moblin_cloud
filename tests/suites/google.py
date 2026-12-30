@@ -19,25 +19,38 @@ class GoogleTestCase(TestCase):
 
     def assert_private(self, page_id: str, login: str):
         profile = json.dumps(self.frontend.viewer(page_id).profile())
-        for private in ["Lastname", "googleusercontent", google_user_id_of(login)]:
+        for private in ["Lastname", google_user_id_of(login)]:
             self.assert_true(private not in profile, profile)
 
 
 class GoogleSignIn(GoogleTestCase):
-    """Sign in with Google, which gives the streamer a page that says nothing about their Google account."""
+    """Sign in with Google, which gives the streamer a page that shows nothing of their Google account but its photo."""
 
     def run(self):
         dashboard = self.google_sign_in("googler")
         account = dashboard.account()
         self.assert_equal(
             [account["twitch"], account["kick"], account["google"], account["avatar"]],
-            [None, None, {"login": "", "name": name_of("googler"), "avatar": None}, None],
+            [
+                None,
+                None,
+                {
+                    "login": "",
+                    "name": name_of("googler"),
+                    "avatar": "https://lh3.googleusercontent.com/a/googler",
+                },
+                "https://lh3.googleusercontent.com/a/googler",
+            ],
         )
         self.assert_true(account["handle"].startswith("streamer"), account["handle"])
         self.assert_equal(account["name"], account["handle"])
         page_id = dashboard.page_id()
         self.assert_equal(self.frontend.id_of_name(account["handle"]), page_id)
         self.assert_private(page_id, "googler")
+        self.assert_equal(
+            self.frontend.viewer(page_id).profile()["avatar"],
+            "https://lh3.googleusercontent.com/a/googler",
+        )
         self.assert_equal(self.google_sign_in("googler").page_id(), page_id)
         other = self.google_sign_in("othergoogler").account()
         self.assert_not_equal(other["handle"], account["handle"])

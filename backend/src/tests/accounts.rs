@@ -538,6 +538,32 @@ fn pages_find_their_account() {
 }
 
 #[test]
+fn the_avatar_is_the_first_identity_that_has_one() {
+    let with = |identity: Identity, avatar: &str| Identity {
+        avatar: Some(avatar.to_string()),
+        ..identity
+    };
+    let mut account = Account {
+        identities: vec![
+            Identity::twitch("1", "Erik", "erik"),
+            with(
+                Identity::kick("2", "Erik", "erik"),
+                "https://example.com/k.png",
+            ),
+            with(Identity::google("3", "Erik"), "https://example.com/g.png"),
+        ],
+        ..Account::default()
+    };
+    assert_eq!(account.avatar(), Some("https://example.com/k.png"));
+    account.identities.remove(1);
+    assert_eq!(account.avatar(), Some("https://example.com/g.png"));
+    account.identities[0].avatar = Some("https://example.com/t.png".to_string());
+    assert_eq!(account.avatar(), Some("https://example.com/t.png"));
+    account.identities.clear();
+    assert_eq!(account.avatar(), None);
+}
+
+#[test]
 fn keys_are_replaced() {
     let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();

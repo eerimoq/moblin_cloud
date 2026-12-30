@@ -87,7 +87,7 @@ pub(super) fn assisting(api: &Api, account: &Account) -> Vec<AssistingResponse> 
             platform,
             name: streamer.shown_name().to_string(),
             login: channel.login.clone(),
-            avatar: channel.avatar.clone(),
+            avatar: streamer.avatar().map(str::to_string),
             twitch: public_identity(&streamer, Platform::Twitch),
             kick: public_identity(&streamer, Platform::Kick),
         });

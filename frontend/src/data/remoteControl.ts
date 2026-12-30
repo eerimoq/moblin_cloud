@@ -272,6 +272,7 @@ export type Profile = Page &
   Identities & {
     handle: string;
     name: string;
+    avatar: string | null;
     accent: string;
     image: string | null;
     icon: string | null;
@@ -293,11 +294,11 @@ export const identityOf = (
 };
 
 export const shownStreamer = (
-  profile: Identities & { name: string; verified: boolean },
+  profile: Identities & { name: string; avatar: string | null; verified: boolean },
   platform: Platform | null,
 ): { name: string; avatar: string | null; verified: boolean } => ({
   name: profile.name,
-  avatar: identityOf(profile, platform)?.avatar ?? null,
+  avatar: (platform && profile[platform]?.avatar) ?? profile.avatar,
   verified: profile.verified,
 });
 

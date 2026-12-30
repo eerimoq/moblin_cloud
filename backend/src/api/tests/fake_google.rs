@@ -41,7 +41,10 @@ pub(crate) async fn start_google() -> (GoogleApp, GoogleTokens) {
                     ),
                     "Bearer google-b" => (
                         StatusCode::OK,
-                        Json(json!({"sub": "100000000000000000002"})),
+                        Json(json!({
+                            "sub": "100000000000000000002",
+                            "picture": "http://lh3.googleusercontent.com/a/other",
+                        })),
                     ),
                     "Bearer google-empty" => (StatusCode::OK, Json(json!({"sub": ""}))),
                     _ => (StatusCode::UNAUTHORIZED, Json(Value::Null)),

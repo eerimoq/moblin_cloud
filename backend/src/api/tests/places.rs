@@ -868,6 +868,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
             "twitch": {"login": "erik", "name": "Erik", "avatar": null},
             "kick": null,
             "name": "erik",
+            "avatar": null,
             "handle": "erik",
             "accent": "blue",
             "verified": false
@@ -970,6 +971,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
                 "twitch": {"login": "erik", "name": "Erik", "avatar": null},
                 "kick": null,
                 "name": "erik",
+                "avatar": null,
                 "handle": "erik",
                 "accent": "blue",
                 "verified": false
@@ -978,6 +980,7 @@ async fn every_streamers_places_are_in_the_tiles_and_the_latest_in_view() {
                 "twitch": {"login": "anna", "name": "Anna", "avatar": null},
                 "kick": null,
                 "name": "anna",
+                "avatar": null,
                 "handle": "anna",
                 "accent": "pink",
                 "verified": false
@@ -1360,6 +1363,7 @@ async fn streamers_with_places_are_found_by_how_their_name_or_login_starts() {
         "page": page_id,
         "handle": "wanderer",
         "name": "Erik the Wanderer",
+        "avatar": null,
         "twitch": {"login": "erik", "name": "Erik", "avatar": null},
         "kick": null,
         "accent": "blue",
