@@ -56,6 +56,7 @@ import {
   inputClass,
   Notice,
   PlatformSignIn,
+  signInButtonsClass,
   SaveButton,
   Spinner,
   TermsLink,
@@ -236,7 +237,7 @@ function stripeErrorText(error: unknown) {
 
 function SignInAgain() {
   return (
-    <span class="flex flex-wrap gap-3">
+    <span class={signInButtonsClass}>
       <For each={signInPlatforms()}>
         {(platform) => (
           <PlatformSignIn platform={platform} large>

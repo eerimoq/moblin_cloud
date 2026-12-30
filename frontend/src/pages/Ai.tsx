@@ -11,6 +11,7 @@ import {
   CloudHeader,
   Notice,
   PlatformSignIn,
+  signInButtonsClass,
   TermsLink,
 } from "../components/PageParts";
 import {
@@ -50,7 +51,7 @@ function Heading(props: { eyebrow: string; title: string; text?: string }) {
 
 function Start(props: { signedIn: boolean; loading: boolean }) {
   return (
-    <div class="flex min-h-12 flex-wrap gap-3">
+    <div class={["min-h-12", props.signedIn ? "flex flex-wrap gap-3" : signInButtonsClass]}>
       <Show when={!props.loading}>
         <Show
           when={props.signedIn}
@@ -58,7 +59,7 @@ function Start(props: { signedIn: boolean; loading: boolean }) {
             <>
               <For each={signInPlatforms()}>
                 {(platform) => (
-                  <span onClick={() => keepSectionOverSignIn(dashboardSection)}>
+                  <span class="grid" onClick={() => keepSectionOverSignIn(dashboardSection)}>
                     <PlatformSignIn platform={platform} href={signInUrl(platform)} large>
                       {t("Sign in with {platform}", { platform: platformNames[platform] })}
                     </PlatformSignIn>

@@ -11,14 +11,20 @@ import {
 import { isCompactLanding, pages } from "../data/links";
 import { AiChat } from "./AiParts";
 import Icon, { kindIcons, type IconName } from "./Icon";
-import { buttonClass, Notice, PlatformSignIn, SignInNotices } from "./PageParts";
+import {
+  buttonClass,
+  Notice,
+  PlatformSignIn,
+  signInButtonsClass,
+  SignInNotices,
+} from "./PageParts";
 import { platformNames } from "../data/remoteControl";
 import { t } from "../i18n";
 import CompactLanding from "./CompactLanding";
 
 function SignInButtons(props: { notSetUp?: string }) {
   return (
-    <div class="flex min-h-12 flex-wrap gap-3">
+    <div class={["min-h-12", signInButtonsClass]}>
       <For each={signInPlatforms()}>
         {(platform) => (
           <PlatformSignIn platform={platform} large>

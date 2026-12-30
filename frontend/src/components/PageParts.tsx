@@ -113,6 +113,8 @@ const platformButtonClasses: Record<SignInPlatform, string> = {
   google: "border border-[#747775] bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]",
 };
 
+export const signInButtonsClass = "mx-auto grid w-fit max-w-full gap-3";
+
 export function PlatformSignIn(props: {
   platform: SignInPlatform;
   href?: string;
