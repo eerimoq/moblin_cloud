@@ -44,7 +44,7 @@ import { Avatar as StreamerAvatar } from "../components/HeaderPickers";
 import { Avatar, pathsOf } from "../components/StreamerParts";
 import { fetchAccount, readSession, type Account } from "../data/account";
 import { backendUrl, isSignedOut } from "../data/backend";
-import { cloudName, pages } from "../data/links";
+import { cloudName, namedPaths, pages } from "../data/links";
 import { sharedLink } from "../data/share";
 import { dayAfter, dayAt, dayNumber } from "../data/timeline";
 import { stacked } from "../viewport";
@@ -103,6 +103,7 @@ import {
   type LiveStream,
   type MapView,
   type Place,
+  type PlaceDetails,
   type SharedPlace,
   type Spot,
   streamerPin,
@@ -117,7 +118,7 @@ import {
   identitiesOf,
   shownStreamer,
   idOfAddress,
-  loadFonts,
+  titleFont,
   pageImageUrl,
   streamerProfile,
   type Platform,
@@ -267,7 +268,35 @@ export default function Travels() {
     const page = only();
     return page ? maps()[page] : undefined;
   };
-  const shownMap = () => (route() ? own() : openedMap());
+  const [waited, setWaited] = createSignal<Opened | null>(null);
+  const pane = createMemo((before?: Opened | null): Opened | null => {
+    const wanted = opened();
+    return wanted === null || maps()[wanted.page] !== undefined || waited() === wanted
+      ? wanted
+      : before === undefined
+        ? wanted
+        : before;
+  });
+  createEffect(
+    () => {
+      const wanted = opened();
+      return wanted === pane() ? null : wanted;
+    },
+    (wanted) => {
+      if (wanted !== null) {
+        const timer = setTimeout(() => setWaited(wanted), 300);
+        return () => clearTimeout(timer);
+      }
+    },
+  );
+  const paneMap = () => {
+    const shown = pane();
+    return shown ? maps()[shown.page] : undefined;
+  };
+  const paned = createMemo(
+    () => paneMap()?.places.find((place) => place.id === pane()?.id) ?? null,
+  );
+  const shownMap = () => (route() ? own() : paneMap());
   const openedMap = () => {
     const wanted = opened();
     return wanted ? maps()[wanted.page] : undefined;
@@ -275,12 +304,22 @@ export default function Travels() {
   const current = createMemo(
     () => openedMap()?.places.find((place) => place.id === opened()?.id) ?? null,
   );
+  const shownOwner = () => {
+    const known = shownMap()?.profile;
+    const page = pane()?.page;
+    return known || route() || page === undefined
+      ? known
+      : (streamers[page] ?? liveStreamers()[page]);
+  };
   const streamer = () => {
-    const profile = shownMap()?.profile;
-    return profile ? shownStreamer(profile, route()?.platform ?? null) : null;
+    const owner = shownOwner();
+    return owner ? shownStreamer(owner, route()?.platform ?? null) : null;
   };
   const name = () => streamer()?.name ?? route()?.login ?? "";
-  const paths = () => pathsOf(shownMap()?.profile ?? null);
+  const paths = () => {
+    const owner = shownOwner();
+    return owner ? namedPaths(owner.handle) : null;
+  };
   const overview = () => paths()?.overview;
   const home = () => {
     const found = streamer();
@@ -366,7 +405,12 @@ export default function Travels() {
     withLoaded(
       pins(),
       (pin) => (pin.count === undefined ? loadedIn(pin.id, owners.get(pin.id)) : undefined),
-      (place) => ({ ...sharedFields(place), recent: updatedLately(place.updatedAt) }),
+      (place) => ({
+        ...sharedFields(place),
+        date: undefined,
+        endDate: undefined,
+        recent: updatedLately(place.updatedAt),
+      }),
     ),
   );
   const sharedLatest = createMemo(() => {
@@ -520,7 +564,7 @@ export default function Travels() {
   const listKey = () =>
     timelined() && timelineShown() ? `${where()} ${filterSearch(filters())}` : null;
   const stripped = () => timelined() && timelineShown() && stacked();
-  const covered = () => (route() ? current() : opened()) !== null;
+  const covered = () => (route() ? paned() : pane()) !== null;
   const selectListed = (place: { id: string }) =>
     select({ page: (route() ? only() : pageOf().get(place.id)) ?? "", id: place.id });
   const wantedList = createMemo(() => ({
@@ -666,9 +710,16 @@ export default function Travels() {
       return;
     }
     loaded.add(page);
-    Promise.all([streamerPlaces(page), streamerProfile(page).catch(() => null)])
+    Promise.all([
+      streamerPlaces(page),
+      streamerProfile(page)
+        .then(async (profile) => {
+          await titleFont(profile.font);
+          return profile;
+        })
+        .catch(() => null),
+    ])
       .then(([places, profile]) => {
-        loadFonts(profile?.font ? [profile.font] : []);
         setMaps((known) => ({
           ...known,
           [page]: {
@@ -716,7 +767,7 @@ export default function Travels() {
     return page === found.account.settings.id ? found.account : (assisted()[page] ?? null);
   };
 
-  const editable = () => accountOf(opened()?.page)?.editSettings === true;
+  const editable = () => accountOf(pane()?.page)?.editSettings === true;
 
   createEffect(
     () => {
@@ -740,7 +791,7 @@ export default function Travels() {
 
   const edit = async (id: string) => {
     const found = signedIn();
-    const account = accountOf(opened()?.page);
+    const account = accountOf(pane()?.page);
     if (!found || !account || opening()) {
       return;
     }
@@ -1318,17 +1369,17 @@ export default function Travels() {
       : grouped()
         ? t("Picked streamers' travels")
         : t("All streamers' travels");
-    const place = current();
+    const place = paned();
     return place ? `${place.name} – ${travels}` : travels;
   };
 
   const sharePosition = () => {
-    const place = current();
+    const place = paned();
     return place && (place.spots[focused()?.spot ?? -1] ?? place);
   };
 
   const banner = () => {
-    const page = route() ? only() : opened()?.page;
+    const page = route() ? only() : pane()?.page;
     const image = shownMap()?.profile?.image;
     return page && image ? pageImageUrl(page, image) : null;
   };
@@ -1433,7 +1484,7 @@ export default function Travels() {
             )}
           </Show>
         </div>
-        <Show when={current() && editable()}>
+        <Show when={paned() && editable()}>
           <button
             type="button"
             title={t("Edit")}
@@ -1441,7 +1492,7 @@ export default function Travels() {
             class="flex size-[39px] shrink-0 items-center justify-center rounded-full border border-line bg-page text-muted transition-colors hover:bg-ghost hover:text-ink disabled:opacity-60"
             disabled={opening()}
             onClick={() => {
-              const place = current();
+              const place = paned();
               if (place) {
                 void edit(place.id);
               }
@@ -1453,19 +1504,44 @@ export default function Travels() {
       </>,
     );
 
+  const listedPane = createMemo((): (PlaceDetails & { id: string }) | null => {
+    const shown = pane();
+    if (!shown || maps()[shown.page] !== undefined) {
+      return null;
+    }
+    const known =
+      latest()?.find((place) => place.id === shown.id) ??
+      livePlaces().get(shown.id) ??
+      pins().find((pin) => pin.id === shown.id);
+    return known
+      ? {
+          id: shown.id,
+          latitude: known.latitude,
+          longitude: known.longitude,
+          name: known.name,
+          date: known.date,
+          endDate: known.endDate,
+          picture: known.picture,
+          links: [],
+          spots: [],
+          tags: [],
+        }
+      : null;
+  });
+
   const placeSide = () => (
     <div
-      {...accentAttributes(shownMap()?.profile?.accent)}
+      {...accentAttributes(shownOwner()?.accent)}
       data-font={shownMap()?.profile?.font ?? undefined}
       class="contents"
     >
       {placeBar()}
-      <Show when={current()} fallback={missing()}>
+      <Show when={paned() ?? listedPane()} fallback={missing()}>
         {(place) => (
           <PlaceCard
             place={place()}
-            focused={focused()}
-            live={livePlaces().get(place().id)}
+            focused={paned() && focused()}
+            live={paned() ? livePlaces().get(place().id) : undefined}
             onSpot={(index, spot) => {
               focus(index, false);
               controls?.panTo([spot]);
@@ -1476,6 +1552,9 @@ export default function Travels() {
             }}
           />
         )}
+      </Show>
+      <Show when={listedPane()}>
+        <Spinner late />
       </Show>
     </div>
   );
@@ -1535,16 +1614,16 @@ export default function Travels() {
         {note(t("The places are unavailable right now. Try again later."))}
       </Match>
       <Match when={localMaps().some((map) => map === undefined)}>
-        <Spinner />
+        <Spinner late />
       </Match>
       <Match when={localPlaces().length === 0}>{note(t("No places yet."))}</Match>
     </Switch>
   );
 
   const missing = () => (
-    <Show when={openedMap() !== undefined} fallback={<Spinner />}>
+    <Show when={paneMap() !== undefined} fallback={<Spinner late />}>
       <p class="px-5 text-ink-2 sm:px-6">
-        {openedMap() === null
+        {paneMap() === null
           ? t("The places are unavailable right now. Try again later.")
           : t("This place is no longer on the map.")}
       </p>
@@ -1579,7 +1658,7 @@ export default function Travels() {
           <section class="flex flex-col gap-1">
             {listHead()}
             <Show when={!liveNone()} fallback={noneShown()}>
-              <Show when={shownLatest()} fallback={<Spinner />}>
+              <Show when={shownLatest()} fallback={<Spinner late />}>
                 {(found) => (
                   <Show
                     when={shownListing() === "places"}
@@ -1640,6 +1719,7 @@ export default function Travels() {
                             accent: streamers[place.page]?.accent,
                             live: isLive(place),
                           }))}
+                          onAim={(place) => load(place.page)}
                           onSelect={(place) => select({ page: place.page, id: place.id })}
                         />
                       </div>
@@ -1722,7 +1802,7 @@ export default function Travels() {
             <PlaceMap
               places={shown()}
               day={timelined() && timelineShown() ? (reached() ?? "") : undefined}
-              selected={current()?.id ?? null}
+              selected={opened()?.id ?? null}
               onSelect={(id) => {
                 const spot = spotIndex(id);
                 if (spot !== null) {

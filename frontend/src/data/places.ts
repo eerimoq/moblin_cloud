@@ -29,6 +29,8 @@ export type Pin = {
   latitude: number;
   longitude: number;
   name: string;
+  date?: string;
+  endDate?: string;
   count?: number;
   level?: number;
   spot?: boolean;

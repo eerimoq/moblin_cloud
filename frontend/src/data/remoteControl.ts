@@ -120,6 +120,23 @@ export const loadFonts = (names: string[]) => {
   }
 };
 
+export const titleFont = async (name: string | null | undefined) => {
+  if (!name) {
+    return;
+  }
+  loadedFonts.add(name);
+  const loading = Promise.all(fontFamilies[name]?.() ?? []).then(() => {
+    const sample = document.createElement("span");
+    sample.dataset.font = name;
+    sample.hidden = true;
+    document.body.append(sample);
+    const family = getComputedStyle(sample).getPropertyValue("--font-title");
+    sample.remove();
+    return document.fonts.load(`700 28px ${family}`);
+  });
+  await Promise.race([loading.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 300))]);
+};
+
 export type Price = {
   price: number;
   currency: string;

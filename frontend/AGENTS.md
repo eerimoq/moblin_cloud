@@ -98,6 +98,8 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - Leaflet only draws vectors around the view and scales them until a zoom rests, so the outlines have their own renderer, redrawn during a zoom out, with their stroke divided by that scale.
 - `PlaceList` only builds the tiles near the screen when a list is longer than 60 places and pads for the rest from the height of the rows it has, so every tile in a list has to be the same height.
 - The buttons on and below the map act on `touchend` (`tapButtons`), since a phone often makes no click of a tap while the timeline plays and the page changes on every frame. So a control there must be a button, never a native `<select>`, whose options a phone then does not open.
+- The pane follows the opened place late (`pane` in `Travels.tsx`): what was shown stays until the streamer's places and title font are loaded, at most 300 ms, or a tap on the shared map flickers through an empty pane. After that it shows what the list knows, and only a text, which goes above the picture, moves it when the rest is loaded.
+- A pin is rebuilt when any of its fields change, so a loaded place must not give a tile's pin a field the tile leaves out, like the date.
 - An opened place is its own scrolling pane over the list (`MapSplit`'s `over`), and the list stays mounted under it, so going back finds it where it was left. Below `lg` the document scrolls instead, since Safari on iPhone only minimizes its address bar then, and the map's height is in `svh` so it does not change with the address bar.
 
 ### The shared map

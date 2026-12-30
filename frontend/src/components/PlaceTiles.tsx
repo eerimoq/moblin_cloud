@@ -15,6 +15,8 @@ import Icon, { type IconName } from "./Icon";
 
 const [shapes, setShapes] = createStore<Record<string, number>>({});
 
+export const pictureShape = (link: string): number | undefined => shapes[link];
+
 const learnPicture = (link: string, image: HTMLImageElement) => {
   const loaded = image.naturalWidth / image.naturalHeight;
   setShapes((known) => {
@@ -104,6 +106,7 @@ type ListedStreamer = { name: string; avatar: string | null; verified?: boolean 
 export function PlaceList<T extends ListedPlace>(props: {
   places: T[];
   onSelect: (place: T) => void;
+  onAim?: (place: T) => void;
   wide?: boolean;
   readied?: boolean;
 }) {
@@ -158,6 +161,7 @@ export function PlaceList<T extends ListedPlace>(props: {
       accent={place().accent}
       live={place().live}
       readied={readied}
+      onAim={() => props.onAim?.(place())}
       onSelect={() => props.onSelect(place())}
     />
   );
@@ -277,7 +281,10 @@ function TilePicture(props: {
               alt=""
               loading={props.readied ? "eager" : "lazy"}
               referrerpolicy="no-referrer"
-              class="absolute inset-0 size-full object-cover"
+              class={[
+                "absolute inset-0 size-full object-cover",
+                { invisible: shapes[link()] === undefined },
+              ]}
               onLoad={(event) => learnPicture(link(), event.currentTarget)}
               onError={() => props.onBroken(link())}
             />
@@ -298,8 +305,15 @@ function PlaceTile(props: {
   readied?: boolean;
   flush?: boolean;
   position?: string;
+  onAim?: () => void;
   onSelect: () => void;
 }) {
+  let aiming: number | undefined;
+  const aim = (delay: number) => {
+    clearTimeout(aiming);
+    aiming = window.setTimeout(() => props.onAim?.(), delay);
+  };
+  const leave = () => clearTimeout(aiming);
   const [broken, setBroken] = createSignal<string | null>(null);
   const picture = () => (props.picture === broken() ? null : props.picture);
   let layered = 0;
@@ -317,7 +331,10 @@ function PlaceTile(props: {
     clearing = window.setTimeout(() => setLayers((known) => known.slice(-1)), 500);
   });
 
-  onCleanup(() => clearTimeout(clearing));
+  onCleanup(() => {
+    clearTimeout(clearing);
+    leave();
+  });
 
   return (
     <li class="min-w-0">
@@ -329,6 +346,14 @@ function PlaceTile(props: {
           "group flex w-full flex-col gap-0.5 text-left",
           { "mx-auto h-full max-w-[calc(var(--strip)*16/9)]": props.flush === true },
         ]}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") {
+            aim(100);
+          }
+        }}
+        onPointerDown={(event) => aim(event.pointerType === "mouse" ? 0 : 50)}
+        onPointerLeave={leave}
+        onPointerCancel={leave}
         onClick={() => props.onSelect()}
       >
         <span

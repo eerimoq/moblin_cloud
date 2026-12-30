@@ -139,9 +139,13 @@ export function PlatformSignIn(props: {
   );
 }
 
-export function Spinner() {
+export function Spinner(props: { late?: boolean }) {
   return (
-    <div role="status" aria-label={t("Loading")} class="flex justify-center py-12">
+    <div
+      role="status"
+      aria-label={t("Loading")}
+      class={["flex justify-center py-12", { "show-late": props.late === true }]}
+    >
       <span
         class="size-10 animate-spin rounded-full border-4 border-line border-t-leaf"
         style={{ "animation-delay": `-${performance.now() % 1000}ms` }}

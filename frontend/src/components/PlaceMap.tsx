@@ -511,9 +511,10 @@ export default function PlaceMap(props: {
   const countries = () => (props.countries ?? []).join(" ");
 
   createEffect(countries, (shown) => {
-    outline = null;
-    drawOutline(true);
-    if (shown) {
+    if (!shown) {
+      outline = null;
+      drawOutline(true);
+    } else {
       void Promise.all(shown.split(" ").map((code) => countryOutline(code))).then((found) => {
         if (countries() === shown) {
           outline = found.flatMap((polygons) => polygons ?? []);

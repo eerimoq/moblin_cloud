@@ -272,6 +272,16 @@
   }
 }
 
+@utility show-late {
+  animation: show-late 0s 200ms both;
+}
+
+@keyframes show-late {
+  from {
+    visibility: hidden;
+  }
+}
+
 @utility cheer-fade {
   animation: cheer-fade 0.3s ease-out both;
   @media (prefers-reduced-motion: reduce) {

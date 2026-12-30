@@ -19,7 +19,7 @@ import { language, t } from "../i18n";
 import Icon from "./Icon";
 import Markdown from "./Markdown";
 import { spotName } from "./PlaceSpotsField";
-import { LiveBadge } from "./PlaceTiles";
+import { LiveBadge, pictureShape } from "./PlaceTiles";
 import PlaceTags from "./PlaceTags";
 
 const linkClass = "font-semibold break-all text-leaf underline-offset-2 hover:underline";
@@ -62,7 +62,7 @@ function TwitchPlayer(props: {
   );
 }
 
-function Picture(props: { link: string }) {
+function Picture(props: { link: string; eager?: boolean }) {
   const [broken, setBroken] = createSignal<string | null>(null);
 
   return (
@@ -76,11 +76,12 @@ function Picture(props: { link: string }) {
     >
       <a href={props.link} target="_blank" rel="noopener noreferrer">
         <img
+          loading={props.eager ? "eager" : "lazy"}
           src={props.link}
           alt=""
-          loading="lazy"
           referrerpolicy="no-referrer"
           class="w-full rounded-2xl border border-line bg-well"
+          style={{ "aspect-ratio": `auto ${pictureShape(props.link) ?? 16 / 9}` }}
           onError={() => setBroken(props.link)}
         />
       </a>
@@ -301,7 +302,7 @@ export default function PlaceCard(props: {
       <Show when={props.place.text}>
         {(text) => <Markdown text={text()} class="text-[17px] leading-relaxed text-ink-2" />}
       </Show>
-      <Show when={placePicture(props.place)}>{(link) => <Picture link={link()} />}</Show>
+      <Show when={placePicture(props.place)}>{(link) => <Picture link={link()} eager />}</Show>
       <For each={groups().loose}>
         {(link) => (
           <PlaceAttachment
