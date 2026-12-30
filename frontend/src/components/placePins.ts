@@ -140,6 +140,7 @@ const faceOf = (name: string, avatar: string | undefined) => {
   const picture = document.createElement("img");
   picture.alt = "";
   picture.referrerPolicy = "no-referrer";
+  picture.decoding = "sync";
   picture.onerror = () => picture.replaceWith(initial);
   picture.src = avatar;
   return picture;
