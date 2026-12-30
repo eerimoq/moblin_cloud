@@ -1,0 +1,100 @@
+{
+  "rtmpServer": {
+    "enabled": "boolean, listen for RTMP publishers like drones and action cameras",
+    "port": "integer from 1 to 65535, the TCP port, 1935 by default",
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this server's streams, the name of the video source",
+        "streamKey": "string, secret, unique among this server's streams. Moblin makes one up for a new stream without it",
+        "latency": "integer from 5 to 10000, milliseconds, 2000 by default"
+      }
+    ]
+  },
+  "srtlaServer": {
+    "enabled": "boolean, listen for SRT and SRTLA publishers",
+    "srtPort": "integer from 1 to 65535, the UDP port for SRT, 4000 by default",
+    "srtlaPort": "integer from 1 to 65534, the UDP port for SRTLA, 5000 by default. The next port is used too",
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this server's streams, the name of the video source",
+        "streamId": "string, secret, letters and digits, unique among this server's streams. Moblin makes one up for a new stream without it",
+        "srtPort": "integer or null, an SRT port of its own for a camera that can't send a stream id, null to use the stream id"
+      }
+    ]
+  },
+  "srtClient": {
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this client's streams, the name of the video source",
+        "url": "string, secret, srt://<host>:<port>?streamid=<stream id>",
+        "enabled": "boolean"
+      }
+    ]
+  },
+  "ristServer": {
+    "enabled": "boolean, listen for RIST publishers",
+    "port": "integer from 1 to 65535, the UDP port, 6500 by default",
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this server's streams, the name of the video source",
+        "virtualDestinationPort": "integer, even, from 2 to 65534 and unique among this server's streams, 2 by default",
+        "latency": "integer from 5 to 10000, milliseconds, 2000 by default"
+      }
+    ]
+  },
+  "rtspClient": {
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this client's streams, the name of the video source",
+        "url": "string, secret, rtsp://<username>:<password>@<host>/<path>",
+        "enabled": "boolean",
+        "latency": "integer from 5 to 10000, milliseconds, 2000 by default",
+        "transport": "rtpRtspTcp | rtpUdp"
+      }
+    ]
+  },
+  "whipServer": {
+    "enabled": "boolean, listen for WHIP publishers",
+    "port": "integer from 1 to 65535, the TCP port, 8310 by default",
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this server's streams, the name of the video source",
+        "streamKey": "string, secret, unique among this server's streams. Moblin makes one up for a new stream without it",
+        "latency": "integer from 5 to 10000, milliseconds, 100 by default",
+        "syncTimestamps": "boolean, true by default"
+      }
+    ]
+  },
+  "whepClient": {
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this client's streams, the name of the video source",
+        "url": "string, secret, http:// or https:// address of the WHEP endpoint",
+        "enabled": "boolean",
+        "latency": "integer from 5 to 10000, milliseconds, 100 by default",
+        "syncTimestamps": "boolean, true by default"
+      }
+    ]
+  },
+  "mobcamClient": {
+    "streams": [
+      {
+        "id": "uuid",
+        "name": "string, not empty and unique among this client's streams, the name of the video source",
+        "serial": "string, the serial of the iPhone or iPad to receive from over USB, one of knownDevices, or empty for the first one found",
+        "port": "integer from 1 to 65535, 7790 by default",
+        "enabled": "boolean",
+        "latency": "integer from 5 to 10000, milliseconds, 100 by default"
+      }
+    ],
+    "knownDevices": "read only, the devices that have been connected. mobcamClient is null and can't be set unless Moblin runs on a Mac"
+  },
+  "softwareVideoDecoding": "boolean, decode received video on the CPU, only if hardware decoding does not work"
+}

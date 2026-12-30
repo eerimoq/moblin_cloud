@@ -38,6 +38,7 @@ const AudioSettings = lazy(() => import("./audioSettings/AudioSettings"));
 const DisplaySettings = lazy(() => import("./displaySettings/DisplaySettings"));
 const CameraSettings = lazy(() => import("./cameraSettings/CameraSettings"));
 const LocationSettings = lazy(() => import("./locationSettings/LocationSettings"));
+const IngestsSettings = lazy(() => import("./ingestsSettings/IngestsSettings"));
 const MacrosSettings = lazy(() => import("./macrosSettings/MacrosSettings"));
 
 export type Panel =
@@ -437,6 +438,7 @@ type SettingsPage =
   | "display"
   | "camera"
   | "location"
+  | "ingests"
   | "macros"
   | "moblinCloud"
   | "helpAndSupport"
@@ -454,6 +456,7 @@ function Settings(props: { remote: Remote }) {
     display: t("Display"),
     camera: t("Camera"),
     location: t("Location"),
+    ingests: t("Ingests"),
     macros: t("Macros"),
     moblinCloud: t("Moblin Cloud"),
     helpAndSupport: t("Help and support"),
@@ -469,6 +472,7 @@ function Settings(props: { remote: Remote }) {
     display: "root",
     camera: "root",
     location: "root",
+    ingests: "root",
     macros: "root",
     moblinCloud: "root",
     helpAndSupport: "root",
@@ -530,6 +534,11 @@ function Settings(props: { remote: Remote }) {
           <LocationSettings remote={props.remote} onBack={() => setPage("root")} />
         </LoadingBoundary>
       </Match>
+      <Match when={page() === "ingests"}>
+        <LoadingBoundary fallback={loadingPage()}>
+          <IngestsSettings remote={props.remote} onBack={() => setPage("root")} />
+        </LoadingBoundary>
+      </Match>
       <Match when={page() === "macros"}>
         <LoadingBoundary fallback={loadingPage()}>
           <MacrosSettings remote={props.remote} onBack={() => setPage("root")} />
@@ -554,6 +563,7 @@ function Settings(props: { remote: Remote }) {
                 <NavRow icon="waveform" label={t("Audio")} onClick={() => setPage("audio")} />
                 <NavRow icon="list" label={t("Macros")} onClick={() => setPage("macros")} />
                 <NavRow icon="location" label={t("Location")} onClick={() => setPage("location")} />
+                <NavRow icon="server" label={t("Ingests")} onClick={() => setPage("ingests")} />
                 <NavRow
                   icon="cloud"
                   label={t("Moblin Cloud")}

@@ -23,6 +23,9 @@ from .fake_moblin_database import database
 from .fake_moblin_database import editor_options
 from .fake_moblin_database import scene_widget as new_scene_widget
 from .fake_moblin_database import video_sources
+from .fake_moblin_ingests import is_known as is_known_ingests
+from .fake_moblin_ingests import shown as shown_ingests
+from .fake_moblin_ingests import updated as updated_ingests
 
 LOGGER = logging.getLogger(__name__)
 
@@ -377,6 +380,9 @@ class FakeMoblin:
                 "G6",
                 "L1",
                 "H1",
+                "I1",
+                "I2",
+                "I3",
                 "N1",
                 "N2",
             ]
@@ -721,6 +727,12 @@ class FakeMoblin:
             "updateLocation": lambda: self.update_location(body["location"], body["secrets"]),
             "patchLocation": lambda: self.patch_location(body),
             "resetLocationData": lambda: self.reset_location_data(body["split"]),
+            "getIngests": lambda: (
+                OK,
+                {"getIngests": {"ingests": shown_ingests(self.database["ingests"], body["secrets"])}},
+            ),
+            "updateIngests": lambda: self.update_ingests(body["ingests"], body["secrets"]),
+            "patchIngests": lambda: self.patch_ingests(body),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
             "updateMacro": lambda: self.update_macro(body["macro"]),
@@ -971,6 +983,21 @@ class FakeMoblin:
                 new[key] = LOCATION_DEFAULTS[key]
         self.database["location"] = {**self.database["location"], **new}
         return OK, None
+
+    def update_ingests(self, ingests: dict, secrets: bool) -> tuple[dict, dict | None]:
+        updated = updated_ingests(self.database["ingests"], ingests, secrets)
+        if updated is None:
+            return ERROR, None
+        self.database["ingests"] = updated
+        return OK, None
+
+    def patch_ingests(self, body: dict) -> tuple[dict, dict | None]:
+        def known(ingests: dict) -> tuple[dict, dict | None]:
+            return (
+                self.update_ingests(ingests, body["secrets"]) if is_known_ingests(ingests) else (ERROR, None)
+            )
+
+        return self.patch(self.database["ingests"], [], body, known)
 
     def reset_location_data(self, split: bool) -> tuple[dict, dict | None]:
         for key in LOCATION_SPLIT_DATA if split else LOCATION_DATA:

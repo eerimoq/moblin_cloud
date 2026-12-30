@@ -323,6 +323,7 @@ export function NumberRow(props: {
   stack: Stack;
   label: string;
   value: number;
+  display?: string;
   minimum?: number;
   maximum?: number;
   integer?: boolean;
@@ -335,6 +336,7 @@ export function NumberRow(props: {
       stack={props.stack}
       label={props.label}
       value={String(props.value)}
+      display={props.display}
       disabled={props.disabled}
       footers={props.footers}
       validate={(text) => {

@@ -1016,6 +1016,66 @@
         "Moblin/Various/Model/ModelRemoteControlLocation.swift"
       ],
       "commit": "294e20a45"
+    },
+    {
+      "files": [
+        "frontend/src/data/moblinIngests.ts",
+        "frontend/src/data/moblinIngests.test.ts",
+        "backend/src/api/schemas/ingests.json",
+        "tests/utils/fake_moblin_ingests.py"
+      ],
+      "moblin": [
+        "Moblin/Various/Settings/SettingsIngests.swift",
+        "Moblin/RemoteControl/RemoteControlIngests.swift",
+        "Moblin/RemoteControl/RemoteControlIngestsConfigValidation.swift",
+        "Moblin/Various/Model/ModelRemoteControlIngests.swift"
+      ],
+      "commit": "4d95eb009"
+    },
+    {
+      "files": [
+        "frontend/src/components/ingestsSettings/store.ts",
+        "frontend/src/components/ingestsSettings/store.test.ts",
+        "frontend/src/components/ingestsSettings/IngestsSettings.tsx",
+        "frontend/src/components/ingestsSettings/shared.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Ingests/IngestsSettingsView.swift",
+        "Moblin/Various/Model/ModelRemoteControlIngests.swift"
+      ],
+      "commit": "4d95eb009"
+    },
+    {
+      "files": [
+        "frontend/src/components/ingestsSettings/Servers.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Ingests/RistServer/RistServerSettingsView.swift",
+        "Moblin/View/Settings/Ingests/RistServer/RistServerStreamSettingsView.swift",
+        "Moblin/View/Settings/Ingests/RtmpServer/RtmpServerSettingsView.swift",
+        "Moblin/View/Settings/Ingests/RtmpServer/RtmpServerStreamSettingsView.swift",
+        "Moblin/View/Settings/Ingests/SrtlaServer/SrtlaServerSettingsView.swift",
+        "Moblin/View/Settings/Ingests/SrtlaServer/SrtlaServerStreamSettingsView.swift",
+        "Moblin/View/Settings/Ingests/WhipServer/WhipServerSettingsView.swift",
+        "Moblin/View/Settings/Ingests/WhipServer/WhipServerStreamSettingsView.swift"
+      ],
+      "commit": "4d95eb009"
+    },
+    {
+      "files": [
+        "frontend/src/components/ingestsSettings/Clients.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Ingests/MobcamClient/MobcamClientSettingsView.swift",
+        "Moblin/View/Settings/Ingests/MobcamClient/MobcamClientStreamSettingsView.swift",
+        "Moblin/View/Settings/Ingests/RtspClient/RtspClientSettingsView.swift",
+        "Moblin/View/Settings/Ingests/RtspClient/RtspClientStreamSettingsView.swift",
+        "Moblin/View/Settings/Ingests/SrtClient/SrtClientSettingsView.swift",
+        "Moblin/View/Settings/Ingests/SrtClient/SrtClientStreamSettingsView.swift",
+        "Moblin/View/Settings/Ingests/WhepClient/WhepClientSettingsView.swift",
+        "Moblin/View/Settings/Ingests/WhepClient/WhepClientStreamSettingsView.swift"
+      ],
+      "commit": "4d95eb009"
     }
   ]
 }

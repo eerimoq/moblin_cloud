@@ -174,6 +174,7 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "update_audio_settings",
             "update_display_settings",
             "update_camera_settings",
+            "update_ingests",
             "reset_location_data",
             "set_moblin_cloud_widget",
             "update_page_settings",
@@ -840,6 +841,16 @@ async fn only_an_app_with_secrets_sees_and_sets_them() {
             )
         );
         assert_eq!(result, Ok(json!({"enabled": true})));
+        let ingests = json!({"rtmpServer": {"enabled": true}});
+        let (result, ()) = tokio::join!(
+            call(&address, token, "get_ingests", json!({})),
+            expect(
+                &mut socket,
+                json!({"getIngests": {"secrets": secrets}}),
+                json!({"getIngests": {"ingests": ingests}})
+            )
+        );
+        assert_eq!(result, Ok(ingests));
         for (kind, request, tool, target) in [
             (
                 Some("stream"),
@@ -854,6 +865,7 @@ async fn only_an_app_with_secrets_sees_and_sets_them() {
                 json!({"id": id}),
             ),
             (None, "patchChat", "update_chat_settings", json!({})),
+            (None, "patchIngests", "update_ingests", json!({})),
         ] {
             let mut forwarded = target.clone();
             forwarded["patch"] = json!({"url": "rtmp://other.example/key"});
@@ -1629,14 +1641,14 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "view"}));
     for kind in [
-        "scene", "stream", "macro", "chat", "audio", "display", "camera", "location",
+        "scene", "stream", "macro", "chat", "audio", "display", "camera", "location", "ingests",
     ] {
         let schema = call(&address, &token, "get_schema", json!({"kind": kind}))
             .await
             .unwrap();
         assert!(
             schema["id"] == "uuid"
-                || ["chat", "audio", "display", "camera", "location"].contains(&kind),
+                || ["chat", "audio", "display", "camera", "location", "ingests"].contains(&kind),
             "{kind}"
         );
         assert!(schema.as_object().unwrap().len() > 3, "{kind}");
@@ -1658,7 +1670,7 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     assert_eq!(
         call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
         Err(
-            "The kind must be scene, widget, stream, macro, chat, audio, display, camera or location."
+            "The kind must be scene, widget, stream, macro, chat, audio, display, camera, location or ingests."
                 .to_string()
         )
     );

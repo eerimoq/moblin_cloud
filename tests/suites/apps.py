@@ -117,6 +117,14 @@ class AppsControl(AppsTestCase):
         )
         client.call("update_camera_settings", {"changes": {"zoom": {"speed": camera["zoom"]["speed"]}}})
         self.assert_in("videoStabilizationMode", client.call("get_schema", {"kind": "camera"}))
+        ingests = client.call("get_ingests")
+        self.assert_equal(ingests["rtmpServer"]["streams"][0]["streamKey"], "")
+        client.call("update_ingests", {"changes": {"whipServer": {"port": 8311}}})
+        self.assert_equal(
+            client.call("get_ingests"), {**ingests, "whipServer": {**ingests["whipServer"], "port": 8311}}
+        )
+        client.call("update_ingests", {"changes": {"whipServer": {"port": 8310}}})
+        self.assert_in("rtmpServer", client.call("get_schema", {"kind": "ingests"}))
         location = client.call("get_location_settings")
         self.assert_not_in("privacyRegions", location)
         client.call(

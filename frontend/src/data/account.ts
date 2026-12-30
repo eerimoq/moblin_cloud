@@ -268,6 +268,8 @@ type EditorControl =
   | { getLocation: object }
   | { updateLocation: { location: object } }
   | { resetLocationData: { split: boolean } }
+  | { getIngests: object }
+  | { updateIngests: { ingests: object } }
   | { getMacros: object }
   | { createMacro: { macro: object } }
   | { updateMacro: { macro: object } }

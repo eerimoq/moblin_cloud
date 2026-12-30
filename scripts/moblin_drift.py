@@ -26,6 +26,8 @@ COVERED = [
     "frontend/src/data/moblinCameraSettings.ts",
     "frontend/src/components/locationSettings",
     "frontend/src/data/moblinLocationSettings.ts",
+    "frontend/src/components/ingestsSettings",
+    "frontend/src/data/moblinIngests.ts",
     "frontend/src/components/macrosSettings",
     "frontend/src/data/moblinMacros.ts",
     "backend/src/api/schemas",

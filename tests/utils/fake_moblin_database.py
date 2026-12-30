@@ -242,6 +242,37 @@ def database(ids: dict[str, str], icon: str) -> dict:
             "desiredAccuracy": {"best": {}},
             "distanceFilter": {"none": {}},
         },
+        "ingests": {
+            "rtmpServer": {
+                "enabled": True,
+                "port": 1935,
+                "streams": [{"id": ids["I1"], "name": "Drone", "streamKey": "dronekey", "latency": 2000}],
+            },
+            "srtlaServer": {
+                "enabled": False,
+                "srtPort": 4000,
+                "srtlaPort": 5000,
+                "streams": [{"id": ids["I2"], "name": "Backpack", "streamId": "backpackid", "srtPort": None}],
+            },
+            "srtClient": {"streams": []},
+            "ristServer": {"enabled": False, "port": 6500, "streams": []},
+            "rtspClient": {
+                "streams": [
+                    {
+                        "id": ids["I3"],
+                        "name": "Doorbell",
+                        "url": "rtsp://user:password@192.168.1.83/stream1",
+                        "enabled": False,
+                        "latency": 2000,
+                        "transport": "rtpRtspTcp",
+                    }
+                ]
+            },
+            "whipServer": {"enabled": False, "port": 8310, "streams": []},
+            "whepClient": {"streams": []},
+            "mobcamClient": None,
+            "softwareVideoDecoding": False,
+        },
         "camera": {
             "zoom": {
                 "back": [{"id": ids["Z1"], "name": "1x", "x": 1}, {"id": ids["Z2"], "name": "2x", "x": 2}],

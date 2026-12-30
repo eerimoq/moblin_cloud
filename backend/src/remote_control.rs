@@ -438,6 +438,20 @@ pub enum Control {
     ResetLocationData {
         split: bool,
     },
+    GetIngests {
+        #[serde(default)]
+        secrets: bool,
+    },
+    UpdateIngests {
+        ingests: Value,
+        #[serde(default)]
+        secrets: bool,
+    },
+    PatchIngests {
+        patch: Map<String, Value>,
+        #[serde(default)]
+        secrets: bool,
+    },
     GetMacros {},
     CreateMacro {
         #[serde(rename = "macro")]
@@ -586,6 +600,9 @@ impl Control {
             Self::UpdateLocation { .. } => "updateLocation",
             Self::PatchLocation { .. } => "patchLocation",
             Self::ResetLocationData { .. } => "resetLocationData",
+            Self::GetIngests { .. } => "getIngests",
+            Self::UpdateIngests { .. } => "updateIngests",
+            Self::PatchIngests { .. } => "patchIngests",
             Self::GetMacros {} => "getMacros",
             Self::CreateMacro { .. } => "createMacro",
             Self::UpdateMacro { .. } => "updateMacro",
@@ -643,6 +660,7 @@ impl Control {
             Self::GetDisplay {} => Some("display"),
             Self::GetCamera {} => Some("camera"),
             Self::GetLocation { .. } => Some("location"),
+            Self::GetIngests { .. } => Some("ingests"),
             Self::GetMacros {} => Some("macros"),
             Self::GetVideoSources {} => Some("videoSources"),
             Self::GetAlertsMediaGallery {} => Some("gallery"),
@@ -664,6 +682,9 @@ impl Control {
             | Self::GetLocation { secrets }
             | Self::UpdateLocation { secrets, .. }
             | Self::PatchLocation { secrets, .. }
+            | Self::GetIngests { secrets }
+            | Self::UpdateIngests { secrets, .. }
+            | Self::PatchIngests { secrets, .. }
             | Self::GetWidgets { secrets }
             | Self::CreateWidget { secrets, .. }
             | Self::UpdateWidget { secrets, .. }
@@ -683,6 +704,7 @@ impl Control {
                 | Self::GetDisplay {}
                 | Self::GetCamera {}
                 | Self::GetLocation { .. }
+                | Self::GetIngests { .. }
                 | Self::GetMacros {}
                 | Self::GetVideoSources {}
                 | Self::GetAlertsMediaGallery {}
@@ -713,6 +735,9 @@ impl Control {
             | Self::UpdateLocation { .. }
             | Self::PatchLocation { .. }
             | Self::ResetLocationData { .. } => "location settings",
+            Self::GetIngests { .. } | Self::UpdateIngests { .. } | Self::PatchIngests { .. } => {
+                "ingests"
+            }
             Self::GetMacros {}
             | Self::CreateMacro { .. }
             | Self::UpdateMacro { .. }
@@ -759,6 +784,8 @@ impl Control {
                 | Self::UpdateStream { .. }
                 | Self::PatchStream { .. }
                 | Self::DeleteStream { .. }
+                | Self::UpdateIngests { .. }
+                | Self::PatchIngests { .. }
                 | Self::SetMoblinCloudAlertsWidget { .. }
                 | Self::SetMoblinCloudWheelOfLuckWidget { .. }
                 | Self::SetTipsAlertsWidget { .. }

@@ -35,6 +35,6 @@ A copy of Moblin's scene editor (`SceneEditorView.swift` and friends in the Mobl
 Left out on purpose:
 
 - Controls that act on the phone's running effects rather than on settings, in the forms and in the Scene widgets and Widget controls panels' quick controls: text widget timers, stopwatches, checkboxes, ratings and lap times, the wheel's spin and results (which Moblin does not encode, so the panels can't show the recent ones), the scoreboard's score and clock, the Pomodoro controls, the alert Test button, the interactive browser widgets toggle, Twitch rewards and TTS Monster and ElevenLabs voices. The wheel's shuffle and the bingo card's marks are settings, so the panels have them.
-- The video source picker page's Ingests and Screen captures shortcuts, screen capture target and Mobcam device, since Moblin's ingests and screen capture settings are not ported. The video source is picked from a menu instead.
+- The video source picker page's Ingests and Screen captures shortcuts, screen capture target and Mobcam device, since the scene editor does not open the settings pages and Moblin's screen capture settings are not ported. The video source is picked from a menu instead.
 - Reordering scenes in the scenes popover, since the protocol has no request for it.
 - Picking files: the protocol has no file uploads, so images, VTuber and PNGTuber models, gallery media and alert videos are picked on the phone. The forms show what the phone has, and the gallery has no previews or playback.

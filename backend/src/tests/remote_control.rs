@@ -209,6 +209,13 @@ fn messages_to_streamer_match_moblin() {
             r#"{"patchLocation":{"patch":{"name":"Remote"},"secrets":false}}"#,
         ),
         (
+            Control::PatchIngests {
+                patch: patch.clone(),
+                secrets: false,
+            },
+            r#"{"patchIngests":{"patch":{"name":"Remote"},"secrets":false}}"#,
+        ),
+        (
             Control::ResetLocationData { split: true },
             r#"{"resetLocationData":{"split":true}}"#,
         ),
@@ -284,6 +291,17 @@ fn messages_to_streamer_match_moblin() {
             secrets: false,
         }),
         r#"{"request":{"id":20,"data":{"updateLocation":{"location":{"enabled":true},"secrets":false}}}}"#
+    );
+    assert_eq!(
+        editor(Control::GetIngests { secrets: true }),
+        r#"{"request":{"id":20,"data":{"getIngests":{"secrets":true}}}}"#
+    );
+    assert_eq!(
+        editor(Control::UpdateIngests {
+            ingests: serde_json::json!({"softwareVideoDecoding": true}),
+            secrets: false,
+        }),
+        r#"{"request":{"id":20,"data":{"updateIngests":{"ingests":{"softwareVideoDecoding":true},"secrets":false}}}}"#
     );
     assert_eq!(
         editor(Control::GetMacros {}),
@@ -928,6 +946,8 @@ fn editor_controls_are_checked() {
         r#"{"patchLocation":{"patch":[]}}"#,
         r#"{"updateLocation":{}}"#,
         r#"{"resetLocationData":{}}"#,
+        r#"{"patchIngests":{"patch":[]}}"#,
+        r#"{"updateIngests":{}}"#,
     ] {
         assert!(serde_json::from_str::<Control>(unknown).is_err());
     }

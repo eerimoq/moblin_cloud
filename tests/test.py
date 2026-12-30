@@ -11,6 +11,7 @@ from .suites import display_settings
 from .suites import effects
 from .suites import events
 from .suites import images
+from .suites import ingests_settings
 from .suites import kick
 from .suites import lifecycle
 from .suites import location_settings
@@ -46,6 +47,7 @@ def create_suites(context):
         display_settings.tests(context),
         camera_settings.tests(context),
         location_settings.tests(context),
+        ingests_settings.tests(context),
         chat_settings.tests(context),
         macros_settings.tests(context),
         apps.tests(context),
