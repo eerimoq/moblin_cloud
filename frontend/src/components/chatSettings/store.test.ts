@@ -110,7 +110,7 @@ describe("chat store", () => {
     await chat.load();
     moblin.refuse = true;
     chat.edit((draft) => {
-      draft.fontSize = 31;
+      draft.fontSize = 51;
     });
     await chat.flush();
     expect(chat.state.value?.fontSize).toBe(19);

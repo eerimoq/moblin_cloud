@@ -50,7 +50,7 @@ CHAT_SECRETS = [
     ["botCommandAi", "apiKey"],
 ]
 CHAT_RANGES = {
-    "fontSize": (10, 30),
+    "fontSize": (10, 50),
     "bigGifScale": (1, 10),
     "height": (0.2, 1),
     "width": (0.2, 1),

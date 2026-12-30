@@ -1,5 +1,5 @@
 {
-  "fontSize": "number, 10 to 30",
+  "fontSize": "number, 10 to 50",
   "fontFamily": "string or null, a family from get_editor_options fonts, null for the system font",
   "fontStyle": "string, a style of the family from get_editor_options fonts",
   "usernameColor": {

@@ -43,7 +43,7 @@ class ChatSettingsChanges(ChatSettingsTestCase):
         self.assert_equal([chat["enabled"], chat["fontSize"], chat["aliases"]], [False, 24.0, [alias]])
         self.assert_backend_error(
             409,
-            lambda: self.update(fontSize=31.0),
+            lambda: self.update(fontSize=51.0),
             "Moblin refused the change. Reload the chat settings and try again.",
         )
         self.assert_backend_error(409, lambda: self.update(maximumAge=0))

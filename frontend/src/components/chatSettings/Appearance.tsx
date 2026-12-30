@@ -15,7 +15,7 @@ export function AppearanceSettings(props: ChatFormProps) {
           label={t("Size")}
           field="fontSize"
           minimum={10}
-          maximum={30}
+          maximum={50}
           step={1}
           format={whole}
         />
