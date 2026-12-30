@@ -12,7 +12,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/Various/Utils/Utils.swift"
       ],
-      "commit": "1ccc9129b"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -32,7 +32,7 @@
       "moblin": [
         "Moblin/Various/Model/ModelSceneEditor.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -84,7 +84,7 @@
         "Moblin/Various/Model/ModelRemoteControlMacros.swift",
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -105,7 +105,7 @@
         "Moblin/View/Settings/Scenes/Scene/SceneWizardSettingsView.swift",
         "Moblin/View/Settings/Scenes/ScenesSettingsView.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -138,7 +138,7 @@
         "Moblin/View/Settings/Scenes/Widgets/Widget/WidgetWizardSettingsView.swift",
         "Moblin/View/Settings/Scenes/Widgets/Widget/Wizard"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -186,7 +186,7 @@
       "moblin": [
         "Moblin/View/Settings/Scenes/Widgets/Widget/Browser"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -644,7 +644,7 @@
         "Moblin/Various/Settings/SettingsChat.swift",
         "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -656,7 +656,7 @@
         "Moblin/View/Settings/Chat/ChatSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlChat.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -665,7 +665,7 @@
       "moblin": [
         "Moblin/View/Settings/Chat/ChatSettingsAppearanceView.swift"
       ],
-      "commit": "1ccc9129b"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -674,7 +674,7 @@
       "moblin": [
         "Moblin/View/Settings/Chat/ChatSettingsLayoutView.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -701,7 +701,7 @@
       "moblin": [
         "Moblin/View/Settings/Chat/ChatTextToSpeechSettingsView.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -783,7 +783,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/RemoteControl/RemoteControlSceneConfigValidation.swift"
       ],
-      "commit": "2a738d94f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -803,7 +803,7 @@
         "Moblin/Various/Settings/SettingsChat.swift",
         "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
       ],
-      "commit": "fb696a28f"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -859,7 +859,7 @@
         "Moblin/Various/Settings/SettingsQuickButtons.swift",
         "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift"
       ],
-      "commit": "e0bdb9b5a"
+      "commit": "163a1b50a"
     },
     {
       "files": [
@@ -930,7 +930,7 @@
         "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
       ],
-      "commit": "2a738d94f"
+      "commit": "163a1b50a"
     },
     {
       "files": [

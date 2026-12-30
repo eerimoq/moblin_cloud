@@ -226,7 +226,9 @@ export function TextEditPage(props: {
       footer={
         <span class="flex flex-col gap-1">
           <ErrorText text={error()} />
-          <For each={props.footers ?? []}>{(footer) => <span>{footer}</span>}</For>
+          <For each={props.footers ?? []}>
+            {(footer) => <span class="whitespace-pre-wrap">{footer}</span>}
+          </For>
         </span>
       }
     >

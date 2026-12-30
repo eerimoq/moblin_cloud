@@ -26,6 +26,7 @@ A copy of Moblin's scene editor (`SceneEditorView.swift` and friends in the Mobl
 - A screen capture video source has its own id in `screenCaptureCameraId`, which defaults to the fixed id of the phone's own screen capture, the only one a Moblin without Mac screen captures has, and that Moblin ignores the key.
 - A Moblin from before 10 chat widget messages refuses more than 5, and the refused update blocks the sync until it is undone.
 - Moblin sets the scene widgets' `width` and `height` itself when an `updateWidget` turns a browser's `matchSceneSize` on, so the browser form sets the same ones in the draft, or the next scene update writes the old ones back. An older Moblin ignores `matchSceneSize`, so it is off again on the next refetch.
+- A Moblin from before the browser widget's HTML source takes `HTML` as `URL` and ignores `html`, so the source is back at URL and the HTML is gone on the next refetch.
 - A Moblin from before the Crop widget was removed still has its Crop widgets. They are listed as Text widgets, like any unknown type, and that Moblin refuses every change to one, since the type differs, and the refused update blocks the sync until it is undone.
 - Moblin sizes the outlines of Live2D VTubers, PNGTubers and video sources from the loaded model, image and video, which only the phone knows, so theirs stay the layout's box here.
 

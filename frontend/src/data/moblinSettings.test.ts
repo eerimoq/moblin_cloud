@@ -334,6 +334,25 @@ describe("encodeWidget", () => {
     expect(normalizeWidget(roundTrip(encoded)).text.formatString).toBe("{shortTime}");
   });
 
+  test("keeps the HTML of a browser widget", () => {
+    const widget = normalizeWidget({
+      id: widgetId,
+      type: "Browser",
+      browser: { source: "HTML", html: "<h1>Hello</h1>" },
+    });
+    const encoded = encodeWidget(widget).browser as Record<string, unknown>;
+    expect([encoded.source, encoded.html]).toEqual(["HTML", "<h1>Hello</h1>"]);
+  });
+
+  test("a browser widget from an older Moblin has no HTML", () => {
+    const widget = normalizeWidget({
+      id: widgetId,
+      type: "Browser",
+      browser: { source: "URL", url: "https://example.com" },
+    });
+    expect([widget.browser.source, widget.browser.html]).toEqual(["URL", ""]);
+  });
+
   test("keeps fields it does not know", () => {
     const widget = normalizeWidget({ id: widgetId, type: "Text", fromNewerMoblin: 1 });
     expect(encodeWidget(widget).fromNewerMoblin).toBe(1);

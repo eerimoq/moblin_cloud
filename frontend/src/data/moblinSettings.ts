@@ -346,13 +346,14 @@ export type SettingsWidgetText = {
 
 export type BrowserMode = "periodicAudioAndVideo" | "audioAndVideoOnly" | "audioOnly";
 
-export type BrowserSource = "URL" | "Files";
+export type BrowserSource = "URL" | "Files" | "HTML";
 
 export type SettingsWidgetBrowser = {
   id: string;
   source: BrowserSource;
   url: string;
   fileName: string;
+  html: string;
   width: number;
   height: number;
   matchSceneSize: boolean;
@@ -1048,6 +1049,7 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     source: "URL",
     url: "",
     fileName: "",
+    html: "",
     width: 500,
     height: 500,
     matchSceneSize: false,

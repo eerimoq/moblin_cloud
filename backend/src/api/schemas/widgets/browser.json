@@ -1,9 +1,10 @@
 {
   "browser": {
     "id": "uuid, Moblin's own, leave as it is",
-    "source": "URL | Files",
+    "source": "URL | Files | HTML",
     "url": "string, the http or https page it shows when source is URL, may be empty",
     "fileName": "string, the website picked in Moblin when source is Files, cannot be changed",
+    "html": "string, the page's HTML when source is HTML, shows nothing when empty",
     "width": "integer, pixels from 1 to 3999",
     "height": "integer, pixels from 1 to 3999",
     "matchSceneSize": "boolean, true makes it as large as the canvas",

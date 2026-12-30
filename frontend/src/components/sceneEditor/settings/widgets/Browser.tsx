@@ -18,6 +18,7 @@ import { t } from "../../../../i18n";
 export const browserSources = (): { id: BrowserSource; name: string }[] => [
   { id: "URL", name: t("URL") },
   { id: "Files", name: t("Files") },
+  { id: "HTML", name: "HTML" },
 ];
 
 export function BrowserFilesSection(props: { fileName: string }) {
@@ -79,6 +80,25 @@ export function BrowserForm(props: WidgetFormProps) {
             value={browser().url}
             validate={validUrl}
             onSubmit={setter(props.edit, "browser", "url")}
+          />
+        </Show>
+        <Show when={browser().source === "HTML"}>
+          <TextRow
+            stack={props.stack}
+            label="HTML"
+            value={browser().html}
+            placeholder="<html></html>"
+            multiline
+            footers={[
+              t("For example:"),
+              "",
+              "<html>",
+              "  <body>",
+              "    <h1>Hello!</h1>",
+              "  </body>",
+              "</html>",
+            ]}
+            onSubmit={setter(props.edit, "browser", "html")}
           />
         </Show>
       </Section>

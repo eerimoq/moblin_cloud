@@ -240,12 +240,7 @@ export function WidgetWizard(props: {
                   onPick={setter(edit, "browser", "source")}
                 />
               </Section>
-              <Show
-                when={widget().browser.source === "URL"}
-                fallback={
-                  <Footer>{t("Pick the website on the phone once the widget is created.")}</Footer>
-                }
-              >
+              <Show when={widget().browser.source === "URL"}>
                 <InlineField
                   header={t("URL")}
                   value={widget().browser.url}
@@ -254,9 +249,29 @@ export function WidgetWizard(props: {
                   onInput={setter(edit, "browser", "url")}
                 />
               </Show>
+              <Show when={widget().browser.source === "Files"}>
+                <Footer>{t("Pick the website on the phone once the widget is created.")}</Footer>
+              </Show>
+              <Show when={widget().browser.source === "HTML"}>
+                <Section header="HTML">
+                  <textarea
+                    class="min-h-[110px] w-full resize-none bg-transparent px-4 py-2 text-[17px] outline-none placeholder:text-phone-border"
+                    value={widget().browser.html}
+                    placeholder="<html></html>"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    onInput={(event) =>
+                      edit((draft) => {
+                        draft.browser.html = event.currentTarget.value;
+                      })
+                    }
+                  />
+                </Section>
+              </Show>
               <CreateRow
                 disabled={
-                  widget().browser.source === "URL" && validUrl(widget().browser.url) !== null
+                  (widget().browser.source === "URL" && validUrl(widget().browser.url) !== null) ||
+                  (widget().browser.source === "HTML" && widget().browser.html.trim() === "")
                 }
                 onClick={create}
               />
