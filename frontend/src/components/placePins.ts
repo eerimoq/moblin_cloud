@@ -2,6 +2,7 @@ import L from "leaflet";
 import { countText, type Face, type Pin } from "../data/places";
 import { isColor } from "../data/remoteControl";
 import { t } from "../i18n";
+import { zoomsExactly } from "./placeZoom";
 import { verifiedCheck, verifiedDisc } from "./VerifiedBadge";
 
 const liveLabel = () => {
@@ -242,13 +243,17 @@ const badgeIcon = (
 function steadyMarker(spot: L.LatLngExpression, options: L.MarkerOptions) {
   const marker = L.marker(spot, options);
   const internals = marker as unknown as {
+    _map: L.Map;
     _setPos: (pos: L.Point) => void;
     _zIndex: number;
     _resetZIndex: () => void;
   };
   const setPos = internals._setPos.bind(marker);
   internals._setPos = (pos) => {
-    setPos(pos);
+    const map = internals._map;
+    setPos(
+      zoomsExactly(map) ? map.project(marker.getLatLng()).subtract(map.getPixelOrigin()) : pos,
+    );
     internals._zIndex =
       Math.round(L.CRS.EPSG3857.latLngToPoint(marker.getLatLng(), 10).y) +
       (marker.options.zIndexOffset ?? 0) * 1024;

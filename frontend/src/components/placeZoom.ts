@@ -1,6 +1,10 @@
 import L from "leaflet";
 import { t } from "../i18n";
 
+const exact = new WeakSet<L.Map>();
+
+export const zoomsExactly = (map: L.Map) => exact.has(map);
+
 export function smoothZoom(created: L.Map, area: HTMLElement) {
   const internals = created as unknown as {
     _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
@@ -12,10 +16,9 @@ export function smoothZoom(created: L.Map, area: HTMLElement) {
   };
   internals._animateZoom = (center, zoom) =>
     created.flyTo(center, zoom, { duration: 0.25, noMoveStart: true });
-  let exact = false;
   const roundedOrigin = internals._getNewPixelOrigin.bind(created);
   internals._getNewPixelOrigin = (center, zoom) =>
-    exact
+    exact.has(created)
       ? created
           .project(center, zoom)
           .subtract(created.getSize().divideBy(2))
@@ -35,33 +38,16 @@ export function smoothZoom(created: L.Map, area: HTMLElement) {
         const offset = level.origin
           .multiplyBy(scale)
           .subtract(internals._getNewPixelOrigin(center, zoom));
-        L.DomUtil.setTransform(level.el, exact ? offset : offset.round(), scale);
+        L.DomUtil.setTransform(level.el, exact.has(created) ? offset : offset.round(), scale);
       };
     }
   });
-  const placePins = () => {
-    if (!exact) {
-      return;
-    }
-    created.eachLayer((layer) => {
-      const pin = layer as unknown as { _icon?: HTMLElement; _latlng?: L.LatLng };
-      if (pin._icon && pin._latlng) {
-        L.DomUtil.setPosition(
-          pin._icon,
-          created.project(pin._latlng).subtract(created.getPixelOrigin()),
-        );
-      }
-    });
-  };
-  const startExact = () => (exact = true);
   const endExact = () => {
-    if (exact) {
-      exact = false;
+    if (exact.delete(created)) {
       internals._move(created.getCenter(), created.getZoom(), { pinch: true });
     }
   };
-  created.on("zoomstart", startExact);
-  created.on("move", placePins);
+  created.on("zoomstart", () => exact.add(created));
   created.on("zoomend moveend", endExact);
   const limited = (zoom: number) =>
     Math.max(created.getMinZoom(), Math.min(created.getMaxZoom(), zoom));
@@ -138,9 +124,6 @@ export function smoothZoom(created: L.Map, area: HTMLElement) {
 
   return () => {
     area.removeEventListener("wheel", wheel);
-    created.off("zoomstart", startExact);
-    created.off("move", placePins);
-    created.off("zoomend moveend", endExact);
     stopGlide();
     clearTimeout(pinchEnd);
     cancelAnimationFrame(frame);
