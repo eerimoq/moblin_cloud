@@ -4,6 +4,7 @@ import {
   ButtonRow,
   ColorRow,
   FeatureVideosSection,
+  FooterLines,
   MenuRow,
   PickerRow,
   ReorderableList,
@@ -14,6 +15,8 @@ import {
   setter,
 } from "../Form";
 import { widgetIcon } from "../icons";
+import { Toggle } from "../../MoblinParts";
+import { pickerItems, rotationItems } from "./widgets/shared";
 import type { Stack } from "../Stack";
 import type { Editor } from "../store";
 import {
@@ -31,9 +34,9 @@ import {
   type VideoStabilizationMode,
 } from "../../../data/moblinSettings";
 import { SceneResolver } from "../../../data/sceneResolver";
-import type { Size } from "../../../data/widgetOutlines";
 import { featureVideos } from "../../../data/featureVideos";
 import { t } from "../../../i18n";
+import { moved } from "../../../store";
 
 const stabilizationModes = (): { id: VideoStabilizationMode; name: string }[] => [
   { id: "Off", name: t("Off") },
@@ -88,7 +91,6 @@ export function SceneSettings(props: {
   editor: Editor;
   stack: Stack;
   sceneId: string;
-  canvas: Size;
   settings: DeviceSettings | null;
   onCreateWidget: () => void;
 }) {
@@ -163,37 +165,23 @@ export function SceneSettings(props: {
                         />
                         <span class="min-w-0 flex-1 truncate">{widget().name}</span>
                       </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={widget().enabled ? "true" : "false"}
-                        aria-label={widget().name}
-                        class={[
-                          "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors disabled:opacity-50",
-                          widget().enabled ? "bg-phone-switch" : "bg-phone-separator",
-                        ]}
+                      <Toggle
+                        label={widget().name}
+                        on={widget().enabled}
                         disabled={readOnly()}
-                        onClick={() =>
+                        onToggle={(enabled) =>
                           editor.editWidget(widget().id, (draft) => {
-                            draft.enabled = !draft.enabled;
+                            draft.enabled = enabled;
                           })
                         }
-                      >
-                        <span
-                          class={[
-                            "absolute top-[2px] left-[2px] size-[27px] rounded-full bg-white shadow transition-transform",
-                            { "translate-x-[20px]": widget().enabled },
-                          ]}
-                        />
-                      </button>
+                      />
                     </div>
                   )}
                 </Show>
               )}
               onMove={(from, to) =>
                 edit((draft) => {
-                  const [moved] = draft.widgets.splice(from, 1);
-                  draft.widgets.splice(to, 0, moved!);
+                  moved(draft.widgets, from, to);
                 })
               }
               onDelete={(sceneWidget) =>
@@ -248,10 +236,7 @@ export function SceneSettings(props: {
             <Show when={current().cameraPosition !== "None"}>
               <MenuRow
                 label={t("Rotation")}
-                items={[0, 90, 180, 270].map((degrees) => ({
-                  id: String(degrees),
-                  name: `${degrees}°`,
-                }))}
+                items={rotationItems()}
                 selected={String(current().videoSourceRotation)}
                 onPick={(id) =>
                   edit((draft) => {
@@ -293,25 +278,24 @@ export function SceneSettings(props: {
           </Section>
           <Section
             footer={
-              <span class="flex flex-col">
-                <span>{t("Switching between scenes in the same group may be instant.")}</span>
-                <Show when={editor.state.options?.forceSceneSwitchTransition}>
-                  <span>&nbsp;</span>
-                  <span>
-                    {t(
-                      "⚠️ Disable Settings → Scenes → Scene switching → Force transition to enable groups.",
-                    )}
-                  </span>
-                </Show>
-              </span>
+              <FooterLines
+                lines={[
+                  t("Switching between scenes in the same group may be instant."),
+                  ...(editor.state.options?.forceSceneSwitchTransition
+                    ? [
+                        "",
+                        t(
+                          "⚠️ Disable Settings → Scenes → Scene switching → Force transition to enable groups.",
+                        ),
+                      ]
+                    : []),
+                ]}
+              />
             }
           >
             <MenuRow
               label={t("Quick switch group")}
-              items={[
-                { id: "", name: t("-- None --") },
-                ...[1, 2, 3, 4].map((group) => ({ id: String(group), name: String(group) })),
-              ]}
+              items={[{ id: "", name: t("-- None --") }, ...pickerItems([1, 2, 3, 4])]}
               selected={
                 current().quickSwitchGroup === null ? "" : String(current().quickSwitchGroup)
               }

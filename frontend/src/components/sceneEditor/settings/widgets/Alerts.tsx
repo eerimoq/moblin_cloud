@@ -3,8 +3,9 @@ import type { JSX } from "@solidjs/web";
 import Icon from "../../../Icon";
 import {
   ButtonRow,
+  CheckRow,
   ColorRow,
-  LinkRow,
+  FooterLines,
   MenuRow,
   ReorderableList,
   Secret,
@@ -17,7 +18,14 @@ import {
   setter,
   PageRow,
 } from "../../Form";
-import { fontDesignItems, fontWeightItems, validUrl, type WidgetFormProps } from "./shared";
+import {
+  fontDesignItems,
+  fontWeightItems,
+  galleryImages,
+  gallerySounds,
+  validUrl,
+  type WidgetFormProps,
+} from "./shared";
 import { PositioningRectangle } from "./PositioningRectangle";
 import { VoicesPage } from "./Voices";
 import { CreatePage } from "../../wizards/Sheet";
@@ -29,14 +37,13 @@ import {
   defaultKickGifts,
   newUuid,
   sameId,
-  type FontDesign,
-  type FontWeight,
   type MediaGalleryItem,
   type SettingsAlert,
   type SettingsWidget,
 } from "../../../../data/moblinSettings";
 import { isValidNonEmpty } from "../../../../data/streamUrls";
 import { language, t } from "../../../../i18n";
+import { moved, removeWhere } from "../../../../store";
 
 type AlertPath = (widget: SettingsWidget) => SettingsAlert | undefined;
 
@@ -50,6 +57,9 @@ const editAlert = (props: AlertProps, change: (alert: SettingsAlert) => void) =>
     }
   });
 
+const alertSetter = <K extends keyof SettingsAlert>(props: AlertProps, key: K) =>
+  setter((change: (alert: SettingsAlert) => void) => editAlert(props, change), key);
+
 const gallery = (editor: Editor) => editor.state.gallery;
 
 const mediaName = (items: MediaGalleryItem[], id: string) =>
@@ -62,8 +72,8 @@ const fixAlertMedias = (editor: Editor) => {
   if (!current || !firstImage || !firstSound) {
     return;
   }
-  const images = [...current.bundledImages, ...current.customImages];
-  const sounds = [...current.bundledSounds, ...current.customSounds];
+  const images = galleryImages(editor);
+  const sounds = gallerySounds(editor);
   const missingImage = (alert: SettingsAlert) =>
     !images.some((image) => sameId(image.id, alert.imageId));
   const missingSound = (alert: SettingsAlert) =>
@@ -117,10 +127,7 @@ function MediaGalleryPage(props: AlertProps & { kind: "images" | "sounds" }) {
 function ImageSelectorPage(props: AlertProps) {
   const readOnly = useReadOnly();
   const alert = () => props.alert(props.widget)!;
-  const images = () => {
-    const current = gallery(props.editor);
-    return current ? [...current.bundledImages, ...current.customImages] : [];
-  };
+  const images = () => galleryImages(props.editor);
   return (
     <>
       <Section>
@@ -152,11 +159,7 @@ function ImageSelectorPage(props: AlertProps) {
           maximum={10}
           step={1}
           format={(value) => String(value)}
-          onChange={(value) =>
-            editAlert(props, (draft) => {
-              draft.imageLoopCount = value;
-            })
-          }
+          onChange={alertSetter(props, "imageLoopCount")}
         />
       </Section>
       <Section>
@@ -171,53 +174,33 @@ function ImageSelectorPage(props: AlertProps) {
 }
 
 function SoundSelectorPage(props: AlertProps) {
-  const readOnly = useReadOnly();
   const alert = () => props.alert(props.widget)!;
-  const sounds = () => {
-    const current = gallery(props.editor);
-    return current ? [...current.bundledSounds, ...current.customSounds] : [];
-  };
+  const sounds = () => gallerySounds(props.editor);
   return (
     <>
       <Section>
         <For each={sounds()}>
           {(sound) => (
-            <div class="flex min-h-[44px] items-center gap-3 px-4 py-2 text-[17px]">
-              <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
-                disabled={readOnly()}
-                onClick={() =>
-                  editAlert(props, (draft) => {
-                    draft.soundId = sound.id;
-                  })
-                }
-              >
-                <span class="min-w-0 flex-1 truncate">{sound.name}</span>
-                <Show when={sameId(alert().soundId, sound.id)}>
-                  <Icon name="check" class="size-[18px] text-phone-tint" />
-                </Show>
-              </button>
-            </div>
+            <CheckRow
+              label={sound.name}
+              checked={sameId(alert().soundId, sound.id)}
+              onClick={() =>
+                editAlert(props, (draft) => {
+                  draft.soundId = sound.id;
+                })
+              }
+            />
           )}
         </For>
-        <div class="flex min-h-[44px] items-center gap-3 px-4 py-2 text-[17px]">
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
-            disabled={readOnly()}
-            onClick={() =>
-              editAlert(props, (draft) => {
-                draft.soundId = null;
-              })
-            }
-          >
-            <span class="min-w-0 flex-1 truncate">{t("-- None --")}</span>
-            <Show when={alert().soundId === null}>
-              <Icon name="check" class="size-[18px] text-phone-tint" />
-            </Show>
-          </button>
-        </div>
+        <CheckRow
+          label={t("-- None --")}
+          checked={alert().soundId === null}
+          onClick={() =>
+            editAlert(props, (draft) => {
+              draft.soundId = null;
+            })
+          }
+        />
       </Section>
       <Section>
         <PageRow
@@ -232,7 +215,6 @@ function SoundSelectorPage(props: AlertProps) {
 
 function AlertMedia(props: AlertProps) {
   const alert = () => props.alert(props.widget)!;
-  const current = () => gallery(props.editor);
   return (
     <>
       <Section header={t("Media")}>
@@ -243,11 +225,7 @@ function AlertMedia(props: AlertProps) {
             { id: "video", name: t("Video") },
           ]}
           selected={alert().mediaType}
-          onPick={(id) =>
-            editAlert(props, (draft) => {
-              draft.mediaType = id as "gifAndSound" | "video";
-            })
-          }
+          onPick={alertSetter(props, "mediaType")}
         />
       </Section>
       <Section
@@ -260,19 +238,15 @@ function AlertMedia(props: AlertProps) {
           <PageRow
             stack={props.stack}
             label={t("Image")}
-            value={mediaName(
-              [...(current()?.bundledImages ?? []), ...(current()?.customImages ?? [])],
-              alert().imageId,
-            )}
+            value={mediaName(galleryImages(props.editor), alert().imageId)}
             render={() => <ImageSelectorPage {...props} />}
           />
           <PageRow
             stack={props.stack}
             label={t("Sound")}
             value={
-              [...(current()?.bundledSounds ?? []), ...(current()?.customSounds ?? [])].find(
-                (sound) => sameId(sound.id, alert().soundId),
-              )?.name ?? t("-- None --")
+              gallerySounds(props.editor).find((sound) => sameId(sound.id, alert().soundId))
+                ?.name ?? t("-- None --")
             }
             render={() => <SoundSelectorPage {...props} />}
           />
@@ -294,11 +268,7 @@ function AlertPosition(props: AlertProps) {
             { id: "Face", name: t("Face") },
           ]}
           selected={alert().positionType}
-          onPick={(id) =>
-            editAlert(props, (draft) => {
-              draft.positionType = id as "Scene" | "Face";
-            })
-          }
+          onPick={alertSetter(props, "positionType")}
         />
       </Section>
       <Show when={alert().positionType === "Face"}>
@@ -307,11 +277,7 @@ function AlertPosition(props: AlertProps) {
             image={asset("alert-face.png")}
             aspect="515 / 635"
             rect={alert().facePosition}
-            onChange={(rect) =>
-              editAlert(props, (draft) => {
-                draft.facePosition = rect;
-              })
-            }
+            onChange={alertSetter(props, "facePosition")}
           />
         </Section>
       </Show>
@@ -329,20 +295,12 @@ function AlertColorsAndFont(props: AlertProps) {
         <ColorRow
           label={t("Text")}
           color={alert().textColor}
-          onChange={(color) =>
-            editAlert(props, (draft) => {
-              draft.textColor = color;
-            })
-          }
+          onChange={alertSetter(props, "textColor")}
         />
         <ColorRow
           label={t("Accent")}
           color={alert().accentColor}
-          onChange={(color) =>
-            editAlert(props, (draft) => {
-              draft.accentColor = color;
-            })
-          }
+          onChange={alertSetter(props, "accentColor")}
         />
       </Section>
       <Section header={t("Font")}>
@@ -363,21 +321,13 @@ function AlertColorsAndFont(props: AlertProps) {
           label={t("Design")}
           items={designs}
           selected={alert().fontDesign}
-          onPick={(id) =>
-            editAlert(props, (draft) => {
-              draft.fontDesign = id as FontDesign;
-            })
-          }
+          onPick={alertSetter(props, "fontDesign")}
         />
         <MenuRow
           label={t("Weight")}
           items={weights}
           selected={alert().fontWeight}
-          onPick={(id) =>
-            editAlert(props, (draft) => {
-              draft.fontWeight = id as FontWeight;
-            })
-          }
+          onPick={alertSetter(props, "fontWeight")}
         />
       </Section>
     </Show>
@@ -391,11 +341,7 @@ function AlertTextToSpeech(props: AlertProps) {
       <ToggleRow
         label={t("Enabled")}
         on={alert().textToSpeechEnabled}
-        onToggle={(on) =>
-          editAlert(props, (draft) => {
-            draft.textToSpeechEnabled = on;
-          })
-        }
+        onToggle={alertSetter(props, "textToSpeechEnabled")}
       />
       <SliderRow
         label={t("Delay")}
@@ -404,11 +350,7 @@ function AlertTextToSpeech(props: AlertProps) {
         maximum={5}
         step={0.5}
         format={(value) => value.toFixed(1)}
-        onChange={(value) =>
-          editAlert(props, (draft) => {
-            draft.textToSpeechDelay = value;
-          })
-        }
+        onChange={alertSetter(props, "textToSpeechDelay")}
       />
       <PageRow
         stack={props.stack}
@@ -443,11 +385,7 @@ function AlertEditor(props: AlertProps & { before?: JSX.Element; simple?: boolea
             <ToggleRow
               label={t("Enabled")}
               on={alert().enabled}
-              onToggle={(on) =>
-                editAlert(props, (draft) => {
-                  draft.enabled = on;
-                })
-              }
+              onToggle={alertSetter(props, "enabled")}
             />
           </Section>
           {props.before}
@@ -463,8 +401,15 @@ function AlertEditor(props: AlertProps & { before?: JSX.Element; simple?: boolea
   );
 }
 
-const pushAlert = (props: WidgetFormProps, title: string, alert: AlertPath) =>
-  props.stack.push({ title, render: () => <AlertEditor {...props} alert={alert} /> });
+function AlertRow(props: WidgetFormProps & { label: string; alert: AlertPath }) {
+  return (
+    <PageRow
+      stack={props.stack}
+      label={props.label}
+      render={() => <AlertEditor {...props} alert={props.alert} />}
+    />
+  );
+}
 
 const compactCount = (count: number) => {
   try {
@@ -560,15 +505,15 @@ function ThresholdList(props: WidgetFormProps & { kind: "cheerBits" | "kickGifts
   return (
     <Section
       footer={
-        <span class="flex flex-col">
-          <span>
-            {props.kind === "cheerBits"
+        <FooterLines
+          lines={[
+            props.kind === "cheerBits"
               ? t("The first item that matches cheered bits will be played.")
-              : t("The first item that matches kicks amount will be played.")}
-          </span>
-          <span>&nbsp;</span>
-          <span>{t("Delete an item with its trash button.")}</span>
-        </span>
+              : t("The first item that matches kicks amount will be played."),
+            "",
+            t("Delete an item with its trash button."),
+          ]}
+        />
       }
     >
       <ReorderableList
@@ -585,22 +530,12 @@ function ThresholdList(props: WidgetFormProps & { kind: "cheerBits" | "kickGifts
         )}
         onMove={(from, to) =>
           props.edit((draft) => {
-            const list = listOf(draft);
-            const [moved] = list.splice(from, 1);
-            list.splice(to, 0, moved!);
+            moved(listOf(draft), from, to);
           })
         }
         onDelete={(item) =>
           props.edit((draft) => {
-            if (props.kind === "cheerBits") {
-              draft.alerts.twitch.cheerBits = draft.alerts.twitch.cheerBits.filter(
-                (candidate) => candidate.id !== item.id,
-              );
-            } else {
-              draft.alerts.kick.kickGifts = draft.alerts.kick.kickGifts.filter(
-                (candidate) => candidate.id !== item.id,
-              );
-            }
+            removeWhere(listOf(draft), (candidate) => candidate.id === item.id);
           })
         }
       />
@@ -623,20 +558,13 @@ function ThresholdList(props: WidgetFormProps & { kind: "cheerBits" | "kickGifts
 function TwitchPage(props: WidgetFormProps) {
   return (
     <Section>
-      <LinkRow
-        label={t("Follows")}
-        onClick={() => pushAlert(props, t("Follows"), (widget) => widget.alerts.twitch.follows)}
-      />
-      <LinkRow
+      <AlertRow {...props} label={t("Follows")} alert={(widget) => widget.alerts.twitch.follows} />
+      <AlertRow
+        {...props}
         label={t("Subscriptions")}
-        onClick={() =>
-          pushAlert(props, t("Subscriptions"), (widget) => widget.alerts.twitch.subscriptions)
-        }
+        alert={(widget) => widget.alerts.twitch.subscriptions}
       />
-      <LinkRow
-        label={t("Raids")}
-        onClick={() => pushAlert(props, t("Raids"), (widget) => widget.alerts.twitch.raids)}
-      />
+      <AlertRow {...props} label={t("Raids")} alert={(widget) => widget.alerts.twitch.raids} />
       <PageRow
         stack={props.stack}
         label={t("Cheers")}
@@ -649,30 +577,18 @@ function TwitchPage(props: WidgetFormProps) {
 function KickPage(props: WidgetFormProps) {
   return (
     <Section>
-      <LinkRow
+      <AlertRow
+        {...props}
         label={t("Subscriptions")}
-        onClick={() =>
-          pushAlert(props, t("Subscriptions"), (widget) => widget.alerts.kick.subscriptions)
-        }
+        alert={(widget) => widget.alerts.kick.subscriptions}
       />
-      <LinkRow
+      <AlertRow
+        {...props}
         label={t("Gift subscriptions")}
-        onClick={() =>
-          pushAlert(
-            props,
-            t("Gift subscriptions"),
-            (widget) => widget.alerts.kick.giftedSubscriptions,
-          )
-        }
+        alert={(widget) => widget.alerts.kick.giftedSubscriptions}
       />
-      <LinkRow
-        label={t("Hosts")}
-        onClick={() => pushAlert(props, t("Hosts"), (widget) => widget.alerts.kick.hosts)}
-      />
-      <LinkRow
-        label={t("Rewards")}
-        onClick={() => pushAlert(props, t("Rewards"), (widget) => widget.alerts.kick.rewards)}
-      />
+      <AlertRow {...props} label={t("Hosts")} alert={(widget) => widget.alerts.kick.hosts} />
+      <AlertRow {...props} label={t("Rewards")} alert={(widget) => widget.alerts.kick.rewards} />
       <PageRow
         stack={props.stack}
         label={t("Kicks")}
@@ -682,36 +598,29 @@ function KickPage(props: WidgetFormProps) {
   );
 }
 
+type NamedAlert = { id: string; name?: string; string?: string; alert: SettingsAlert };
+
 const chatBotCommandName = (value: string) => value.toLowerCase().replace(/\s+/g, "");
 
 function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" }) {
   const commands = () => props.kind === "commands";
-  const items = (): { id: string; label: string; alert: SettingsAlert }[] =>
-    commands()
-      ? props.widget.alerts.chatBot.commands.map((command) => ({
-          id: command.id,
-          label: command.name,
-          alert: command.alert,
-        }))
-      : props.widget.alerts.speechToText.strings.map((string) => ({
-          id: string.id,
-          label: string.string,
-          alert: string.alert,
-        }));
+  const listOf = (widget: SettingsWidget): NamedAlert[] =>
+    commands() ? widget.alerts.chatBot.commands : widget.alerts.speechToText.strings;
+  const labelOf = (item: NamedAlert) => item.name ?? item.string ?? "";
   const open = (id: string) => {
-    const label = () => items().find((candidate) => candidate.id === id)?.label ?? "";
+    const itemOf = (widget: SettingsWidget) =>
+      listOf(widget).find((candidate) => candidate.id === id);
+    const label = () => {
+      const item = itemOf(props.widget);
+      return item ? labelOf(item) : "";
+    };
     const setLabel = (value: string) =>
       props.edit((draft) => {
-        if (commands()) {
-          const target = draft.alerts.chatBot.commands.find((candidate) => candidate.id === id);
-          if (target) {
-            target.name = chatBotCommandName(value);
-          }
-        } else {
-          const target = draft.alerts.speechToText.strings.find((candidate) => candidate.id === id);
-          if (target) {
-            target.string = value;
-          }
+        const target = itemOf(draft);
+        if (target && commands()) {
+          target.name = chatBotCommandName(value);
+        } else if (target) {
+          target.string = value;
         }
       });
     props.stack.push({
@@ -720,11 +629,7 @@ function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" 
         <AlertEditor
           {...props}
           simple={!commands()}
-          alert={(widget) =>
-            commands()
-              ? widget.alerts.chatBot.commands.find((candidate) => candidate.id === id)?.alert
-              : widget.alerts.speechToText.strings.find((candidate) => candidate.id === id)?.alert
-          }
+          alert={(widget) => itemOf(widget)?.alert}
           before={
             <Section
               footer={
@@ -798,23 +703,21 @@ function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" 
   return (
     <Section
       footer={
-        <span class="flex flex-col">
-          <span>
-            {commands()
+        <FooterLines
+          lines={[
+            commands()
               ? t("Trigger alerts with chat bot commands.")
-              : t("Trigger alerts when you say something.")}
-          </span>
-          <span>&nbsp;</span>
-          <span>
-            {commands()
+              : t("Trigger alerts when you say something."),
+            "",
+            commands()
               ? t("Delete a command with its trash button.")
-              : t("Delete a string with its trash button.")}
-          </span>
-        </span>
+              : t("Delete a string with its trash button."),
+          ]}
+        />
       }
     >
       <ReorderableList
-        items={items()}
+        items={listOf(props.widget)}
         render={(item) => (
           <button
             type="button"
@@ -822,22 +725,14 @@ function NamedAlertList(props: WidgetFormProps & { kind: "commands" | "strings" 
             onClick={() => open(item.id)}
           >
             <span class={["min-w-0 flex-1 truncate", { capitalize: commands() }]}>
-              {item.label}
+              {labelOf(item)}
             </span>
             <Icon name="chevron-right" class="size-[16px] shrink-0 text-phone-border" />
           </button>
         )}
         onDelete={(item) =>
           props.edit((draft) => {
-            if (commands()) {
-              draft.alerts.chatBot.commands = draft.alerts.chatBot.commands.filter(
-                (candidate) => candidate.id !== item.id,
-              );
-            } else {
-              draft.alerts.speechToText.strings = draft.alerts.speechToText.strings.filter(
-                (candidate) => candidate.id !== item.id,
-              );
-            }
+            removeWhere(listOf(draft), (candidate) => candidate.id === item.id);
           })
         }
       />
@@ -910,17 +805,17 @@ export function AlertsForm(props: WidgetFormProps) {
   return (
     <>
       <Section>
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label="Twitch"
           icon="twitch"
-          onClick={() =>
-            props.stack.push({ title: "Twitch", render: () => <TwitchPage {...props} /> })
-          }
+          render={() => <TwitchPage {...props} />}
         />
-        <LinkRow
+        <PageRow
+          stack={props.stack}
           label="Kick"
           icon="kick"
-          onClick={() => props.stack.push({ title: "Kick", render: () => <KickPage {...props} /> })}
+          render={() => <KickPage {...props} />}
         />
         <PageRow
           stack={props.stack}
@@ -928,11 +823,10 @@ export function AlertsForm(props: WidgetFormProps) {
           icon="cloud"
           render={() => (
             <Section>
-              <LinkRow
+              <AlertRow
+                {...props}
                 label={t("Message")}
-                onClick={() =>
-                  pushAlert(props, t("Message"), (widget) => widget.alerts.moblinCloud.tips)
-                }
+                alert={(widget) => widget.alerts.moblinCloud.tips}
               />
             </Section>
           )}

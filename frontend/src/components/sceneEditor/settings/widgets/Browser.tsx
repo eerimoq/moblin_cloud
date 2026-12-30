@@ -21,7 +21,7 @@ export const browserSources = (): { id: BrowserSource; name: string }[] => [
   { id: "HTML", name: "HTML" },
 ];
 
-export function BrowserFilesSection(props: { fileName: string }) {
+function BrowserFilesSection(props: { fileName: string }) {
   return (
     <PhoneFileSection
       header={t("Website")}

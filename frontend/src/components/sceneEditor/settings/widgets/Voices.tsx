@@ -1,6 +1,5 @@
-import { For, Show } from "solid-js";
-import Icon from "../../../Icon";
-import { ButtonRow, PlainRow, Section, useReadOnly, PageRow } from "../../Form";
+import { For } from "solid-js";
+import { ButtonRow, CheckRow, PlainRow, Section, PageRow } from "../../Form";
 import type { Stack } from "../../Stack";
 import {
   defaultVoice,
@@ -54,7 +53,6 @@ export function VoicesPage(props: {
   voices: Record<string, SettingsVoice>;
   onPick: (language: string, voice: SettingsVoice | undefined) => void;
 }) {
-  const readOnly = useReadOnly();
   return (
     <Section footer={t("TTS Monster and ElevenLabs voices are picked on the phone.")}>
       <For each={props.languages}>
@@ -68,24 +66,16 @@ export function VoicesPage(props: {
                 <Section>
                   <For each={entry.voices}>
                     {(voice) => (
-                      <button
-                        type="button"
-                        class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px] disabled:opacity-50"
-                        disabled={readOnly()}
+                      <CheckRow
+                        label={voiceLabel(voiceFlag(voice.language), voice.name)}
+                        checked={isAppleVoice(props.voices[entry.language], voice.identifier)}
                         onClick={() =>
                           props.onPick(entry.language, {
                             ...defaultVoice(),
                             apple: { voice: voice.identifier },
                           })
                         }
-                      >
-                        <span class="min-w-0 flex-1 truncate">
-                          {voiceLabel(voiceFlag(voice.language), voice.name)}
-                        </span>
-                        <Show when={isAppleVoice(props.voices[entry.language], voice.identifier)}>
-                          <Icon name="check" class="size-[18px] text-phone-tint" />
-                        </Show>
-                      </button>
+                      />
                     )}
                   </For>
                 </Section>

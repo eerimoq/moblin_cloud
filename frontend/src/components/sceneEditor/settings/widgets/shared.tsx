@@ -1,5 +1,12 @@
 import { createSignal, Show } from "solid-js";
-import { PickerRow, Section, SliderRow, useReadOnly, type PickerItem } from "../../Form";
+import {
+  FooterLines,
+  PickerRow,
+  Section,
+  SliderRow,
+  useReadOnly,
+  type PickerItem,
+} from "../../Form";
 import type { Stack } from "../../Stack";
 import type { Editor } from "../../store";
 import {
@@ -25,7 +32,7 @@ export type WidgetFormProps = {
   edit: (change: (widget: SettingsWidget) => void) => void;
 };
 
-export const fontStyleName = (family: string, fontName: string) => {
+const fontStyleName = (family: string, fontName: string) => {
   const prefix = family.replaceAll(" ", "");
   const name = fontName.replaceAll("-", "");
   if (name.startsWith(prefix)) {
@@ -128,16 +135,7 @@ export function PhoneFileSection(props: {
   footers: string[];
 }) {
   return (
-    <Section
-      header={props.header}
-      footer={
-        <span class="flex flex-col">
-          {props.footers.map((footer) => (
-            <span>{footer}</span>
-          ))}
-        </span>
-      }
-    >
+    <Section header={props.header} footer={<FooterLines lines={props.footers} />}>
       <div class="flex min-h-[44px] w-full items-center justify-center px-4 py-2 text-[17px] text-phone-border">
         <span class="min-w-0 truncate">{props.name === "" ? props.placeholder : props.name}</span>
       </div>
@@ -206,6 +204,20 @@ export const displayStyleItems = (): { id: ChatDisplayStyle; name: string }[] =>
 
 export const pickerItems = (values: number[], name: (value: number) => string = String) =>
   values.map((value) => ({ id: String(value), name: name(value) }));
+
+export const rotationItems = () => pickerItems([0, 90, 180, 270], (degrees) => `${degrees}°`);
+
+export const keyOf = (value: object) => Object.keys(value)[0] ?? "";
+
+export const gallerySounds = (editor: Editor) => {
+  const gallery = editor.state.gallery;
+  return gallery ? [...gallery.bundledSounds, ...gallery.customSounds] : [];
+};
+
+export const galleryImages = (editor: Editor) => {
+  const gallery = editor.state.gallery;
+  return gallery ? [...gallery.bundledImages, ...gallery.customImages] : [];
+};
 
 export const secondsItems = (values: number[]) =>
   pickerItems(values, (count) => t("{count} sec", { count }));

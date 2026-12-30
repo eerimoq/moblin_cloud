@@ -1,8 +1,8 @@
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { useReadOnly } from "../../Form";
 import { clamped } from "../../../../data/sceneEditorGeometry";
 
-export type Fraction = { x: number; y: number; width: number; height: number };
+type Fraction = { x: number; y: number; width: number; height: number };
 
 type Anchor = "topLeft" | "topRight" | "bottomLeft" | "bottomRight" | "center";
 
@@ -96,8 +96,7 @@ const moved = (
 
 export function PositioningRectangle(props: {
   image: string | null;
-  portrait?: boolean;
-  aspect?: string;
+  aspect: string;
   rect: Fraction;
   onChange: (rect: Fraction) => void;
 }) {
@@ -126,7 +125,7 @@ export function PositioningRectangle(props: {
         "relative w-full overflow-hidden bg-phone-preview-dark select-none",
         { "touch-none": !readOnly() },
       ]}
-      style={{ "aspect-ratio": props.aspect ?? (props.portrait ? "9 / 16" : "16 / 9") }}
+      style={{ "aspect-ratio": props.aspect }}
       onPointerDown={(event) => {
         if (readOnly()) {
           return;
@@ -168,12 +167,14 @@ export function PositioningRectangle(props: {
           vector-effect="non-scaling-stroke"
         />
       </svg>
-      {corners().map(([x, y]) => (
-        <span
-          class="pointer-events-none absolute size-[12px] -translate-1/2 rounded-full border border-black bg-white"
-          style={{ left: `${x! * 100}%`, top: `${y! * 100}%` }}
-        />
-      ))}
+      <For each={corners()} keyed={false}>
+        {(corner) => (
+          <span
+            class="pointer-events-none absolute size-[12px] -translate-1/2 rounded-full border border-black bg-white"
+            style={{ left: `${corner()[0]! * 100}%`, top: `${corner()[1]! * 100}%` }}
+          />
+        )}
+      </For>
     </div>
   );
 }

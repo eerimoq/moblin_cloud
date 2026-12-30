@@ -1,7 +1,7 @@
 import Icon from "../../../Icon";
 import { ColorRow, MenuRow, PickerRow, Section, TextRow, setter } from "../../Form";
 import { symbolIcon } from "../../icons";
-import { minutesItems, type WidgetFormProps } from "./shared";
+import { gallerySounds, minutesItems, type WidgetFormProps } from "./shared";
 import { pomodoroBreakIcons, pomodoroFocusIcons } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
 
@@ -30,12 +30,8 @@ const breakIconNames: Record<string, string> = {
 
 export function PomodoroTimerForm(props: WidgetFormProps) {
   const timer = () => props.widget.pomodoroTimer;
-  const sounds = () => {
-    const gallery = props.editor.state.gallery;
-    return gallery ? [...gallery.bundledSounds, ...gallery.customSounds] : [];
-  };
   const soundItems = () => [
-    ...sounds().map((sound) => ({ id: sound.id, name: sound.name })),
+    ...gallerySounds(props.editor).map((sound) => ({ id: sound.id, name: sound.name })),
     { id: "", name: t("-- None --") },
   ];
   return (

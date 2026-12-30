@@ -1,6 +1,6 @@
 import { MenuRow, Section, SliderRow, ToggleRow, setter } from "../../Form";
 import { EffectsSection } from "./effects";
-import { VideoSourceRow, type WidgetFormProps } from "./shared";
+import { rotationItems, VideoSourceRow, type WidgetFormProps } from "./shared";
 import { t } from "../../../../i18n";
 
 export function VideoSourceForm(props: WidgetFormProps) {
@@ -18,7 +18,7 @@ export function VideoSourceForm(props: WidgetFormProps) {
       <Section>
         <MenuRow
           label={t("Rotation")}
-          items={[0, 90, 180, 270].map((degrees) => ({ id: String(degrees), name: `${degrees}°` }))}
+          items={rotationItems()}
           selected={String(source().rotation)}
           onPick={(id) =>
             props.edit((draft) => {

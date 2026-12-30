@@ -1,10 +1,10 @@
-import { createSignal, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import Icon from "../../../Icon";
 import { useReadOnly } from "../../Form";
 import { clamped } from "../../../../data/sceneEditorGeometry";
 import { t } from "../../../../i18n";
 
-export type MaskPoint = { x: number; y: number };
+type MaskPoint = { x: number; y: number };
 
 const handleRadius = 12;
 const edgeHitWidth = 20;
@@ -12,26 +12,31 @@ const dragThreshold = 6;
 const tapThreshold = 4;
 export const maskMinimumPoints = 3;
 
-export const catmullRomPath = (points: { x: number; y: number }[], tension: number) => {
+const curveTo = (points: MaskPoint[], index: number, tension: number) => {
+  const count = points.length;
+  const point0 = points[(index - 1 + count) % count]!;
+  const point1 = points[index]!;
+  const point2 = points[(index + 1) % count]!;
+  const point3 = points[(index + 2) % count]!;
+  const control1 = {
+    x: point1.x + (point2.x - point0.x) * tension,
+    y: point1.y + (point2.y - point0.y) * tension,
+  };
+  const control2 = {
+    x: point2.x - (point3.x - point1.x) * tension,
+    y: point2.y - (point3.y - point1.y) * tension,
+  };
+  return `C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${point2.x} ${point2.y}`;
+};
+
+const catmullRomPath = (points: MaskPoint[], tension: number) => {
   if (points.length === 0) {
     return "";
   }
   const count = points.length;
   let path = `M ${points[0]!.x} ${points[0]!.y}`;
   for (let index = 0; index < count; index += 1) {
-    const point0 = points[(index - 1 + count) % count]!;
-    const point1 = points[index]!;
-    const point2 = points[(index + 1) % count]!;
-    const point3 = points[(index + 2) % count]!;
-    const control1 = {
-      x: point1.x + (point2.x - point0.x) * tension,
-      y: point1.y + (point2.y - point0.y) * tension,
-    };
-    const control2 = {
-      x: point2.x - (point3.x - point1.x) * tension,
-      y: point2.y - (point3.y - point1.y) * tension,
-    };
-    path += ` C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${point2.x} ${point2.y}`;
+    path += ` ${curveTo(points, index, tension)}`;
   }
   return `${path} Z`;
 };
@@ -63,7 +68,7 @@ export function MaskCanvas(props: {
 }) {
   const readOnly = useReadOnly();
   let surface: HTMLDivElement | undefined;
-  const [size, setSize] = createSignal({ width: 1, height: 1 });
+  let size = { width: 1, height: 1 };
   let gesture: {
     start: MaskPoint;
     pendingDrag: number | null;
@@ -71,16 +76,16 @@ export function MaskCanvas(props: {
     panStart: MaskPoint[] | null;
   } | null = null;
   const toCanvas = (point: MaskPoint) => ({
-    x: (point.x / 100) * size().width,
-    y: (point.y / 100) * size().height,
+    x: (point.x / 100) * size.width,
+    y: (point.y / 100) * size.height,
   });
   const normalized = (location: MaskPoint): MaskPoint => ({
-    x: clamped((location.x / size().width) * 100, 0, 100),
-    y: clamped((location.y / size().height) * 100, 0, 100),
+    x: clamped((location.x / size.width) * 100, 0, 100),
+    y: clamped((location.y / size.height) * 100, 0, 100),
   });
   const local = (event: PointerEvent) => {
     const bounds = surface!.getBoundingClientRect();
-    setSize({ width: surface!.clientWidth, height: surface!.clientHeight });
+    size = { width: surface!.clientWidth, height: surface!.clientHeight };
     const scale = bounds.width / surface!.clientWidth;
     return { x: (event.clientX - bounds.left) / scale, y: (event.clientY - bounds.top) / scale };
   };
@@ -131,20 +136,8 @@ export function MaskCanvas(props: {
     if (edge === null || props.points.length < 2) {
       return "";
     }
-    const count = props.points.length;
-    const point0 = props.points[(edge - 1 + count) % count]!;
-    const point1 = props.points[edge]!;
-    const point2 = props.points[(edge + 1) % count]!;
-    const point3 = props.points[(edge + 2) % count]!;
-    const control1 = {
-      x: point1.x + (point2.x - point0.x) * props.tension,
-      y: point1.y + (point2.y - point0.y) * props.tension,
-    };
-    const control2 = {
-      x: point2.x - (point3.x - point1.x) * props.tension,
-      y: point2.y - (point3.y - point1.y) * props.tension,
-    };
-    return `M ${point1.x} ${point1.y} C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${point2.x} ${point2.y}`;
+    const point = props.points[edge]!;
+    return `M ${point.x} ${point.y} ${curveTo(props.points, edge, props.tension)}`;
   };
   return (
     <div class="flex flex-col gap-2">
@@ -191,8 +184,8 @@ export function MaskCanvas(props: {
             points[gesture.drag] = normalized(location);
             props.onChange(points);
           } else if (gesture.panStart) {
-            const dx = ((location.x - gesture.start.x) / size().width) * 100;
-            const dy = ((location.y - gesture.start.y) / size().height) * 100;
+            const dx = ((location.x - gesture.start.x) / size.width) * 100;
+            const dy = ((location.y - gesture.start.y) / size.height) * 100;
             props.onChange(
               gesture.panStart.map((point) => ({
                 x: clamped(point.x + dx, 0, 100),
@@ -252,15 +245,19 @@ export function MaskCanvas(props: {
             vector-effect="non-scaling-stroke"
           />
         </svg>
-        {props.points.map((point, index) => (
-          <span
-            class={[
-              "pointer-events-none absolute -translate-1/2 rounded-full border border-black",
-              index === props.selectedPoint ? "size-[17px] bg-phone-warn" : "size-[12px] bg-white",
-            ]}
-            style={{ left: `${point.x}%`, top: `${point.y}%` }}
-          />
-        ))}
+        <For each={props.points} keyed={false}>
+          {(point, index) => (
+            <span
+              class={[
+                "pointer-events-none absolute -translate-1/2 rounded-full border border-black",
+                index === props.selectedPoint
+                  ? "size-[17px] bg-phone-warn"
+                  : "size-[12px] bg-white",
+              ]}
+              style={{ left: `${point().x}%`, top: `${point().y}%` }}
+            />
+          )}
+        </For>
       </div>
       <div class="flex items-center gap-3 px-1 text-phone-tint">
         <button

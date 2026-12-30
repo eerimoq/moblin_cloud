@@ -190,7 +190,6 @@ export default function SceneEditor(props: {
                   editor={editor}
                   stack={stack}
                   sceneId={edited.id}
-                  canvas={canvas()}
                   settings={props.settings}
                   onCreateWidget={() => setWizard({ widget: edited.id })}
                 />

@@ -1,18 +1,20 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import Icon from "../../../Icon";
 import { ButtonRow, MenuRow, ReorderableList, Section, PageRow } from "../../Form";
 import { widgetIcon } from "../../icons";
-import { formatShortDuration, type WidgetFormProps } from "./shared";
+import { formatShortDuration, pickerItems, type WidgetFormProps } from "./shared";
 import { WidgetSettings } from "../WidgetSettings";
-import { newUuid, sameId } from "../../../../data/moblinSettings";
+import { newUuid, sameId, type SettingsWidgetSlideshow } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
+import { moved } from "../../../../store";
 
 export function SlideshowForm(props: WidgetFormProps) {
   const slides = () => props.widget.slideshow.slides;
-  const widgets = () =>
+  const widgets = createMemo(() =>
     props.editor.state.widgets.filter(
       (widget) => widget.type === "Text" || widget.type === "Image",
-    );
+    ),
+  );
   const widgetOf = (id: string | null) => widgets().find((widget) => sameId(widget.id, id));
   const openSlide = (slideId: string) =>
     props.stack.push({
@@ -20,6 +22,13 @@ export function SlideshowForm(props: WidgetFormProps) {
       render: () => {
         const slide = () =>
           props.widget.slideshow.slides.find((candidate) => candidate.id === slideId);
+        const editSlide = (change: (slide: SettingsWidgetSlideshow["slides"][number]) => void) =>
+          props.edit((draft) => {
+            const target = draft.slideshow.slides.find((candidate) => candidate.id === slideId);
+            if (target) {
+              change(target);
+            }
+          });
         return (
           <Show when={slide()}>
             {(current) => (
@@ -33,31 +42,21 @@ export function SlideshowForm(props: WidgetFormProps) {
                     ]}
                     selected={current().widgetId ?? ""}
                     onPick={(id) =>
-                      props.edit((draft) => {
-                        const target = draft.slideshow.slides.find(
-                          (candidate) => candidate.id === slideId,
-                        );
-                        if (target) {
-                          target.widgetId = id === "" ? null : id;
-                        }
+                      editSlide((target) => {
+                        target.widgetId = id === "" ? null : id;
                       })
                     }
                   />
                   <MenuRow
                     label={t("Time")}
-                    items={[5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 300].map((seconds) => ({
-                      id: String(seconds),
-                      name: formatShortDuration(seconds),
-                    }))}
+                    items={pickerItems(
+                      [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 300],
+                      formatShortDuration,
+                    )}
                     selected={String(current().time)}
                     onPick={(id) =>
-                      props.edit((draft) => {
-                        const target = draft.slideshow.slides.find(
-                          (candidate) => candidate.id === slideId,
-                        );
-                        if (target) {
-                          target.time = Number(id);
-                        }
+                      editSlide((target) => {
+                        target.time = Number(id);
                       })
                     }
                   />
@@ -119,8 +118,7 @@ export function SlideshowForm(props: WidgetFormProps) {
         )}
         onMove={(from, to) =>
           props.edit((draft) => {
-            const [moved] = draft.slideshow.slides.splice(from, 1);
-            draft.slideshow.slides.splice(to, 0, moved!);
+            moved(draft.slideshow.slides, from, to);
           })
         }
         onDelete={(slide) =>

@@ -98,6 +98,18 @@ export function LinkRow(props: {
   );
 }
 
+export function CheckRow(props: { label: string; checked: boolean; onClick: () => void }) {
+  const readOnly = useReadOnly();
+  return (
+    <button type="button" class={rowClass} disabled={readOnly()} onClick={() => props.onClick()}>
+      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+      <Show when={props.checked}>
+        <Icon name="check" class="size-[18px] text-phone-tint" />
+      </Show>
+    </button>
+  );
+}
+
 export function PageRow(props: {
   stack: Stack;
   label: string;

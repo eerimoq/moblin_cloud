@@ -435,11 +435,17 @@ const variablePages = (
 const count = (format: string, pattern: RegExp) => (format.match(pattern) ?? []).length;
 
 const resized = <T,>(items: T[], length: number, create: () => T) =>
-  items.length > length
-    ? items.slice(0, length)
-    : [...items, ...Array.from({ length: length - items.length }, create)];
+  items.length === length
+    ? items
+    : items.length > length
+      ? items.slice(0, length)
+      : [...items, ...Array.from({ length: length - items.length }, create)];
 
 const temperatureUnit = "k|c|f";
+
+const weatherPattern = new RegExp(
+  `\\{(conditions|temperature(:(${temperatureUnit}))?|feelsliketemperature(:(${temperatureUnit}))?|wind(:(m/s|km/h|mph))?)\\}`,
+);
 
 const normalizedFormat = (formatString: string) =>
   formatString.replaceAll("\\n", "\n").toLowerCase();
@@ -494,9 +500,7 @@ const setFormatString = (text: SettingsWidgetText, formatString: string) => {
     match[1] === undefined ? {} : { identifier: match[1] },
   );
   text.needsSubtitles = text.subtitles.length > 0;
-  text.needsWeather = new RegExp(
-    `\\{(conditions|temperature(:(${temperatureUnit}))?|feelsliketemperature(:(${temperatureUnit}))?|wind(:(m/s|km/h|mph))?)\\}`,
-  ).test(format);
+  text.needsWeather = weatherPattern.test(format);
   text.needsGeography = /\{(country|countryflag|state|area|city|neighborhood)\}/.test(format);
   text.needsGForce = /\{(gforce|gforcerecentmax|gforcemax)\}/.test(format);
 };

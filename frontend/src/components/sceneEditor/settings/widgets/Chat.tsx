@@ -9,7 +9,6 @@ import {
   setter,
 } from "../../Form";
 import { FontRows, pickerItems, type WidgetFormProps, displayStyleItems } from "./shared";
-import type {} from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
 
 export function ChatForm(props: WidgetFormProps) {

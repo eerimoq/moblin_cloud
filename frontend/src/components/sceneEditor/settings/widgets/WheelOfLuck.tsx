@@ -1,4 +1,4 @@
-import { Show, onSettled } from "solid-js";
+import { createMemo, Show, onSettled } from "solid-js";
 import Icon from "../../../Icon";
 import {
   ButtonRow,
@@ -10,8 +10,9 @@ import {
   ToggleRow,
   useReadOnly,
   setter,
+  type PickerItem,
 } from "../../Form";
-import { Lines, pickerItems, type WidgetFormProps } from "./shared";
+import { gallerySounds, keyOf, Lines, pickerItems, type WidgetFormProps } from "./shared";
 import {
   defaultWheelOption,
   newUuid,
@@ -21,6 +22,7 @@ import {
   type WheelOfLuckOption,
 } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
+import { moved } from "../../../../store";
 
 export function WheelOfLuckQuickControls(props: {
   edit: (change: (widget: SettingsWidget) => void) => void;
@@ -114,7 +116,7 @@ const sameOptions = (first: WheelOfLuckOption[], second: WheelOfLuckOption[]) =>
       option.sceneId === other.sceneId &&
       option.widgetId === other.widgetId &&
       option.gimbalPresetId === other.gimbalPresetId &&
-      Object.keys(option.gimbalMotion)[0] === Object.keys(other.gimbalMotion)[0] &&
+      keyOf(option.gimbalMotion) === keyOf(other.gimbalMotion) &&
       option.macroId === other.macroId &&
       option.streamDeckLayoutId === other.streamDeckLayoutId &&
       option.soundId === other.soundId
@@ -149,11 +151,12 @@ function SimpleOptions(props: WidgetFormProps) {
 export function WheelOfLuckForm(props: WidgetFormProps) {
   const readOnly = useReadOnly();
   const wheel = () => props.widget.wheelOfLuck;
-  const totalWeight = () =>
+  const totalWeight = createMemo(() =>
     Math.max(
       wheel().options.reduce((sum, option) => sum + option.weight, 0),
       1,
-    );
+    ),
+  );
   const editOption = (optionId: string, change: (option: WheelOfLuckOption) => void) =>
     props.edit((draft) => {
       const option = draft.wheelOfLuck.options.find((candidate) => sameId(candidate.id, optionId));
@@ -161,11 +164,27 @@ export function WheelOfLuckForm(props: WidgetFormProps) {
         change(option);
       }
     });
-  const noneItem = { id: "", name: t("-- None --") };
-  const sounds = () => {
-    const gallery = props.editor.state.gallery;
-    return gallery ? [...gallery.bundledSounds, ...gallery.customSounds] : [];
-  };
+  const optionalRow = (
+    optionId: string,
+    current: () => WheelOfLuckOption,
+    name: string,
+    label: string,
+    key: "sceneId" | "widgetId" | "macroId" | "streamDeckLayoutId" | "soundId",
+    items: () => PickerItem[],
+  ) => (
+    <Show when={current().function === name}>
+      <MenuRow
+        label={label}
+        items={[{ id: "", name: t("-- None --") }, ...items()]}
+        selected={current()[key] ?? ""}
+        onPick={(id) =>
+          editOption(optionId, (option) => {
+            option[key] = id === "" ? null : id;
+          })
+        }
+      />
+    </Show>
+  );
   const openOption = (optionId: string) =>
     props.stack.push({
       title: t("Option"),
@@ -230,47 +249,27 @@ export function WheelOfLuckForm(props: WidgetFormProps) {
                       </optgroup>
                     </select>
                   </label>
-                  <Show when={current().function === "Scene"}>
-                    <MenuRow
-                      label={t("Scene")}
-                      items={[
-                        noneItem,
-                        ...props.editor.state.scenes.map((scene) => ({
-                          id: scene.id,
-                          name: scene.name,
-                        })),
-                      ]}
-                      selected={current().sceneId ?? ""}
-                      onPick={(id) =>
-                        editOption(optionId, (option) => {
-                          option.sceneId = id === "" ? null : id;
-                        })
-                      }
-                    />
-                  </Show>
-                  <Show when={current().function === "Widget"}>
-                    <MenuRow
-                      label={t("Widget")}
-                      items={[
-                        noneItem,
-                        ...props.editor.state.widgets.map((widget) => ({
-                          id: widget.id,
-                          name: widget.name,
-                        })),
-                      ]}
-                      selected={current().widgetId ?? ""}
-                      onPick={(id) =>
-                        editOption(optionId, (option) => {
-                          option.widgetId = id === "" ? null : id;
-                        })
-                      }
-                    />
-                  </Show>
+                  {optionalRow(
+                    optionId,
+                    current,
+                    "Scene",
+                    t("Scene"),
+                    "sceneId",
+                    () => props.editor.state.scenes,
+                  )}
+                  {optionalRow(
+                    optionId,
+                    current,
+                    "Widget",
+                    t("Widget"),
+                    "widgetId",
+                    () => props.editor.state.widgets,
+                  )}
                   <Show when={current().function === "Gimbal animate"}>
                     <MenuRow
                       label={t("Motion")}
                       items={motions()}
-                      selected={Object.keys(current().gimbalMotion)[0] ?? "kapow"}
+                      selected={keyOf(current().gimbalMotion) || "kapow"}
                       onPick={(id) =>
                         editOption(optionId, (option) => {
                           option.gimbalMotion = motions().find((motion) => motion.id === id)
@@ -279,42 +278,25 @@ export function WheelOfLuckForm(props: WidgetFormProps) {
                       }
                     />
                   </Show>
-                  <Show when={current().function === "Macro"}>
-                    <MenuRow
-                      label={t("Macro")}
-                      items={[noneItem, ...props.editor.state.macros]}
-                      selected={current().macroId ?? ""}
-                      onPick={(id) =>
-                        editOption(optionId, (option) => {
-                          option.macroId = id === "" ? null : id;
-                        })
-                      }
-                    />
-                  </Show>
-                  <Show when={current().function === "Stream deck layout"}>
-                    <MenuRow
-                      label={t("Layout")}
-                      items={[noneItem, ...(props.editor.state.options?.streamDeckLayouts ?? [])]}
-                      selected={current().streamDeckLayoutId ?? ""}
-                      onPick={(id) =>
-                        editOption(optionId, (option) => {
-                          option.streamDeckLayoutId = id === "" ? null : id;
-                        })
-                      }
-                    />
-                  </Show>
-                  <Show when={current().function === "Play sound"}>
-                    <MenuRow
-                      label={t("Sound")}
-                      items={[noneItem, ...sounds()]}
-                      selected={current().soundId ?? ""}
-                      onPick={(id) =>
-                        editOption(optionId, (option) => {
-                          option.soundId = id === "" ? null : id;
-                        })
-                      }
-                    />
-                  </Show>
+                  {optionalRow(
+                    optionId,
+                    current,
+                    "Macro",
+                    t("Macro"),
+                    "macroId",
+                    () => props.editor.state.macros,
+                  )}
+                  {optionalRow(
+                    optionId,
+                    current,
+                    "Stream deck layout",
+                    t("Layout"),
+                    "streamDeckLayoutId",
+                    () => props.editor.state.options?.streamDeckLayouts ?? [],
+                  )}
+                  {optionalRow(optionId, current, "Play sound", t("Sound"), "soundId", () =>
+                    gallerySounds(props.editor),
+                  )}
                 </Section>
               </>
             )}
@@ -338,8 +320,7 @@ export function WheelOfLuckForm(props: WidgetFormProps) {
             )}
             onMove={(from, to) =>
               props.edit((draft) => {
-                const [moved] = draft.wheelOfLuck.options.splice(from, 1);
-                draft.wheelOfLuck.options.splice(to, 0, moved!);
+                moved(draft.wheelOfLuck.options, from, to);
               })
             }
             onDelete={(option) =>

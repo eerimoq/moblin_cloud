@@ -1,7 +1,9 @@
 import { createSignal, Show, onSettled } from "solid-js";
-import Icon from "../../../Icon";
+import Icon, { type IconName } from "../../../Icon";
+import { Toggle } from "../../../MoblinParts";
 import {
   ButtonRow,
+  CheckRow,
   ColorRow,
   MenuRow,
   PlainRow,
@@ -22,7 +24,9 @@ import {
   type SettingsVideoEffect,
   type VideoEffectType,
 } from "../../../../data/moblinSettings";
+import { clamped } from "../../../../data/sceneEditorGeometry";
 import { t } from "../../../../i18n";
+import { moved } from "../../../../store";
 
 export const effectTypeName = (type: VideoEffectType): string =>
   ({
@@ -49,6 +53,33 @@ const zoomOfInverseFieldOfView = (inverseFieldOfView: number) =>
 
 const swiftDouble = (value: number) =>
   Number.isInteger(value) && Math.abs(value) < 1e16 ? `${value}.0` : String(value);
+
+function IconSlider(props: {
+  from: IconName;
+  to: IconName;
+  minimum: number;
+  maximum: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const readOnly = useReadOnly();
+  return (
+    <PlainRow>
+      <Icon name={props.from} class="size-[18px] shrink-0" />
+      <input
+        type="range"
+        class="min-w-0 flex-1 accent-white disabled:opacity-50"
+        disabled={readOnly()}
+        min={props.minimum}
+        max={props.maximum}
+        step={1}
+        value={props.value}
+        onInput={(event) => props.onChange(Number(event.currentTarget.value))}
+      />
+      <Icon name={props.to} class="size-[18px] shrink-0" />
+    </PlainRow>
+  );
+}
 
 function EffectPage(props: WidgetFormProps & { effectId: string }) {
   const readOnly = useReadOnly();
@@ -119,62 +150,34 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
           </Show>
           <Show when={current().type === "dewarp360"}>
             <Section header={t("Pan, tilt and zoom")}>
-              <PlainRow>
-                <Icon name="arrow-left" class="size-[18px] shrink-0" />
-                <input
-                  type="range"
-                  class="min-w-0 flex-1 accent-white disabled:opacity-50"
-                  disabled={readOnly()}
-                  min={-180}
-                  max={180}
-                  step={1}
-                  value={current().dewarp360.pan}
-                  onInput={(event) =>
-                    edit((draft) => {
-                      draft.dewarp360.pan = Number(event.currentTarget.value);
-                    })
-                  }
-                />
-                <Icon name="arrow-right" class="size-[18px] shrink-0" />
-              </PlainRow>
-              <PlainRow>
-                <Icon name="arrow-down" class="size-[18px] shrink-0" />
-                <input
-                  type="range"
-                  class="min-w-0 flex-1 accent-white disabled:opacity-50"
-                  disabled={readOnly()}
-                  min={-90}
-                  max={90}
-                  step={1}
-                  value={current().dewarp360.tilt}
-                  onInput={(event) =>
-                    edit((draft) => {
-                      draft.dewarp360.tilt = Number(event.currentTarget.value);
-                    })
-                  }
-                />
-                <Icon name="arrow-up" class="size-[18px] shrink-0" />
-              </PlainRow>
-              <PlainRow>
-                <Icon name="zoom-out" class="size-[18px] shrink-0" />
-                <input
-                  type="range"
-                  class="min-w-0 flex-1 accent-white disabled:opacity-50"
-                  disabled={readOnly()}
-                  min={30}
-                  max={170}
-                  step={1}
-                  value={Math.round(inverseFieldOfView(current().dewarp360.zoom))}
-                  onInput={(event) =>
-                    edit((draft) => {
-                      draft.dewarp360.zoom = zoomOfInverseFieldOfView(
-                        Number(event.currentTarget.value),
-                      );
-                    })
-                  }
-                />
-                <Icon name="zoom-in" class="size-[18px] shrink-0" />
-              </PlainRow>
+              <IconSlider
+                from="arrow-left"
+                to="arrow-right"
+                minimum={-180}
+                maximum={180}
+                value={current().dewarp360.pan}
+                onChange={setter(edit, "dewarp360", "pan")}
+              />
+              <IconSlider
+                from="arrow-down"
+                to="arrow-up"
+                minimum={-90}
+                maximum={90}
+                value={current().dewarp360.tilt}
+                onChange={setter(edit, "dewarp360", "tilt")}
+              />
+              <IconSlider
+                from="zoom-out"
+                to="zoom-in"
+                minimum={30}
+                maximum={170}
+                value={Math.round(inverseFieldOfView(current().dewarp360.zoom))}
+                onChange={(value) =>
+                  edit((draft) => {
+                    draft.dewarp360.zoom = zoomOfInverseFieldOfView(value);
+                  })
+                }
+              />
             </Section>
           </Show>
           <Show when={current().type === "anamorphicLens"}>
@@ -213,25 +216,17 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
           <Show when={current().type === "lut"}>
             <Section header={t("LUT")}>
               {[{ id: "", name: t("-- None --") }, ...luts()].map((lut) => (
-                <button
-                  type="button"
-                  class="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-[17px] disabled:opacity-50"
-                  disabled={readOnly()}
+                <CheckRow
+                  label={lut.name}
+                  checked={
+                    lut.id === "" ? current().lut.lut === null : sameId(current().lut.lut, lut.id)
+                  }
                   onClick={() =>
                     edit((draft) => {
                       draft.lut.lut = lut.id === "" ? null : lut.id;
                     })
                   }
-                >
-                  <span class="min-w-0 flex-1 truncate">{lut.name}</span>
-                  <Show
-                    when={
-                      lut.id === "" ? current().lut.lut === null : sameId(current().lut.lut, lut.id)
-                    }
-                  >
-                    <Icon name="check" class="size-[18px] text-phone-tint" />
-                  </Show>
-                </button>
+                />
               ))}
             </Section>
           </Show>
@@ -280,10 +275,7 @@ function EffectPage(props: WidgetFormProps & { effectId: string }) {
                             const value = Number(event.currentTarget.value);
                             if (Number.isFinite(value)) {
                               edit((draft) => {
-                                draft.mask.points[selectedPoint()!]![axis] = Math.min(
-                                  100,
-                                  Math.max(0, value),
-                                );
+                                draft.mask.points[selectedPoint()!]![axis] = clamped(value, 0, 100);
                               });
                             }
                           }}
@@ -427,38 +419,24 @@ export function EffectsSection(props: WidgetFormProps) {
                 <Icon name="chevron-right" class="size-[16px] shrink-0 text-phone-border" />
               </Show>
             </button>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={effect.enabled ? "true" : "false"}
-              aria-label={effectTypeName(effect.type)}
-              class={[
-                "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors disabled:opacity-50",
-                effect.enabled ? "bg-phone-switch" : "bg-phone-separator",
-              ]}
+            <Toggle
+              label={effectTypeName(effect.type)}
+              on={effect.enabled}
               disabled={readOnly()}
-              onClick={() =>
+              onToggle={(enabled) =>
                 props.edit((draft) => {
                   const target = draft.effects.find((candidate) => candidate.id === effect.id);
                   if (target) {
-                    target.enabled = !target.enabled;
+                    target.enabled = enabled;
                   }
                 })
               }
-            >
-              <span
-                class={[
-                  "absolute top-[2px] left-[2px] size-[27px] rounded-full bg-white shadow transition-transform",
-                  { "translate-x-[20px]": effect.enabled },
-                ]}
-              />
-            </button>
+            />
           </div>
         )}
         onMove={(from, to) =>
           props.edit((draft) => {
-            const [moved] = draft.effects.splice(from, 1);
-            draft.effects.splice(to, 0, moved!);
+            moved(draft.effects, from, to);
           })
         }
         onDelete={(effect) =>

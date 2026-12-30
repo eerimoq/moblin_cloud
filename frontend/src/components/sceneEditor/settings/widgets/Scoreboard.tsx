@@ -11,11 +11,10 @@ import {
   TextEditPage,
   TextRow,
   ToggleRow,
-  useReadOnly,
   setter,
   PageRow,
 } from "../../Form";
-import { formatShortDuration, pickerItems, type WidgetFormProps } from "./shared";
+import { formatShortDuration, keyOf, pickerItems, type WidgetFormProps } from "./shared";
 import { NameRow } from "../SceneSettings";
 import {
   defaultGolfPlayer,
@@ -31,6 +30,7 @@ import {
   type SettingsWidget,
 } from "../../../../data/moblinSettings";
 import { t } from "../../../../i18n";
+import { moved } from "../../../../store";
 
 export const sports = (): { id: ScoreboardSport; name: string }[] => [
   { id: "generic", name: t("Generic") },
@@ -52,8 +52,6 @@ const layouts = (): { id: string; name: string; layout: ScoreboardLayout }[] => 
   { id: "sideBySide", name: t("Side by side"), layout: { sideBySide: {} } },
   { id: "stackHistory", name: t("Stack history"), layout: { stackHistory: {} } },
 ];
-
-const keyOf = (value: object) => Object.keys(value)[0] ?? "";
 
 function ColorsLink(props: WidgetFormProps) {
   const scoreboard = () => props.widget.scoreboard;
@@ -213,8 +211,7 @@ function PlayersSection(props: WidgetFormProps) {
         )}
         onMove={(from, to) =>
           setPlayers((list) => {
-            const [moved] = list.splice(from, 1);
-            list.splice(to, 0, moved!);
+            moved(list, from, to);
             return list;
           })
         }
@@ -282,7 +279,6 @@ function PadelSections(props: WidgetFormProps) {
 }
 
 function GolfSections(props: WidgetFormProps) {
-  const readOnly = useReadOnly();
   const golf = () => props.widget.scoreboard.golf;
   const editGolf = (change: (golf: SettingsWidget["scoreboard"]["golf"]) => void) =>
     props.edit((draft) => change(draft.scoreboard.golf));
@@ -336,44 +332,29 @@ function GolfSections(props: WidgetFormProps) {
         />
       </Section>
       <Section header={t("Players")} footer={t("Delete a player with its trash button.")}>
-        <For each={golf().players}>
-          {(player) => (
-            <div class="flex min-h-[44px] items-center">
-              <div class="min-w-0 flex-1">
-                <TextRow
-                  stack={props.stack}
-                  label={t("Name")}
-                  value={player.name}
-                  onSubmit={(name) =>
-                    editGolf((draft) => {
-                      const target = draft.players.find((candidate) =>
-                        sameId(candidate.id, player.id),
-                      );
-                      if (target) {
-                        target.name = name;
-                      }
-                    })
+        <ReorderableList
+          items={golf().players}
+          render={(player) => (
+            <TextRow
+              stack={props.stack}
+              label={t("Name")}
+              value={player.name}
+              onSubmit={(name) =>
+                editGolf((draft) => {
+                  const target = draft.players.find((candidate) => sameId(candidate.id, player.id));
+                  if (target) {
+                    target.name = name;
                   }
-                />
-              </div>
-              <button
-                type="button"
-                aria-label={t("Remove")}
-                class="grid size-[44px] shrink-0 place-items-center text-phone-live disabled:opacity-35"
-                disabled={readOnly()}
-                onClick={() =>
-                  editGolf((draft) => {
-                    draft.players = draft.players.filter(
-                      (candidate) => !sameId(candidate.id, player.id),
-                    );
-                  })
-                }
-              >
-                <Icon name="trash" class="size-[18px]" />
-              </button>
-            </div>
+                })
+              }
+            />
           )}
-        </For>
+          onDelete={(player) =>
+            editGolf((draft) => {
+              draft.players = draft.players.filter((candidate) => !sameId(candidate.id, player.id));
+            })
+          }
+        />
         <Show when={golf().players.length < 4}>
           <ButtonRow
             label={t("Create")}

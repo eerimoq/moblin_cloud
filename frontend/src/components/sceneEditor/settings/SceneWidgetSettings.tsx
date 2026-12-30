@@ -40,7 +40,7 @@ const alignments: SettingsAlignment[][] = [
   ["BottomLeft", "BottomCenter", "BottomRight"],
 ];
 
-export function AlignmentPicker(props: {
+function AlignmentPicker(props: {
   alignment: SettingsAlignment;
   onChange: (alignment: SettingsAlignment) => void;
 }) {
@@ -72,7 +72,7 @@ export function AlignmentPicker(props: {
 const layoutButtonClass =
   "min-w-0 flex-1 truncate rounded-[8px] bg-phone-separator px-3 py-1.5 text-[15px] text-phone-tint disabled:opacity-35";
 
-export function CopyLayoutButton(props: { layout: Layout }) {
+function CopyLayoutButton(props: { layout: Layout }) {
   return (
     <button
       type="button"
@@ -95,7 +95,7 @@ export function CopyLayoutButton(props: { layout: Layout }) {
   );
 }
 
-export function PasteLayoutButton(props: { onPaste: (layout: Layout) => void }) {
+function PasteLayoutButton(props: { onPaste: (layout: Layout) => void }) {
   const readOnly = useReadOnly();
   return (
     <button
