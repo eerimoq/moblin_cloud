@@ -2004,6 +2004,7 @@ pub(super) async fn handle_mcp(
         return app_not_signed_in(&api);
     };
     api.apps.used(&app);
+    api.accounts.used(&account);
     request.extensions_mut().insert(Caller { app, account });
     let mut config = StreamableHttpServerConfig::default()
         .with_allowed_hosts(Vec::<String>::new())

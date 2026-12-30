@@ -1675,3 +1675,26 @@ async fn the_schemas_have_every_kind_and_widget_type() {
         )
     );
 }
+
+#[tokio::test]
+async fn the_streamer_and_their_apps_use_the_account_and_viewers_do_not() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let unused = || {
+        api.database
+            .lock()
+            .execute("UPDATE accounts SET last_used = 0", [])
+            .unwrap();
+    };
+    let last_used = || api.accounts.get("1").unwrap().last_used;
+    unused();
+    let response = fetch(&address, &format!("/pages/{page_id}/events")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(last_used(), 0);
+    account_of(&address, &session).await;
+    assert!(last_used().abs_diff(crate::deliveries::now()) < 60);
+    unused();
+    tool_names(&address, &token).await;
+    assert!(last_used().abs_diff(crate::deliveries::now()) < 60);
+}

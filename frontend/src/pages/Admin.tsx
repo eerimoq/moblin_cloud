@@ -1001,6 +1001,7 @@ function Row(props: {
   name: string;
   avatar: string | null;
   detail: string;
+  more?: string;
   children?: JSX.Element;
 }) {
   return (
@@ -1008,7 +1009,10 @@ function Row(props: {
       <Avatar picked={{ name: props.name, avatar: props.avatar }} />
       <span class="flex min-w-0 flex-[1_1_10rem] flex-col">
         <span class="truncate font-semibold">{props.name}</span>
-        <span class="truncate text-[13px] text-muted">{props.detail}</span>
+        <span class="text-[13px] wrap-anywhere text-muted">{props.detail}</span>
+        <Show when={props.more}>
+          <span class="text-[13px] text-muted">{props.more}</span>
+        </Show>
       </span>
       <span class="flex gap-4">{props.children}</span>
     </li>
@@ -1191,7 +1195,14 @@ const identitiesText = (account: AccountSummary) =>
   [
     ...(account.handle !== account.name ? [`@${account.handle}`] : []),
     ...account.identities.map(identityText),
-    `signed up ${new Date(account.signedUp * 1000).toLocaleDateString("en")}`,
+  ].join(", ");
+
+const day = (time: number) => new Date(time * 1000).toLocaleDateString("en");
+
+const usageText = (account: AccountSummary) =>
+  [
+    `Signed up ${day(account.signedUp)}`,
+    ...(account.lastUsed > 0 ? [`last used ${day(account.lastUsed)}`] : []),
   ].join(", ");
 
 function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) {
@@ -1200,6 +1211,7 @@ function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) 
       name={props.account.name || props.account.id}
       avatar={props.account.avatar}
       detail={identitiesText(props.account)}
+      more={usageText(props.account)}
     >
       {props.children}
     </Row>

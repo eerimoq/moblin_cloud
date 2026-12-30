@@ -43,6 +43,7 @@ fn pages_are_kept() {
             moblin_cloud_key: "k".to_string(),
             handle: "erik".to_string(),
             signed_up: accounts.get("1").unwrap().signed_up,
+            last_used: accounts.get("1").unwrap().signed_up,
             ..Account::default()
         })
     );
@@ -1238,6 +1239,7 @@ fn accounts_are_saved() {
             moblin_cloud_key: "k".to_string(),
             handle: "erik".to_string(),
             signed_up: accounts.get(id).unwrap().signed_up,
+            last_used: accounts.get(id).unwrap().signed_up,
             ..Account::default()
         })
     );
@@ -1453,4 +1455,41 @@ fn google_comes_last_and_is_never_the_shown_channel() {
     assert_eq!(accounts.page_of_login(Platform::Google, ""), None);
     accounts.delete("1").unwrap();
     assert_eq!(accounts.account_of_identity(Platform::Google, "100"), None);
+}
+
+#[test]
+fn an_account_is_used_at_most_once_a_day() {
+    let accounts = Accounts::new(Database::temporary());
+    sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
+    sign_in(&accounts, "2", "Other", "other", "q", "l").unwrap();
+    let set = |id: &str, last_used: u64| {
+        accounts
+            .database
+            .lock()
+            .execute(
+                "UPDATE accounts SET last_used = ?2 WHERE id = ?1",
+                params![id, last_used],
+            )
+            .unwrap();
+    };
+    let last_used = |id: &str| accounts.get(id).unwrap().last_used;
+    let used = |id: &str| accounts.used(&accounts.get(id).unwrap());
+    set("2", 5);
+    let recent = now() - 23 * 60 * 60;
+    set("1", recent);
+    used("1");
+    assert_eq!(last_used("1"), recent);
+    accounts.seen_device("p", "a").unwrap();
+    assert_eq!(last_used("1"), recent);
+    set("1", now() - 25 * 60 * 60);
+    used("1");
+    assert!(last_used("1").abs_diff(now()) < 60);
+    set("1", 0);
+    let stale = accounts.get("1").unwrap();
+    accounts.seen_device("p", "a").unwrap();
+    assert!(last_used("1").abs_diff(now()) < 60);
+    set("1", recent);
+    accounts.used(&stale);
+    assert_eq!(last_used("1"), recent);
+    assert_eq!(last_used("2"), 5);
 }

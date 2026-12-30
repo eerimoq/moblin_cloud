@@ -227,6 +227,21 @@ fn old_accounts_signed_up_when_the_column_is_added() {
 }
 
 #[test]
+fn old_accounts_are_unused_when_the_column_is_added() {
+    let path = old("last-used", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT, display_name_key TEXT, banned INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0, auto_clips INTEGER NOT NULL DEFAULT 0, signed_up INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE devices (account TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, last_seen INTEGER NOT NULL, PRIMARY KEY (account, id));
+             INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, signed_up) VALUES ('1', 'p', 'k', 0, 'erik', 7);
+             INSERT INTO devices (account, id, name, last_seen) VALUES ('1', 'a', 'Moblin 1', 9);");
+    let last_used: u64 = Database::open(&path)
+        .unwrap()
+        .lock()
+        .query_row("SELECT last_used FROM accounts", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(last_used, 0);
+    remove(&path);
+}
+
+#[test]
 fn accounts_get_the_display_name_key_column() {
     let path = old("display-name-key", "CREATE TABLE accounts (id TEXT PRIMARY KEY, page_id TEXT, moblin_key TEXT, sessions INTEGER NOT NULL, merchant_id TEXT, paypal_tracking_id TEXT, stripe_account_id TEXT, stripe_ready INTEGER NOT NULL DEFAULT 0, premium INTEGER NOT NULL DEFAULT 0, handle TEXT, display_name TEXT);
              INSERT INTO accounts (id, page_id, moblin_key, sessions, handle, display_name) VALUES ('1', 'p', 'k', 0, 'erik', 'Åsa The WANDERER');

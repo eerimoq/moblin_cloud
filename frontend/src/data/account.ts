@@ -390,6 +390,7 @@ export type AccountSummary = {
   banned: boolean;
   verified: boolean;
   signedUp: number;
+  lastUsed: number;
 };
 
 export type AccountCounts = {

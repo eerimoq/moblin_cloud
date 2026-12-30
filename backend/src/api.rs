@@ -486,6 +486,7 @@ pub(super) fn signed_in(api: &Api, headers: &HeaderMap) -> Result<SignedIn, (Sta
     if account.sessions != session.generation || account.banned || !may_sign_in(api, &account) {
         return Err(not_signed_in());
     }
+    api.accounts.used(&account);
     Ok(SignedIn { fresh, account })
 }
 

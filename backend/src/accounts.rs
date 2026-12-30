@@ -332,6 +332,7 @@ pub struct Account {
     pub verified: bool,
     pub auto_clips: bool,
     pub signed_up: u64,
+    pub last_used: u64,
 }
 
 impl Account {
@@ -541,6 +542,8 @@ pub struct KnownDevice {
 
 const ACCOUNT_OF_PAGE: &str = "(SELECT id FROM accounts WHERE page_id = ?1)";
 
+const UNUSED_FOR_A_DAY: &str = "last_used + 86400 <= ?2";
+
 pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     query_all(
         connection,
@@ -553,14 +556,14 @@ pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     )
 }
 
-const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified, auto_clips, signed_up";
+const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified, auto_clips, signed_up, last_used";
 
 const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform = 'kick' DESC) FROM identities WHERE account = accounts.id)";
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
-    let identities: String = row.get(15)?;
+    let identities: String = row.get(16)?;
     let identities = serde_json::from_str(&identities).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(15, rusqlite::types::Type::Text, error.into())
+        rusqlite::Error::FromSqlConversionFailure(16, rusqlite::types::Type::Text, error.into())
     })?;
     Ok(Account {
         id: row.get(0)?,
@@ -579,6 +582,7 @@ fn account(row: &Row) -> rusqlite::Result<Account> {
         verified: row.get(12)?,
         auto_clips: row.get(13)?,
         signed_up: row.get(14)?,
+        last_used: row.get(15)?,
     })
 }
 
@@ -700,7 +704,7 @@ impl Accounts {
                 let handle = free_handle(&transaction, &identity.login)?;
                 transaction
                     .execute(
-                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0, 0, ?5)"),
+                        &format!("INSERT INTO accounts ({COLUMNS}) VALUES (?1, ?2, ?3, 0, NULL, NULL, NULL, 0, 0, ?4, NULL, 0, 0, 0, ?5, ?5)"),
                         params![id, page_id, moblin_cloud_key, handle, now()],
                     )?;
                 transaction.execute(
@@ -839,7 +843,7 @@ impl Accounts {
                     .query_row([page_id], |row| {
                         Ok((
                             account(row)?,
-                            Look::new(page_id, row.get(16)?, row.get(17)?, row.get(18)?),
+                            Look::new(page_id, row.get(17)?, row.get(18)?, row.get(19)?),
                         ))
                     })
                     .optional()
@@ -880,7 +884,7 @@ impl Accounts {
             [pages],
             |row| {
                 let account = account(row)?;
-                Ok((account.page_id.clone(), (account, row.get(16)?)))
+                Ok((account.page_id.clone(), (account, row.get(17)?)))
             },
             "read accounts",
         )
@@ -917,7 +921,7 @@ impl Accounts {
                  ORDER BY handle LIMIT 10"
             ),
             [&start, &format!("{start}\u{10FFFF}")],
-            |row| Ok((account(row)?, row.get(16)?)),
+            |row| Ok((account(row)?, row.get(17)?)),
             "read accounts",
         )
     }
@@ -942,10 +946,30 @@ impl Accounts {
         })
     }
 
+    pub fn used(&self, account: &Account) {
+        let now = now();
+        if now < account.last_used + 24 * 60 * 60 {
+            return;
+        }
+        if let Err(error) = self.database.lock().execute(
+            &format!("UPDATE accounts SET last_used = ?2 WHERE id = ?1 AND {UNUSED_FOR_A_DAY}"),
+            params![account.id, now],
+        ) {
+            warn!(
+                "failed to save when account {} was used: {error:#}",
+                account.id
+            );
+        }
+    }
+
     pub fn seen_device(&self, page_id: &str, device: &str) -> Option<String> {
         let mut database = self.database.lock();
         let result = database.transaction().and_then(|transaction| {
             let now = now();
+            transaction.execute(
+                &format!("UPDATE accounts SET last_used = ?2 WHERE page_id = ?1 AND {UNUSED_FOR_A_DAY}"),
+                params![page_id, now],
+            )?;
             transaction.execute(
                 &format!("DELETE FROM devices WHERE account = {ACCOUNT_OF_PAGE} AND id != ?2 AND last_seen < ?3"),
                 params![page_id, device, now.saturating_sub(30 * 24 * 60 * 60)],
@@ -1490,7 +1514,7 @@ impl Accounts {
                 arm(Platform::Kick, "?2")
             ),
             assistants,
-            |row| Ok((row.get(16)?, account(row)?)),
+            |row| Ok((row.get(17)?, account(row)?)),
             "read assistants",
         )
         .into_iter()
@@ -1652,7 +1676,7 @@ impl Accounts {
         }
         transaction
             .execute(
-                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
+                &format!("INSERT OR REPLACE INTO accounts ({COLUMNS}, display_name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"),
                 params![
                     id,
                     account.page_id,
@@ -1669,6 +1693,7 @@ impl Accounts {
                     account.verified,
                     account.auto_clips,
                     account.signed_up,
+                    account.last_used,
                     account.display_name.as_deref().map(str::to_lowercase),
                 ],
             )?;

@@ -146,6 +146,7 @@ async fn admin_stats() {
                         "banned": false,
                         "verified": false,
                         "signedUp": api.accounts.get("admin").unwrap().signed_up,
+                        "lastUsed": api.accounts.get("admin").unwrap().last_used,
                     },
                 },
                 {"platform": "kick", "userId": "absent", "account": null},
@@ -253,6 +254,10 @@ async fn admins_make_accounts_premium() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = premium(admin.clone(), "2", true).await.unwrap();
     assert_answer(response, StatusCode::NOT_FOUND, "No such account.").await;
+    api.database
+        .lock()
+        .execute("UPDATE accounts SET last_used = 3 WHERE id = '1'", [])
+        .unwrap();
     let found: Value = search(admin.clone(), "ERI")
         .await
         .unwrap()
@@ -271,6 +276,7 @@ async fn admins_make_accounts_premium() {
             "banned": false,
             "verified": false,
             "signedUp": api.accounts.get("1").unwrap().signed_up,
+            "lastUsed": 3,
         }])
     );
     let found: Value = search(admin.clone(), "admin")

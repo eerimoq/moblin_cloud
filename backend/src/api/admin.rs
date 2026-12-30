@@ -56,6 +56,7 @@ pub(super) struct AccountSummary {
     banned: bool,
     verified: bool,
     signed_up: u64,
+    last_used: u64,
 }
 
 fn account_summary(account: Account) -> AccountSummary {
@@ -64,6 +65,7 @@ fn account_summary(account: Account) -> AccountSummary {
         banned: account.banned,
         verified: account.verified,
         signed_up: account.signed_up,
+        last_used: account.last_used,
         name: account.shown_name().to_string(),
         avatar: account.avatar().map(str::to_string),
         identities: account

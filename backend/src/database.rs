@@ -142,6 +142,12 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     }
     add_column(
         connection,
+        "accounts",
+        "last_used",
+        "INTEGER NOT NULL DEFAULT 0",
+    )?;
+    add_column(
+        connection,
         "deliveries",
         "held",
         "INTEGER NOT NULL DEFAULT 0",
@@ -406,7 +412,8 @@ impl Database {
                      banned INTEGER NOT NULL DEFAULT 0,
                      verified INTEGER NOT NULL DEFAULT 0,
                      auto_clips INTEGER NOT NULL DEFAULT 0,
-                     signed_up INTEGER NOT NULL DEFAULT 0
+                     signed_up INTEGER NOT NULL DEFAULT 0,
+                     last_used INTEGER NOT NULL DEFAULT 0
                  );
                  DROP INDEX IF EXISTS accounts_page_id;
                  CREATE UNIQUE INDEX IF NOT EXISTS accounts_page_id_unique ON accounts (page_id);
