@@ -138,7 +138,7 @@ export default function Ai() {
           <div class="flex flex-col gap-6">
             <Eyebrow>{t("AI apps")}</Eyebrow>
             <h1 class="text-[40px] leading-[1.08] font-bold text-balance sm:text-[52px]">
-              {t("Talk to your stream.")}
+              {t("Talk to Moblin.")}
             </h1>
             <p class="text-lg text-ink-2 text-pretty sm:text-xl">
               {t(

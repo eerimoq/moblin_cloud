@@ -347,7 +347,7 @@ export default function CloudLanding(props: { failed: SignInFailure | null }) {
       <section class="mx-auto grid max-w-[1120px] items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 lg:py-24">
         <div class="flex flex-col items-start gap-5">
           <Eyebrow>{t("AI apps")}</Eyebrow>
-          <h2 class="text-3xl font-bold text-balance sm:text-4xl">{t("Talk to your stream.")}</h2>
+          <h2 class="text-3xl font-bold text-balance sm:text-4xl">{t("Talk to Moblin.")}</h2>
           <p class="text-lg text-ink-2 text-pretty">
             {t(
               "Moblin Cloud works with the AI app you already have. Ask it how the stream is doing, to switch scene, to build a new one or to add a place to your map, and you decide what it may do.",
