@@ -114,6 +114,7 @@ class PagesConfig(PagesTestCase):
             self.frontend.config(),
             {
                 "signIn": {"twitch": True, "kick": True, "google": True},
+                "signInRestricted": False,
                 "payments": {"paypal": True, "stripe": True},
             },
         )

@@ -514,6 +514,7 @@ function takeSignInResult() {
 
 type ServerConfig = {
   signIn: Record<SignInPlatform, boolean>;
+  signInRestricted?: boolean;
   payments: Record<Provider, boolean>;
 };
 
@@ -537,6 +538,9 @@ export const signInPlatforms = () =>
   everySignInPlatform.filter((platform) => serverConfig()?.signIn[platform]);
 
 export const noSignInPlatforms = () => serverConfig() !== null && signInPlatforms().length === 0;
+
+export const anyoneCanSignIn = () =>
+  signInPlatforms().length > 0 && !serverConfig()?.signInRestricted;
 
 export const paymentProviders = () =>
   providers.filter((provider) => (serverConfig() ?? everything).payments[provider]);

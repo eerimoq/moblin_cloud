@@ -55,6 +55,7 @@ struct PaymentConfig {
 #[serde(rename_all = "camelCase")]
 pub(super) struct ConfigResponse {
     sign_in: SignInConfig,
+    sign_in_restricted: bool,
     payments: PaymentConfig,
 }
 
@@ -65,6 +66,7 @@ pub(super) async fn handle_config(State(api): State<Arc<Api>>) -> Json<ConfigRes
             kick: api.auth.has(Platform::Kick),
             google: api.auth.has(Platform::Google),
         },
+        sign_in_restricted: api.access.restricted(),
         payments: PaymentConfig {
             paypal: api.paypal.is_some(),
             stripe: api.stripe.is_some(),

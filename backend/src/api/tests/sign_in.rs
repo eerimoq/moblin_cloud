@@ -400,6 +400,11 @@ async fn only_configured_platforms_are_offered() {
         config["signIn"],
         json!({"twitch": false, "kick": true, "google": false})
     );
+    assert_eq!(config["signInRestricted"], false);
+    api.access.set_restricted(true).unwrap();
+    let config: Value = get_json(&address, "/config").await.1;
+    assert_eq!(config["signInRestricted"], true);
+    api.access.set_restricted(false).unwrap();
     let session = session_of(
         &SignInFlow::new(&address, fake)
             .sign_in("kick", "kick-a")

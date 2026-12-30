@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
 import {
+  anyoneCanSignIn,
   noSignInPlatforms,
   paymentProviders,
   paymentProvidersText,
@@ -331,6 +332,11 @@ export default function CloudLanding(props: { failed: SignInFailure | null }) {
             )}
           </p>
           <SignInButtons />
+          <Show when={anyoneCanSignIn()}>
+            <p class="-mt-2 text-center text-ink-2 text-balance">
+              {t("New here? Just sign in. Your account is created the first time.")}
+            </p>
+          </Show>
         </div>
         <HeroMockup />
       </section>
