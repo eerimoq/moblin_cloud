@@ -660,14 +660,7 @@ export default function Travels() {
     if (!place || others.some((pin) => pin.id === place.id)) {
       return [...others, ...spots];
     }
-    const clustered =
-      (!verified() || streamer()?.verified === true) &&
-      loadedPlace(place.id, [place], picked(), days()) !== null;
-    return [
-      ...withoutApart(others, clustered ? [place] : []),
-      { ...pinOf(place), ...face(), accent },
-      ...spots,
-    ];
+    return [...others, { ...pinOf(place), ...face(), accent }, ...spots];
   });
   const shown = createMemo((): Pin[] =>
     route() || grouped()
