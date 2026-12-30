@@ -675,9 +675,16 @@ export const searchAccounts = (session: string, search: string) =>
 
 export type AccountFlag = "premium" | "verified";
 
-export const listAccounts = (session: string, offset: number, only?: AccountFlag) =>
+export type AccountOrder = "signedUp" | "lastUsed";
+
+export const listAccounts = (
+  session: string,
+  offset: number,
+  order: AccountOrder,
+  only?: AccountFlag,
+) =>
   call<AccountSummary[]>(
-    `/admin/accounts?${new URLSearchParams({ offset: `${offset}`, ...(only && { only }) })}`,
+    `/admin/accounts?${new URLSearchParams({ offset: `${offset}`, order, ...(only && { only }) })}`,
     session,
   );
 

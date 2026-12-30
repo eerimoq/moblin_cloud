@@ -302,6 +302,14 @@ async fn admins_make_accounts_premium() {
     let listed: Value = page(admin.clone(), 1).await.unwrap().json().await.unwrap();
     assert_eq!(listed[0]["handle"], "erik");
     assert_eq!(listed.as_array().unwrap().len(), 1);
+    api.database
+        .lock()
+        .execute_batch("UPDATE accounts SET last_used = signed_up + (id = '1')")
+        .unwrap();
+    let listed: Value = json_as(&address, &admin, "/admin/accounts?order=lastUsed").await;
+    assert_eq!(listed[0]["handle"], "erik");
+    let listed: Value = json_as(&address, &admin, "/admin/accounts?order=signedUp").await;
+    assert_eq!(listed[0]["handle"], "admin2");
     let response = save_font("handwritten").await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let url = format!("http://{address}/account/pages/{page_id}/events");

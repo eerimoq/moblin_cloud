@@ -26,6 +26,7 @@ import {
   setAccountFlag,
   type AccountCounts,
   type AccountFlag,
+  type AccountOrder,
   type AccountSummary,
   type AdminStats,
   type SignInAccess,
@@ -1351,17 +1352,17 @@ type AccountsShown = "all" | AccountFlag | "banned" | "found";
 const accountLists: Record<AccountsShown, { label: string; hint: string; empty: string }> = {
   all: {
     label: "All",
-    hint: "Every account, newest first, 10 at a time.",
+    hint: "Every account, 10 at a time.",
     empty: "There are no accounts.",
   },
   premium: {
     label: "Premium",
-    hint: "They can add a banner image, pick any color and choose a font. Removing one keeps the banner, color and font it has and only stops new choices. Newest first, 10 at a time.",
+    hint: "They can add a banner image, pick any color and choose a font. Removing one keeps the banner, color and font it has and only stops new choices. 10 at a time.",
     empty: "No one is premium.",
   },
   verified: {
     label: "Verified",
-    hint: "Visitors see a blue check on their pages and by their name on the map of all streamers. It stays when they change their name, so remove it from an account that misuses it. Newest first, 10 at a time.",
+    hint: "Visitors see a blue check on their pages and by their name on the map of all streamers. It stays when they change their name, so remove it from an account that misuses it. 10 at a time.",
     empty: "No one is verified.",
   },
   banned: {
@@ -1376,6 +1377,14 @@ const accountLists: Record<AccountsShown, { label: string; hint: string; empty: 
   },
 };
 
+const accountOrders: [AccountOrder, string][] = [
+  ["signedUp", "Newest"],
+  ["lastUsed", "Last used"],
+];
+
+const chipClass =
+  "inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[14px] font-semibold text-muted transition-colors hover:bg-ghost aria-pressed:border-leaf/50 aria-pressed:bg-ghost aria-pressed:text-ink";
+
 function Accounts(props: {
   session: string;
   counts: AccountCounts;
@@ -1386,22 +1395,34 @@ function Accounts(props: {
   const [text, setText] = createSignal("");
   const [shown, setShown] = createSignal<AccountsShown>("all");
   const [offset, setOffset] = createSignal(0);
+  const [order, setOrder] = createSignal<AccountOrder>("signedUp");
   const [searched, setSearched] = createSignal<string | null>(null);
   const [listed, setListed] = createSignal<AccountSummary[]>([]);
   const { busy, error, run, item } = createActions();
 
-  const show = async (shown: AccountsShown, from: number, search = searched()): Promise<void> => {
+  const show = async (
+    shown: AccountsShown,
+    from: number,
+    search = searched(),
+    by = order(),
+  ): Promise<void> => {
     if (shown === "found") {
       setListed(await searchAccounts(props.session, search ?? ""));
       setSearched(search);
     } else if (shown !== "banned") {
-      const accounts = await listAccounts(props.session, from, shown === "all" ? undefined : shown);
+      const accounts = await listAccounts(
+        props.session,
+        from,
+        by,
+        shown === "all" ? undefined : shown,
+      );
       if (accounts.length === 0 && from > 0) {
-        return show(shown, Math.max(from - 10, 0));
+        return show(shown, Math.max(from - 10, 0), search, by);
       }
       setListed(accounts);
     }
     setOffset(from);
+    setOrder(by);
     setShown(shown);
   };
 
@@ -1481,7 +1502,7 @@ function Accounts(props: {
               aria-pressed={shown() === list ? "true" : "false"}
               disabled={busy()}
               onClick={() => void run(() => show(list, 0))}
-              class="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[14px] font-semibold text-muted transition-colors hover:bg-ghost aria-pressed:border-leaf/50 aria-pressed:bg-ghost aria-pressed:text-ink"
+              class={chipClass}
             >
               {accountLists[list].label}
               <Show when={counted(list) !== null}>
@@ -1491,6 +1512,24 @@ function Accounts(props: {
           )}
         </For>
       </div>
+      <Show when={shown() !== "banned" && shown() !== "found"}>
+        <div role="group" aria-label="Sort by" class="flex flex-wrap items-center gap-2">
+          <span class="text-[14px] text-muted">Sort by</span>
+          <For each={accountOrders}>
+            {([by, label]) => (
+              <button
+                type="button"
+                aria-pressed={order() === by ? "true" : "false"}
+                disabled={busy()}
+                onClick={() => void run(() => show(shown(), 0, searched(), by))}
+                class={chipClass}
+              >
+                {label}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
       <Show when={error()}>{(error) => <Notice status>{error()}</Notice>}</Show>
       <Rows
         title={

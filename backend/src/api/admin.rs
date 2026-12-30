@@ -9,7 +9,7 @@ use log::{info, warn};
 use serde::{Deserialize, Serialize};
 
 use crate::access::SignInState;
-use crate::accounts::{Account, AccountError, AccountStats, Platform};
+use crate::accounts::{Account, AccountError, AccountOrder, AccountStats, Platform};
 use crate::counters::Counter;
 use crate::deliveries;
 use crate::limits::Limits;
@@ -398,6 +398,8 @@ pub(super) struct AccountsQuery {
     search: Option<String>,
     only: Option<Only>,
     #[serde(default)]
+    order: AccountOrder,
+    #[serde(default)]
     offset: u32,
 }
 
@@ -409,9 +411,9 @@ pub(super) async fn handle_admin_accounts(
     admin(&api, &headers)?;
     Ok(Json(summaries(match (&query.search, query.only) {
         (Some(search), _) => api.accounts.search(search),
-        (None, Some(Only::Premium)) => api.accounts.premium(query.offset),
-        (None, Some(Only::Verified)) => api.accounts.verified(query.offset),
-        (None, None) => api.accounts.listed(query.offset),
+        (None, Some(Only::Premium)) => api.accounts.premium(query.order, query.offset),
+        (None, Some(Only::Verified)) => api.accounts.verified(query.order, query.offset),
+        (None, None) => api.accounts.listed(query.order, query.offset),
     })))
 }
 

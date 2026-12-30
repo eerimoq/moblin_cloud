@@ -941,7 +941,7 @@ fn accounts_are_made_premium() {
     assert_eq!(accounts.set_premium("1", true), Err(AccountError::Unknown));
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
-    assert!(accounts.premium(0).is_empty());
+    assert!(accounts.premium(AccountOrder::SignedUp, 0).is_empty());
     assert!(accounts.set_premium("1", true).unwrap().premium);
     assert!(accounts.set_premium("2", true).unwrap().premium);
     assert!(accounts.get("1").unwrap().premium);
@@ -951,10 +951,10 @@ fn accounts_are_made_premium() {
             .map(|account| account.id)
             .collect::<Vec<_>>()
     };
-    assert_eq!(ids(accounts.premium(0)), ["2", "1"]);
-    assert_eq!(ids(accounts.premium(1)), ["1"]);
+    assert_eq!(ids(accounts.premium(AccountOrder::SignedUp, 0)), ["2", "1"]);
+    assert_eq!(ids(accounts.premium(AccountOrder::SignedUp, 1)), ["1"]);
     assert!(!accounts.set_premium("1", false).unwrap().premium);
-    assert_eq!(ids(accounts.premium(0)), ["2"]);
+    assert_eq!(ids(accounts.premium(AccountOrder::SignedUp, 0)), ["2"]);
 }
 
 #[test]
@@ -963,7 +963,7 @@ fn accounts_are_verified_until_it_is_taken_away() {
     assert_eq!(accounts.set_verified("1", true), Err(AccountError::Unknown));
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Adam", "adam", "q", "l").unwrap();
-    assert!(accounts.verified(0).is_empty());
+    assert!(accounts.verified(AccountOrder::SignedUp, 0).is_empty());
     assert_eq!(accounts.stats().verified, 0);
     assert!(accounts.set_verified("1", true).unwrap().verified);
     assert!(accounts.set_verified("2", true).unwrap().verified);
@@ -973,8 +973,11 @@ fn accounts_are_verified_until_it_is_taken_away() {
             .map(|account| account.id)
             .collect::<Vec<_>>()
     };
-    assert_eq!(ids(accounts.verified(0)), ["2", "1"]);
-    assert_eq!(ids(accounts.verified(1)), ["1"]);
+    assert_eq!(
+        ids(accounts.verified(AccountOrder::SignedUp, 0)),
+        ["2", "1"]
+    );
+    assert_eq!(ids(accounts.verified(AccountOrder::SignedUp, 1)), ["1"]);
     assert_eq!(accounts.stats().verified, 2);
     accounts.set_premium("1", true).unwrap();
     accounts
@@ -987,7 +990,7 @@ fn accounts_are_verified_until_it_is_taken_away() {
     accounts.set_banned("1", false).unwrap();
     assert!(accounts.get("1").unwrap().verified);
     assert!(!accounts.set_verified("1", false).unwrap().verified);
-    assert_eq!(ids(accounts.verified(0)), ["2"]);
+    assert_eq!(ids(accounts.verified(AccountOrder::SignedUp, 0)), ["2"]);
     assert_eq!(accounts.stats().verified, 1);
 }
 
@@ -1153,7 +1156,7 @@ fn accounts_are_searched() {
     assert_eq!(ids("many").len(), 20);
     let page = |offset| {
         accounts
-            .listed(offset)
+            .listed(AccountOrder::SignedUp, offset)
             .into_iter()
             .map(|account| account.handle)
             .collect::<Vec<_>>()
@@ -1186,15 +1189,47 @@ fn accounts_are_searched() {
             .map(|account| account.handle)
             .collect::<Vec<_>>()
     };
-    assert_eq!(accounts.premium(0).len(), 10);
-    assert_eq!(handles(accounts.premium(0))[..2], ["many20", "many10"]);
-    assert_eq!(handles(accounts.premium(29)), ["many39"]);
-    assert!(accounts.premium(30).is_empty());
+    assert_eq!(accounts.premium(AccountOrder::SignedUp, 0).len(), 10);
     assert_eq!(
-        handles(accounts.verified(0)),
+        handles(accounts.premium(AccountOrder::SignedUp, 0))[..2],
+        ["many20", "many10"]
+    );
+    assert_eq!(
+        handles(accounts.premium(AccountOrder::SignedUp, 29)),
+        ["many39"]
+    );
+    assert!(accounts.premium(AccountOrder::SignedUp, 30).is_empty());
+    assert_eq!(
+        handles(accounts.verified(AccountOrder::SignedUp, 0)),
         ["un_der", "derik", "erik", "wanderer"]
     );
-    assert_eq!(handles(accounts.verified(3)), ["wanderer"]);
+    assert_eq!(
+        handles(accounts.verified(AccountOrder::SignedUp, 3)),
+        ["wanderer"]
+    );
+    accounts
+        .database
+        .lock()
+        .execute_batch(
+            "UPDATE accounts SET last_used = 100;
+             UPDATE accounts SET last_used = 300 WHERE handle IN ('erik', 'many30');
+             UPDATE accounts SET last_used = 200 WHERE handle IN ('wanderer', 'many25');",
+        )
+        .unwrap();
+    let order = AccountOrder::LastUsed;
+    assert_eq!(
+        handles(accounts.listed(order, 0))[..5],
+        ["erik", "many30", "many25", "wanderer", "derik"]
+    );
+    assert_eq!(handles(accounts.listed(order, 2))[0], "many25");
+    assert_eq!(
+        handles(accounts.premium(order, 0))[..3],
+        ["many30", "many25", "many10"]
+    );
+    assert_eq!(
+        handles(accounts.verified(order, 0)),
+        ["erik", "wanderer", "derik", "un_der"]
+    );
 }
 
 #[test]

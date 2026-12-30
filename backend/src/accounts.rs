@@ -545,6 +545,14 @@ pub struct KnownDevice {
 
 const ACCOUNT_OF_PAGE: &str = "(SELECT id FROM accounts WHERE page_id = ?1)";
 
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountOrder {
+    #[default]
+    SignedUp,
+    LastUsed,
+}
+
 const UNUSED_FOR_A_DAY: &str = "last_used + 86400 <= ?2";
 
 pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
@@ -1188,8 +1196,8 @@ impl Accounts {
         })
     }
 
-    pub fn premium(&self, offset: u32) -> Vec<Account> {
-        self.newest("premium", offset)
+    pub fn premium(&self, order: AccountOrder, offset: u32) -> Vec<Account> {
+        self.latest("premium", order, offset)
     }
 
     pub fn set_banned(&self, id: &str, banned: bool) -> Result<Account, AccountError> {
@@ -1259,8 +1267,8 @@ impl Accounts {
         Ok(account)
     }
 
-    pub fn verified(&self, offset: u32) -> Vec<Account> {
-        self.newest("verified", offset)
+    pub fn verified(&self, order: AccountOrder, offset: u32) -> Vec<Account> {
+        self.latest("verified", order, offset)
     }
 
     pub fn search(&self, text: &str) -> Vec<Account> {
@@ -1283,13 +1291,17 @@ impl Accounts {
         )
     }
 
-    pub fn listed(&self, offset: u32) -> Vec<Account> {
-        self.newest("true", offset)
+    pub fn listed(&self, order: AccountOrder, offset: u32) -> Vec<Account> {
+        self.latest("true", order, offset)
     }
 
-    fn newest(&self, condition: &str, offset: u32) -> Vec<Account> {
+    fn latest(&self, condition: &str, order: AccountOrder, offset: u32) -> Vec<Account> {
+        let column = match order {
+            AccountOrder::SignedUp => "signed_up",
+            AccountOrder::LastUsed => "last_used",
+        };
         self.list(
-            &format!("{condition} ORDER BY signed_up DESC, handle LIMIT 10 OFFSET ?1"),
+            &format!("{condition} ORDER BY {column} DESC, handle LIMIT 10 OFFSET ?1"),
             [offset],
         )
     }
