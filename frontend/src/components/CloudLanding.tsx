@@ -257,7 +257,10 @@ export function LandingNav(props: { signIn: () => JSX.Element }) {
   ];
   return (
     <>
-      <nav class="mr-auto ml-14 flex items-center gap-8 max-sm:hidden" aria-label={t("Sections")}>
+      <nav
+        class="mr-auto flex items-center gap-5 max-sm:hidden lg:ml-14 lg:gap-8"
+        aria-label={t("Sections")}
+      >
         <For each={items()}>
           {(item) => (
             <a href={item.href} class="font-bold whitespace-nowrap text-ink-2 hover:text-ink">

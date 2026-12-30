@@ -131,17 +131,17 @@ export function PlatformSignIn(props: {
         }
       }}
       aria-label={label()}
-      title={props.platform === "google" && !props.large ? label() : undefined}
+      title={props.large ? undefined : label()}
       class={[
         "inline-flex items-center justify-center rounded-xl font-display font-bold whitespace-nowrap transition-colors",
-        props.large ? "h-12 gap-2.5 px-5 text-base" : "h-10 gap-2 px-4 text-[15px]",
+        props.large ? "h-12 gap-2.5 px-5 text-base" : "size-10",
         platformButtonClasses[props.platform],
       ]}
     >
       <Icon name={props.platform} class="size-5" />
-      {props.platform === "google"
-        ? props.large && label()
-        : (props.children ?? platformNames[props.platform])}
+      <Show when={props.large}>
+        {props.platform === "google" ? label() : (props.children ?? platformNames[props.platform])}
+      </Show>
     </a>
   );
 }

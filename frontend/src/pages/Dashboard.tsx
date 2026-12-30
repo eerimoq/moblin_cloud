@@ -3420,7 +3420,8 @@ export default function Dashboard() {
           <CloudHeader>
             <LandingNav
               signIn={() => (
-                <Show when={!loading()}>
+                <Show when={!loading() && signInPlatforms().length > 0}>
+                  <span class="mr-1 font-bold whitespace-nowrap text-ink-2">{t("Sign in")}</span>
                   <For each={signInPlatforms()}>
                     {(platform) => <PlatformSignIn platform={platform} />}
                   </For>
