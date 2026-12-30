@@ -1268,8 +1268,13 @@ function AccountBadges(props: { account: AccountSummary }) {
   );
 }
 
+const identityColors: Record<SignInPlatform, string> = {
+  twitch: "text-twitch",
+  kick: "text-kick",
+  google: "",
+};
+
 function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) {
-  const known = () => [props.account.name.toLowerCase(), props.account.handle.toLowerCase()];
   return (
     <Row
       name={props.account.name || props.account.id}
@@ -1283,14 +1288,14 @@ function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) 
           <For each={props.account.identities}>
             {(identity) => (
               <span
-                class="mr-2.5 inline-flex items-center gap-1 align-bottom"
-                title={platformNames[identity.platform]}
+                class="mr-2.5 inline-flex h-[1lh] items-center align-bottom"
+                title={identityText(identity)}
               >
-                <Icon name={identity.platform} class="size-3.5 shrink-0" />
-                <span class="sr-only">{platformNames[identity.platform]}</span>
-                <Show when={!known().includes(identity.login.toLowerCase())}>
-                  {identity.login || identity.userId}
-                </Show>
+                <Icon
+                  name={identity.platform}
+                  class={`size-3.5 shrink-0 ${identityColors[identity.platform]}`}
+                />
+                <span class="sr-only">{identityText(identity)}</span>
               </span>
             )}
           </For>
