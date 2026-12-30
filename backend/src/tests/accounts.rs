@@ -1175,6 +1175,7 @@ fn admin_keys_are_prefixed() {
     assert_eq!(admin_key_of("123"), Ok("twitch:123".to_string()));
     assert_eq!(admin_key_of(" twitch:123 "), Ok("twitch:123".to_string()));
     assert_eq!(admin_key_of("kick:7"), Ok("kick:7".to_string()));
+    assert_eq!(admin_key_of("google:7"), Ok("google:7".to_string()));
     assert!(admin_key_of("kik:7").is_err());
     assert!(admin_key_of("kick:").is_err());
     assert_eq!(admin_key_of(" "), Ok(String::new()));
@@ -1234,6 +1235,13 @@ impl Identity {
             ..Self::twitch(id, name, login)
         }
     }
+
+    pub fn google(id: &str, name: &str) -> Self {
+        Self {
+            platform: Platform::Google,
+            ..Self::twitch(id, name, "")
+        }
+    }
 }
 
 impl Accounts {
@@ -1241,10 +1249,12 @@ impl Accounts {
         let (twitch, kick) = self.assistants_of(match platform {
             Platform::Twitch => [Some(broadcaster), None],
             Platform::Kick => [None, Some(broadcaster)],
+            Platform::Google => [None, None],
         });
         match platform {
             Platform::Twitch => twitch,
             Platform::Kick => kick,
+            Platform::Google => Vec::new(),
         }
     }
 
@@ -1278,6 +1288,7 @@ impl Accounts {
         self.assisted_by(match platform {
             Platform::Twitch => [Some(assistant), None],
             Platform::Kick => [None, Some(assistant)],
+            Platform::Google => [None, None],
         })
         .into_iter()
         .map(|(_, account)| account)
@@ -1375,4 +1386,45 @@ fn banned_accounts_are_only_found_by_id_until_the_ban_is_lifted() {
         .execute("UPDATE places SET public = 0 WHERE id = 'a'", [])
         .unwrap();
     assert_eq!(accounts.mapped("erik"), []);
+}
+
+#[test]
+fn google_comes_last_and_is_never_the_shown_channel() {
+    let accounts = Accounts::new(Database::temporary());
+    let account = accounts
+        .signed_in(
+            &Identity::google("100", "Erik Lastname"),
+            "1".to_string(),
+            "p".to_string(),
+            "k".to_string(),
+        )
+        .unwrap();
+    assert_eq!(account.handle, "streamer2");
+    assert_eq!(account.name(), "streamer2");
+    let account = accounts
+        .link("1", &Identity::kick("7", "Kicker", "kicker"))
+        .unwrap();
+    assert_eq!(
+        account.identities,
+        [
+            Identity::kick("7", "Kicker", "kicker"),
+            Identity::google("100", "Erik Lastname")
+        ]
+    );
+    assert_eq!(account.name(), "Kicker");
+    let account = accounts
+        .link("1", &Identity::twitch("5", "Erik", "erik"))
+        .unwrap();
+    assert_eq!(
+        account.identities,
+        [
+            Identity::twitch("5", "Erik", "erik"),
+            Identity::kick("7", "Kicker", "kicker"),
+            Identity::google("100", "Erik Lastname")
+        ]
+    );
+    assert_eq!(accounts.rights(Platform::Google, "100", "100"), None);
+    assert_eq!(accounts.page_of_login(Platform::Google, ""), None);
+    accounts.delete("1").unwrap();
+    assert_eq!(accounts.account_of_identity(Platform::Google, "100"), None);
 }

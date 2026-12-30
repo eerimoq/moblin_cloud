@@ -15,7 +15,7 @@ use super::*;
 use crate::access::SignInAccess;
 use crate::accounts::{Account, Accounts, Assistant, Identity};
 use crate::apps::Apps;
-use crate::auth::{Auth, KickApp, OAuthApp};
+use crate::auth::{Auth, GoogleApp, KickApp, OAuthApp};
 use crate::auto_clips::AutoClips;
 use crate::counters::Counters;
 use crate::cpu::Cpu;
@@ -33,12 +33,14 @@ use crate::subscribers::Allowances;
 use crate::tool_calls::ToolCalls;
 use crate::youtube::YouTube;
 
+mod fake_google;
 mod fake_kick;
 mod fake_paypal;
 mod fake_stripe;
 mod fake_twitch;
 mod fake_youtube;
 
+pub(crate) use fake_google::*;
 pub(crate) use fake_kick::*;
 pub(crate) use fake_paypal::*;
 pub(crate) use fake_stripe::*;
@@ -69,6 +71,25 @@ pub(crate) async fn start_api_with(
         Duration::ZERO,
     ))
     .await
+}
+
+pub(crate) async fn start_api_with_google(
+    twitch: Option<OAuthApp>,
+    kick: Option<KickApp>,
+    google: GoogleApp,
+) -> (String, Arc<Api>) {
+    let mut api = build_api(None, None, None, None, None, Duration::ZERO);
+    api.auth = Auth::new(
+        reqwest::Client::new(),
+        "http://localhost".to_string(),
+        "https://cloud.moblin.app".to_string(),
+        twitch,
+        kick,
+        Some(google),
+        Some("secret"),
+    )
+    .unwrap();
+    start_api_built(api).await
 }
 
 pub(crate) async fn start_api_lingering(linger: Duration) -> (String, Arc<Api>) {
@@ -103,6 +124,7 @@ pub(crate) fn build_api(
             "https://cloud.moblin.app".to_string(),
             twitch,
             kick,
+            None,
             Some("secret"),
         )
         .unwrap(),

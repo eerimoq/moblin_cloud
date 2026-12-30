@@ -112,7 +112,10 @@ class PagesConfig(PagesTestCase):
     def run(self):
         self.assert_equal(
             self.frontend.config(),
-            {"signIn": {"twitch": True, "kick": True}, "payments": {"paypal": True, "stripe": True}},
+            {
+                "signIn": {"twitch": True, "kick": True, "google": True},
+                "payments": {"paypal": True, "stripe": True},
+            },
         )
 
 

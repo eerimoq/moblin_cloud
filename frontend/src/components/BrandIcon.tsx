@@ -1,12 +1,13 @@
 import Icon from "./Icon";
 
-type BrandName = "twitch" | "youtube" | "kick" | "facebook" | "obs";
+type BrandName = "twitch" | "youtube" | "kick" | "google" | "facebook" | "obs";
 
 /** Each brand's colors, matching the logos the Moblin app ships with. */
 const brandColors: Record<BrandName, { background: string; color: string }> = {
   twitch: { background: "#9146ff", color: "#ffffff" },
   youtube: { background: "#ff0033", color: "#ffffff" },
   kick: { background: "#000000", color: "#53fc18" },
+  google: { background: "#ffffff", color: "#1f1f1f" },
   facebook: { background: "#0866ff", color: "#ffffff" },
   obs: { background: "#302e31", color: "#ffffff" },
 };

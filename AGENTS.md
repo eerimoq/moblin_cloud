@@ -45,10 +45,10 @@ just test           # vitest (frontend) + cargo test (backend)
 
 CI runs these, with `just style-check` instead of `just style`. It runs neither `npm run build` nor `just system-test`, so a passing CI says nothing about the frontend's type errors or the system tests.
 
-`just dev` starts the backend, the frontend, signs in as `admin` on the fake Twitch and runs the fake Moblin. `just dev kick` picks the fake sign in platforms (`twitch,kick` by default, `just dev ""` none). The development recipes are in the `dev` group of `just --list`. In two terminals instead:
+`just dev` starts the backend, the frontend, signs in as `admin` on the fake Twitch and runs the fake Moblin. `just dev kick` picks the fake sign in platforms (`twitch,kick,google` by default, `just dev ""` none). The development recipes are in the `dev` group of `just --list`. In two terminals instead:
 
 ```
-just dev-backend    # starts the fake Twitch and Kick, then cargo run with backend/database.sqlite
+just dev-backend    # starts the fake Twitch, Kick and Google, then cargo run with backend/database.sqlite
 just dev-frontend   # vite dev server; proxies /api -> localhost:8080
 ```
 
@@ -61,7 +61,7 @@ The `dev` recipes are thin wrappers around `scripts/dev.py`. They run the fakes 
 ## Rules across the projects
 
 - Moblin's remote control messages are a contract with the Moblin iOS app and must match `Moblin/RemoteControl/RemoteControl.swift`; changing them requires an app change too.
-- The WebSocket, Twitch and Kick callback and PayPal webhook paths are registered outside this repo (in Moblin and in Twitch's, Kick's and PayPal's consoles) and must not be renamed. `GET /pages/addresses` is a contract with the Moblin website's backend, which reads each page's `url`, `name` (the display name, or the handle without one) and `verified`.
+- The WebSocket, Twitch, Kick and Google callback and PayPal webhook paths are registered outside this repo (in Moblin and in Twitch's, Kick's, Google's and PayPal's consoles) and must not be renamed. `GET /pages/addresses` is a contract with the Moblin website's backend, which reads each page's `url`, `name` (the display name, or the handle without one) and `verified`.
 - Tables are created with `CREATE TABLE IF NOT EXISTS`, which never changes an existing table, so a column added to one needs a step in `migrate` (`backend/src/database.rs`).
 - Nothing is polled: what changes on the backend is pushed as server-sent events. The exception is the map pages asking for the live streams again every 5 minutes, since a stream starts and ends during a visit and the map pages follow no changes.
 - There is no fake logic in the backend: the fakes are in `tests/utils/`, and the options pointing the backend at them and shortening its timers are for local development and the system tests only.

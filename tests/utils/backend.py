@@ -13,6 +13,7 @@ from systest import ManagedProcess
 
 from .config import FRONTEND_URL
 from .config import Config
+from .fake_google import FakeGoogle
 from .fake_kick import FakeKick
 from .fake_paypal import FakePayPal
 from .fake_stripe import FakeStripe
@@ -67,6 +68,7 @@ class Backend:
         self._process: ManagedProcess | None = None
         self.fake_twitch = FakeTwitch()
         self.fake_kick = FakeKick()
+        self.fake_google = FakeGoogle()
         self.fake_paypal = FakePayPal()
         self.fake_stripe = FakeStripe()
         self.fake_youtube = FakeYouTube()
@@ -95,6 +97,8 @@ class Backend:
         self.fake_twitch.start()
         self.fake_kick = FakeKick()
         self.fake_kick.start()
+        self.fake_google = FakeGoogle()
+        self.fake_google.start()
         self._process = ManagedProcess(
             [str(self.binary), *self._arguments(without), *extra],
             LOGGER_PROCESS,
@@ -116,6 +120,7 @@ class Backend:
             self._process = None
         self.fake_twitch.stop()
         self.fake_kick.stop()
+        self.fake_google.stop()
 
     def restart(self, without: Iterable[str] = (), extra: Iterable[str] = (), graceful: bool = False):
         self.stop(graceful)
@@ -184,6 +189,7 @@ class Backend:
             ["--clips-interval", "1"],
             ["--twitch-sign-in-url", self.fake_twitch.url],
             ["--kick-sign-in-url", self.fake_kick.url],
+            ["--google-sign-in-url", self.fake_google.url],
             ["--paypal-url", self.fake_paypal.url],
             ["--paypal-client-id", paypal["client-id"]],
             ["--paypal-client-secret", paypal["client-secret"]],

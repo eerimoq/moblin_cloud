@@ -174,7 +174,8 @@ impl Live {
              FROM accounts
              CROSS JOIN identities INDEXED BY identities_account ON identities.account = accounts.id
              CROSS JOIN places ON places.page = accounts.page_id
-             WHERE {of} AND NOT accounts.banned AND {CURRENT}, identities.platform DESC"
+             WHERE {of} AND identities.platform IN ('twitch', 'kick') AND NOT accounts.banned
+                 AND {CURRENT}, identities.platform DESC"
             ),
             params,
             |row| {

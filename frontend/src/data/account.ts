@@ -7,7 +7,8 @@ import {
   type Identity,
   type Page,
   type Platform,
-  platforms,
+  type SignInPlatform,
+  everySignInPlatform,
   type Provider,
   providerName,
   providers,
@@ -36,6 +37,7 @@ export type Account = {
   avatar: string | null;
   twitch: Identity | null;
   kick: Identity | null;
+  google?: Identity | null;
   key: string | null;
   devices: Device[];
   settings: Settings;
@@ -364,7 +366,7 @@ export type MediaQueue = {
 export type RecentList = { items: Recent[]; more: boolean };
 
 export type SignInPerson = {
-  platform: Platform;
+  platform: SignInPlatform;
   userId: string;
   login: string;
   name: string;
@@ -383,7 +385,7 @@ export type AccountSummary = {
   name: string;
   handle: string;
   avatar: string | null;
-  identities: { platform: Platform; userId: string; login: string }[];
+  identities: { platform: SignInPlatform; userId: string; login: string }[];
   premium: boolean;
   banned: boolean;
   verified: boolean;
@@ -415,6 +417,7 @@ export type AdminStats = {
     integrations: {
       twitch: boolean;
       kick: boolean;
+      google?: boolean;
       paypal: boolean;
       stripe: boolean;
     };
@@ -452,7 +455,7 @@ export type AdminStats = {
   toolCalls: { done: number; failed: Record<string, number> };
   signIn: SignInAccess;
   banned: AccountSummary[];
-  admins: { platform: Platform; userId: string; account: AccountSummary | null }[];
+  admins: { platform: SignInPlatform; userId: string; account: AccountSummary | null }[];
 };
 
 const sessionKey = "session";
@@ -508,10 +511,13 @@ function takeSignInResult() {
   return { session, failed, link, linkFailed };
 }
 
-type ServerConfig = { signIn: Record<Platform, boolean>; payments: Record<Provider, boolean> };
+type ServerConfig = {
+  signIn: Record<SignInPlatform, boolean>;
+  payments: Record<Provider, boolean>;
+};
 
 const everything: ServerConfig = {
-  signIn: { twitch: true, kick: true },
+  signIn: { twitch: true, kick: true, google: true },
   payments: { paypal: true, stripe: true },
 };
 
@@ -527,7 +533,7 @@ function serverConfig() {
 }
 
 export const signInPlatforms = () =>
-  platforms.filter((platform) => serverConfig()?.signIn[platform]);
+  everySignInPlatform.filter((platform) => serverConfig()?.signIn[platform]);
 
 export const noSignInPlatforms = () => serverConfig() !== null && signInPlatforms().length === 0;
 
@@ -539,7 +545,7 @@ export function paymentProvidersText() {
   return offered.length === 1 ? providerName(offered[0]) : t("PayPal or Stripe");
 }
 
-export const signInUrl = (platform: Platform) => `${backendUrl}/auth/${platform}/login`;
+export const signInUrl = (platform: SignInPlatform) => `${backendUrl}/auth/${platform}/login`;
 
 const linkVerifierKey = "linkVerifier";
 
@@ -549,7 +555,7 @@ const base64Url = (bytes: Uint8Array) =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
-export async function startLink(platform: Platform) {
+export async function startLink(platform: SignInPlatform) {
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64Url(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
@@ -763,7 +769,7 @@ export const setAssistantRemoteControl = (
 const linkAccount = (session: string, token: string, verifier: string) =>
   call<Account>("/account/link", session, post({ token, verifier }));
 
-export const unlinkAccount = (session: string, platform: Platform) =>
+export const unlinkAccount = (session: string, platform: SignInPlatform) =>
   call<Account>(`/account/unlink/${platform}`, session, post());
 
 export const saveNames = (session: string, handle: string, displayName: string) =>

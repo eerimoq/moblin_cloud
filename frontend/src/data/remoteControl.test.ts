@@ -33,23 +33,23 @@ describe("shownStreamer", () => {
 
   it("shows the account's name with the channel of the address", () => {
     expect(shownStreamer({ twitch, kick, name: "Erik Moqvist", verified: false }, "kick")).toEqual({
-      login: "erik_kick",
       name: "Erik Moqvist",
       avatar: null,
-      platform: "kick",
       verified: false,
     });
   });
 
   it("says when the account is verified", () => {
-    expect(shownStreamer({ twitch, kick, name: "Erik", verified: true }, null)?.verified).toBe(
-      true,
-    );
+    expect(shownStreamer({ twitch, kick, name: "Erik", verified: true }, null)).toEqual({
+      name: "Erik",
+      avatar: "t.png",
+      verified: true,
+    });
   });
 
-  it("is nothing without a linked platform", () => {
+  it("is only the account's name without a linked channel", () => {
     expect(
       shownStreamer({ twitch: null, kick: null, name: "Erik", verified: false }, null),
-    ).toBeNull();
+    ).toEqual({ name: "Erik", avatar: null, verified: false });
   });
 });

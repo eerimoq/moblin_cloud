@@ -90,7 +90,7 @@ the tiles are. Viewers' browsers never do.
 
 ## Integrations
 
-Everything is optional, but nobody can sign in without Twitch or Kick.
+Everything is optional, but nobody can sign in without Twitch, Kick or Google.
 
 - Twitch: create an application at https://dev.twitch.tv/console with the
   OAuth redirect URL `https://example.com/api/auth/twitch/callback`, and set
@@ -106,6 +106,12 @@ Everything is optional, but nobody can sign in without Twitch or Kick.
 - Kick: the same at https://kick.com/settings/developer with
   `https://example.com/api/auth/kick/callback`, and `KICK_CLIENT_ID` and
   `KICK_CLIENT_SECRET`.
+- Google: create an OAuth client of the type web application at
+  https://console.cloud.google.com/auth/clients with the authorized redirect URI
+  `https://example.com/api/auth/google/callback`, publish the app under Audience
+  so not only its test users can sign in, and set `GOOGLE_CLIENT_ID` and
+  `GOOGLE_CLIENT_SECRET`. It is only a way to sign in: a page needs a linked
+  Twitch or Kick account for assistants and free tips for subscribers.
 - PayPal: a PayPal partner REST app, with `PAYPAL_CLIENT_ID`,
   `PAYPAL_CLIENT_SECRET` and the partner's merchant ID as `PAYPAL_PARTNER_ID`;
   `PAYPAL_ATTRIBUTION_ID` is the partner's BN code. Subscribe a webhook at
@@ -114,8 +120,8 @@ Everything is optional, but nobody can sign in without Twitch or Kick.
   `PAYPAL_SANDBOX=true` uses PayPal's sandbox.
 - Stripe: a Stripe Connect platform, with `STRIPE_SECRET_KEY` and
   `STRIPE_PUBLISHABLE_KEY`. A test mode key takes test payments.
-- `ADMINS`: comma separated `twitch:<Twitch user ID>` or `kick:<Kick user ID>`
-  (a bare ID is a Twitch one) of the accounts that see the admin page. The
+- `ADMINS`: comma separated `twitch:<Twitch user ID>`, `kick:<Kick user ID>`
+  or `google:<Google user ID>` (a bare ID is a Twitch one) of the accounts that see the admin page. The
   admin page makes accounts premium, admins included, verifies and bans accounts and can
   limit sign in to the accounts an admin allows. `PREMIUM_ACCOUNTS` is deprecated and
   ignored.

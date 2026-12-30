@@ -41,6 +41,7 @@ pub(super) struct ProfileResponse {
 struct SignInConfig {
     twitch: bool,
     kick: bool,
+    google: bool,
 }
 
 #[derive(Serialize)]
@@ -61,6 +62,7 @@ pub(super) async fn handle_config(State(api): State<Arc<Api>>) -> Json<ConfigRes
         sign_in: SignInConfig {
             twitch: api.auth.has(Platform::Twitch),
             kick: api.auth.has(Platform::Kick),
+            google: api.auth.has(Platform::Google),
         },
         payments: PaymentConfig {
             paypal: api.paypal.is_some(),
@@ -250,10 +252,9 @@ pub(super) fn linked_tiers(
     tiers
         .filter(|_| {
             account.is_some_and(|account| {
-                account
-                    .identities
-                    .iter()
-                    .any(|identity| api.auth.has(identity.platform))
+                account.identities.iter().any(|identity| {
+                    identity.platform.is_channel() && api.auth.has(identity.platform)
+                })
             })
         })
         .cloned()

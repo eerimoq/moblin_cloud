@@ -189,6 +189,8 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/auth/twitch/callback", get(handle_twitch_callback))
         .route("/auth/kick/login", get(handle_kick_login))
         .route("/auth/kick/callback", get(handle_kick_callback))
+        .route("/auth/google/login", get(handle_google_login))
+        .route("/auth/google/callback", get(handle_google_callback))
         .route("/auth/session", post(handle_session))
         .route("/auth/moblin", post(handle_moblin))
         .route("/account", get(handle_account))
@@ -520,6 +522,13 @@ pub(super) fn admin(api: &Api, headers: &HeaderMap) -> Result<SignedIn, (StatusC
 
 pub(super) fn platform_of(name: &str) -> Result<Platform, (StatusCode, String)> {
     Platform::parse(name).ok_or((StatusCode::NOT_FOUND, "no such platform".to_string()))
+}
+
+pub(super) fn channel_of(name: &str) -> Result<Platform, (StatusCode, String)> {
+    platform_of(name).and_then(|platform| match platform.is_channel() {
+        true => Ok(platform),
+        false => Err((StatusCode::NOT_FOUND, "no such platform".to_string())),
+    })
 }
 
 pub(super) fn platform_needed(platform: Platform) -> (StatusCode, String) {

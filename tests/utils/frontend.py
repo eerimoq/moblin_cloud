@@ -104,7 +104,7 @@ class Frontend(Client):
 
     def start_sign_in(self, login: str, platform: str = "twitch") -> tuple[str, requests.Session]:
         """Opens the sign in URL like the dashboard's sign in button and signs in as the made-up user
-        on the fake Twitch or Kick it redirects to, returning the callback URL the fake redirects back to."""
+        on the fake platform it redirects to, returning the callback URL the fake redirects back to."""
         return self._start_sign_in({}, login, platform)
 
     def _start_sign_in(

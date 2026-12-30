@@ -6,21 +6,21 @@ config_dir := ".config"
 default:
 	@just --list
 
-# Signing in goes through the fake Twitch in tests/utils/fake_twitch.py and the fake Kick in
-# tests/utils/fake_kick.py, which sign in as any made-up user, each with its own account until
-# linked: admin is an admin, premium one to make premium on the admin page, normal neither, on both.
+# Signing in goes through the fake Twitch, Kick and Google in tests/utils/fake_twitch.py,
+# fake_kick.py and fake_google.py, which sign in as any made-up user, each with its own account until
+# linked: admin is an admin, premium one to make premium on the admin page, normal neither, on all.
 [group('dev')]
 [doc("Runs the backend, the frontend and the fake Moblin as the admin user's, at http://localhost:5173, with the given sign in platforms, like just dev kick, or none with just dev \"\".")]
-dev platforms="twitch,kick":
+dev platforms="twitch,kick,google":
 	python3 -m scripts.dev all "{{platforms}}"
 
 [group('dev')]
 [doc("Runs just dev with the compact landing page and an instance name, like just dev-compact \"My workspace\" kick.")]
-dev-compact name="My workspace" platforms="twitch,kick":
+dev-compact name="My workspace" platforms="twitch,kick,google":
 	LANDING_PAGE=compact INSTANCE_NAME="{{name}}" python3 -m scripts.dev all "{{platforms}}"
 
 [group('dev')]
-[doc("Runs the backend with the fake Twitch and Kick, or those in --platforms, like --platforms kick, and none with --platforms \"\". Other arguments go to the backend.")]
+[doc("Runs the backend with the fake Twitch, Kick and Google, or those in --platforms, like --platforms kick, and none with --platforms \"\". Other arguments go to the backend.")]
 dev-backend *args:
 	python3 -m scripts.dev backend {{args}}
 
@@ -43,7 +43,7 @@ extension:
 
 # Always connects as the same device, so the dashboard lists it once.
 [group('dev')]
-[doc("Connects the fake Moblin to dev-backend as the admin user's Moblin. Pass --platform kick if signed in with Kick, --device-id for another device.")]
+[doc("Connects the fake Moblin to dev-backend as the admin user's Moblin. Pass --platform kick or google if signed in with it, --device-id for another device.")]
 dev-fake-moblin *args:
 	python3 -m scripts.dev fake-moblin {{args}}
 

@@ -38,16 +38,24 @@ pub(super) async fn handle_kick_login(
     login(&api, Platform::Kick, query)
 }
 
+pub(super) async fn handle_google_login(
+    State(api): State<Arc<Api>>,
+    Query(query): Query<LoginQuery>,
+) -> Result<([(HeaderName, String); 1], Redirect), StatusCode> {
+    login(&api, Platform::Google, query)
+}
+
 fn login(
     api: &Api,
     platform: Platform,
     query: LoginQuery,
 ) -> Result<([(HeaderName, String); 1], Redirect), StatusCode> {
     if let Some(page_id) = &query.page_id
-        && api
-            .accounts
-            .of_page(page_id)
-            .is_none_or(|account| account.identity(platform).is_none())
+        && (!platform.is_channel()
+            || api
+                .accounts
+                .of_page(page_id)
+                .is_none_or(|account| account.identity(platform).is_none()))
     {
         return Err(StatusCode::NOT_FOUND);
     }
@@ -130,6 +138,23 @@ pub(super) async fn handle_kick_callback(
     )
 }
 
+pub(super) async fn handle_google_callback(
+    State(api): State<Arc<Api>>,
+    Query(query): Query<CallbackQuery>,
+    headers: HeaderMap,
+) -> ([(HeaderName, String); 1], Redirect) {
+    (
+        [(SET_COOKIE, api.auth.cleared_state_cookie())],
+        signed_in_redirect(
+            &api,
+            Platform::Google,
+            query,
+            cookie(&headers, STATE_COOKIE),
+        )
+        .await,
+    )
+}
+
 async fn signed_in_redirect(
     api: &Api,
     platform: Platform,
@@ -168,6 +193,11 @@ async fn signed_in_redirect(
             Platform::Kick => {
                 api.auth
                     .kick_callback(&code, state.verifier.as_deref().unwrap_or_default())
+                    .await
+            }
+            Platform::Google => {
+                api.auth
+                    .google_callback(&code, state.verifier.as_deref().unwrap_or_default())
                     .await
             }
         },
@@ -394,6 +424,11 @@ async fn viewer_redirect(
                 .await
                 .map_err(ViewerSignInError::Unchecked)?
                 .then_some(1),
+            Platform::Google => {
+                return Err(ViewerSignInError::Failed(anyhow::anyhow!(
+                    "Google has no subscribers"
+                )));
+            }
         };
         Ok((sign_in.identity, tier))
     };

@@ -142,6 +142,37 @@ impl KickApp {
     }
 }
 
+pub struct GoogleApp {
+    pub client_id: String,
+    pub client_secret: String,
+    pub authorize_url: String,
+    pub token_url: String,
+    pub user_url: String,
+}
+
+impl GoogleApp {
+    pub fn google(client_id: String, client_secret: String) -> Self {
+        Self {
+            client_id,
+            client_secret,
+            authorize_url: "https://accounts.google.com/o/oauth2/v2/auth".to_string(),
+            token_url: "https://oauth2.googleapis.com/token".to_string(),
+            user_url: "https://openidconnect.googleapis.com/v1/userinfo".to_string(),
+        }
+    }
+
+    pub fn at(url: &str, client_id: String, client_secret: String) -> Self {
+        let url = url.trim_end_matches('/');
+        Self {
+            client_id,
+            client_secret,
+            authorize_url: format!("{url}/o/oauth2/v2/auth"),
+            token_url: format!("{url}/token"),
+            user_url: format!("{url}/v1/userinfo"),
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Session {
     pub account: String,
@@ -254,6 +285,7 @@ pub struct Auth {
     pub frontend_url: String,
     twitch: Option<OAuthApp>,
     kick: Option<KickApp>,
+    google: Option<GoogleApp>,
     key: hmac::Key,
     random: SystemRandom,
     pending: Mutex<HashMap<String, (Instant, SignInState)>>,
@@ -269,6 +301,7 @@ impl Auth {
         frontend_url: String,
         twitch: Option<OAuthApp>,
         kick: Option<KickApp>,
+        google: Option<GoogleApp>,
         secret: Option<&str>,
     ) -> Result<Self> {
         let random = SystemRandom::new();
@@ -283,6 +316,7 @@ impl Auth {
             frontend_url: frontend_url.trim_end_matches('/').to_string(),
             twitch,
             kick,
+            google,
             key,
             random,
             pending: Mutex::new(HashMap::new()),
@@ -296,6 +330,7 @@ impl Auth {
         match platform {
             Platform::Twitch => self.twitch.is_some(),
             Platform::Kick => self.kick.is_some(),
+            Platform::Google => self.google.is_some(),
         }
     }
 
@@ -313,6 +348,10 @@ impl Auth {
         match platform {
             Platform::Twitch => self.twitch_login_url(page_id, link, terminal),
             Platform::Kick => self.kick_login_url(page_id, link, terminal),
+            Platform::Google => match page_id {
+                Some(_) => None,
+                None => self.google_login_url(link, terminal),
+            },
         }
     }
 
@@ -375,6 +414,37 @@ impl Auth {
                 ("redirect_uri", self.redirect_uri(Platform::Kick).as_str()),
                 ("response_type", "code"),
                 ("scope", "user:read channel:read"),
+                ("code_challenge", challenge.as_str()),
+                ("code_challenge_method", "S256"),
+                ("state", state.as_str()),
+            ],
+        )
+        .ok()
+        .map(|url| (url.into(), state))
+    }
+
+    fn google_login_url(
+        &self,
+        link: Option<String>,
+        terminal: Option<Terminal>,
+    ) -> Option<(String, String)> {
+        let app = self.google.as_ref()?;
+        let verifier = self.random_token()?;
+        let challenge = challenge_of(&verifier);
+        let state = self.new_state(SignInState {
+            page_id: None,
+            link,
+            verifier: Some(verifier),
+            terminal,
+        })?;
+        Url::parse_with_params(
+            &app.authorize_url,
+            [
+                ("client_id", app.client_id.as_str()),
+                ("redirect_uri", self.redirect_uri(Platform::Google).as_str()),
+                ("response_type", "code"),
+                ("scope", "openid profile"),
+                ("prompt", "select_account"),
                 ("code_challenge", challenge.as_str()),
                 ("code_challenge_method", "S256"),
                 ("state", state.as_str()),
@@ -611,6 +681,47 @@ impl Auth {
                     .profile_picture
                     .filter(|url| url.starts_with("https://")),
                 user_id: user.user_id,
+            },
+            token: None,
+        })
+    }
+
+    pub async fn google_callback(&self, code: &str, verifier: &str) -> Result<SignIn> {
+        let app = self.google.as_ref().context("Google not configured")?;
+        let token = self
+            .access_token(
+                &app.token_url,
+                &[
+                    ("client_id", app.client_id.as_str()),
+                    ("client_secret", app.client_secret.as_str()),
+                    ("code", code),
+                    ("code_verifier", verifier),
+                    ("grant_type", "authorization_code"),
+                    ("redirect_uri", self.redirect_uri(Platform::Google).as_str()),
+                ],
+            )
+            .await?;
+        #[derive(Deserialize)]
+        struct GoogleUser {
+            sub: String,
+            name: Option<String>,
+        }
+        let user: GoogleUser = self
+            .client
+            .get(&app.user_url)
+            .bearer_auth(&token)
+            .fetch("the user")
+            .await?;
+        if user.sub.is_empty() {
+            bail!("no user id");
+        }
+        Ok(SignIn {
+            identity: Identity {
+                platform: Platform::Google,
+                user_id: user.sub,
+                login: String::new(),
+                name: user.name.unwrap_or_default(),
+                avatar: None,
             },
             token: None,
         })
@@ -985,6 +1096,7 @@ impl Auth {
         match platform {
             Platform::Twitch => self.twitch_user(username).await,
             Platform::Kick => self.kick_user(username).await,
+            Platform::Google => Ok(None),
         }
     }
 

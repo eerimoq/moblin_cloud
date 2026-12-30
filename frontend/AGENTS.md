@@ -38,8 +38,9 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 - Prefer disabling a button that can't be used right now to hiding it, so the buttons around it don't move.
 - Enter in a field of a form that saves or sends several fields only leaves the field (`leaveOnEnter` on the form), since on a phone it is how the keyboard is closed. A form of one field and its button, like a search, still acts on Enter.
 - `Modal` renders its dialog in `document.body` with a `Portal`, since Safari on iOS does not scroll a dialog opened from inside another dialog's scrolling area, like the place dialog's Add link dialog. The page does not scroll while a dialog is open (`html:has(dialog:modal)` in `index.css`), since a dialog too short to scroll otherwise scrolls the page behind it, and Safari on iOS resizes its address bar as it does.
+- `Platform` is a channel, Twitch or Kick, and `SignInPlatform` also has Google, which is only a way to sign in. An account can have no channel at all, and is then shown by its name without an avatar. Google's branding rules decide its button: the colored G on white with "Sign in with Google", or the G alone, so it never takes another text.
 - Icons are inline stroke SVGs in `components/Icon.tsx` keyed by `IconName`; platform logos on a colored disc are `BrandIcon`.
-- Sign in platforms and payment providers come from `GET /config` (`signInPlatforms` and `paymentProviders` in `data/account.ts`). Sign in offers none until it answers, so an unconfigured one never flashes, and both when it fails. An assistant's `settings` say neither provider is configured, so texts use `paymentProviders`. The admin page goes by its stats' `integrations`.
+- Sign in platforms and payment providers come from `GET /config` (`signInPlatforms` and `paymentProviders` in `data/account.ts`). Sign in offers none until it answers, so an unconfigured one never flashes, and all when it fails. An assistant's `settings` say neither provider is configured, so texts use `paymentProviders`. The admin page goes by its stats' `integrations`.
 
 ## Localization
 

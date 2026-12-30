@@ -436,3 +436,19 @@ fn what_twitch_answers_for_a_stream_wins_over_what_moblin_says() {
     assert_eq!(live[0].title, "");
     assert_eq!(live[0].login, "erik");
 }
+
+#[test]
+fn a_streamer_with_only_google_is_not_shown_live() {
+    let setup = Setup::new();
+    let page = setup.streamer(&Identity::google("100", "Erik Lastname"), "1", true);
+    setup.published(&page, place("Today", Some("2026-12-17"), None));
+    let since = HashMap::from([(page, TODAY)]);
+    assert_eq!(setup.live.reported(TODAY, &since), vec![]);
+    setup
+        .accounts
+        .link("1", &Identity::kick("7", "Kim", "kim"))
+        .unwrap();
+    let reported = setup.live.reported(TODAY, &since);
+    assert_eq!(reported.len(), 1);
+    assert_eq!(reported[0].0.login, "kim");
+}

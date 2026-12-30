@@ -25,7 +25,12 @@ import {
 } from "../data/account";
 import { backendErrorText, isSignedOut } from "../data/backend";
 import { pagePath, pageUrl } from "../data/links";
-import { channelText, type Platform, platformNames, platforms } from "../data/remoteControl";
+import {
+  channelText,
+  everySignInPlatform,
+  platformNames,
+  type SignInPlatform,
+} from "../data/remoteControl";
 import { t } from "../i18n";
 
 const linkResultText = (result: LinkResult) =>
@@ -42,12 +47,12 @@ function LinkedAccounts(props: {
   const [error, setError] = createSignal<string | null>(null);
   const [resultDismissed, setResultDismissed] = createSignal(false);
   const shown = () =>
-    platforms.filter(
-      (platform) => props.account[platform] !== null || signInPlatforms().includes(platform),
+    everySignInPlatform.filter(
+      (platform) => props.account[platform] || signInPlatforms().includes(platform),
     );
-  const lastSignIn = (platform: Platform) =>
-    !signInPlatforms().some((other) => other !== platform && props.account[other] !== null);
-  const link = async (platform: Platform) => {
+  const lastSignIn = (platform: SignInPlatform) =>
+    !signInPlatforms().some((other) => other !== platform && props.account[other]);
+  const link = async (platform: SignInPlatform) => {
     setBusy(true);
     setError(null);
     try {
@@ -57,7 +62,7 @@ function LinkedAccounts(props: {
       setBusy(false);
     }
   };
-  const unlink = async (platform: Platform) => {
+  const unlink = async (platform: SignInPlatform) => {
     setBusy(true);
     setError(null);
     try {
@@ -77,7 +82,7 @@ function LinkedAccounts(props: {
       <h2 class="text-xl font-bold">{t("Linked accounts")}</h2>
       <p class="text-ink-2">
         {t(
-          "Sign in with any linked account to get this dashboard. Your tip page gets an address for each of them.",
+          "Sign in with any linked account to get this dashboard. Your tip page gets an address for each Twitch and Kick account.",
         )}
       </p>
       <Show when={!resultDismissed() && props.result}>
@@ -101,7 +106,11 @@ function LinkedAccounts(props: {
                 <div class="font-semibold">{platformNames[platform]}</div>
                 <div class="truncate text-[15px] text-muted">
                   <Show when={props.account[platform]} fallback={t("Not linked")}>
-                    {(identity) => channelText(platform, identity().login)}
+                    {(identity) =>
+                      platform === "google"
+                        ? identity().name || t("Linked.")
+                        : channelText(platform, identity().login)
+                    }
                   </Show>
                 </div>
               </div>

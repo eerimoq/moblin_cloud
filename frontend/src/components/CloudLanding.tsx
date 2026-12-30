@@ -300,7 +300,7 @@ export default function CloudLanding(props: { failed: SignInFailure | null }) {
       <CompactLanding {...props}>
         <SignInButtons
           notSetUp={t(
-            "Sign-in setup is required. Ask the server administrator to configure Twitch or Kick.",
+            "Sign-in setup is required. Ask the server administrator to configure Twitch, Kick or Google.",
           )}
         />
       </CompactLanding>

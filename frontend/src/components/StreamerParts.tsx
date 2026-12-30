@@ -18,7 +18,7 @@ import { t } from "../i18n";
 import Icon from "./Icon";
 import { VerifiedBadge } from "./VerifiedBadge";
 
-export type Streamer = Identity & { platform: Platform; verified?: boolean };
+export type Streamer = { name: string; avatar: string | null; verified?: boolean };
 
 export function Avatar(props: {
   streamer: Streamer;
@@ -83,7 +83,7 @@ export function Avatar(props: {
   );
 }
 
-function ChannelLink(props: { streamer: Streamer }) {
+function ChannelLink(props: { streamer: Identity & { platform: Platform } }) {
   return (
     <a
       href={channelUrl(props.streamer.platform, props.streamer.login)}

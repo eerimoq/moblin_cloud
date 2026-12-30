@@ -32,7 +32,7 @@ import {
   type SignInPerson,
 } from "../data/account";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
-import { type Platform, platformNames, providerName, providers } from "../data/remoteControl";
+import { platformNames, providerName, providers, type SignInPlatform } from "../data/remoteControl";
 import { formatBytes } from "../format";
 import { ask } from "../components/Modal";
 import { keepInWindow } from "../tooltip";
@@ -1033,7 +1033,7 @@ function Rows<T>(props: {
   );
 }
 
-const identityText = (identity: { platform: Platform; userId: string; login?: string }) =>
+const identityText = (identity: { platform: SignInPlatform; userId: string; login?: string }) =>
   `${platformNames[identity.platform]} ${identity.login || identity.userId}`;
 
 function People(props: {
@@ -1047,7 +1047,7 @@ function People(props: {
     <Rows title={props.title} hint={props.hint} empty={props.empty} items={props.groups}>
       {([person, ...linked]) => (
         <Row
-          name={person.name || person.login}
+          name={person.name || person.login || person.userId}
           avatar={person.avatar}
           detail={`${[person, ...linked].map(identityText).join(", ")}, ${formatTime(person.at)}`}
         >
@@ -1107,7 +1107,7 @@ function SignIn(props: {
   onChange: (access: SignInAccess) => void;
 }) {
   const { busy, error, confirmed, action } = createActions();
-  const named = (person: SignInPerson) => person.name || person.login;
+  const named = (person: SignInPerson) => person.name || person.login || person.userId;
   const change = (call: () => Promise<SignInAccess>) => async () => props.onChange(await call());
 
   return (
@@ -1120,7 +1120,7 @@ function SignIn(props: {
           <span class="text-[15px] text-ink-2">
             {props.access.restricted
               ? "The allowed accounts and the admins can sign in. Anyone else is turned away and waits below until you allow them."
-              : "Anyone with a Twitch or Kick account can sign in and get a page. Limiting it the first time allows every account that exists then."}
+              : "Anyone with a Twitch, Kick or Google account can sign in and get a page. Limiting it the first time allows every account that exists then."}
           </span>
         </div>
         <button
@@ -1130,7 +1130,7 @@ function SignIn(props: {
           onClick={() =>
             void confirmed(
               props.access.restricted
-                ? "Let anyone with a Twitch or Kick account sign in?"
+                ? "Let anyone with a Twitch, Kick or Google account sign in?"
                 : "Only let the allowed accounts and the admins sign in?",
               props.access.restricted ? "Let everyone sign in" : "Only allowed accounts",
               change(() => restrictSignIn(props.session, !props.access.restricted)),
@@ -1169,7 +1169,7 @@ function SignIn(props: {
       <Show when={props.access.restricted || props.access.allowed.length > 0}>
         <People
           title="Allowed"
-          hint="Twitch and Kick users who may sign in, with the identities linked to one account on one row. Removing one removes its linked identities too and signs its account out, while its page and Moblin keep working. Admins can always sign in."
+          hint="Twitch, Kick and Google users who may sign in, with the identities linked to one account on one row. Removing one removes its linked identities too and signs its account out, while its page and Moblin keep working. Admins can always sign in."
           empty="No one is allowed but the admins."
           groups={props.access.allowed}
         >
@@ -1583,6 +1583,11 @@ function Loaded(props: {
       label: "Kick",
       hint: "Kick credentials, for signing in with Kick.",
       on: server().integrations.kick,
+    },
+    {
+      label: "Google",
+      hint: "Google credentials, for signing in with Google.",
+      on: server().integrations.google === true,
     },
     {
       label: "PayPal",

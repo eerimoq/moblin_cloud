@@ -2,6 +2,7 @@ import requests
 
 from ..utils.config import FRONTEND_URL
 from ..utils.context import Context
+from ..utils.fake_google import user_id_of as google_user_id_of
 from ..utils.fake_kick import user_id_of as kick_user_id_of
 from ..utils.fake_twitch import user_id_of
 from ..utils.test_case import TestCase
@@ -17,7 +18,7 @@ PAYMENTS = [
     "--stripe-secret-key",
     "--stripe-publishable-key",
 ]
-FAKE_SIGN_IN = ["--twitch-sign-in-url", "--kick-sign-in-url"]
+FAKE_SIGN_IN = ["--twitch-sign-in-url", "--kick-sign-in-url", "--google-sign-in-url"]
 
 
 class OptionsTestCase(TestCase):
@@ -57,13 +58,13 @@ class OptionsWithoutPayments(OptionsTestCase):
 
 
 class OptionsWithoutSignIn(OptionsTestCase):
-    """Offer no sign in without a platform's credentials, keeping who is signed in, and send streamers to Twitch and Kick themselves with them."""
+    """Offer no sign in without a platform's credentials, keeping who is signed in, and send streamers to Twitch, Kick and Google themselves with them."""
 
     def run(self):
         streamer = self.sign_in("optionssignin")
         self.backend.restart(without=FAKE_SIGN_IN)
-        self.assert_equal(self.frontend.config()["signIn"], {"twitch": False, "kick": False})
-        for platform in ["twitch", "kick"]:
+        self.assert_equal(self.frontend.config()["signIn"], {"twitch": False, "kick": False, "google": False})
+        for platform in ["twitch", "kick", "google"]:
             self.assert_equal(self.login(platform).status_code, 503, platform)
         self.assert_equal(streamer.account()["twitch"]["login"], "optionssignin")
         self.backend.restart(
@@ -73,12 +74,15 @@ class OptionsWithoutSignIn(OptionsTestCase):
                 "--twitch-client-secret=secret",
                 "--kick-client-id=kickclient",
                 "--kick-client-secret=secret",
+                "--google-client-id=googleclient",
+                "--google-client-secret=secret",
             ],
         )
-        self.assert_equal(self.frontend.config()["signIn"], {"twitch": True, "kick": True})
+        self.assert_equal(self.frontend.config()["signIn"], {"twitch": True, "kick": True, "google": True})
         for platform, url, client in [
             ("twitch", "https://id.twitch.tv/", "twitchclient"),
             ("kick", "https://id.kick.com/", "kickclient"),
+            ("google", "https://accounts.google.com/", "googleclient"),
         ]:
             response = self.login(platform)
             location = response.headers.get("location", "")
@@ -100,24 +104,31 @@ class OptionsWithoutSessionSecret(OptionsTestCase):
 
 
 class OptionsAdmins(OptionsTestCase):
-    """Have no admins unless told, take them as Twitch and Kick user ids, and refuse to start with one of another platform."""
+    """Have no admins unless told, take them as Twitch, Kick and Google user ids, and refuse to start with one of another platform."""
 
     def run(self):
         twitch = self.sign_in("admin")
         kick = self.frontend.fake_sign_in("optionskickadmin", "kick")
+        google = self.frontend.fake_sign_in("optionsgoogleadmin", "google")
         self.assert_backend_error(403, kick.admin_stats, "not an admin")
         self.backend.restart(without=["--admins"])
         self.assert_false(twitch.account()["admin"])
         self.assert_backend_error(403, twitch.admin_stats, "not an admin")
-        admins = f"twitch:{user_id_of('admin')},kick:{kick_user_id_of('optionskickadmin')}"
+        admins = ",".join(
+            [
+                f"twitch:{user_id_of('admin')}",
+                f"kick:{kick_user_id_of('optionskickadmin')}",
+                f"google:{google_user_id_of('optionsgoogleadmin')}",
+            ]
+        )
         self.backend.restart(without=["--admins"], extra=["--admins", admins])
-        for admin in [twitch, kick]:
+        for admin in [twitch, kick, google]:
             self.assert_true(admin.account()["admin"])
             self.assert_true(admin.admin_stats()["accounts"]["total"] >= 2)
         self.assert_backend_error(403, self.sign_in("optionsnotadmin").admin_stats, "not an admin")
         refused = self.backend.run(without=["--admins"], extra=["--admins", "youtube:123"])
         self.assert_not_equal(refused.returncode, 0)
-        self.assert_in("expected a Twitch user ID, twitch:<ID> or kick:<ID>", refused.stderr)
+        self.assert_in("expected a Twitch user ID, twitch:<ID>, kick:<ID> or google:<ID>", refused.stderr)
 
 
 class OptionsTwitchExtension(OptionsTestCase):

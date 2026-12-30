@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,13 +16,19 @@ use crate::places::cell;
 pub enum Platform {
     Twitch,
     Kick,
+    Google,
 }
 
 impl Platform {
+    pub fn is_channel(self) -> bool {
+        assistants_table(self).is_some()
+    }
+
     pub fn user_key(self, user_id: &str) -> String {
         match self {
             Platform::Twitch => user_id.to_string(),
             Platform::Kick => format!("kick:{user_id}"),
+            Platform::Google => format!("google:{user_id}"),
         }
     }
 
@@ -30,6 +36,7 @@ impl Platform {
         match self {
             Platform::Twitch => "twitch",
             Platform::Kick => "kick",
+            Platform::Google => "google",
         }
     }
 
@@ -37,6 +44,7 @@ impl Platform {
         match self {
             Platform::Twitch => "Twitch",
             Platform::Kick => "Kick",
+            Platform::Google => "Google",
         }
     }
 
@@ -44,6 +52,7 @@ impl Platform {
         match name {
             "twitch" => Some(Platform::Twitch),
             "kick" => Some(Platform::Kick),
+            "google" => Some(Platform::Google),
             _ => None,
         }
     }
@@ -71,8 +80,12 @@ pub fn admin_key_of(value: &str) -> Result<String, String> {
     }
     let key = match value.split_once(':') {
         None => format!("twitch:{value}"),
-        Some(("twitch" | "kick", _)) => value.to_string(),
-        Some(_) => return Err("expected a Twitch user ID, twitch:<ID> or kick:<ID>".to_string()),
+        Some(("twitch" | "kick" | "google", _)) => value.to_string(),
+        Some(_) => {
+            return Err(
+                "expected a Twitch user ID, twitch:<ID>, kick:<ID> or google:<ID>".to_string(),
+            );
+        }
     };
     match key.split_once(':') {
         Some((_, "")) => Err("expected a user ID".to_string()),
@@ -281,6 +294,11 @@ pub fn free_handle(connection: &Connection, login: &str) -> rusqlite::Result<Str
     if base.len() < 3 {
         base = "streamer".to_string();
     }
+    let prefix = &base[..base.len().min(20)];
+    let taken: HashSet<String> = connection
+        .prepare("SELECT handle FROM accounts WHERE handle >= ?1 AND handle < ?2")?
+        .query_map([prefix, &format!("{prefix}\u{10FFFF}")], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
     let mut number = 1;
     loop {
         let handle = if number == 1 {
@@ -289,14 +307,7 @@ pub fn free_handle(connection: &Connection, login: &str) -> rusqlite::Result<Str
             let number = number.to_string();
             format!("{}{number}", &base[..base.len().min(25 - number.len())])
         };
-        let taken = connection
-            .query_row(
-                "SELECT 1 FROM accounts WHERE handle = ?1",
-                [&handle],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if taken.is_none() && !reserved_handle(&handle) {
+        if !taken.contains(&handle) && !reserved_handle(&handle) {
             return Ok(handle);
         }
         number += 1;
@@ -329,15 +340,19 @@ impl Account {
     }
 
     pub fn name(&self) -> &str {
-        self.identities
-            .first()
-            .map_or("", |identity| identity.name.as_str())
+        self.channel()
+            .map_or(self.shown_name(), |identity| identity.name.as_str())
     }
 
     pub fn avatar(&self) -> Option<&str> {
-        self.identities
-            .first()
+        self.channel()
             .and_then(|identity| identity.avatar.as_deref())
+    }
+
+    fn channel(&self) -> Option<&Identity> {
+        self.identities
+            .iter()
+            .find(|identity| identity.platform.is_channel())
     }
 
     pub fn identity(&self, platform: Platform) -> Option<&Identity> {
@@ -387,10 +402,11 @@ pub enum AccountError {
     NotSaved,
 }
 
-fn assistants_table(platform: Platform) -> &'static str {
+fn assistants_table(platform: Platform) -> Option<&'static str> {
     match platform {
-        Platform::Twitch => "twitch_assistants",
-        Platform::Kick => "kick_assistants",
+        Platform::Twitch => Some("twitch_assistants"),
+        Platform::Kick => Some("kick_assistants"),
+        Platform::Google => None,
     }
 }
 
@@ -538,7 +554,7 @@ pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
 
 const COLUMNS: &str = "id, page_id, moblin_key, sessions, merchant_id, paypal_tracking_id, stripe_account_id, stripe_ready, premium, handle, display_name, banned, verified, auto_clips, signed_up";
 
-const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform) FROM identities WHERE account = accounts.id)";
+const IDENTITIES: &str = "(SELECT json_group_array(json_object('platform', platform, 'user_id', user_id, 'login', login, 'name', name, 'avatar', avatar) ORDER BY platform = 'twitch' DESC, platform = 'kick' DESC) FROM identities WHERE account = accounts.id)";
 
 fn account(row: &Row) -> rusqlite::Result<Account> {
     let identities: String = row.get(15)?;
@@ -1273,7 +1289,7 @@ impl Accounts {
         broadcaster: &str,
         assistant: &Assistant,
     ) -> Result<(), AccountError> {
-        let table = assistants_table(platform);
+        let table = assistants_table(platform).ok_or(AccountError::UnknownAssistant)?;
         let mut database = self.database.lock();
         let transaction = database.transaction()?;
         let listed: u32 = transaction.query_row(
@@ -1301,7 +1317,7 @@ impl Accounts {
         broadcaster: &str,
         assistant: &str,
     ) -> Result<(), AccountError> {
-        let table = assistants_table(platform);
+        let table = assistants_table(platform).ok_or(AccountError::UnknownAssistant)?;
         let removed = self.database.lock().execute(
             &format!("DELETE FROM {table} WHERE broadcaster = ?1 AND assistant = ?2"),
             [broadcaster, assistant],
@@ -1353,7 +1369,7 @@ impl Accounts {
         column: &str,
         value: u8,
     ) -> Result<(), AccountError> {
-        let table = assistants_table(platform);
+        let table = assistants_table(platform).ok_or(AccountError::UnknownAssistant)?;
         let changed = self.database.lock().execute(
             &format!("UPDATE {table} SET {column} = ?3 WHERE broadcaster = ?1 AND assistant = ?2"),
             (broadcaster, assistant, value),
@@ -1369,8 +1385,8 @@ impl Accounts {
         broadcasters: [Option<&str>; 2],
     ) -> (Vec<Assistant>, Vec<Assistant>) {
         let arm = |platform: Platform, broadcaster: &str| {
-            let table = assistants_table(platform);
             let name = platform.name();
+            let table = format!("{name}_assistants");
             format!(
                 "SELECT '{name}' AS platform, assistant, coalesce(identities.login, {table}.login), coalesce(identities.name, {table}.name) AS name, identities.avatar, preview, go_live, edit_settings, remote_control, secrets, ai_apps, assistant_activity.at, assistant_activity.remote_control_at
                  FROM {table}
@@ -1419,14 +1435,14 @@ impl Accounts {
             match Platform::parse(&platform) {
                 Some(Platform::Twitch) => twitch.push(assistant),
                 Some(Platform::Kick) => kick.push(assistant),
-                None => {}
+                Some(Platform::Google) | None => {}
             }
         }
         (twitch, kick)
     }
 
     pub fn rights(&self, platform: Platform, assistant: &str, broadcaster: &str) -> Option<Rights> {
-        let table = assistants_table(platform);
+        let table = assistants_table(platform)?;
         self.database
             .read()
             .query_row(
@@ -1454,8 +1470,8 @@ impl Accounts {
 
     pub fn assisted_by(&self, assistants: [Option<&str>; 2]) -> Vec<(Platform, Account)> {
         let arm = |platform: Platform, assistant: &str| {
-            let table = assistants_table(platform);
             let name = platform.name();
+            let table = format!("{name}_assistants");
             format!(
                 "SELECT {COLUMNS}, {IDENTITIES}, '{name}' AS platform,
                         (SELECT name FROM identities WHERE account = accounts.id AND platform = '{name}') AS channel
@@ -1576,11 +1592,11 @@ impl Accounts {
             transaction.execute(statement, [key])?;
         }
         for identity in &account.identities {
+            let Some(table) = assistants_table(identity.platform) else {
+                continue;
+            };
             transaction.execute(
-                &format!(
-                    "DELETE FROM {} WHERE broadcaster = ?1 OR assistant = ?1",
-                    assistants_table(identity.platform)
-                ),
+                &format!("DELETE FROM {table} WHERE broadcaster = ?1 OR assistant = ?1"),
                 [&identity.user_id],
             )?;
         }

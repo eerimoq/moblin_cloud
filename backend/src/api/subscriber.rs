@@ -26,11 +26,11 @@ pub(super) fn viewer(
         .and_then(|session| api.auth.viewer_of(session))
         .filter(|viewer| viewer.page_id == id)
         .filter(|viewer| account.is_some_and(|account| account.identity(viewer.platform).is_some()))
-        .ok_or(failure(
-            "not-signed-in",
-            StatusCode::UNAUTHORIZED,
-            "Sign in again.",
-        ))
+        .ok_or(not_signed_in())
+}
+
+fn not_signed_in() -> Failure {
+    failure("not-signed-in", StatusCode::UNAUTHORIZED, "Sign in again.")
 }
 
 #[derive(Serialize)]
@@ -195,17 +195,9 @@ pub(super) async fn handle_subscriber_effect(
 pub(super) struct Subscriber {
     viewer: Viewer,
     tier: u8,
+    payee: Payee,
     allowance: u32,
     perk: Perk,
-}
-
-impl Subscriber {
-    fn payee(&self) -> Payee {
-        match self.viewer.platform {
-            Platform::Twitch => Payee::Twitch(self.tier),
-            Platform::Kick => Payee::Kick,
-        }
-    }
 }
 
 pub(super) fn subscriber(
@@ -238,13 +230,19 @@ pub(super) fn subscriber(
             StatusCode::FORBIDDEN,
             &match viewer.platform {
                 Platform::Twitch => format!("Tier {tier} subscribers can't {doing} here."),
-                Platform::Kick => format!("Kick subscribers can't {doing} here."),
+                platform => format!("{} subscribers can't {doing} here.", platform.title()),
             },
         ));
     }
+    let payee = match viewer.platform {
+        Platform::Twitch => Payee::Twitch(tier),
+        Platform::Kick => Payee::Kick,
+        Platform::Google => return Err(not_signed_in()),
+    };
     Ok(Subscriber {
         viewer,
         tier,
+        payee,
         allowance,
         perk,
     })
@@ -261,7 +259,7 @@ fn queue_for_subscriber(
         streamer,
         item,
         user: user_name(Some(subscriber.viewer.name.clone())),
-        payee: subscriber.payee(),
+        payee: subscriber.payee.clone(),
         price: 0,
         currency: settings.currency().to_string(),
     };

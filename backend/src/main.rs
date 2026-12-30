@@ -48,7 +48,7 @@ use crate::access::SignInAccess;
 use crate::accounts::Accounts;
 use crate::api::{Api, Timing};
 use crate::apps::Apps;
-use crate::auth::{Auth, KickApp, OAuthApp};
+use crate::auth::{Auth, GoogleApp, KickApp, OAuthApp};
 use crate::auto_clips::AutoClips;
 use crate::counters::Counters;
 use crate::cpu::Cpu;
@@ -103,6 +103,17 @@ struct Cli {
         requires = "kick_client_id"
     )]
     kick_client_secret: Option<String>,
+    /// Google OAuth client ID.
+    #[arg(long, env = "GOOGLE_CLIENT_ID", requires = "google_client_secret")]
+    google_client_id: Option<String>,
+    /// Google OAuth client secret.
+    #[arg(
+        long,
+        env = "GOOGLE_CLIENT_SECRET",
+        hide_env_values = true,
+        requires = "google_client_id"
+    )]
+    google_client_secret: Option<String>,
     /// SQLite database.
     #[arg(long, env = "DATABASE")]
     database: PathBuf,
@@ -170,8 +181,12 @@ struct Cli {
     /// Kick in development and tests. No client ID and secret are needed to sign in then.
     #[arg(long, value_name = "URL")]
     kick_sign_in_url: Option<String>,
-    /// twitch:<Twitch user ID> or kick:<Kick user ID> (a bare ID is a Twitch one) of the
-    /// accounts allowed to see the admin page.
+    /// Base URL of the OAuth endpoints to sign in with instead of Google's, for a fake Google in
+    /// development and tests. No client ID and secret are needed to sign in then.
+    #[arg(long, value_name = "URL")]
+    google_sign_in_url: Option<String>,
+    /// twitch:<Twitch user ID>, kick:<Kick user ID> or google:<Google user ID> (a bare ID is a
+    /// Twitch one) of the accounts allowed to see the admin page.
     #[arg(long, env = "ADMINS", value_delimiter = ',', value_parser = accounts::admin_key_of)]
     admins: Vec<String>,
     /// Deprecated and ignored: premium accounts are made premium on the admin page.
@@ -276,6 +291,27 @@ async fn main() -> Result<()> {
             None
         }
     };
+    let google_app = match (
+        cli.google_client_id,
+        cli.google_client_secret,
+        &cli.google_sign_in_url,
+    ) {
+        (client_id, client_secret, Some(url)) => {
+            warn!("signing in with {url} instead of Google");
+            Some(GoogleApp::at(
+                url,
+                client_id.unwrap_or_default(),
+                client_secret.unwrap_or_default(),
+            ))
+        }
+        (Some(client_id), Some(client_secret), None) => {
+            Some(GoogleApp::google(client_id, client_secret))
+        }
+        _ => {
+            warn!("no Google client ID and secret, not signing in with Google");
+            None
+        }
+    };
     if cli.session_secret.is_none() {
         warn!("no session secret, signing everyone out on restart");
     }
@@ -285,6 +321,7 @@ async fn main() -> Result<()> {
         cli.frontend_url,
         twitch_app,
         kick_app,
+        google_app,
         cli.session_secret.as_deref(),
     )?;
     let database = Database::open(&cli.database)?;

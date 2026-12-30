@@ -91,6 +91,7 @@ class AccountSignIn(AccountTestCase):
                 "avatar": None,
                 "twitch": {"login": "signin", "name": "signin", "avatar": None},
                 "kick": None,
+                "google": None,
                 "key": account["key"],
                 "devices": [],
                 "admin": False,
@@ -704,7 +705,7 @@ class AccountAdmin(AccountTestCase):
         self.assert_true(served["statuses"]["403"] >= 1)
         before = served["total"]
         self.assert_true(admin.admin_stats()["server"]["requests"]["total"] > before)
-        self.assert_equal(sorted(server["integrations"]), ["kick", "paypal", "stripe", "twitch"])
+        self.assert_equal(sorted(server["integrations"]), ["google", "kick", "paypal", "stripe", "twitch"])
         self.assert_equal(sorted(server["twitchRateLimit"]), ["bucket", "peak", "requests", "throttled"])
         self.assert_equal(sorted(stats["accounts"]), ["paypal", "premium", "stripe", "total", "verified"])
         self.assert_true(stats["accounts"]["total"] >= 2)

@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 
 import requests
 from tests.utils import fake_moblin
+from tests.utils.fake_google import FakeGoogle
+from tests.utils.fake_google import name_of as google_name_of
 from tests.utils.fake_kick import FakeKick
 from tests.utils.fake_moblin import FakeMoblin
 from tests.utils.fake_twitch import FakeTwitch
@@ -115,6 +117,9 @@ def start_backend(
     if "kick" in platforms:
         stack.enter_context(FakeKick(8082))
         sign_in_urls += ["--kick-sign-in-url", "http://localhost:8082"]
+    if "google" in platforms:
+        stack.enter_context(FakeGoogle(8083))
+        sign_in_urls += ["--google-sign-in-url", "http://localhost:8083"]
     subprocess.run(["cargo", "build"], cwd=BACKEND_DIR, check=True)
     processes.start(
         [
@@ -126,7 +131,7 @@ def start_backend(
             "0.0.0.0:8080",
             *sign_in_urls,
             "--admins",
-            "twitch:847161455,kick:33069881",
+            "twitch:847161455,kick:33069881,google:173808637697672006545",
             "--backend-url",
             "http://localhost:5173/api",
             "--frontend-url",
@@ -151,8 +156,8 @@ def admin_key(platform: str) -> str:
     with sqlite3.connect(BACKEND_DIR / DATABASE) as connection:
         row = connection.execute(
             "select moblin_key from accounts join identities on identities.account = accounts.id "
-            "where platform = ? and login = 'admin'",
-            (platform,),
+            "where platform = ? and (login = 'admin' or name = ?)",
+            (platform, google_name_of("admin")),
         ).fetchone()
     if row is None or not row[0]:
         sys.exit(
@@ -318,11 +323,13 @@ def main():
     subparsers = parser.add_subparsers(required=True)
 
     subparser = subparsers.add_parser("all", help="The backend, the frontend and the fake Moblin.")
-    subparser.add_argument("platforms", nargs="?", default="twitch,kick", help="The fake sign in platforms.")
+    subparser.add_argument(
+        "platforms", nargs="?", default="twitch,kick,google", help="The fake sign in platforms."
+    )
     subparser.set_defaults(func=run_all)
 
     subparser = subparsers.add_parser("backend", help="The backend. Unknown arguments go to it.")
-    subparser.add_argument("--platforms", default="twitch,kick", help="The fake sign in platforms.")
+    subparser.add_argument("--platforms", default="twitch,kick,google", help="The fake sign in platforms.")
     subparser.set_defaults(func=run_backend, passes_rest=True)
 
     subparser = subparsers.add_parser("frontend", help="The frontend's dev server.")

@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { asset } from "../asset";
 import { keepSectionOverSignIn, signInUrl, type SignInFailure } from "../data/account";
 import { cloudName, instanceName, pages } from "../data/links";
-import { type Platform, platformNames } from "../data/remoteControl";
+import { platformNames, type SignInPlatform } from "../data/remoteControl";
 import CopyButton from "./CopyButton";
 import Icon, { type IconName } from "./Icon";
 import { t } from "../i18n";
@@ -107,17 +107,19 @@ export function TermsLink(props: { leaf?: boolean }) {
   );
 }
 
-const platformButtonClass = (platform: Platform) =>
-  platform === "twitch"
-    ? "bg-twitch text-white hover:bg-twitch-bright"
-    : "bg-kick text-black hover:bg-kick-bright";
+const platformButtonClasses: Record<SignInPlatform, string> = {
+  twitch: "bg-twitch text-white hover:bg-twitch-bright",
+  kick: "bg-kick text-black hover:bg-kick-bright",
+  google: "border border-[#747775] bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]",
+};
 
 export function PlatformSignIn(props: {
-  platform: Platform;
+  platform: SignInPlatform;
   href?: string;
   large?: boolean;
   children?: JSX.Element;
 }) {
+  const label = () => t("Sign in with {platform}", { platform: platformNames[props.platform] });
   return (
     <a
       href={props.href ?? signInUrl(props.platform)}
@@ -126,15 +128,18 @@ export function PlatformSignIn(props: {
           keepSectionOverSignIn();
         }
       }}
-      aria-label={t("Sign in with {platform}", { platform: platformNames[props.platform] })}
+      aria-label={label()}
+      title={props.platform === "google" && !props.large ? label() : undefined}
       class={[
         "inline-flex items-center justify-center rounded-xl font-display font-bold whitespace-nowrap transition-colors",
         props.large ? "h-12 gap-2.5 px-5 text-base" : "h-10 gap-2 px-4 text-[15px]",
-        platformButtonClass(props.platform),
+        platformButtonClasses[props.platform],
       ]}
     >
       <Icon name={props.platform} class="size-5" />
-      {props.children ?? platformNames[props.platform]}
+      {props.platform === "google"
+        ? props.large && label()
+        : (props.children ?? platformNames[props.platform])}
     </a>
   );
 }

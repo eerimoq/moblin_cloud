@@ -7,6 +7,7 @@ fn new_auth(secret: &str) -> Auth {
         "https://example.com".to_string(),
         Some(OAuthApp::twitch("id".to_string(), "secret".to_string())),
         Some(KickApp::kick("kid".to_string(), "ksecret".to_string())),
+        Some(GoogleApp::google("gid".to_string(), "gsecret".to_string())),
         Some(secret),
     )
     .unwrap()
@@ -188,6 +189,7 @@ fn kick_signs_in_with_pkce() {
         None,
         None,
         None,
+        None,
     )
     .unwrap();
     assert!(without.kick_login_url(None, None, None).is_none());
@@ -285,6 +287,7 @@ fn state_cookie_is_secure_over_https() {
         None,
         None,
         None,
+        None,
     )
     .unwrap();
     assert_eq!(
@@ -336,4 +339,26 @@ fn kick_app_at_another_kick() {
     assert_eq!(app.users_url, "https://api.kick.com/public/v1/users");
     assert_eq!(app.channels_url, "https://api.kick.com/public/v1/channels");
     assert_eq!(app.channel_users_url, "https://kick.com/api/v2/channels");
+}
+
+#[test]
+fn google_app_at_another_google() {
+    let app = GoogleApp::at(
+        "http://localhost:8083/",
+        "id".to_string(),
+        "secret".to_string(),
+    );
+    assert_eq!(app.authorize_url, "http://localhost:8083/o/oauth2/v2/auth");
+    assert_eq!(app.token_url, "http://localhost:8083/token");
+    assert_eq!(app.user_url, "http://localhost:8083/v1/userinfo");
+    let app = GoogleApp::google("id".to_string(), "secret".to_string());
+    assert_eq!(
+        app.authorize_url,
+        "https://accounts.google.com/o/oauth2/v2/auth"
+    );
+    assert_eq!(app.token_url, "https://oauth2.googleapis.com/token");
+    assert_eq!(
+        app.user_url,
+        "https://openidconnect.googleapis.com/v1/userinfo"
+    );
 }

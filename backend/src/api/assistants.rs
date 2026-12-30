@@ -27,7 +27,7 @@ fn broadcaster(
     platform: &str,
     headers: &HeaderMap,
 ) -> Result<(Platform, SignedIn, String), (StatusCode, String)> {
-    let platform = platform_of(platform)?;
+    let platform = channel_of(platform)?;
     let signed_in = signed_in(api, headers)?;
     let broadcaster = signed_in
         .account
@@ -54,6 +54,7 @@ pub(super) async fn handle_account_assistant_add(
     let (longest, allowed) = match platform {
         Platform::Twitch => (25, "_"),
         Platform::Kick => (50, "_-"),
+        Platform::Google => return Err((StatusCode::NOT_FOUND, "no such platform".to_string())),
     };
     if username.is_empty()
         || username.len() > longest
@@ -209,6 +210,7 @@ pub(super) async fn handle_assistant_account(
     Ok(Json(AccountResponse {
         twitch: public_identity(account, Platform::Twitch),
         kick: public_identity(account, Platform::Kick),
+        google: None,
         name: account.shown_name().to_string(),
         handle: account.handle.clone(),
         display_name: account.display_name.clone(),

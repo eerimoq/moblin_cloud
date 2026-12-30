@@ -24,6 +24,7 @@ pub(super) struct AccountResponse {
     pub(super) avatar: Option<String>,
     pub(super) twitch: Option<PublicIdentity>,
     pub(super) kick: Option<PublicIdentity>,
+    pub(super) google: Option<PublicIdentity>,
     #[serde(rename = "key")]
     pub(super) moblin_cloud_key: Option<String>,
     pub(super) devices: Vec<DeviceResponse>,
@@ -201,6 +202,7 @@ pub(super) fn account_response(api: &Api, account: Account) -> Json<AccountRespo
         avatar: account.avatar().map(str::to_string),
         twitch: public_identity(&account, Platform::Twitch),
         kick: public_identity(&account, Platform::Kick),
+        google: public_identity(&account, Platform::Google),
         moblin_cloud_key: Some(account.moblin_cloud_key.clone()),
         devices: devices(api, &account.page_id, true),
         settings: settings_response(api, &account, look).0,

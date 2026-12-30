@@ -395,7 +395,10 @@ async fn only_configured_platforms_are_offered() {
     let (address, api) = start_api_with(None, None, None, Some(kick_app(&kick)), None).await;
     let client = reqwest::Client::new();
     let config: Value = get_json(&address, "/config").await.1;
-    assert_eq!(config["signIn"], json!({"twitch": false, "kick": true}));
+    assert_eq!(
+        config["signIn"],
+        json!({"twitch": false, "kick": true, "google": false})
+    );
     let session = session_of(
         &SignInFlow::new(&address, fake)
             .sign_in("kick", "kick-a")
@@ -651,6 +654,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
             "http://localhost".to_string(),
             "https://cloud.moblin.app".to_string(),
             Some(twitch_app(&twitch)),
+            None,
             None,
             Some("secret"),
         )
@@ -1152,4 +1156,160 @@ async fn banned_accounts_are_told_so_when_they_sign_in() {
     assert_eq!(api.access.state().requests, []);
     api.accounts.set_banned(&id, false).unwrap();
     session_of(&flow.sign_in("twitch", "c").await);
+}
+
+#[tokio::test]
+async fn google_streamers_sign_in_without_showing_who_they_are() {
+    let (google, tokens) = start_google().await;
+    let (address, api) = start_api_with_google(None, None, google).await;
+    let flow = SignInFlow::new(&address, FakeKick::default());
+    let unconfigured = start().await;
+    let response = fetch(&unconfigured, "/auth/google/login").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let config = get_json(&address, "/config").await.1;
+    assert_eq!(
+        config["signIn"],
+        json!({"twitch": false, "kick": false, "google": true})
+    );
+    let (query, cookie) = flow.start("/auth/google/login").await;
+    assert_eq!(query["client_id"], "gid");
+    assert_eq!(
+        query["redirect_uri"],
+        "http://localhost/auth/google/callback"
+    );
+    assert_eq!(query["scope"], "openid profile");
+    assert_eq!(query["prompt"], "select_account");
+    assert_eq!(query["code_challenge_method"], "S256");
+    let session = session_of(
+        &flow
+            .finish("google", "google-a", &query["state"], &cookie)
+            .await,
+    );
+    let token = tokens.lock().unwrap().last().unwrap().clone();
+    assert_eq!(token["client_id"], "gid");
+    assert_eq!(token["client_secret"], "gsecret");
+    assert_eq!(
+        crate::auth::challenge_of(&token["code_verifier"]),
+        query["code_challenge"]
+    );
+    let account = account_of(&address, &session).await;
+    assert_eq!(account["name"], "streamer2");
+    assert_eq!(account["handle"], "streamer2");
+    assert_eq!(account["avatar"], Value::Null);
+    assert_eq!(
+        account["google"],
+        json!({"login": "", "name": "Erik Lastname", "avatar": null})
+    );
+    let id = account["settings"]["id"].as_str().unwrap().to_string();
+    let (status, profile) = get_json(&address, &format!("/pages/{id}")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(profile["name"], "streamer2");
+    assert_eq!(profile["twitch"], Value::Null);
+    assert_eq!(profile["kick"], Value::Null);
+    assert_eq!(profile.get("google"), None);
+    let stored = api
+        .accounts
+        .get(&api.auth.session_of(&session).unwrap().account)
+        .unwrap();
+    assert_eq!(stored.name(), "streamer2");
+    assert_eq!(stored.avatar(), None);
+    let other = session_of(&flow.sign_in("google", "google-b").await);
+    let other = account_of(&address, &other).await;
+    assert_eq!(other["name"], "streamer3");
+    assert_eq!(other["google"]["name"], "");
+    for code in ["google-empty", "unknown"] {
+        assert_eq!(
+            flow.sign_in("google", code).await,
+            "https://cloud.moblin.app/dashboard/#signInFailed"
+        );
+    }
+}
+
+#[tokio::test]
+async fn google_is_no_channel() {
+    let (google, _) = start_google().await;
+    let (address, _) = start_api_with_google(None, None, google).await;
+    let flow = SignInFlow::new(&address, FakeKick::default());
+    let session = session_of(&flow.sign_in("google", "google-a").await);
+    let account = account_of(&address, &session).await;
+    let id = account["settings"]["id"].as_str().unwrap().to_string();
+    let response = fetch(&address, &format!("/auth/google/login?page={id}")).await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let response = post_as(
+        &address,
+        &session,
+        "/account/assistants/google",
+        &json!({"username": "bob"}),
+    )
+    .await;
+    assert_answer(response, StatusCode::NOT_FOUND, "no such platform").await;
+    let response = post_as(
+        &address,
+        &session,
+        &format!("/account/pages/{id}/settings"),
+        &json!({"subSpins": {"tier1": 1, "tier2": 2, "tier3": 3}}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let (_, spin) = get_json(&address, &format!("/pages/{id}/spin")).await;
+    assert_eq!(spin["subSpins"], Value::Null);
+}
+
+#[tokio::test]
+async fn google_is_linked_beside_kick() {
+    let (kick, fake) = start_kick().await;
+    let (google, _) = start_google().await;
+    let (address, _) = start_api_with_google(None, Some(kick_app(&kick)), google).await;
+    let flow = SignInFlow::new(&address, fake);
+    let session = session_of(&flow.sign_in("kick", "kick-a").await);
+    let id = account_of(&address, &session).await["settings"]["id"].clone();
+    let token = link_of(&flow.link("google", "google-a").await);
+    let response = post_as(
+        &address,
+        &session,
+        "/account/link",
+        &json!({"token": token, "verifier": LINK_VERIFIER}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let google = session_of(&flow.sign_in("google", "google-a").await);
+    let account = account_of(&address, &google).await;
+    assert_eq!(account["settings"]["id"], id);
+    assert_eq!(account["name"], "kickerik");
+    assert_eq!(account["avatar"], "https://files.kick.com/erik.png");
+    let unlinked = post_as(&address, &google, "/account/unlink/kick", &json!({})).await;
+    assert_eq!(unlinked.status(), StatusCode::OK);
+    let last = post_as(&address, &google, "/account/unlink/google", &json!({})).await;
+    assert_answer(
+        last,
+        StatusCode::CONFLICT,
+        "You can't unlink the only way to sign in. Link another platform first.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn moblin_signs_in_with_google() {
+    let (google, _) = start_google().await;
+    let (address, api) = start_api_with_google(None, None, google).await;
+    let flow = SignInFlow::new(&address, FakeKick::default());
+    let challenge = crate::auth::challenge_of("verifier");
+    let returned = flow
+        .sign_in_with(
+            "google",
+            "google-a",
+            &format!("app=moblin&challenge={challenge}"),
+        )
+        .await;
+    let code = returned
+        .strip_prefix("moblin-cloud://sign-in?code=")
+        .unwrap();
+    let (status, answer) = flow.exchange("/auth/moblin", code, "verifier").await;
+    assert_eq!(status, StatusCode::OK);
+    let key = serde_json::from_str::<Value>(&answer).unwrap()["key"].clone();
+    assert!(
+        api.accounts
+            .page_of_moblin_cloud_key(key.as_str().unwrap())
+            .is_some()
+    );
 }

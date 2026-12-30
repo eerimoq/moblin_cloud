@@ -144,6 +144,7 @@ pub(super) struct ServerStats {
 pub(super) struct Integrations {
     twitch: bool,
     kick: bool,
+    google: bool,
     paypal: bool,
     stripe: bool,
 }
@@ -256,6 +257,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
             integrations: Integrations {
                 twitch: api.auth.has(Platform::Twitch),
                 kick: api.auth.has(Platform::Kick),
+                google: api.auth.has(Platform::Google),
                 paypal: api.paypal.is_some(),
                 stripe: api.stripe.is_some(),
             },

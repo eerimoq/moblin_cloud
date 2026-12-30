@@ -240,9 +240,17 @@ export const captureOrder = async (kind: keyof typeof segments, id: string, orde
 
 export type Platform = "twitch" | "kick";
 
+export type SignInPlatform = Platform | "google";
+
 export const platforms: Platform[] = ["twitch", "kick"];
 
-export const platformNames: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
+export const everySignInPlatform: SignInPlatform[] = [...platforms, "google"];
+
+export const platformNames: Record<SignInPlatform, string> = {
+  twitch: "Twitch",
+  kick: "Kick",
+  google: "Google",
+};
 
 export const channelUrl = (platform: Platform, login: string) =>
   platform === "twitch"
@@ -287,10 +295,11 @@ export const identityOf = (
 export const shownStreamer = (
   profile: Identities & { name: string; verified: boolean },
   platform: Platform | null,
-): (Identity & { platform: Platform; verified: boolean }) | null => {
-  const identity = identityOf(profile, platform);
-  return identity && { ...identity, name: profile.name, verified: profile.verified };
-};
+): { name: string; avatar: string | null; verified: boolean } => ({
+  name: profile.name,
+  avatar: identityOf(profile, platform)?.avatar ?? null,
+  verified: profile.verified,
+});
 
 export const identitiesOf = (
   profile: Identities,

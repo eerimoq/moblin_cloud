@@ -10,6 +10,7 @@ from .suites import devices
 from .suites import display_settings
 from .suites import effects
 from .suites import events
+from .suites import google
 from .suites import images
 from .suites import ingests_settings
 from .suites import kick
@@ -70,6 +71,7 @@ def create_suites(context):
         robustness.tests(context),
         lifecycle.tests(context),
         kick.tests(context),
+        google.tests(context),
         sign_in.tests(context),
         monitor.tests(context),
         places.tests(context),
