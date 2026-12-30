@@ -1011,20 +1011,18 @@ function Tile(props: {
   );
 }
 
-function Status(props: { problems: Step[]; services: string }) {
+function Status(props: { fine: string; detail: string; title: string; items: string[] }) {
   return (
     <Show
-      when={props.problems.length > 0}
+      when={props.items.length > 0}
       fallback={
         <div class="flex items-center gap-4 rounded-2xl border border-moss/40 bg-moss/10 px-6 py-5">
           <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-moss text-white">
             <Icon name="check" class="size-6" />
           </span>
           <div class="flex flex-col gap-0.5">
-            <span class="font-display text-xl font-bold">No problems today</span>
-            <span class="text-[15px] text-ink-2">
-              Nothing failed on our side or at {props.services} since midnight UTC.
-            </span>
+            <span class="font-display text-xl font-bold">{props.fine}</span>
+            <span class="text-[15px] text-ink-2">{props.detail}</span>
           </div>
         </div>
       }
@@ -1034,16 +1032,10 @@ function Status(props: { problems: Step[]; services: string }) {
           <Icon name="warning" class="size-6" />
         </span>
         <div class="flex flex-col gap-1.5">
-          <span class="font-display text-xl font-bold">
-            {plural(props.problems.length, "problem", "problems")} today
-          </span>
+          <span class="font-display text-xl font-bold">{props.title}</span>
           <ul class="flex flex-col gap-0.5 text-[15px]">
-            <For keyed={false} each={props.problems}>
-              {(problem) => (
-                <li>
-                  {`${problem().label}: ${plural(problem().counts.today, "time", "times")} today`}
-                </li>
-              )}
+            <For keyed={false} each={props.items}>
+              {(item) => <li>{item()}</li>}
             </For>
           </ul>
         </div>
@@ -1710,6 +1702,12 @@ function Loaded(props: {
       .sort((a, b) => a[0] - b[0]);
 
   const serverErrors = () => statusesFrom(server().requests.statuses, 500);
+  const backendErrors = () =>
+    statuses().reduce(
+      (sum, [status, count]) =>
+        status >= 500 && status !== 502 && status !== 504 ? sum + count : sum,
+      0,
+    );
 
   const twitch = () => server().twitchRateLimit;
   const twitchShare = (points: number) => {
@@ -1722,6 +1720,53 @@ function Loaded(props: {
   };
   const twitchPeak = () => twitchShare(twitch().peak);
   const percent = (share: number | null) => orElse(share, (share) => `${Math.round(share)}%`);
+
+  const memoryHigh = () => (server().memory ?? 0) >= 0.8 * (limits().memoryLimit ?? Infinity);
+  const openFilesHigh = () =>
+    (limits().openFiles ?? 0) >= 0.8 * (limits().openFilesLimit ?? Infinity);
+  const cpuHigh = () => (server().cpu ?? 0) >= 80;
+
+  const healthIssues = () => [
+    ...(backendErrors() > 0
+      ? [`${plural(backendErrors(), "backend error", "backend errors")} since the restart`]
+      : []),
+    ...(cpuHigh() ? ["CPU use is over 80%"] : []),
+    ...(memoryHigh() ? ["Memory use is over 80% of its limit"] : []),
+    ...(openFilesHigh() ? ["Open files are over 80% of their limit"] : []),
+    ...((twitchUsed() ?? 0) >= 80 ? ["Over 80% of the Twitch rate limit is used"] : []),
+    ...(twitch().throttled > 0
+      ? [
+          `Twitch refused ${plural(twitch().throttled, "request", "requests")} over its rate limit since the restart`,
+        ]
+      : []),
+  ];
+
+  const cpuTile = () => (
+    <Tile
+      label="CPU"
+      value={orElse(server().cpu, (cpu) => `${cpu.toFixed(1)}%`)}
+      hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores. Amber from 80%.`}
+      attention={cpuHigh()}
+    />
+  );
+
+  const memoryTile = () => (
+    <Tile
+      label="Memory"
+      value={orElse(server().memory, formatBytes)}
+      limit={orElse(limits().memoryLimit, formatBytes, "")}
+      hint="Resident memory of the backend process, of the most it may use before the operating system kills it: its container's limit, or all of the machine's memory when the container has none. The limit is unknown outside Linux. Amber from 80%."
+      attention={memoryHigh()}
+    />
+  );
+
+  const uptimeTile = () => (
+    <Tile
+      label="Uptime"
+      value={formatDuration(Math.max(0, server().now - server().started))}
+      hint={`Running since ${formatTime(server().started)}, the last deploy or restart.`}
+    />
+  );
 
   const integrations = () => [
     {
@@ -1758,12 +1803,12 @@ function Loaded(props: {
       icon: "chart-bar",
       shown: () => true,
       status: () =>
-        problemsToday().length > 0
+        healthIssues().length > 0
           ? {
               attention: true,
-              text: `${plural(problemsToday().length, "problem", "problems")} today`,
+              text: plural(healthIssues().length, "warning", "warnings"),
             }
-          : { on: true, text: "No problems" },
+          : { on: true, text: "Healthy" },
     },
     {
       id: "accounts",
@@ -1781,8 +1826,8 @@ function Loaded(props: {
       icon: "server",
       shown: () => true,
       status: () => {
-        if (serverErrors() > 0) {
-          return { attention: true, text: plural(serverErrors(), "error", "errors") };
+        if (backendErrors() > 0) {
+          return { attention: true, text: plural(backendErrors(), "error", "errors") };
         }
         if (twitch().throttled > 0) {
           return { attention: true, text: "Twitch rate limited" };
@@ -1792,6 +1837,16 @@ function Loaded(props: {
           ? { attention: true, text: `${format(off)} off` }
           : { text: server().version };
       },
+    },
+    {
+      id: "problems",
+      label: "Problems",
+      icon: "warning",
+      shown: () => true,
+      status: () =>
+        problemsToday().length > 0
+          ? { attention: true, text: `${format(problemsToday().length)} today` }
+          : { on: true, text: "None today" },
     },
     {
       id: "providers",
@@ -1827,36 +1882,35 @@ function Loaded(props: {
       <SectionMenu label="Admin" sections={visible()} active={active()} onSelect={select} />
       <div class="min-w-0">
         <Section shown={active() === "overview"} title="Overview">
-          <Status problems={problemsToday()} services={services()} />
-          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <Tile
+              label="Accounts"
+              value={format(props.stats.accounts.total)}
+              hint="Everyone who has signed in to Moblin Cloud."
+            />
             <Tile
               label="Connected devices"
               value={format(props.stats.moblin.connectedDevices)}
               hint="Moblin devices with an open Moblin Cloud connection."
             />
+          </div>
+          <Status
+            fine="The server is healthy"
+            detail="No backend errors since the restart, and CPU, memory, open files and the Twitch rate limit are fine."
+            title="The server needs a look"
+            items={healthIssues()}
+          />
+          <div class="grid gap-4 sm:grid-cols-2">
+            {uptimeTile()}
+            {cpuTile()}
+            {memoryTile()}
             <Tile
-              label="Unfinished payments"
-              value={format(props.stats.pending.orders)}
-              hint="Orders started in the last 3 hours whose payment has not completed."
-            />
-            <Tile
-              label="Waiting for a device"
-              value={format(props.stats.pending.deliveries)}
-              hint="Messages and spins no device has received yet. A message one of several devices got is not counted. Kept for 7 days."
-              attention={props.stats.pending.deliveries > 0}
-            />
-            <Tile
-              label="Database"
-              value={formatBytes(props.stats.database.bytes)}
-              hint={`${format(props.stats.database.bytes)} bytes on disk for the SQLite database and its WAL files. Per file under Server.`}
+              label="Backend errors"
+              value={format(backendErrors())}
+              hint="Requests the backend itself failed to answer since it started. Payment providers failing and Moblin not answering, 502 and 504, are not counted. All of them are under Server."
+              attention={backendErrors() > 0}
             />
           </div>
-          <Part
-            title="Problems"
-            hint={`Failures on our side or at ${services()}, across all kinds of tips. Viewer mistakes and streamers being offline are not counted here.`}
-          >
-            <StepTable steps={problems()} />
-          </Part>
         </Section>
         <Section
           shown={active() === "accounts"}
@@ -1867,7 +1921,7 @@ function Loaded(props: {
             <Tile
               label="Accounts"
               value={format(props.stats.accounts.total)}
-              hint="Twitch users who have signed in to Moblin Cloud."
+              hint="Everyone who has signed in to Moblin Cloud."
             />
             <Tile
               label="Premium"
@@ -1944,30 +1998,17 @@ function Loaded(props: {
                 value={server().version}
                 hint="The release tag the backend image was built from, dev for local builds."
               />
-              <Tile
-                label="Uptime"
-                value={formatDuration(Math.max(0, server().now - server().started))}
-                hint={`Running since ${formatTime(server().started)}, the last deploy or restart.`}
-              />
-              <Tile
-                label="CPU"
-                value={orElse(server().cpu, (cpu) => `${cpu.toFixed(1)}%`)}
-                hint={`CPU use of the backend process over the last minute, as a share of all ${server().cores} cores.`}
-              />
+              {uptimeTile()}
+              {cpuTile()}
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
-              <Tile
-                label="Memory"
-                value={orElse(server().memory, formatBytes)}
-                limit={orElse(limits().memoryLimit, formatBytes, "")}
-                hint="Resident memory of the backend process, of the most it may use before the operating system kills it: its container's limit, or all of the machine's memory when the container has none. The limit is unknown outside Linux."
-              />
+              {memoryTile()}
               <Tile
                 label="Open files"
                 value={orElse(limits().openFiles, format)}
                 limit={orElse(limits().openFilesLimit, format, "")}
                 hint={`Files the backend process has open right now, of the most the operating system lets it have. Every connection is one: each viewer's and dashboard's event stream, each Moblin and the requests in flight, besides the database's files. A connection over the limit is refused. This is the soft limit, and the hard limit it can be raised to is ${orElse(limits().openFilesHardLimit, format, "unlimited")}. Amber from 80%.`}
-                attention={(limits().openFiles ?? 0) >= 0.8 * (limits().openFilesLimit ?? Infinity)}
+                attention={openFilesHigh()}
               />
             </div>
           </div>
@@ -2090,6 +2131,35 @@ function Loaded(props: {
                 },
               ]}
             />
+          </Part>
+        </Section>
+        <Section shown={active() === "problems"} title="Problems">
+          <Status
+            fine="No problems today"
+            detail={`Nothing failed on our side or at ${services()} since midnight UTC.`}
+            title={`${plural(problemsToday().length, "problem", "problems")} today`}
+            items={problemsToday().map(
+              ({ label, counts }) => `${label}: ${plural(counts.today, "time", "times")} today`,
+            )}
+          />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <Tile
+              label="Unfinished payments"
+              value={format(props.stats.pending.orders)}
+              hint="Orders started in the last 3 hours whose payment has not completed."
+            />
+            <Tile
+              label="Waiting for a device"
+              value={format(props.stats.pending.deliveries)}
+              hint="Messages and spins no device has received yet. A message one of several devices got is not counted. Kept for 7 days."
+              attention={props.stats.pending.deliveries > 0}
+            />
+          </div>
+          <Part
+            title="By cause"
+            hint={`Failures on our side or at ${services()}, across all kinds of tips. Viewer mistakes and streamers being offline are not counted here.`}
+          >
+            <StepTable steps={problems()} />
           </Part>
         </Section>
         <Section
