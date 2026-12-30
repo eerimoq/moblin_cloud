@@ -169,6 +169,8 @@ const badgeHeight = (selected: boolean, latest: boolean, spread: number) =>
   Math.round(badgeSize(selected, latest) * (0.5 + Math.SQRT1_2)) +
   badgeStem(selected, latest, spread);
 
+const decoded = new Set<string>();
+
 const badgeIcon = (
   selected: boolean,
   owner: string,
@@ -191,7 +193,20 @@ const badgeIcon = (
   drop.style.setProperty("--shadow", `${Math.sin(turn)}px ${Math.cos(turn)}px`);
   const face = document.createElement("span");
   face.style.transform = `rotate(${45 - tilt}deg)`;
-  face.append(faceOf(owner, avatar));
+  const picture = faceOf(owner, avatar);
+  face.append(picture);
+  if (picture instanceof HTMLImageElement && !decoded.has(picture.src)) {
+    badge.style.visibility = "hidden";
+    const show = () => {
+      badge.style.visibility = "";
+      clearTimeout(late);
+    };
+    const late = setTimeout(show, 300);
+    picture.decode().then(() => {
+      decoded.add(picture.src);
+      show();
+    }, show);
+  }
   drop.append(face);
   head.append(drop);
   if (live) {
