@@ -33,8 +33,10 @@ import {
 } from "../data/account";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
 import { platformNames, providerName, providers, type SignInPlatform } from "../data/remoteControl";
-import { formatBytes } from "../format";
+import { formatBytes, formatDay } from "../format";
 import { ask } from "../components/Modal";
+import { createMenu, menuItemClass, menuListClass } from "../components/menu";
+import { VerifiedBadge } from "../components/VerifiedBadge";
 import { keepInWindow } from "../tooltip";
 
 type Counts = { today: number; week: number; total: number };
@@ -1000,19 +1002,19 @@ function Status(props: { problems: Step[]; services: string }) {
 function Row(props: {
   name: string;
   avatar: string | null;
-  detail: string;
-  more?: string;
+  detail: JSX.Element;
+  badges?: JSX.Element;
   children?: JSX.Element;
 }) {
   return (
     <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
       <Avatar picked={{ name: props.name, avatar: props.avatar }} />
       <span class="flex min-w-0 flex-[1_1_10rem] flex-col">
-        <span class="truncate font-semibold">{props.name}</span>
+        <span class="flex min-w-0 items-center gap-1.5">
+          <span class="truncate font-semibold">{props.name}</span>
+          {props.badges}
+        </span>
         <span class="text-[13px] wrap-anywhere text-muted">{props.detail}</span>
-        <Show when={props.more}>
-          <span class="text-[13px] text-muted">{props.more}</span>
-        </Show>
       </span>
       <span class="flex gap-4">{props.children}</span>
     </li>
@@ -1102,7 +1104,18 @@ function createActions() {
     </button>
   );
 
-  return { busy, error, run, confirmed, action };
+  const item = (label: string, danger: boolean, question: string, task: () => Promise<void>) => (
+    <button
+      type="button"
+      role="menuitem"
+      class={[menuItemClass, { "text-danger!": danger }]}
+      onClick={() => void confirmed(question, label, task)}
+    >
+      {label}
+    </button>
+  );
+
+  return { busy, error, run, confirmed, action, item };
 }
 
 function SignIn(props: {
@@ -1191,30 +1204,98 @@ function SignIn(props: {
   );
 }
 
-const identitiesText = (account: AccountSummary) =>
-  [
-    ...(account.handle !== account.name ? [`@${account.handle}`] : []),
-    ...account.identities.map(identityText),
-  ].join(", ");
-
-const day = (time: number) => new Date(time * 1000).toLocaleDateString("en");
-
-const usageText = (account: AccountSummary) =>
-  [
-    `Signed up ${day(account.signedUp)}`,
-    ...(account.lastUsed > 0 ? [`last used ${day(account.lastUsed)}`] : []),
-  ].join(", ");
+const tagClass = "shrink-0 rounded-full border px-2 text-[12px] leading-5 font-semibold";
 
 function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) {
+  const known = () => [props.account.name.toLowerCase(), props.account.handle.toLowerCase()];
   return (
     <Row
       name={props.account.name || props.account.id}
       avatar={props.account.avatar}
-      detail={identitiesText(props.account)}
-      more={usageText(props.account)}
+      badges={
+        <>
+          <Show when={props.account.verified}>
+            <VerifiedBadge />
+          </Show>
+          <Show when={props.account.premium}>
+            <span class={[tagClass, "border-leaf/40 bg-leaf/10 text-leaf"]}>Premium</span>
+          </Show>
+          <Show when={props.account.banned}>
+            <span class={[tagClass, "border-danger-line bg-danger-bg text-danger-ink"]}>
+              Banned
+            </span>
+          </Show>
+        </>
+      }
+      detail={
+        <>
+          <Show when={props.account.handle !== props.account.name}>
+            <span class="mr-2.5">{`@${props.account.handle}`}</span>
+          </Show>
+          <For each={props.account.identities}>
+            {(identity) => (
+              <span
+                class="mr-2.5 inline-flex items-center gap-1 align-bottom"
+                title={platformNames[identity.platform]}
+              >
+                <Icon name={identity.platform} class="size-3.5 shrink-0" />
+                <span class="sr-only">{platformNames[identity.platform]}</span>
+                <Show when={!known().includes(identity.login.toLowerCase())}>
+                  {identity.login || identity.userId}
+                </Show>
+              </span>
+            )}
+          </For>
+          {[
+            `Signed up ${formatDay(props.account.signedUp)}`,
+            ...(props.account.lastUsed > 0
+              ? [`last used ${formatDay(props.account.lastUsed)}`]
+              : []),
+          ].join(", ")}
+        </>
+      }
     >
       {props.children}
     </Row>
+  );
+}
+
+function ActionsMenu(props: { label: string; disabled: boolean; children: JSX.Element }) {
+  const { open, setOpen, onKeyDown, menuRef, buttonRef, listRef } = createMenu();
+  return (
+    <div ref={menuRef} class="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        title={props.label}
+        aria-label={props.label}
+        aria-haspopup="menu"
+        aria-expanded={open() ? "true" : "false"}
+        disabled={props.disabled}
+        class="flex size-[39px] items-center justify-center rounded-full text-muted transition-colors hover:bg-ghost hover:text-ink disabled:opacity-60 aria-expanded:bg-ghost aria-expanded:text-ink"
+        onClick={() => setOpen(!open())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open()) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <Icon name="more" class="size-5" />
+      </button>
+      <Show when={open()}>
+        <div
+          ref={listRef}
+          role="menu"
+          aria-label={props.label}
+          onKeyDown={onKeyDown}
+          onClick={() => setOpen(false)}
+          class={menuListClass}
+        >
+          {props.children}
+        </div>
+      </Show>
+    </div>
   );
 }
 
@@ -1260,7 +1341,7 @@ function Accounts(props: {
   const [offset, setOffset] = createSignal(0);
   const [searched, setSearched] = createSignal<string | null>(null);
   const [listed, setListed] = createSignal<AccountSummary[]>([]);
-  const { busy, error, run, action } = createActions();
+  const { busy, error, run, item } = createActions();
 
   const show = async (shown: AccountsShown, from: number, search = searched()): Promise<void> => {
     if (shown === "found") {
@@ -1376,45 +1457,47 @@ function Accounts(props: {
       >
         {(account) => (
           <AccountRow account={account}>
-            {account.premium
-              ? action(
-                  "Remove premium",
-                  true,
-                  `Take the premium features from ${named(account)}?`,
-                  setFlag(account, "premium", false),
-                )
-              : action(
-                  "Make premium",
-                  false,
-                  `Give ${named(account)} the premium features?`,
-                  setFlag(account, "premium", true),
-                )}
-            {account.verified
-              ? action(
-                  "Unverify",
-                  true,
-                  `Take the blue check from ${named(account)}?`,
-                  setFlag(account, "verified", false),
-                )
-              : action(
-                  "Verify",
-                  false,
-                  `Show ${named(account)} with a blue check?`,
-                  setFlag(account, "verified", true),
-                )}
-            {account.banned
-              ? action(
-                  "Lift ban",
-                  false,
-                  `Lift the ban of ${named(account)}?`,
-                  setBanned(account, false),
-                )
-              : action(
-                  "Ban",
-                  true,
-                  `Ban ${named(account)}? Their pages, payments and Moblin stop working until the ban is lifted.`,
-                  setBanned(account, true),
-                )}
+            <ActionsMenu label={`Actions for ${named(account)}`} disabled={busy()}>
+              {account.premium
+                ? item(
+                    "Remove premium",
+                    true,
+                    `Take the premium features from ${named(account)}?`,
+                    setFlag(account, "premium", false),
+                  )
+                : item(
+                    "Make premium",
+                    false,
+                    `Give ${named(account)} the premium features?`,
+                    setFlag(account, "premium", true),
+                  )}
+              {account.verified
+                ? item(
+                    "Unverify",
+                    true,
+                    `Take the blue check from ${named(account)}?`,
+                    setFlag(account, "verified", false),
+                  )
+                : item(
+                    "Verify",
+                    false,
+                    `Show ${named(account)} with a blue check?`,
+                    setFlag(account, "verified", true),
+                  )}
+              {account.banned
+                ? item(
+                    "Lift ban",
+                    false,
+                    `Lift the ban of ${named(account)}?`,
+                    setBanned(account, false),
+                  )
+                : item(
+                    "Ban",
+                    true,
+                    `Ban ${named(account)}? Their pages, payments and Moblin stop working until the ban is lifted.`,
+                    setBanned(account, true),
+                  )}
+            </ActionsMenu>
           </AccountRow>
         )}
       </Rows>

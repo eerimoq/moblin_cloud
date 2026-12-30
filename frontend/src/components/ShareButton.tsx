@@ -1,69 +1,19 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { createFlash } from "../flash";
 import { shareLinks } from "../data/share";
 import { t } from "../i18n";
 import { copyText } from "./CopyButton";
 import Icon, { type IconName } from "./Icon";
-
-const itemClass =
-  "flex w-full items-center gap-3 px-4 py-2.5 text-left text-[17px] text-ink transition-colors outline-none hover:bg-ghost focus-visible:bg-ghost";
+import { createMenu, menuItemClass, menuListClass } from "./menu";
 
 export default function ShareButton(props: {
   text: string;
   link: () => string;
   position?: { latitude: number; longitude: number } | null;
 }) {
-  const [open, setOpen] = createSignal(false);
+  const { open, setOpen, close, onKeyDown, menuRef, buttonRef, listRef } = createMenu();
   const [link, setLink] = createSignal("");
   const [copied, flashCopied] = createFlash(1500);
-  let menu: HTMLDivElement | undefined;
-  let button: HTMLButtonElement | undefined;
-  let list: HTMLDivElement | undefined;
-
-  const items = () => [...(list?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
-  const focusItem = (index: number) => {
-    const all = items();
-    all[(index + all.length) % all.length]?.focus();
-  };
-  const close = () => {
-    setOpen(false);
-    button?.focus();
-  };
-
-  createEffect(open, (isOpen) => {
-    if (!isOpen) {
-      return;
-    }
-    focusItem(0);
-    const onPointerDown = (event: PointerEvent) => {
-      if (!menu?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  });
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    const index = items().indexOf(document.activeElement as HTMLElement);
-    if (event.key === "Escape") {
-      close();
-    } else if (event.key === "ArrowDown") {
-      focusItem(index + 1);
-    } else if (event.key === "ArrowUp") {
-      focusItem(index - 1);
-    } else if (event.key === "Home") {
-      focusItem(0);
-    } else if (event.key === "End") {
-      focusItem(-1);
-    } else if (event.key === "Tab") {
-      setOpen(false);
-      return;
-    } else {
-      return;
-    }
-    event.preventDefault();
-  };
 
   const copy = async () => {
     close();
@@ -86,7 +36,7 @@ export default function ShareButton(props: {
       target="_blank"
       rel="noopener noreferrer"
       role="menuitem"
-      class={itemClass}
+      class={menuItemClass}
       onClick={() => {
         setOpen(false);
         onClick?.();
@@ -102,9 +52,9 @@ export default function ShareButton(props: {
   );
 
   return (
-    <div ref={(element) => (menu = element)} class="relative shrink-0">
+    <div ref={menuRef} class="relative shrink-0">
       <button
-        ref={(element) => (button = element)}
+        ref={buttonRef}
         type="button"
         title={copied() ? t("Link copied") : t("Share")}
         aria-label={copied() ? t("Link copied") : t("Share")}
@@ -130,13 +80,13 @@ export default function ShareButton(props: {
       </button>
       <Show when={open()}>
         <div
-          ref={(element) => (list = element)}
+          ref={listRef}
           role="menu"
           aria-label={t("Share")}
           onKeyDown={onKeyDown}
-          class="absolute top-full right-0 z-10 mt-2 flex max-h-[min(32rem,60dvh)] w-max max-w-[calc(100vw-2.5rem)] min-w-56 flex-col overflow-y-auto rounded-2xl border border-line bg-card py-2 shadow-xl"
+          class={menuListClass}
         >
-          <button type="button" role="menuitem" class={itemClass} onClick={copy}>
+          <button type="button" role="menuitem" class={menuItemClass} onClick={copy}>
             <Icon name="link" class="size-5 shrink-0 text-ink-2" />
             {t("Copy link")}
           </button>

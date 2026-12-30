@@ -10,3 +10,22 @@ export const formatBytes = (bytes: number) => {
   }
   return `${bytes} B`;
 };
+
+const midnight = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+export const formatDay = (seconds: number, now = new Date()) => {
+  const date = new Date(seconds * 1000);
+  const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
+  if (days === 0) {
+    return "today";
+  }
+  if (days === 1) {
+    return "yesterday";
+  }
+  return date.toLocaleDateString("en", {
+    month: "short",
+    day: "numeric",
+    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+};
