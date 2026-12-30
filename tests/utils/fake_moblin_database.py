@@ -30,7 +30,6 @@ def widget(widget_id: str, name: str, kind: str, **settings) -> dict:
 
 def quick_button(button_type: str, page: int = 1, enabled: bool = True) -> dict:
     return {
-        "id": button_type,
         "type": button_type,
         "enabled": enabled,
         "backgroundColor": {"red": 63, "green": 63, "blue": 63},

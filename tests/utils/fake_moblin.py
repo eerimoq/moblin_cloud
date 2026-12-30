@@ -216,9 +216,9 @@ def find(items: list[dict], item_id: str) -> dict | None:
 REFUSED: Any = object()
 
 
-def element_id(element: Any) -> str | None:
-    if isinstance(element, dict) and isinstance(element.get("id"), str):
-        return element["id"]
+def element_id(element: Any, key: str = "id") -> str | None:
+    if isinstance(element, dict) and isinstance(element.get(key), str):
+        return element[key]
     return None
 
 
@@ -251,10 +251,11 @@ def merge_patch(value: Any, patch: Any) -> Any:
 
 
 def merge_patch_list(elements: list, patch: list) -> Any:
-    ids = [element_id(element) for element in elements]
-    if not elements or None in ids:
+    keys = [key for key in ["id", "type"] if all(element_id(element, key) for element in elements)]
+    if not elements or not keys:
         return patch
-    patch_ids = [element_id(element) for element in patch]
+    ids = [element_id(element, keys[0]) for element in elements]
+    patch_ids = [element_id(element, keys[0]) for element in patch]
     if None in patch_ids or len(set(patch_ids)) != len(patch_ids):
         return REFUSED
     merged = []
@@ -1074,8 +1075,6 @@ class FakeMoblin:
         def picked(display: dict) -> tuple[dict, dict | None]:
             if any(display[key] not in values for key, values in DISPLAY_PICKS.items()):
                 return ERROR, None
-            if any(button["id"] != button.get("type") for button in display.get("buttons", [])):
-                return ERROR, None
             return self.update_display(display)
 
         return self.patch(self.database["display"], [], body, picked)
@@ -1126,10 +1125,8 @@ class FakeMoblin:
             and len(buttons) == len(old["buttons"])
             and None not in buttons
             and None not in names
-            and all(
-                len({item["id"].upper() for item in items if item}) == len(items)
-                for items in [buttons, names]
-            )
+            and len({button["type"] for button in buttons if button}) == len(buttons)
+            and len({name["id"].upper() for name in names if name}) == len(names)
         )
         if not valid:
             return ERROR, None

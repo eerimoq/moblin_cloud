@@ -10,7 +10,6 @@ import {
   setter,
 } from "../sceneEditor/Form";
 import type { DisplayFormProps } from "./DisplaySettings";
-import { editById, sameId } from "../../data/moblinSettings";
 import {
   controlBarPages,
   defaultQuickButtonColor,
@@ -28,10 +27,20 @@ const pageItems = pages.map((page) => ({ id: String(page), name: String(page) })
 const canToggle = (props: DisplayFormProps, button: QuickButton) =>
   !(button.enabled && quickButtonIsOn(button.type, props.remote.state));
 
-function QuickButtonPage(props: DisplayFormProps & { id: string }) {
-  const button = () => props.display.buttons.find((button) => sameId(button.id, props.id));
-  const edit = (change: (button: QuickButton) => void) =>
-    props.edit((draft) => editById(draft.buttons, props.id, change));
+const buttonOf = (buttons: QuickButton[], type: string) =>
+  buttons.find((button) => button.type === type);
+
+const editButton = (props: DisplayFormProps, type: string, change: (button: QuickButton) => void) =>
+  props.edit((draft) => {
+    const button = buttonOf(draft.buttons, type);
+    if (button) {
+      change(button);
+    }
+  });
+
+function QuickButtonPage(props: DisplayFormProps & { type: string }) {
+  const button = () => buttonOf(props.display.buttons, props.type);
+  const edit = (change: (button: QuickButton) => void) => editButton(props, props.type, change);
   return (
     <Show when={button()}>
       {(button) => (
@@ -107,11 +116,9 @@ export function QuickButtonsSettings(props: DisplayFormProps) {
                       label={quickButtonName(button.type)}
                       on={button.enabled}
                       onToggle={(enabled) =>
-                        props.edit((draft) =>
-                          editById(draft.buttons, button.id, (item) => {
-                            item.enabled = enabled;
-                          }),
-                        )
+                        editButton(props, button.type, (draft) => {
+                          draft.enabled = enabled;
+                        })
                       }
                     >
                       {link(props, button)}
@@ -132,6 +139,6 @@ const link = (props: DisplayFormProps, button: QuickButton) => (
     stack={props.stack}
     label={quickButtonName(button.type)}
     title={t("{name} quick button", { name: quickButtonName(button.type) })}
-    render={() => <QuickButtonPage {...props} id={button.id} />}
+    render={() => <QuickButtonPage {...props} type={button.type} />}
   />
 );

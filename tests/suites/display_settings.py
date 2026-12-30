@@ -97,7 +97,7 @@ class DisplaySettingsButtons(DisplaySettingsTestCase):
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", page=6)), REFUSED)
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", page=0)))
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", type="Mute")))
-        self.assert_backend_error(409, lambda: self.patch(buttons=self.buttons("Torch", id="Teleport")))
+        self.assert_backend_error(409, lambda: self.patch(buttons=self.buttons("Torch", type="Teleport")))
         self.assert_backend_error(409, lambda: self.update(buttons=self.display()["buttons"][1:]))
         self.assert_backend_error(409, lambda: self.update(buttons=[*self.display()["buttons"], torch]))
         self.control({"setMute": {"on": True}})
@@ -105,13 +105,14 @@ class DisplaySettingsButtons(DisplaySettingsTestCase):
         self.control({"setMute": {"on": False}})
         self.update(buttons=self.buttons("Mute", enabled=False))
         self.assert_equal(self.button("Mute")["enabled"], False)
-        everything = [{"id": button["id"]} for button in self.display()["buttons"]]
-        grid = self.button("Grid")["id"]
+        everything = [{"type": button["type"]} for button in self.display()["buttons"]]
         self.patch(
-            buttons=[{**button, "enabled": True} if button["id"] == grid else button for button in everything]
+            buttons=[
+                {**button, "enabled": True} if button["type"] == "Grid" else button for button in everything
+            ]
         )
         self.assert_equal([self.button("Grid")["enabled"], self.button("Torch")["page"]], [True, 3])
-        self.assert_backend_error(409, lambda: self.patch(buttons=[{"id": grid, "enabled": False}]))
+        self.assert_backend_error(409, lambda: self.patch(buttons=[{"type": "Grid", "enabled": False}]))
 
 
 class DisplaySettingsNetworkInterfaceNames(DisplaySettingsTestCase):

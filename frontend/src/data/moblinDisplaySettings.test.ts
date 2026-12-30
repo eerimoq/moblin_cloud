@@ -37,13 +37,12 @@ describe("normalizeDisplay", () => {
   test("fills the buttons and the network interface names", () => {
     const display = normalizeDisplay({
       buttons: [
-        { id: "A", type: "Torch", isOn: true },
+        { type: "Torch", isOn: true },
         { type: "Mute", page: 2 },
       ],
       networkInterfaceNames: [{ id: "B", interfaceName: "en5" }],
     });
     expect(display.buttons[0]).toEqual({
-      id: "A",
       type: "Torch",
       isOn: true,
       enabled: true,
@@ -75,12 +74,11 @@ describe("quick buttons", () => {
 
   test("of a page are listed last first, like in Moblin", () => {
     const buttons = normalizeDisplay({
-      buttons: [
-        { id: "A", type: "Torch" },
-        { id: "B", type: "Mute", page: 2 },
-        { id: "C", type: "Record" },
-      ],
+      buttons: [{ type: "Torch" }, { type: "Mute", page: 2 }, { type: "Record" }],
     }).buttons;
-    expect(quickButtonsOnPage(buttons, 1).map((button) => button.id)).toEqual(["C", "A"]);
+    expect(quickButtonsOnPage(buttons, 1).map((button) => button.type)).toEqual([
+      "Record",
+      "Torch",
+    ]);
   });
 });

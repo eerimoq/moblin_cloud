@@ -524,7 +524,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Destroys,
             "update_display_settings",
-            "Change a Moblin's display settings. Give only the fields to change, as get_display_settings shows them. get_schema with kind display has the fields and their allowed values. A list sets its entries and their order, and an entry with the id of one that is there keeps the fields you leave out. The quick buttons can't be added or removed, so buttons needs an entry for every button, which may be only its id. A network interface name you leave out is removed, and none can be added.",
+            "Change a Moblin's display settings. Give only the fields to change, as get_display_settings shows them. get_schema with kind display has the fields and their allowed values. A list sets its entries and their order, and an entry with the id of one that is there keeps the fields you leave out. The quick buttons can't be added or removed, so buttons needs an entry for every button, which is matched by its type instead of an id and may be only its type. A network interface name you leave out is removed, and none can be added.",
             json!({"changes": {"type": "object"}}),
             &["changes"],
         ),

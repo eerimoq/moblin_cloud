@@ -18,8 +18,8 @@ const setUp = (readOnly = false) => {
     display: {
       vibrate: true,
       buttons: [
-        { id: "A", type: "Torch", page: 1 },
-        { id: "B", type: "Mute", page: 2 },
+        { type: "Torch", page: 1 },
+        { type: "Mute", page: 2 },
       ],
     },
     refuse: false,
@@ -84,8 +84,8 @@ describe("display store", () => {
       vibrate: true,
       show: { chat: false, viewers: true },
       buttons: [
-        { id: "A", type: "Torch", page: 1 },
-        { id: "B", type: "Mute", page: 3 },
+        { type: "Torch", page: 1 },
+        { type: "Mute", page: 3 },
       ],
     });
   });

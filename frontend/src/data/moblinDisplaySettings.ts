@@ -12,7 +12,6 @@ export type ZoomAndSceneButtonsLayout =
 export type ExternalDisplayContent = "Stream" | "Clean stream" | "Chat" | "Mirror";
 
 export type QuickButton = {
-  id: string;
   type: string;
   enabled: boolean;
   backgroundColor: RgbColor;
@@ -78,8 +77,7 @@ export const defaultQuickButtonColor = (): RgbColor => rgb(63, 63, 63);
 
 export const defaultStreamButtonColor = (): RgbColor => rgb(255, 59, 48);
 
-const defaultQuickButton = (id: string): QuickButton => ({
-  id,
+const defaultQuickButton = (): QuickButton => ({
   type: "Unknown",
   enabled: true,
   backgroundColor: defaultQuickButtonColor(),
@@ -132,9 +130,7 @@ export const defaultDisplay = (): SettingsDisplay => ({
 
 export const normalizeDisplay = (raw: Record<string, unknown>): SettingsDisplay => ({
   ...merged(defaultDisplay(), raw),
-  buttons: mergedList(raw.buttons, (button, index) =>
-    defaultQuickButton(idOf(button, `button:${index}`)),
-  ),
+  buttons: mergedList(raw.buttons, defaultQuickButton),
   networkInterfaceNames: mergedList(raw.networkInterfaceNames, (name, index) => ({
     id: idOf(name, `networkInterfaceName:${index}`),
     interfaceName: "",
