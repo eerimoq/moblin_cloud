@@ -972,13 +972,16 @@ function Section(props: { shown: boolean; title: string; hint?: string; children
   );
 }
 
-function Part(props: { title: string; hint?: string; children: JSX.Element }) {
+function Part(props: { title: string; hint?: string; aside?: JSX.Element; children: JSX.Element }) {
   return (
     <div class="flex flex-col gap-2">
-      <h3 class="text-[17px] font-semibold text-ink-2">
-        {props.title}
-        <Show when={props.hint}>{(hint) => <Info>{hint()}</Info>}</Show>
-      </h3>
+      <div class="flex min-h-8 items-center justify-between gap-3">
+        <h3 class="min-w-0 text-[17px] font-semibold text-ink-2">
+          {props.title}
+          <Show when={props.hint}>{(hint) => <Info>{hint()}</Info>}</Show>
+        </h3>
+        {props.aside}
+      </div>
       {props.children}
     </div>
   );
@@ -1070,12 +1073,13 @@ function Row(props: {
 function Rows<T>(props: {
   title: string;
   hint?: string;
+  aside?: JSX.Element;
   empty: string;
   items: T[];
   children: (item: T) => JSX.Element;
 }) {
   return (
-    <Part title={props.title} hint={props.hint}>
+    <Part title={props.title} hint={props.hint} aside={props.aside}>
       <Show when={props.items.length > 0} fallback={<p class="text-muted">{props.empty}</p>}>
         <ul class={[cardClass, "gap-0! divide-y divide-line p-0! sm:p-0!"]}>
           <For each={props.items}>{(item) => props.children(item)}</For>
@@ -1517,24 +1521,6 @@ function Accounts(props: {
           )}
         </For>
       </div>
-      <Show when={shown() !== "banned" && shown() !== "found"}>
-        <div role="group" aria-label="Sort by" class="flex flex-wrap items-center gap-2">
-          <span class="text-[14px] text-muted">Sort by</span>
-          <For each={accountOrders}>
-            {([by, label]) => (
-              <button
-                type="button"
-                aria-pressed={order() === by ? "true" : "false"}
-                disabled={busy()}
-                onClick={() => void run(() => show(shown(), 0, searched(), by))}
-                class={chipClass}
-              >
-                {label}
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
       <Show when={error()}>{(error) => <Notice status>{error()}</Notice>}</Show>
       <Rows
         title={
@@ -1543,6 +1529,33 @@ function Accounts(props: {
             : `${accountLists[shown()].label} accounts`
         }
         hint={accountLists[shown()].hint}
+        aside={
+          <Show when={shown() !== "banned" && shown() !== "found"}>
+            <div class="relative shrink-0 text-[14px] font-semibold text-muted">
+              <select
+                aria-label="Sort by"
+                value={order()}
+                disabled={busy()}
+                class="h-8 cursor-pointer appearance-none rounded-full border border-line bg-transparent pr-8 pl-3 [field-sizing:content] transition-colors hover:bg-ghost focus:border-leaf focus:outline-none disabled:cursor-default"
+                onChange={(event) => {
+                  const select = event.currentTarget;
+                  const by = select.value as AccountOrder;
+                  void run(() => show(shown(), 0, searched(), by)).then(() => {
+                    select.value = order();
+                  });
+                }}
+              >
+                <For each={accountOrders}>
+                  {([by, label]) => <option value={by}>{label}</option>}
+                </For>
+              </select>
+              <Icon
+                name="chevron-down"
+                class="pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2"
+              />
+            </div>
+          </Show>
+        }
         empty={accountLists[shown()].empty}
         items={accounts()}
       >
