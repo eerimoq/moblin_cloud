@@ -138,7 +138,7 @@ fn redirects_are_exact_but_for_the_port_on_this_computer() {
 }
 
 #[test]
-fn going_live_needs_control_and_seeing_the_stream_and_secrets_needs_view() {
+fn going_live_and_moderating_need_control_and_seeing_the_stream_and_secrets_needs_view() {
     let scope = |remote_control| {
         Permissions {
             remote_control,
@@ -146,6 +146,7 @@ fn going_live_needs_control_and_seeing_the_stream_and_secrets_needs_view() {
             edit_settings: true,
             preview: true,
             secrets: true,
+            moderate: true,
         }
         .normalize()
         .scope()
@@ -157,7 +158,7 @@ fn going_live_needs_control_and_seeing_the_stream_and_secrets_needs_view() {
     );
     assert_eq!(
         scope(Access::Control),
-        "read control go_live preview edit_settings secrets"
+        "read control go_live preview edit_settings secrets moderate"
     );
 }
 

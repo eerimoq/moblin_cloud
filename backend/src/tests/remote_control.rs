@@ -1318,3 +1318,166 @@ async fn moblins_requests_are_always_answered() {
         })
     );
 }
+
+#[test]
+fn platform_actions_follow_the_platforms_limits() {
+    let valid = |platform: &str, action: serde_json::Value| {
+        let control =
+            serde_json::json!({"platformAction": {"platform": platform, "action": action}});
+        let parsed: Control = serde_json::from_value(control.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&parsed).unwrap(), control);
+        parsed.valid()
+    };
+    let create = |kind: &str, title: usize, options: &[usize], duration: u32| {
+        let options: Vec<String> = options.iter().map(|length| "å".repeat(*length)).collect();
+        serde_json::json!({kind: {
+            "title": "å".repeat(title),
+            "options": options,
+            "duration": duration,
+        }})
+    };
+    for (kind, platform, title, options, duration, expected) in [
+        ("createPoll", "twitch", 60, vec![25; 5], 15, true),
+        ("createPoll", "twitch", 60, vec![25; 2], 1800, true),
+        ("createPoll", "twitch", 61, vec![25; 2], 60, false),
+        ("createPoll", "twitch", 0, vec![25; 2], 60, false),
+        ("createPoll", "twitch", 60, vec![25, 26], 60, false),
+        ("createPoll", "twitch", 60, vec![25, 0], 60, false),
+        ("createPoll", "twitch", 60, vec![25], 60, false),
+        ("createPoll", "twitch", 60, vec![25; 6], 60, false),
+        ("createPoll", "twitch", 60, vec![25; 2], 14, false),
+        ("createPoll", "twitch", 60, vec![25; 2], 1801, false),
+        ("createPoll", "kick", 61, vec![26; 6], 30, true),
+        ("createPoll", "kick", 10, vec![10; 7], 30, false),
+        ("createPoll", "kick", 10, vec![10, 0], 30, false),
+        ("createPoll", "kick", 10, vec![10; 2], 60, false),
+        ("createPrediction", "twitch", 45, vec![25; 10], 1, true),
+        ("createPrediction", "twitch", 46, vec![25; 2], 60, false),
+        ("createPrediction", "twitch", 45, vec![25; 11], 60, false),
+        ("createPrediction", "twitch", 45, vec![25; 2], 0, false),
+        ("createPrediction", "kick", 46, vec![26; 2], 1800, true),
+        ("createPrediction", "kick", 10, vec![10; 3], 60, false),
+        ("createPrediction", "kick", 10, vec![10; 2], 30, false),
+    ] {
+        assert_eq!(
+            valid(platform, create(kind, title, &options, duration)),
+            expected,
+            "{kind} {platform} {title} {options:?} {duration}"
+        );
+    }
+    for (action, twitch, kick) in [
+        (
+            serde_json::json!({"raid": {"channel": "erik_-1"}}),
+            true,
+            true,
+        ),
+        (
+            serde_json::json!({"raid": {"channel": "a/../b"}}),
+            false,
+            false,
+        ),
+        (serde_json::json!({"raid": {"channel": ""}}), false, false),
+        (
+            serde_json::json!({"runCommercial": {"duration": 90}}),
+            true,
+            false,
+        ),
+        (
+            serde_json::json!({"runCommercial": {"duration": 45}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"sendAnnouncement": {"message": "Hi", "color": "blue"}}),
+            true,
+            false,
+        ),
+        (
+            serde_json::json!({"sendAnnouncement": {"message": "Hi", "color": "red"}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"sendAnnouncement": {"message": "å".repeat(501), "color": "blue"}}),
+            false,
+            false,
+        ),
+        (serde_json::json!({"setSlowMode": {}}), true, true),
+        (
+            serde_json::json!({"setSlowMode": {"duration": 2}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"setSlowMode": {"duration": 300}}),
+            false,
+            true,
+        ),
+        (serde_json::json!({"setFollowersOnly": {}}), true, true),
+        (
+            serde_json::json!({"setFollowersOnly": {"duration": 60}}),
+            true,
+            true,
+        ),
+        (
+            serde_json::json!({"setFollowersOnly": {"duration": 90}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"setFollowersOnly": {"duration": 0}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"setSubscribersOnly": {"on": true}}),
+            true,
+            true,
+        ),
+        (
+            serde_json::json!({"setEmotesOnly": {"on": false}}),
+            true,
+            true,
+        ),
+        (
+            serde_json::json!({"setShowViewCount": {"on": true}}),
+            false,
+            true,
+        ),
+        (serde_json::json!({"ban": {"user": "troll"}}), true, true),
+        (
+            serde_json::json!({"ban": {"user": "troll", "reason": "å".repeat(501)}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"timeout": {"user": "troll", "duration": 1}}),
+            true,
+            false,
+        ),
+        (
+            serde_json::json!({"timeout": {"user": "troll", "duration": 1_209_600}}),
+            true,
+            false,
+        ),
+        (
+            serde_json::json!({"timeout": {"user": "troll", "duration": 604_800}}),
+            true,
+            true,
+        ),
+        (
+            serde_json::json!({"timeout": {"user": "troll", "duration": 0}}),
+            false,
+            false,
+        ),
+        (
+            serde_json::json!({"mod": {"user": "a friend"}}),
+            false,
+            false,
+        ),
+        (serde_json::json!({"unvip": {"user": "friend"}}), true, true),
+    ] {
+        assert_eq!(valid("twitch", action.clone()), twitch, "twitch {action}");
+        assert_eq!(valid("kick", action.clone()), kick, "kick {action}");
+    }
+}

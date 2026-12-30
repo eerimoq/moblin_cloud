@@ -521,6 +521,174 @@ pub enum Control {
     SkipMediaShare {},
     ShowTally(Tally),
     HideTally {},
+    PlatformAction {
+        platform: StreamPlatform,
+        action: PlatformAction,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StreamPlatform {
+    Twitch,
+    Kick,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlatformAction {
+    CreatePoll {
+        title: String,
+        options: Vec<String>,
+        duration: u32,
+    },
+    CreatePrediction {
+        title: String,
+        options: Vec<String>,
+        duration: u32,
+    },
+    Raid {
+        channel: String,
+    },
+    RunCommercial {
+        duration: u32,
+    },
+    SendAnnouncement {
+        message: String,
+        color: String,
+    },
+    SetSlowMode {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration: Option<u32>,
+    },
+    SetFollowersOnly {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration: Option<u32>,
+    },
+    SetSubscribersOnly {
+        on: bool,
+    },
+    SetEmotesOnly {
+        on: bool,
+    },
+    SetShowViewCount {
+        on: bool,
+    },
+    Ban {
+        user: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    Timeout {
+        user: String,
+        duration: u32,
+    },
+    Unban {
+        user: String,
+    },
+    Mod {
+        user: String,
+    },
+    Unmod {
+        user: String,
+    },
+    Vip {
+        user: String,
+    },
+    Unvip {
+        user: String,
+    },
+}
+
+impl PlatformAction {
+    pub fn moderates(&self) -> bool {
+        matches!(
+            self,
+            Self::Ban { .. }
+                | Self::Timeout { .. }
+                | Self::Unban { .. }
+                | Self::Mod { .. }
+                | Self::Unmod { .. }
+                | Self::Vip { .. }
+                | Self::Unvip { .. }
+        )
+    }
+
+    fn valid(&self, platform: StreamPlatform) -> bool {
+        let twitch = platform == StreamPlatform::Twitch;
+        let fits = |text: &str, longest: usize| {
+            !text.trim().is_empty() && (!twitch || text.chars().count() <= longest)
+        };
+        let all_fit = |options: &[String]| options.iter().all(|option| fits(option, 25));
+        let named = |name: &str| {
+            (1..=25).contains(&name.len())
+                && name
+                    .bytes()
+                    .all(|letter| letter.is_ascii_alphanumeric() || b"_-".contains(&letter))
+        };
+        match self {
+            Self::CreatePoll {
+                title,
+                options,
+                duration,
+            } => {
+                fits(title, 60)
+                    && all_fit(options)
+                    && if twitch {
+                        (2..=5).contains(&options.len()) && (15..=1800).contains(duration)
+                    } else {
+                        (2..=6).contains(&options.len())
+                            && [30, 120, 180, 240, 300].contains(duration)
+                    }
+            }
+            Self::CreatePrediction {
+                title,
+                options,
+                duration,
+            } => {
+                fits(title, 45)
+                    && all_fit(options)
+                    && if twitch {
+                        (2..=10).contains(&options.len()) && (1..=1800).contains(duration)
+                    } else {
+                        options.len() == 2 && [60, 300, 600, 1800].contains(duration)
+                    }
+            }
+            Self::Raid { channel } => named(channel),
+            Self::RunCommercial { duration } => twitch && [30, 60, 90, 120, 180].contains(duration),
+            Self::SendAnnouncement { message, color } => {
+                twitch
+                    && fits(message, 500)
+                    && ["primary", "blue", "green", "orange", "purple"].contains(&color.as_str())
+            }
+            Self::SetSlowMode { duration } => duration
+                .is_none_or(|duration| (3..=if twitch { 120 } else { 300 }).contains(&duration)),
+            Self::SetFollowersOnly { duration } => duration.is_none_or(|duration| {
+                duration.is_multiple_of(60) && (60..=7_776_000).contains(&duration)
+            }),
+            Self::SetSubscribersOnly { .. } | Self::SetEmotesOnly { .. } => true,
+            Self::SetShowViewCount { .. } => !twitch,
+            Self::Ban { user, reason } => {
+                named(user)
+                    && reason
+                        .as_ref()
+                        .is_none_or(|reason| reason.chars().count() <= 500)
+            }
+            Self::Timeout { user, duration } => {
+                named(user)
+                    && if twitch {
+                        (1..=1_209_600).contains(duration)
+                    } else {
+                        duration.is_multiple_of(60) && (60..=604_800).contains(duration)
+                    }
+            }
+            Self::Unban { user }
+            | Self::Mod { user }
+            | Self::Unmod { user }
+            | Self::Vip { user }
+            | Self::Unvip { user } => named(user),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -623,6 +791,7 @@ impl Control {
             Self::SkipMediaShare {} => "skipMediaShare",
             Self::ShowTally(_) => "showTally",
             Self::HideTally {} => "hideTally",
+            Self::PlatformAction { .. } => "platformAction",
         }
     }
 
@@ -646,6 +815,7 @@ impl Control {
             Self::SetScoreboardPlayers { players: items } => items
                 .as_array()
                 .is_some_and(|items| items.iter().all(has_uuid_id)),
+            Self::PlatformAction { platform, action } => action.valid(*platform),
             _ => true,
         }
     }
@@ -666,6 +836,7 @@ impl Control {
             Self::GetAlertsMediaGallery {} => Some("gallery"),
             Self::GetEditorOptions {} => Some("options"),
             Self::GetVideoSourceSnapshot { .. } => Some("image"),
+            Self::PlatformAction { .. } => Some("result"),
             _ => None,
         }
     }
@@ -766,6 +937,7 @@ impl Control {
     fn wait(&self, answer: Duration) -> Duration {
         match self {
             Self::GetVideoSourceSnapshot { .. } => Duration::from_secs(60),
+            Self::PlatformAction { .. } => Duration::from_secs(15),
             _ => answer,
         }
     }

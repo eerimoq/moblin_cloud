@@ -33,7 +33,7 @@ async fn an_app_token_is_shown_once_and_can_be_removed() {
     assert_eq!(app["address"], Value::Null);
     assert_eq!(
         app["permissions"],
-        json!({"remoteControl": "control", "goLive": true, "editSettings": false, "preview": false, "secrets": false})
+        json!({"remoteControl": "control", "goLive": true, "editSettings": false, "preview": false, "secrets": false, "moderate": false})
     );
     let token = created["token"].as_str().unwrap();
     assert!(api.apps.of_token(token).is_some());
@@ -90,7 +90,8 @@ async fn only_the_account_changes_what_its_app_may_do() {
         "/{}/permissions",
         created["apps"][0]["id"].as_str().unwrap()
     );
-    let live = json!({"remoteControl": "control", "goLive": true, "secrets": true});
+    let live =
+        json!({"remoteControl": "control", "goLive": true, "secrets": true, "moderate": false});
     let (status, _) = post(&address, &api.auth.session("2", 0), &path, live.clone()).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _) = post(&address, token, &path, live.clone()).await;
@@ -99,7 +100,7 @@ async fn only_the_account_changes_what_its_app_may_do() {
     let (_, changed) = post(&address, &session, &path, live).await;
     assert_eq!(
         changed["apps"][0]["permissions"],
-        json!({"remoteControl": "control", "goLive": true, "editSettings": false, "preview": false, "secrets": true})
+        json!({"remoteControl": "control", "goLive": true, "editSettings": false, "preview": false, "secrets": true, "moderate": false})
     );
     post(&address, &session, &path, json!({})).await;
     assert_eq!(

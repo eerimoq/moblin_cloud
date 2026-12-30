@@ -19,6 +19,12 @@ test("seeing the secrets needs view", () => {
   expect(withRemoteControl(seeing, "none")).toEqual(readOnly);
 });
 
+test("moderating needs control", () => {
+  const moderating = { ...withRemoteControl(readOnly, "control"), moderate: true };
+  expect(withRemoteControl(moderating, "control")).toEqual(moderating);
+  expect(withRemoteControl(moderating, "view")).toEqual({ ...readOnly, remoteControl: "view" });
+});
+
 test("only a request is read from the address", () => {
   expect(appRequestOf("#request=abc_-1.De")).toBe("abc_-1.De");
   expect(appRequestOf("#request=")).toBeNull();

@@ -223,6 +223,18 @@ export default function ConnectedApps(props: {
                           change(app().id, (permissions) => ({ ...permissions, secrets }))
                         }
                       />
+                      <PermissionBox
+                        checked={app().permissions.moderate}
+                        disabled={app().permissions.remoteControl !== "control"}
+                        text={t("Moderate viewers")}
+                        label={t("Let {name} moderate viewers", { name: app().name })}
+                        help={t(
+                          "Ban, time out and unban viewers on your Twitch and Kick channels, and make them moderators and VIPs.",
+                        )}
+                        onChange={(moderate) =>
+                          change(app().id, (permissions) => ({ ...permissions, moderate }))
+                        }
+                      />
                     </div>
                   </PermissionRow>
                 </div>

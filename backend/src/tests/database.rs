@@ -645,20 +645,20 @@ fn assistants_get_the_secrets_and_ai_apps_columns() {
 }
 
 #[test]
-fn apps_get_the_preview_and_secrets_columns() {
+fn apps_get_the_preview_secrets_and_moderate_columns() {
     let path = old("app-preview", "CREATE TABLE app_grants (id TEXT PRIMARY KEY, account TEXT NOT NULL, sessions INTEGER NOT NULL, name TEXT NOT NULL, address TEXT, control INTEGER NOT NULL, edit INTEGER NOT NULL, go_live INTEGER NOT NULL, token INTEGER NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER, client TEXT, secret TEXT NOT NULL, previous TEXT, rotated_at INTEGER NOT NULL DEFAULT 0);
              INSERT INTO app_grants (id, account, sessions, name, control, edit, go_live, token, created_at, secret) VALUES ('a', '1', 0, 'Test', 2, 1, 1, 1, 0, 's');");
     for _ in 0..2 {
         let database = Database::open(&path).unwrap();
-        let permissions: (bool, bool) = database
+        let permissions: (bool, bool, bool) = database
             .lock()
             .query_row(
-                "SELECT preview, secrets FROM app_grants WHERE id = 'a'",
+                "SELECT preview, secrets, moderate FROM app_grants WHERE id = 'a'",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
-        assert_eq!(permissions, (false, false));
+        assert_eq!(permissions, (false, false, false));
     }
     remove(&path);
 }

@@ -69,7 +69,7 @@ async fn tool_names(address: &str, token: &str) -> Vec<String> {
 }
 
 fn all() -> Value {
-    json!({"remoteControl": "control", "editSettings": true, "goLive": true, "preview": true})
+    json!({"remoteControl": "control", "editSettings": true, "goLive": true, "preview": true, "moderate": true})
 }
 
 async fn expect(socket: &mut Socket, data: Value, answered: Value) {
@@ -112,7 +112,11 @@ async fn only_permitted_tools_are_listed_and_called() {
         for (tools, listed) in [
             (["list_pages", "get_recent_activity", "list_places"], true),
             (["get_status", "get_item", "send_chat_message"], may_view),
-            (["switch_scene", "update_item", "play_effect"], may_control),
+            (
+                ["start_channel_event", "set_chat_mode", "create_item"],
+                may_control,
+            ),
+            (["select", "update_item", "play_effect"], may_control),
             (["spin_wheel", "play_video", "run_macro"], may_control),
             (
                 ["update_page_settings", "add_place", "publish_place"],
@@ -126,7 +130,7 @@ async fn only_permitted_tools_are_listed_and_called() {
     }
     for (token, name, needs) in [
         (&read, "get_status", "Remote control: View only"),
-        (&view, "set_mute", "Remote control: View and control"),
+        (&view, "set_switch", "Remote control: View and control"),
         (&view, "delete_item", "Remote control: View and control"),
         (&control, "add_place", "Edit settings"),
         (&edit, "send_chat_message", "Remote control: View only"),
@@ -167,14 +171,12 @@ async fn tools_that_can_lose_something_are_marked_destructive() {
             "set_live",
             "set_recording",
             "run_macro",
+            "start_channel_event",
+            "moderate_user",
             "play_video",
             "update_item",
             "delete_item",
-            "update_chat_settings",
-            "update_audio_settings",
-            "update_display_settings",
-            "update_camera_settings",
-            "update_ingests",
+            "update_settings",
             "reset_location_data",
             "set_moblin_cloud_widget",
             "update_page_settings",
@@ -381,17 +383,152 @@ async fn every_tool_is_known_to_the_call() {
 }
 
 #[tokio::test]
+async fn the_tools_stay_few_and_small() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", all());
+    let answer = rpc(&address, &token, "tools/list", json!({})).await;
+    let tools = answer["result"]["tools"].as_array().unwrap();
+    assert!(tools.len() <= 42, "{} tools", tools.len());
+    let size = json!(tools).to_string().len();
+    assert!(size <= 38_000, "{size} bytes");
+}
+
+#[tokio::test]
+async fn the_old_names_still_work_and_are_not_listed() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let token = app_token(&api, "1", all());
+    let names = tool_names(&address, &token).await;
+    let id = json!({"id": SCENE.to_lowercase()});
+    let secrets = json!({"secrets": false});
+    let patch = json!({"patch": {"a": 1}});
+    let secret_patch = json!({"patch": {"a": 1}, "secrets": false});
+    let sent = [
+        ("get_chat_settings", "getChat", &secrets),
+        ("get_audio_settings", "getAudio", &json!({})),
+        ("get_display_settings", "getDisplay", &json!({})),
+        ("get_camera_settings", "getCamera", &json!({})),
+        ("get_location_settings", "getLocation", &secrets),
+        ("get_ingests", "getIngests", &secrets),
+        ("update_chat_settings", "patchChat", &secret_patch),
+        ("update_audio_settings", "patchAudio", &patch),
+        ("update_display_settings", "patchDisplay", &patch),
+        ("update_camera_settings", "patchCamera", &patch),
+        ("update_location_settings", "patchLocation", &secret_patch),
+        ("update_ingests", "patchIngests", &secret_patch),
+        ("switch_scene", "setScene", &id),
+        ("set_mic", "setMic", &json!({"id": SCENE})),
+        ("set_bitrate", "setBitratePreset", &id),
+        ("select_stream", "setStream", &id),
+        ("set_zoom_preset", "setZoomPreset", &id),
+        ("set_auto_scene_switcher", "setAutoSceneSwitcher", &id),
+        ("set_mute", "setMute", &json!({"on": true})),
+        ("set_stealth_mode", "setStealthMode", &json!({"on": true})),
+        (
+            "set_gimbal_tracking",
+            "setGimbalTracking",
+            &json!({"on": true}),
+        ),
+    ];
+    assert_eq!(
+        sent.map(|(old, _, _)| old),
+        OLD_NAMES.map(|(old, _, _)| old)
+    );
+    for ((old, request, body), (_, new, _)) in sent.into_iter().zip(OLD_NAMES) {
+        assert!(!names.contains(&old.to_string()), "{old}");
+        assert!(names.contains(&new.to_string()), "{new}");
+        let (arguments, answered) = match new {
+            "get_settings" => {
+                let part = request[3..].to_lowercase();
+                (json!({}), json!({ request: { part: {"a": 1} } }))
+            }
+            "update_settings" => (json!({"changes": {"a": 1}}), Value::Null),
+            "select" => (json!({"id": SCENE}), Value::Null),
+            _ => (json!({"on": true}), Value::Null),
+        };
+        let expected = if new == "get_settings" {
+            json!({"a": 1})
+        } else {
+            json!({"done": true})
+        };
+        let (result, ()) = tokio::join!(
+            call(&address, &token, old, arguments),
+            expect(&mut socket, json!({ request: body }), answered)
+        );
+        assert_eq!(result, Ok(expected), "{old}");
+    }
+    let view = app_token(&api, "1", json!({"remoteControl": "view"}));
+    assert!(
+        call(&address, &view, "set_mute", json!({"on": true}))
+            .await
+            .unwrap_err()
+            .starts_with("This app may not do this.")
+    );
+}
+
+#[tokio::test]
+async fn a_merged_tool_refuses_an_unknown_kind_and_a_missing_id() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let _socket = connect(&address, &moblin_cloud_key).await;
+    let token = app_token(&api, "1", all());
+    for (tool, arguments, error) in [
+        (
+            "select",
+            json!({"kind": "scene"}),
+            "The arguments are not valid: id is missing.",
+        ),
+        (
+            "select",
+            json!({"kind": "lens", "id": SCENE}),
+            "The kind must be scene, mic,",
+        ),
+        (
+            "set_switch",
+            json!({"kind": "torch", "on": true}),
+            "The kind must be mute,",
+        ),
+        (
+            "get_settings",
+            json!({}),
+            "The arguments are not valid: kind is missing.",
+        ),
+        (
+            "update_settings",
+            json!({"kind": "sound", "changes": {}}),
+            "The arguments are not valid: kind: unknown variant `sound`, expected one of `chat`",
+        ),
+    ] {
+        let failed = call(&address, &token, tool, arguments).await.unwrap_err();
+        assert!(failed.starts_with(error), "{failed}");
+    }
+}
+
+#[tokio::test]
 async fn controls_reach_the_only_connected_moblin() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "control"}));
     assert_eq!(
-        call(&address, &token, "switch_scene", json!({"id": SCENE})).await,
+        call(
+            &address,
+            &token,
+            "select",
+            json!({"kind": "scene", "id": SCENE})
+        )
+        .await,
         Err("No Moblin is connected.".to_string())
     );
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let (result, ()) = tokio::join!(
-        call(&address, &token, "switch_scene", json!({"id": SCENE})),
+        call(
+            &address,
+            &token,
+            "select",
+            json!({"kind": "scene", "id": SCENE})
+        ),
         expect(
             &mut socket,
             json!({"setScene": {"id": SCENE.to_lowercase()}}),
@@ -415,8 +552,8 @@ async fn controls_reach_the_only_connected_moblin() {
     assert_eq!(result, Ok(json!({"done": true})));
     for (tool, arguments, sent) in [
         (
-            "set_zoom_preset",
-            json!({"id": SCENE}),
+            "select",
+            json!({"kind": "zoomPreset", "id": SCENE}),
             json!({"setZoomPreset": {"id": SCENE.to_lowercase()}}),
         ),
         (
@@ -430,23 +567,23 @@ async fn controls_reach_the_only_connected_moblin() {
             json!({"setTorch": {"on": false}}),
         ),
         (
-            "set_stealth_mode",
-            json!({"on": true}),
+            "set_switch",
+            json!({"kind": "stealthMode", "on": true}),
             json!({"setStealthMode": {"on": true}}),
         ),
         (
-            "set_gimbal_tracking",
-            json!({"on": false}),
+            "set_switch",
+            json!({"kind": "gimbalTracking", "on": false}),
             json!({"setGimbalTracking": {"on": false}}),
         ),
         (
-            "set_auto_scene_switcher",
-            json!({"id": SCENE}),
+            "select",
+            json!({"kind": "autoSceneSwitcher", "id": SCENE}),
             json!({"setAutoSceneSwitcher": {"id": SCENE.to_lowercase()}}),
         ),
         (
-            "set_auto_scene_switcher",
-            json!({}),
+            "select",
+            json!({"kind": "autoSceneSwitcher"}),
             json!({"setAutoSceneSwitcher": {}}),
         ),
         ("instant_replay", json!({}), json!({"instantReplay": {}})),
@@ -500,17 +637,27 @@ async fn controls_reach_the_only_connected_moblin() {
         assert!(failed.starts_with(error), "{failed}");
     }
     assert!(
-        call(&address, &token, "switch_scene", json!({"id": "Main"}))
-            .await
-            .unwrap_err()
-            .starts_with("The arguments are not valid")
+        call(
+            &address,
+            &token,
+            "select",
+            json!({"kind": "scene", "id": "Main"})
+        )
+        .await
+        .unwrap_err()
+        .starts_with("The arguments are not valid")
     );
     let _second = connect_as(&address, &moblin_cloud_key, "B").await;
     assert!(
-        call(&address, &token, "switch_scene", json!({"id": SCENE}))
-            .await
-            .unwrap_err()
-            .starts_with("Several Moblins are connected.")
+        call(
+            &address,
+            &token,
+            "select",
+            json!({"kind": "scene", "id": SCENE})
+        )
+        .await
+        .unwrap_err()
+        .starts_with("Several Moblins are connected.")
     );
 }
 
@@ -524,11 +671,14 @@ async fn an_unknown_argument_is_refused_instead_of_ignored() {
         call(
             &address,
             &token,
-            "set_mute",
-            json!({"pageId": page_id, "on": true})
+            "set_switch",
+            json!({"kind": "mute", "pageId": page_id, "on": true})
         )
         .await,
-        Err("There is no argument named pageId. set_mute takes device, on, page.".to_string())
+        Err(
+            "There is no argument named pageId. set_switch takes device, kind, on, page."
+                .to_string()
+        )
     );
     assert_eq!(
         call(
@@ -544,8 +694,8 @@ async fn an_unknown_argument_is_refused_instead_of_ignored() {
         call(
             &address,
             &token,
-            "set_mute",
-            json!({"page": page_id, "device": "A", "on": true})
+            "set_switch",
+            json!({"kind": "mute", "page": page_id, "device": "A", "on": true})
         ),
         expect(&mut socket, json!({"setMute": {"on": true}}), Value::Null)
     );
@@ -573,11 +723,22 @@ async fn going_live_is_its_own_permission_but_ending_is_not() {
             .starts_with("This app may not go live.")
     );
     assert_eq!(
-        call(&address, &control, "select_stream", json!({"id": SCENE})).await,
+        call(
+            &address,
+            &control,
+            "select",
+            json!({"kind": "stream", "id": SCENE})
+        )
+        .await,
         Err("The streamer has not let you go live, so you can't use another stream.".to_string())
     );
     let (result, ()) = tokio::join!(
-        call(&address, &live, "select_stream", json!({"id": SCENE})),
+        call(
+            &address,
+            &live,
+            "select",
+            json!({"kind": "stream", "id": SCENE})
+        ),
         expect(
             &mut socket,
             json!({"setStream": {"id": SCENE.to_lowercase()}}),
@@ -833,7 +994,7 @@ async fn only_an_app_with_secrets_sees_and_sets_them() {
         );
         assert_eq!(result, Ok(json!({"id": id})));
         let (result, ()) = tokio::join!(
-            call(&address, token, "get_chat_settings", json!({})),
+            call(&address, token, "get_settings", json!({"kind": "chat"})),
             expect(
                 &mut socket,
                 json!({"getChat": {"secrets": secrets}}),
@@ -843,7 +1004,7 @@ async fn only_an_app_with_secrets_sees_and_sets_them() {
         assert_eq!(result, Ok(json!({"enabled": true})));
         let ingests = json!({"rtmpServer": {"enabled": true}});
         let (result, ()) = tokio::join!(
-            call(&address, token, "get_ingests", json!({})),
+            call(&address, token, "get_settings", json!({"kind": "ingests"})),
             expect(
                 &mut socket,
                 json!({"getIngests": {"secrets": secrets}}),
@@ -864,12 +1025,23 @@ async fn only_an_app_with_secrets_sees_and_sets_them() {
                 "update_item",
                 json!({"id": id}),
             ),
-            (None, "patchChat", "update_chat_settings", json!({})),
-            (None, "patchIngests", "update_ingests", json!({})),
+            (
+                None,
+                "patchChat",
+                "update_settings",
+                json!({"kind": "chat"}),
+            ),
+            (
+                None,
+                "patchIngests",
+                "update_settings",
+                json!({"kind": "ingests"}),
+            ),
         ] {
             let mut forwarded = target.clone();
             forwarded["patch"] = json!({"url": "rtmp://other.example/key"});
             forwarded["secrets"] = json!(secrets);
+            forwarded.as_object_mut().unwrap().remove("kind");
             let mut arguments = target;
             if let Some(kind) = kind {
                 arguments["kind"] = json!(kind);
@@ -892,7 +1064,7 @@ async fn the_audio_settings_are_read_and_patched() {
     let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
     let audio = json!({"gainDb": 3});
     let (result, ()) = tokio::join!(
-        call(&address, &viewer, "get_audio_settings", json!({})),
+        call(&address, &viewer, "get_settings", json!({"kind": "audio"})),
         expect(
             &mut socket,
             json!({"getAudio": {}}),
@@ -901,14 +1073,14 @@ async fn the_audio_settings_are_read_and_patched() {
     );
     assert_eq!(result, Ok(audio));
     let names = tool_names(&address, &viewer).await;
-    assert!(!names.contains(&"update_audio_settings".to_string()));
+    assert!(!names.contains(&"update_settings".to_string()));
     let token = app_token(&api, "1", all());
     let (result, ()) = tokio::join!(
         call(
             &address,
             &token,
-            "update_audio_settings",
-            json!({"changes": {"preferStereoMic": true}})
+            "update_settings",
+            json!({"kind": "audio", "changes": {"preferStereoMic": true}})
         ),
         expect(
             &mut socket,
@@ -920,6 +1092,320 @@ async fn the_audio_settings_are_read_and_patched() {
 }
 
 #[tokio::test]
+async fn platform_actions_are_sent() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let token = app_token(
+        &api,
+        "1",
+        json!({"remoteControl": "control", "moderate": true}),
+    );
+    let event = "start_channel_event";
+    let mode = "set_chat_mode";
+    let user = "moderate_user";
+    for (tool, platform, arguments, action) in [
+        (
+            event,
+            "twitch",
+            json!({"kind": "poll", "title": "Pizza?", "options": ["Yes", "No"], "seconds": 300}),
+            json!({"createPoll": {"title": "Pizza?", "options": ["Yes", "No"], "duration": 300}}),
+        ),
+        (
+            event,
+            "kick",
+            json!({"kind": "prediction", "title": "Win?", "options": ["Yes", "No"], "seconds": 300}),
+            json!({"createPrediction": {"title": "Win?", "options": ["Yes", "No"], "duration": 300}}),
+        ),
+        (
+            event,
+            "kick",
+            json!({"kind": "raid", "channel": " @erik "}),
+            json!({"raid": {"channel": "erik"}}),
+        ),
+        (
+            event,
+            "twitch",
+            json!({"kind": "commercial", "seconds": 30}),
+            json!({"runCommercial": {"duration": 30}}),
+        ),
+        (
+            event,
+            "twitch",
+            json!({"kind": "announcement", "message": "Hi"}),
+            json!({"sendAnnouncement": {"message": "Hi", "color": "primary"}}),
+        ),
+        (
+            mode,
+            "twitch",
+            json!({"kind": "slow", "on": true, "seconds": 30}),
+            json!({"setSlowMode": {"duration": 30}}),
+        ),
+        (
+            mode,
+            "twitch",
+            json!({"kind": "slow", "on": false, "seconds": 30}),
+            json!({"setSlowMode": {}}),
+        ),
+        (
+            mode,
+            "kick",
+            json!({"kind": "followersOnly", "on": true, "seconds": 600}),
+            json!({"setFollowersOnly": {"duration": 600}}),
+        ),
+        (
+            mode,
+            "kick",
+            json!({"kind": "subscribersOnly", "on": true}),
+            json!({"setSubscribersOnly": {"on": true}}),
+        ),
+        (
+            mode,
+            "twitch",
+            json!({"kind": "emotesOnly", "on": false}),
+            json!({"setEmotesOnly": {"on": false}}),
+        ),
+        (
+            mode,
+            "kick",
+            json!({"kind": "viewCount", "on": true}),
+            json!({"setShowViewCount": {"on": true}}),
+        ),
+        (
+            user,
+            "twitch",
+            json!({"kind": "ban", "user": "@troll", "reason": "Spam"}),
+            json!({"ban": {"user": "troll", "reason": "Spam"}}),
+        ),
+        (
+            user,
+            "kick",
+            json!({"kind": "ban", "user": "troll", "reason": " "}),
+            json!({"ban": {"user": "troll"}}),
+        ),
+        (
+            user,
+            "kick",
+            json!({"kind": "timeout", "user": "troll", "seconds": 60}),
+            json!({"timeout": {"user": "troll", "duration": 60}}),
+        ),
+        (
+            user,
+            "twitch",
+            json!({"kind": "unban", "user": "troll"}),
+            json!({"unban": {"user": "troll"}}),
+        ),
+        (
+            user,
+            "twitch",
+            json!({"kind": "mod", "user": "friend"}),
+            json!({"mod": {"user": "friend"}}),
+        ),
+        (
+            user,
+            "twitch",
+            json!({"kind": "unmod", "user": "friend"}),
+            json!({"unmod": {"user": "friend"}}),
+        ),
+        (
+            user,
+            "twitch",
+            json!({"kind": "vip", "user": "friend"}),
+            json!({"vip": {"user": "friend"}}),
+        ),
+        (
+            user,
+            "twitch",
+            json!({"kind": "unvip", "user": "friend"}),
+            json!({"unvip": {"user": "friend"}}),
+        ),
+    ] {
+        let mut arguments = arguments;
+        arguments["platform"] = json!(platform);
+        let (result, ()) = tokio::join!(
+            call(&address, &token, tool, arguments),
+            expect(
+                &mut socket,
+                json!({"platformAction": {"platform": platform, "action": action}}),
+                json!({"platformAction": {"result": "ok"}})
+            )
+        );
+        assert_eq!(result, Ok(json!({"done": true})), "{action}");
+    }
+}
+
+#[tokio::test]
+async fn a_refused_platform_action_says_why() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let token = app_token(
+        &api,
+        "1",
+        json!({"remoteControl": "control", "moderate": true}),
+    );
+    let event = "start_channel_event";
+    let mode = "set_chat_mode";
+    let user = "moderate_user";
+    let poll = json!({"kind": "poll", "platform": "twitch", "title": "Pizza?", "options": ["Yes", "No"], "seconds": 300});
+    let raid = json!({"kind": "raid", "platform": "kick", "channel": "erik"});
+    for (tool, arguments, result, error) in [
+        (
+            event,
+            &raid,
+            "notLoggedIn",
+            "Moblin's current stream is not logged in to Kick.",
+        ),
+        (
+            event,
+            &raid,
+            "refused",
+            "Kick refused this. There may be no such channel",
+        ),
+        (
+            event,
+            &poll,
+            "refused",
+            "Twitch refused this. One may already be running, or",
+        ),
+        (
+            user,
+            &json!({"kind": "ban", "platform": "twitch", "user": "troll"}),
+            "refused",
+            "Twitch refused this. There may be no such user",
+        ),
+    ] {
+        let (failed, ()) = tokio::join!(call(&address, &token, tool, arguments.clone()), async {
+            let request = receive(&mut socket).await;
+            let answered = json!({"platformAction": {"result": result}});
+            answer(&mut socket, &request, answered).await;
+        });
+        let failed = failed.unwrap_err();
+        assert!(failed.starts_with(error), "{failed}");
+    }
+    let (result, ()) = tokio::join!(call(&address, &token, event, poll), async {
+        let request = receive(&mut socket).await;
+        let id = &request["request"]["id"];
+        let response = json!({"response": {"id": id, "result": {"unknownRequest": {}}}});
+        socket
+            .send(Message::text(response.to_string()))
+            .await
+            .unwrap();
+    });
+    assert_eq!(
+        result,
+        Err("This Moblin is too old for this. The streamer has to update it.".to_string())
+    );
+    for (tool, arguments, error) in [
+        (
+            event,
+            json!({"kind": "poll", "platform": "kick", "title": "A", "options": ["B", "C"], "seconds": 60}),
+            "A poll on Kick needs",
+        ),
+        (
+            event,
+            json!({"kind": "poll", "platform": "kick"}),
+            "The arguments are not valid: title is missing.",
+        ),
+        (
+            event,
+            json!({"kind": "commercial", "platform": "kick", "seconds": 30}),
+            "A commercial only runs on Twitch",
+        ),
+        (
+            event,
+            json!({"kind": "announcement", "platform": "kick", "message": "Hi"}),
+            "An announcement is only on Twitch",
+        ),
+        (
+            event,
+            json!({"kind": "raid", "platform": "twitch", "channel": "https://twitch.tv/erik"}),
+            "The channel must be the exact name",
+        ),
+        (
+            event,
+            json!({"kind": "bogus", "platform": "twitch"}),
+            "The kind must be poll,",
+        ),
+        (
+            event,
+            json!({"kind": "raid", "platform": "youtube", "channel": "erik"}),
+            "The arguments are not valid: platform: unknown variant `youtube`",
+        ),
+        (
+            mode,
+            json!({"kind": "slow", "platform": "twitch", "on": true}),
+            "The arguments are not valid: seconds is missing.",
+        ),
+        (
+            mode,
+            json!({"kind": "slow", "platform": "twitch", "on": true, "seconds": 121}),
+            "Slow mode takes",
+        ),
+        (
+            mode,
+            json!({"kind": "viewCount", "platform": "twitch", "on": true}),
+            "The view count can only",
+        ),
+        (
+            user,
+            json!({"kind": "timeout", "platform": "kick", "user": "troll", "seconds": 90}),
+            "A timeout needs",
+        ),
+        (
+            user,
+            json!({"kind": "mod", "platform": "kick", "user": "a/b"}),
+            "The user must be",
+        ),
+    ] {
+        let failed = call(&address, &token, tool, arguments).await.unwrap_err();
+        assert!(failed.starts_with(error), "{failed}");
+    }
+}
+
+#[tokio::test]
+async fn moderating_is_its_own_permission_and_never_an_assistants() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, page_id) = streamer(&api);
+    let _socket = connect(&address, &moblin_cloud_key).await;
+    let ban = json!({"kind": "ban", "platform": "twitch", "user": "troll"});
+    let control = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let view = app_token(
+        &api,
+        "1",
+        json!({"remoteControl": "view", "moderate": true}),
+    );
+    for token in [&control, &view] {
+        let names = tool_names(&address, token).await;
+        assert!(!names.contains(&"moderate_user".to_string()));
+        assert_eq!(
+            call(&address, token, "moderate_user", ban.clone()).await,
+            Err("This app may not do this. It needs Moderate viewers, which the streamer can allow under AI apps in Moblin Cloud's dashboard.".to_string())
+        );
+    }
+    create_account(&api, "2", "Mod", "mod");
+    add_assistant(&api, "2", "mod", "Mod");
+    api.accounts
+        .set_assistant_permission(Platform::Twitch, "1", "2", Permission::AiApps, true)
+        .unwrap();
+    api.accounts
+        .set_assistant_access(Platform::Twitch, "1", "2", Access::Control)
+        .unwrap();
+    let assistant = app_token(&api, "2", all());
+    let pages = call(&address, &assistant, "list_pages", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(pages["pages"][0]["mayModerate"], true);
+    assert_eq!(pages["pages"][1]["mayModerate"], false);
+    let mut arguments = ban;
+    arguments["page"] = json!(page_id);
+    assert_eq!(
+        call(&address, &assistant, "moderate_user", arguments).await,
+        Err("Only the streamer can moderate viewers from here.".to_string())
+    );
+}
+
+#[tokio::test]
 async fn the_display_settings_are_read_and_patched() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
@@ -927,7 +1413,12 @@ async fn the_display_settings_are_read_and_patched() {
     let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
     let display = json!({"vibrate": true});
     let (result, ()) = tokio::join!(
-        call(&address, &viewer, "get_display_settings", json!({})),
+        call(
+            &address,
+            &viewer,
+            "get_settings",
+            json!({"kind": "display"})
+        ),
         expect(
             &mut socket,
             json!({"getDisplay": {}}),
@@ -936,14 +1427,14 @@ async fn the_display_settings_are_read_and_patched() {
     );
     assert_eq!(result, Ok(display));
     let names = tool_names(&address, &viewer).await;
-    assert!(!names.contains(&"update_display_settings".to_string()));
+    assert!(!names.contains(&"update_settings".to_string()));
     let token = app_token(&api, "1", all());
     let (result, ()) = tokio::join!(
         call(
             &address,
             &token,
-            "update_display_settings",
-            json!({"changes": {"show": {"chat": false}}})
+            "update_settings",
+            json!({"kind": "display", "changes": {"show": {"chat": false}}})
         ),
         expect(
             &mut socket,
@@ -962,7 +1453,7 @@ async fn the_camera_settings_are_read_and_patched() {
     let viewer = app_token(&api, "1", json!({"remoteControl": "view"}));
     let camera = json!({"tapToFocus": true});
     let (result, ()) = tokio::join!(
-        call(&address, &viewer, "get_camera_settings", json!({})),
+        call(&address, &viewer, "get_settings", json!({"kind": "camera"})),
         expect(
             &mut socket,
             json!({"getCamera": {}}),
@@ -971,14 +1462,14 @@ async fn the_camera_settings_are_read_and_patched() {
     );
     assert_eq!(result, Ok(camera));
     let names = tool_names(&address, &viewer).await;
-    assert!(!names.contains(&"update_camera_settings".to_string()));
+    assert!(!names.contains(&"update_settings".to_string()));
     let token = app_token(&api, "1", all());
     let (result, ()) = tokio::join!(
         call(
             &address,
             &token,
-            "update_camera_settings",
-            json!({"changes": {"zoom": {"speed": 3}}})
+            "update_settings",
+            json!({"kind": "camera", "changes": {"zoom": {"speed": 3}}})
         ),
         expect(
             &mut socket,
@@ -1000,7 +1491,12 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
         "privacyRegions": [{"id": "A", "latitude": 57.7, "longitude": 11.9}]
     });
     let (result, ()) = tokio::join!(
-        call(&address, &viewer, "get_location_settings", json!({})),
+        call(
+            &address,
+            &viewer,
+            "get_settings",
+            json!({"kind": "location"})
+        ),
         expect(
             &mut socket,
             json!({"getLocation": {"secrets": false}}),
@@ -1009,7 +1505,7 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
     );
     assert_eq!(result, Ok(json!({"enabled": true})));
     let names = tool_names(&address, &viewer).await;
-    assert!(!names.contains(&"update_location_settings".to_string()));
+    assert!(!names.contains(&"update_settings".to_string()));
     assert!(!names.contains(&"reset_location_data".to_string()));
     let token = app_token(
         &api,
@@ -1020,8 +1516,8 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
         call(
             &address,
             &token,
-            "update_location_settings",
-            json!({"changes": {"enabled": false, "privacyRegions": []}})
+            "update_settings",
+            json!({"kind": "location", "changes": {"enabled": false, "privacyRegions": []}})
         ),
         expect(
             &mut socket,
@@ -1312,7 +1808,7 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
     let token = app_token(&api, "2", all());
     let settings = json!({"page": page_id, "changes": {"message": "Hi"}});
     let page = json!({"page": page_id});
-    let mute = json!({"page": page_id, "on": true});
+    let mute = json!({"page": page_id, "kind": "mute", "on": true});
     assert!(
         call(&address, &token, "get_page_settings", page.clone())
             .await
@@ -1323,7 +1819,7 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
     for (tool, arguments) in [
         ("get_page_settings", &page),
         ("get_recent_activity", &page),
-        ("set_mute", &mute),
+        ("set_switch", &mute),
     ] {
         assert!(
             call(&address, &token, tool, arguments.clone())
@@ -1344,7 +1840,7 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
         Err("The streamer has not let you edit the settings.".to_string())
     );
     assert_eq!(
-        call(&address, &token, "set_mute", mute.clone()).await,
+        call(&address, &token, "set_switch", mute.clone()).await,
         Err("The streamer has not let you use the remote control.".to_string())
     );
     api.accounts
@@ -1358,7 +1854,7 @@ async fn an_assistants_app_has_no_more_than_the_assistant() {
         .unwrap();
     let _socket = connect(&address, &moblin_cloud_key).await;
     assert_eq!(
-        call(&address, &token, "set_mute", mute).await,
+        call(&address, &token, "set_switch", mute).await,
         Err("The streamer has not let you control Moblin.".to_string())
     );
     let pages = call(&address, &token, "list_pages", json!({}))
@@ -1617,8 +2113,8 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
             "There is no Moblin with this device id. list_pages has the ids.",
         ),
         (
-            "switch_scene",
-            json!({}),
+            "select",
+            json!({"kind": "scene"}),
             "The arguments are not valid: id is missing.",
         ),
         (
@@ -1647,11 +2143,11 @@ async fn the_schemas_have_every_kind_and_widget_type() {
             .await
             .unwrap();
         assert!(
-            schema["id"] == "uuid"
-                || ["chat", "audio", "display", "camera", "location", "ingests"].contains(&kind),
+            schema["id"] == "uuid" || schema["rules"].is_string(),
             "{kind}"
         );
-        assert!(schema.as_object().unwrap().len() > 3, "{kind}");
+        let fields = schema.get("fields").unwrap_or(&schema);
+        assert!(fields.as_object().unwrap().len() > 3, "{kind}");
     }
     let types = WIDGET_SCHEMAS.map(|(name, _)| name);
     assert_eq!(

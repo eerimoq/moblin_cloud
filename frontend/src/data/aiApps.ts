@@ -26,6 +26,7 @@ export const aiPromptGroups: AiPromptGroup[] = [
       { text: t("My connection is bad. Use a lower bitrate."), needs: "control" },
       { text: t("Start recording and play an instant replay."), needs: "control" },
       { text: t("Take a look at my stream. Is anything covering my face?"), needs: "preview" },
+      { text: t("Start a poll on Twitch: pizza or tacos?"), needs: "control" },
       { text: t("End the stream."), needs: "control" },
     ],
   },

@@ -82,7 +82,8 @@
         "Moblin/Various/Model/ModelRemoteControlScenes.swift",
         "Moblin/Various/Model/ModelMoblinCloud.swift",
         "Moblin/Various/Model/ModelRemoteControlMacros.swift",
-        "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
+        "Moblin/RemoteControl/RemoteControlMacrosValidation.swift",
+        "Moblin/Various/Model/ModelRemoteControlPlatformActions.swift"
       ],
       "commit": "163a1b50a"
     },

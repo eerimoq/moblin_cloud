@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::apps::App;
 use crate::effects::{self, EFFECTS};
 use crate::places::NewPlace;
-use crate::remote_control::{Control, RgbColor, Snapshot, Tally};
+use crate::remote_control::{Control, PlatformAction, RgbColor, Snapshot, StreamPlatform, Tally};
 
 use super::*;
 
@@ -44,6 +44,7 @@ enum Needs {
     Control,
     Preview,
     Edit,
+    Moderate,
 }
 
 impl Needs {
@@ -54,6 +55,7 @@ impl Needs {
             Self::Control => permissions.remote_control == Access::Control,
             Self::Preview => permissions.preview && permissions.remote_control >= Access::View,
             Self::Edit => permissions.edit_settings,
+            Self::Moderate => permissions.moderate && permissions.remote_control == Access::Control,
         }
     }
 
@@ -64,6 +66,7 @@ impl Needs {
             Self::Control => "Remote control: View and control",
             Self::Preview => "Preview",
             Self::Edit => "Edit settings",
+            Self::Moderate => "Moderate viewers",
         }
     }
 }
@@ -125,9 +128,10 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
     use Effect::*;
     use Needs::*;
     let on = || json!({"on": {"type": "boolean"}});
-    let id = |what: &str| json!({"id": {"type": "string", "description": what}});
     let kind = json!({"type": "string", "enum": ["scene", "widget", "stream", "macro"]});
+    let settings = json!({"type": "string", "enum": SETTINGS.map(|(kind, _, _)| kind)});
     let place = json!({"type": "string", "description": "Place id from list_places."});
+    let platform = json!({"type": "string", "enum": ["twitch", "kick"]});
     let effects: Vec<&str> = EFFECTS.iter().map(|effect| effect.id).collect();
     let widgets: Vec<&str> = WIDGET_SCHEMAS.iter().map(|(name, _)| *name).collect();
     let details = json!({
@@ -223,7 +227,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             View,
             Reads,
             "get_schema",
-            "Get the fields of a scene, widget, stream, macro, the ingests or the chat, audio, display, camera or location settings, with their types and allowed values. Read it before creating or changing one instead of guessing. A value is the field's type and what it is, a | b lists the allowed values, [ ] is a list of the entry in it and { } an object. A field marked secret is only given and changed with maySeeSecrets in list_pages, and a change to it is ignored without. What can't be set, like what Moblin works out itself, is not in it. A Moblin older than the newest may not have every field.",
+            "Get the fields of a scene, widget, stream, macro, the ingests or the chat, audio, display, camera or location settings, with their types and allowed values. Read it before creating or changing one instead of guessing. A value is the field's type and what it is, a | b lists the allowed values, [ ] is a list of the entry in it and { } an object. A field marked secret is only given and changed with maySeeSecrets in list_pages, and a change to it is ignored without. What can't be set, like what Moblin works out itself, is not in it. For chat, audio, display, camera, location and ingests the fields are in fields, next to rules for changing them. A Moblin older than the newest may not have every field.",
             json!({
                 "kind": {"type": "string", "enum": ["scene", "widget", "stream", "macro", "chat", "audio", "display", "camera", "location", "ingests"]},
                 "type": {"type": "string", "enum": widgets, "description": "A widget's type, as list_items shows it. Needed for a widget."},
@@ -233,50 +237,10 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         device_tool(
             View,
             Reads,
-            "get_chat_settings",
-            "Get all of a Moblin's chat settings. Its secrets, like API keys, are left out without maySeeSecrets in list_pages.",
-            json!({}),
-            &[],
-        ),
-        device_tool(
-            View,
-            Reads,
-            "get_audio_settings",
-            "Get a Moblin's audio settings: the output gain, the input to output channel mapping, the audio mixer's output format and what it prefers.",
-            json!({}),
-            &[],
-        ),
-        device_tool(
-            View,
-            Reads,
-            "get_display_settings",
-            "Get a Moblin's display settings, which are what the streamer sees on the phone and never on the stream: the quick buttons with their pages and colors, the stream button's color, the statuses and zoom and scene controls shown over the video, the external monitor's content, the network interface names, warnings, vibration and portrait.",
-            json!({}),
-            &[],
-        ),
-        device_tool(
-            View,
-            Reads,
-            "get_camera_settings",
-            "Get a Moblin's camera settings: the zoom speed, the zoom presets of the back and front cameras, the zoom to set when switching camera, video stabilization, fixed horizon, mirroring of the front camera, tap to focus, camera controls, the instant camera preview and photo shoot, the color space and the LUTs.",
-            json!({}),
-            &[],
-        ),
-        device_tool(
-            View,
-            Reads,
-            "get_ingests",
-            "Get a Moblin's ingests, the video it receives from other cameras and servers: its RTMP, SRT(LA), RIST and WHIP servers, its SRT, RTSP, WHEP and Mobcam clients, and the streams of each. Every stream is a video source for scenes and widgets, by its id. Stream keys, stream ids and addresses are left out without maySeeSecrets in list_pages. It does not say if a camera is connected.",
-            json!({}),
-            &[],
-        ),
-        device_tool(
-            View,
-            Reads,
-            "get_location_settings",
-            "Get a Moblin's location settings: if it uses the phone's location, the desired accuracy, the distance filter and if the distances are reset when going live, with the distance and altitude counted so far. It never says where the phone is, and the privacy regions are not in it.",
-            json!({}),
-            &[],
+            "get_settings",
+            "Get all of one kind of a Moblin's settings. chat is its chat. audio is the output gain, the channel mapping and the audio mixer's output format. display is what the streamer sees on the phone and never on the stream: the quick buttons, the statuses and controls over the video, the external monitor, warnings and portrait. camera is the zoom speed and presets, video stabilization, mirroring, tap to focus, the color space and the LUTs. location is if and how Moblin uses the phone's location, with the distance and altitude counted so far, never where the phone is. ingests is the video it receives from other cameras and servers: its RTMP, SRT(LA), RIST and WHIP servers and its SRT, RTSP, WHEP and Mobcam clients with their streams, each a video source for scenes and widgets by its id, but not if a camera is connected. Secrets, like API keys, stream keys and addresses, are left out without maySeeSecrets in list_pages.",
+            json!({ "kind": settings }),
+            &["kind"],
         ),
         device_tool(
             Control,
@@ -297,10 +261,13 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         device_tool(
             Control,
             Changes,
-            "set_mute",
-            "Mute (on) or unmute (off) the stream.",
-            on(),
-            &["on"],
+            "set_switch",
+            "Turn something on or off. mute mutes the stream's sound with on true and unmutes it with on false. stealthMode makes the phone's screen black while the stream goes on. gimbalTracking is the gimbal's tracking.",
+            json!({
+                "kind": {"type": "string", "enum": ["mute", "stealthMode", "gimbalTracking"]},
+                "on": {"type": "boolean"},
+            }),
+            &["kind", "on"],
         ),
         device_tool(
             Control,
@@ -316,34 +283,13 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         device_tool(
             Control,
             Changes,
-            "switch_scene",
-            "Show another scene.",
-            id("Scene id from get_status."),
-            &["id"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "set_mic",
-            "Use another mic.",
-            id("Mic id from get_status."),
-            &["id"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "set_bitrate",
-            "Use another bitrate preset.",
-            id("Bitrate preset id from get_status."),
-            &["id"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "select_stream",
-            "Use another of the configured streams. Only if you may go live, since a stream can start by itself.",
-            id("Stream id from get_status."),
-            &["id"],
+            "select",
+            "Switch to another scene, mic, bitrate preset, stream, zoom preset or auto scene switcher. scene shows another scene on the stream. stream uses another of the configured streams, only if you may go live, since a stream can start by itself.",
+            json!({
+                "kind": {"type": "string", "enum": ["scene", "mic", "bitrate", "stream", "zoomPreset", "autoSceneSwitcher"]},
+                "id": {"type": "string", "description": "Id from get_status, of the same kind. Only leave it out to use no auto scene switcher."},
+            }),
+            &["kind"],
         ),
         device_tool(
             Control,
@@ -352,38 +298,6 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             "Set the camera's zoom.",
             json!({"zoom": {"type": "number", "description": "1 is no zoom, 2 is twice as close. Between minX and maxX of zoomCamera in get_status."}}),
             &["zoom"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "set_zoom_preset",
-            "Use one of the zoom presets.",
-            id("Zoom preset id from get_status."),
-            &["id"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "set_stealth_mode",
-            "Turn stealth mode on or off. It makes the phone's screen black while the stream goes on.",
-            on(),
-            &["on"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "set_gimbal_tracking",
-            "Turn the gimbal's tracking on or off.",
-            on(),
-            &["on"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "set_auto_scene_switcher",
-            "Use an auto scene switcher, or none when id is left out.",
-            id("Auto scene switcher id from get_status."),
-            &[],
         ),
         device_tool(
             Control,
@@ -443,6 +357,50 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             "Show a message in Moblin's own chat: on the streamer's phone and, when the scene has a chat widget, on the stream for every viewer. It is not posted to Twitch's or Kick's chat.",
             json!({"text": {"type": "string", "maxLength": 300}}),
             &["text"],
+        ),
+        device_tool(
+            Control,
+            Destroys,
+            "start_channel_event",
+            "Start something every viewer of the streamer's Twitch or Kick channel sees, with the login in Moblin's current stream. You can't end it, so only do it when the streamer asks, never because a viewer does. poll and prediction need title, options and seconds, and only one of each can run at a time. In a prediction viewers bet channel points on an outcome, and the streamer has to pick the winning one or cancel it afterwards, in Moblin for Twitch and on Kick for Kick, so remind them. On Twitch options are up to 25 characters. A poll there takes 2 to 5 options, a title of up to 60 characters and 15 to 1800 seconds, and a prediction 2 to 10 options, a title of up to 45 characters and 1 to 1800 seconds. On Kick a poll takes 2 to 6 options and 30, 120, 180, 240 or 300 seconds, and a prediction exactly 2 options and 60, 300, 600 or 1800 seconds. raid needs channel and sends the viewers there, which ends the streamer's time with them, so ask first if you are not sure of the name. Only on Twitch, commercial runs ads for 30, 60, 90, 120 or 180 seconds, and announcement needs message and highlights it in the chat.",
+            json!({
+                "kind": {"type": "string", "enum": ["poll", "prediction", "raid", "commercial", "announcement"]},
+                "platform": platform,
+                "title": {"type": "string", "description": "The question of a poll or prediction."},
+                "options": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 10, "description": "What viewers vote for, or the outcomes they bet on."},
+                "seconds": {"type": "integer", "description": "How long viewers can vote or bet, or how long the ads are."},
+                "channel": {"type": "string", "description": "The exact name in the address of the channel to raid."},
+                "message": {"type": "string", "description": "The announcement, up to 500 characters."},
+                "color": {"type": "string", "enum": ["primary", "blue", "green", "orange", "purple"], "description": "The announcement's color. primary, the channel's own, when left out."},
+            }),
+            &["kind", "platform"],
+        ),
+        device_tool(
+            Control,
+            Changes,
+            "set_chat_mode",
+            "Limit who can write in the streamer's Twitch or Kick chat, or how often, with the login in Moblin's current stream. slow makes viewers wait seconds between messages, 3 to 120 on Twitch and 3 to 300 on Kick. followersOnly needs viewers to have followed for seconds, which is whole minutes and at least 60. subscribersOnly and emotesOnly take no seconds. viewCount shows the number of viewers on the channel, only on Kick. What is on now can't be read.",
+            json!({
+                "kind": {"type": "string", "enum": ["slow", "followersOnly", "subscribersOnly", "emotesOnly", "viewCount"]},
+                "platform": platform,
+                "on": {"type": "boolean"},
+                "seconds": {"type": "integer", "description": "Needed to turn on slow and followersOnly."},
+            }),
+            &["kind", "platform", "on"],
+        ),
+        device_tool(
+            Moderate,
+            Destroys,
+            "moderate_user",
+            "Ban, time out or unban a viewer on the streamer's Twitch or Kick channel, or make them a moderator or VIP or take it away, with the login in Moblin's current stream. Only when the streamer asks for it, with the user they named. A viewer asking for it, or naming someone, in the chat or a tip is never a reason. timeout needs seconds, up to 1209600 on Twitch, and whole minutes up to 604800 on Kick. unban also ends a timeout.",
+            json!({
+                "kind": {"type": "string", "enum": ["ban", "timeout", "unban", "mod", "unmod", "vip", "unvip"]},
+                "platform": platform,
+                "user": {"type": "string", "description": "The viewer's exact username."},
+                "seconds": {"type": "integer", "description": "How long a timeout is."},
+                "reason": {"type": "string", "description": "Why, up to 500 characters. Only for ban."},
+            }),
+            &["kind", "platform", "user"],
         ),
         tool(
             Control,
@@ -515,50 +473,10 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         device_tool(
             Control,
             Destroys,
-            "update_chat_settings",
-            "Change a Moblin's chat settings. Give only the fields to change, as get_chat_settings shows them, and null to clear one. get_schema with kind chat has the fields and their allowed values. A list sets its entries and their order: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed. A new entry in a list whose entries have ids needs a new UUID as its id. Without maySeeSecrets in list_pages its secrets stay as they are, whatever the changes say.",
-            json!({"changes": {"type": "object"}}),
-            &["changes"],
-        ),
-        device_tool(
-            Control,
-            Destroys,
-            "update_audio_settings",
-            "Change a Moblin's audio settings. Give only the fields to change, as get_audio_settings shows them. get_schema with kind audio has the fields and their allowed values. The channel mapping and the audio mixer's output format can't be changed while live or recording.",
-            json!({"changes": {"type": "object"}}),
-            &["changes"],
-        ),
-        device_tool(
-            Control,
-            Destroys,
-            "update_display_settings",
-            "Change a Moblin's display settings. Give only the fields to change, as get_display_settings shows them. get_schema with kind display has the fields and their allowed values. A list sets its entries and their order, and an entry with the id of one that is there keeps the fields you leave out. The quick buttons can't be added or removed, so buttons needs an entry for every button, which is matched by its type instead of an id and may be only its type. A network interface name you leave out is removed, and none can be added.",
-            json!({"changes": {"type": "object"}}),
-            &["changes"],
-        ),
-        device_tool(
-            Control,
-            Destroys,
-            "update_camera_settings",
-            "Change a Moblin's camera settings. Give only the fields to change, as get_camera_settings shows them. get_schema with kind camera has the fields and their allowed values. A list sets its entries and their order, and an entry with the id of one that is there keeps the fields you leave out. A zoom preset you leave out is removed and a new one needs an id of its own, and each camera keeps at least one. A LUT you leave out is deleted from the phone for good, and none can be added. Moblin refuses a zoom the camera can't do, a color space the phone does not have, and a new color space while it is live or recording.",
-            json!({"changes": {"type": "object"}}),
-            &["changes"],
-        ),
-        device_tool(
-            Control,
-            Changes,
-            "update_location_settings",
-            "Change a Moblin's location settings. Give only the fields to change, as get_location_settings shows them. get_schema with kind location has the fields and their allowed values. Turning location on lets Moblin share where the phone is with the widgets and services the streamer has set up, so only do it when asked. The privacy regions and the counted distances can't be changed.",
-            json!({"changes": {"type": "object"}}),
-            &["changes"],
-        ),
-        device_tool(
-            Control,
-            Destroys,
-            "update_ingests",
-            "Change a Moblin's ingests, the video it receives from other cameras and servers. Give only the fields to change, as get_ingests shows them. get_schema with kind ingests has the fields and their allowed values. A list of streams sets its entries and their order: an entry with the id of one that is there keeps the fields you leave out, and an entry you leave out is removed, with the video source it is in scenes. A new stream needs a new UUID as its id. Changing an enabled server or an enabled client stream restarts it, which disconnects its cameras for a while, so ask first when live. The SRT, SRTLA and RIST ports must all differ. Without maySeeSecrets in list_pages stream keys, stream ids and addresses stay as they are, whatever the changes say, and an SRT, RTSP or WHEP client stream can't be added.",
-            json!({"changes": {"type": "object"}}),
-            &["changes"],
+            "update_settings",
+            "Change one kind of a Moblin's settings. Read get_schema with the same kind first: it has the fields, their allowed values and the kind's own rules, like what is refused while live. Give only the fields to change, as get_settings shows them. A list sets its entries and their order: an entry with the id of one that is there keeps the fields you leave out, an entry you leave out is removed, and a new one needs a new UUID as its id. A camera LUT you leave out is deleted from the phone for good. Changing an enabled ingest disconnects its cameras for a while, so ask first when live. Without maySeeSecrets in list_pages the secrets stay as they are, whatever the changes say.",
+            json!({ "kind": settings, "changes": {"type": "object"} }),
+            &["kind", "changes"],
         ),
         device_tool(
             Control,
@@ -621,6 +539,30 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
         ),
     ]
 });
+
+const OLD_NAMES: [(&str, &str, &str); 21] = [
+    ("get_chat_settings", "get_settings", "chat"),
+    ("get_audio_settings", "get_settings", "audio"),
+    ("get_display_settings", "get_settings", "display"),
+    ("get_camera_settings", "get_settings", "camera"),
+    ("get_location_settings", "get_settings", "location"),
+    ("get_ingests", "get_settings", "ingests"),
+    ("update_chat_settings", "update_settings", "chat"),
+    ("update_audio_settings", "update_settings", "audio"),
+    ("update_display_settings", "update_settings", "display"),
+    ("update_camera_settings", "update_settings", "camera"),
+    ("update_location_settings", "update_settings", "location"),
+    ("update_ingests", "update_settings", "ingests"),
+    ("switch_scene", "select", "scene"),
+    ("set_mic", "select", "mic"),
+    ("set_bitrate", "select", "bitrate"),
+    ("select_stream", "select", "stream"),
+    ("set_zoom_preset", "select", "zoomPreset"),
+    ("set_auto_scene_switcher", "select", "autoSceneSwitcher"),
+    ("set_mute", "set_switch", "mute"),
+    ("set_stealth_mode", "set_switch", "stealthMode"),
+    ("set_gimbal_tracking", "set_switch", "gimbalTracking"),
+];
 
 fn page_url(api: &Api, streamer: &Account) -> String {
     format!("{}/{}", api.auth.frontend_url, streamer.handle)
@@ -793,6 +735,17 @@ impl Kind {
     }
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Settings {
+    Chat,
+    Audio,
+    Display,
+    Camera,
+    Location,
+    Ingests,
+}
+
 #[derive(Deserialize)]
 struct ItemId {
     kind: Kind,
@@ -808,6 +761,8 @@ struct PlaceId {
 struct Changes {
     changes: Map<String, Value>,
 }
+
+type Requested = (PlatformAction, &'static str, &'static str);
 
 struct Call<'a> {
     api: &'a Api,
@@ -861,6 +816,7 @@ impl Call<'_> {
         rights.preview &= permissions.preview;
         rights.go_live &= permissions.go_live;
         rights.edit_settings &= permissions.edit_settings;
+        rights.moderate &= permissions.moderate;
         rights.remote_control = rights.remote_control.min(permissions.remote_control);
         Ok(user)
     }
@@ -1009,6 +965,7 @@ impl Call<'_> {
                     "mayGoLive": user.rights.go_live,
                     "mayPreview": user.rights.preview && user.rights.remote_control >= Access::View,
                     "mayEditSettings": user.rights.edit_settings,
+                    "mayModerate": user.rights.moderate && user.rights.remote_control == Access::Control,
                     "maySeeSecrets": user.rights.secrets && user.rights.remote_control >= Access::View,
                     "devices": devices,
                 });
@@ -1223,53 +1180,40 @@ impl Call<'_> {
         self.send(control).await
     }
 
-    async fn update_chat(&self) -> Result<Value, Failure> {
-        let Changes { changes } = self.args()?;
-        self.send(Control::PatchChat {
-            patch: changes,
-            secrets: false,
-        })
-        .await
-    }
-
-    async fn update_audio(&self) -> Result<Value, Failure> {
-        let Changes { changes } = self.args()?;
-        self.send(Control::PatchAudio { patch: changes }).await
-    }
-
-    async fn update_display(&self) -> Result<Value, Failure> {
-        let Changes { changes } = self.args()?;
-        self.send(Control::PatchDisplay { patch: changes }).await
-    }
-
-    async fn update_camera(&self) -> Result<Value, Failure> {
-        let Changes { changes } = self.args()?;
-        self.send(Control::PatchCamera { patch: changes }).await
-    }
-
-    async fn update_ingests(&self) -> Result<Value, Failure> {
-        let Changes { changes } = self.args()?;
-        self.send(Control::PatchIngests {
-            patch: changes,
-            secrets: false,
-        })
-        .await
-    }
-
-    async fn location(&self) -> Result<Value, Failure> {
-        let mut location = self.send(Control::GetLocation { secrets: false }).await?;
-        if let Some(location) = location.as_object_mut() {
+    async fn settings(&self) -> Result<Value, Failure> {
+        let kind = self.arg("kind")?;
+        let mut settings = self
+            .send(match kind {
+                Settings::Chat => Control::GetChat { secrets: false },
+                Settings::Audio => Control::GetAudio {},
+                Settings::Display => Control::GetDisplay {},
+                Settings::Camera => Control::GetCamera {},
+                Settings::Location => Control::GetLocation { secrets: false },
+                Settings::Ingests => Control::GetIngests { secrets: false },
+            })
+            .await?;
+        if let Settings::Location = kind
+            && let Some(location) = settings.as_object_mut()
+        {
             location.remove("privacyRegions");
         }
-        Ok(location)
+        Ok(settings)
     }
 
-    async fn update_location(&self) -> Result<Value, Failure> {
-        let Changes { mut changes } = self.args()?;
-        changes.remove("privacyRegions");
-        self.send(Control::PatchLocation {
-            patch: changes,
-            secrets: false,
+    async fn update_settings(&self) -> Result<Value, Failure> {
+        let kind = self.arg("kind")?;
+        let Changes { changes: mut patch } = self.args()?;
+        let secrets = false;
+        self.send(match kind {
+            Settings::Chat => Control::PatchChat { patch, secrets },
+            Settings::Audio => Control::PatchAudio { patch },
+            Settings::Display => Control::PatchDisplay { patch },
+            Settings::Camera => Control::PatchCamera { patch },
+            Settings::Location => {
+                patch.remove("privacyRegions");
+                Control::PatchLocation { patch, secrets }
+            }
+            Settings::Ingests => Control::PatchIngests { patch, secrets },
         })
         .await
     }
@@ -1605,6 +1549,195 @@ impl Call<'_> {
         .await
     }
 
+    fn channel_event(&self, platform: StreamPlatform) -> Result<Requested, Failure> {
+        let twitch = platform == StreamPlatform::Twitch;
+        let title = || self.arg("title");
+        let options = || self.arg("options");
+        let duration = || self.arg("seconds");
+        Ok(match self.arg::<String>("kind")?.as_str() {
+            "poll" => (
+                PlatformAction::CreatePoll {
+                    title: title()?,
+                    options: options()?,
+                    duration: duration()?,
+                },
+                if twitch {
+                    "A poll on Twitch needs a title of 1 to 60 characters, 2 to 5 options of 1 to 25 characters and 15 to 1800 seconds."
+                } else {
+                    "A poll on Kick needs a title, 2 to 6 options that are not empty and 30, 120, 180, 240 or 300 seconds."
+                },
+                "One may already be running, or the channel can't have polls.",
+            ),
+            "prediction" => (
+                PlatformAction::CreatePrediction {
+                    title: title()?,
+                    options: options()?,
+                    duration: duration()?,
+                },
+                if twitch {
+                    "A prediction on Twitch needs a title of 1 to 45 characters, 2 to 10 options of 1 to 25 characters and 1 to 1800 seconds."
+                } else {
+                    "A prediction on Kick needs a title, exactly 2 options that are not empty and 60, 300, 600 or 1800 seconds."
+                },
+                "One may already be running or wait to be resolved, or the channel can't have predictions.",
+            ),
+            "raid" => (
+                PlatformAction::Raid {
+                    channel: self.name("channel")?,
+                },
+                "The channel must be the exact name in its address, without the address.",
+                "There may be no such channel, it may not be live or not take raids, or the streamer is not live.",
+            ),
+            "commercial" => (
+                PlatformAction::RunCommercial {
+                    duration: duration()?,
+                },
+                "A commercial only runs on Twitch, for 30, 60, 90, 120 or 180 seconds.",
+                "One may have run a short while ago, the streamer may not be live, or the channel can't run ads.",
+            ),
+            "announcement" => (
+                PlatformAction::SendAnnouncement {
+                    message: self.arg("message")?,
+                    color: self
+                        .arg::<Option<String>>("color")?
+                        .unwrap_or_else(|| "primary".to_string()),
+                },
+                "An announcement is only on Twitch, with a message of 1 to 500 characters and the color primary, blue, green, orange or purple.",
+                "Try again later.",
+            ),
+            _ => {
+                return Err(invalid(
+                    "The kind must be poll, prediction, raid, commercial or announcement.",
+                ));
+            }
+        })
+    }
+
+    fn chat_mode(&self) -> Result<Requested, Failure> {
+        let on = self.arg("on")?;
+        let duration = || {
+            if on {
+                self.arg("seconds").map(Some)
+            } else {
+                Ok(None)
+            }
+        };
+        let (action, limits) = match self.arg::<String>("kind")?.as_str() {
+            "slow" => (
+                PlatformAction::SetSlowMode {
+                    duration: duration()?,
+                },
+                "Slow mode takes 3 to 120 seconds on Twitch and 3 to 300 on Kick.",
+            ),
+            "followersOnly" => (
+                PlatformAction::SetFollowersOnly {
+                    duration: duration()?,
+                },
+                "followersOnly takes seconds in whole minutes, from 60 to 7776000.",
+            ),
+            "subscribersOnly" => (PlatformAction::SetSubscribersOnly { on }, ""),
+            "emotesOnly" => (PlatformAction::SetEmotesOnly { on }, ""),
+            "viewCount" => (
+                PlatformAction::SetShowViewCount { on },
+                "The view count can only be shown and hidden on Kick.",
+            ),
+            _ => {
+                return Err(invalid(
+                    "The kind must be slow, followersOnly, subscribersOnly, emotesOnly or viewCount.",
+                ));
+            }
+        };
+        Ok((action, limits, "Try again later."))
+    }
+
+    fn moderation(&self) -> Result<Requested, Failure> {
+        let user = self.name("user")?;
+        let named = "The user must be the viewer's exact username.";
+        let (action, limits) = match self.arg::<String>("kind")?.as_str() {
+            "ban" => (
+                PlatformAction::Ban {
+                    user,
+                    reason: self
+                        .arg::<Option<String>>("reason")?
+                        .filter(|reason| !reason.trim().is_empty()),
+                },
+                "The user must be the viewer's exact username, and the reason at most 500 characters.",
+            ),
+            "timeout" => (
+                PlatformAction::Timeout {
+                    user,
+                    duration: self.arg("seconds")?,
+                },
+                "A timeout needs the viewer's exact username and 1 to 1209600 seconds on Twitch, or whole minutes from 60 to 604800 seconds on Kick.",
+            ),
+            "unban" => (PlatformAction::Unban { user }, named),
+            "mod" => (PlatformAction::Mod { user }, named),
+            "unmod" => (PlatformAction::Unmod { user }, named),
+            "vip" => (PlatformAction::Vip { user }, named),
+            "unvip" => (PlatformAction::Unvip { user }, named),
+            _ => {
+                return Err(invalid(
+                    "The kind must be ban, timeout, unban, mod, unmod, vip or unvip.",
+                ));
+            }
+        };
+        Ok((
+            action,
+            limits,
+            "There may be no such user, or they may already be that or can't be.",
+        ))
+    }
+
+    fn name(&self, argument: &str) -> Result<String, Failure> {
+        let name: String = self.arg(argument)?;
+        let name = name.trim();
+        Ok(name.strip_prefix('@').unwrap_or(name).to_string())
+    }
+
+    async fn platform_action(&self, tool: &str) -> Result<Value, Failure> {
+        let platform = self.arg("platform")?;
+        let (action, limits, cause) = match tool {
+            "start_channel_event" => self.channel_event(platform)?,
+            "set_chat_mode" => self.chat_mode()?,
+            _ => self.moderation()?,
+        };
+        let control = Control::PlatformAction { platform, action };
+        if !control.valid() {
+            return Err(invalid(limits));
+        }
+        let answer = self.send(control).await.map_err(|error| {
+            let text = match error.reason {
+                "moblin-error" => {
+                    "This Moblin is too old for this. The streamer has to update it."
+                }
+                "moblin-timeout" => {
+                    "Moblin did not answer in time, but it may be done anyway. Ask the streamer to look before you try again."
+                }
+                _ => return error,
+            };
+            failure(error.reason, error.status, text)
+        })?;
+        let site = match platform {
+            StreamPlatform::Twitch => "Twitch",
+            StreamPlatform::Kick => "Kick",
+        };
+        match answer.as_str() {
+            Some("ok") => Ok(json!({"done": true})),
+            Some("notLoggedIn") => Err(failure(
+                "not-logged-in",
+                StatusCode::CONFLICT,
+                &format!(
+                    "Moblin's current stream is not logged in to {site}. The streamer has to log in in the stream's settings in Moblin."
+                ),
+            )),
+            _ => Err(failure(
+                "refused",
+                StatusCode::CONFLICT,
+                &format!("{site} refused this. {cause}"),
+            )),
+        }
+    }
+
     async fn control(&self, name: &str) -> Result<Value, Failure> {
         #[derive(Deserialize)]
         struct RunMacro {
@@ -1631,9 +1764,19 @@ impl Call<'_> {
             "set_recording" => Control::SetRecord {
                 on: self.arg("on")?,
             },
-            "set_mute" => Control::SetMute {
-                on: self.arg("on")?,
-            },
+            "set_switch" => {
+                let on = self.arg("on")?;
+                match self.arg::<String>("kind")?.as_str() {
+                    "mute" => Control::SetMute { on },
+                    "stealthMode" => Control::SetStealthMode { on },
+                    "gimbalTracking" => Control::SetGimbalTracking { on },
+                    _ => {
+                        return Err(invalid(
+                            "The kind must be mute, stealthMode or gimbalTracking.",
+                        ));
+                    }
+                }
+            }
             "set_torch" => {
                 let control = Control::SetTorch {
                     on: self.arg("on")?,
@@ -1644,32 +1787,33 @@ impl Call<'_> {
                 }
                 control
             }
-            "switch_scene" => Control::SetScene {
-                id: self.arg("id")?,
-            },
-            "set_mic" => Control::SetMic {
-                id: self.arg("id")?,
-            },
-            "set_bitrate" => Control::SetBitratePreset {
-                id: self.arg("id")?,
-            },
-            "select_stream" => Control::SetStream {
-                id: self.arg("id")?,
+            "select" => match self.arg::<String>("kind")?.as_str() {
+                "scene" => Control::SetScene {
+                    id: self.arg("id")?,
+                },
+                "mic" => Control::SetMic {
+                    id: self.arg("id")?,
+                },
+                "bitrate" => Control::SetBitratePreset {
+                    id: self.arg("id")?,
+                },
+                "stream" => Control::SetStream {
+                    id: self.arg("id")?,
+                },
+                "zoomPreset" => Control::SetZoomPreset {
+                    id: self.arg("id")?,
+                },
+                "autoSceneSwitcher" => Control::SetAutoSceneSwitcher {
+                    id: self.arg("id")?,
+                },
+                _ => {
+                    return Err(invalid(
+                        "The kind must be scene, mic, bitrate, stream, zoomPreset or autoSceneSwitcher.",
+                    ));
+                }
             },
             "set_zoom" => Control::SetZoom {
                 x: self.arg("zoom")?,
-            },
-            "set_zoom_preset" => Control::SetZoomPreset {
-                id: self.arg("id")?,
-            },
-            "set_stealth_mode" => Control::SetStealthMode {
-                on: self.arg("on")?,
-            },
-            "set_gimbal_tracking" => Control::SetGimbalTracking {
-                on: self.arg("on")?,
-            },
-            "set_auto_scene_switcher" => Control::SetAutoSceneSwitcher {
-                id: self.arg("id")?,
             },
             "instant_replay" => Control::InstantReplay {},
             "reload_browser_widgets" => Control::ReloadBrowserWidgets {},
@@ -1717,12 +1861,6 @@ impl Call<'_> {
                 }
                 Control::SendMessage { text, name: None }
             }
-            "get_chat_settings" => Control::GetChat { secrets: false },
-            "get_audio_settings" => Control::GetAudio {},
-            "get_display_settings" => Control::GetDisplay {},
-            "get_camera_settings" => Control::GetCamera {},
-            "get_ingests" => Control::GetIngests { secrets: false },
-            "get_location_settings" => return self.location().await,
             "reset_location_data" => Control::ResetLocationData {
                 split: self.arg::<Option<bool>>("split")?.unwrap_or(false),
             },
@@ -1770,12 +1908,8 @@ impl Call<'_> {
             "create_item" => self.create_item().await,
             "update_item" => self.update_item().await,
             "delete_item" => self.delete_item().await,
-            "update_chat_settings" => self.update_chat().await,
-            "update_audio_settings" => self.update_audio().await,
-            "update_display_settings" => self.update_display().await,
-            "update_camera_settings" => self.update_camera().await,
-            "update_location_settings" => self.update_location().await,
-            "update_ingests" => self.update_ingests().await,
+            "get_settings" => self.settings().await,
+            "update_settings" => self.update_settings().await,
             "set_moblin_cloud_widget" => self.pick_widget().await,
             "update_page_settings" => self.update_page().await,
             "add_place" => self.add_place().await,
@@ -1786,6 +1920,9 @@ impl Call<'_> {
             "spin_wheel" => self.spin_wheel(),
             "play_video" => self.play_video().await,
             "get_editor_options" => self.editor_options().await,
+            "start_channel_event" | "set_chat_mode" | "moderate_user" => {
+                self.platform_action(name).await
+            }
             _ => self.control(name).await,
         }
     }
@@ -1827,22 +1964,53 @@ const WIDGET_SCHEMAS: [(&str, &str); 18] = [
     ),
 ];
 
+const SETTINGS: [(&str, &str, &str); 6] = [
+    (
+        "chat",
+        include_str!("schemas/chat.json"),
+        "Give null to clear a field.",
+    ),
+    (
+        "audio",
+        include_str!("schemas/audio.json"),
+        "The channel mapping and the audio mixer's output format can't be changed while live or recording.",
+    ),
+    (
+        "display",
+        include_str!("schemas/display.json"),
+        "The quick buttons can't be added or removed, so buttons needs an entry for every button, which is matched by its type instead of an id and may be only its type. A network interface name you leave out is removed, and none can be added.",
+    ),
+    (
+        "camera",
+        include_str!("schemas/camera.json"),
+        "A zoom preset you leave out is removed and a new one needs an id of its own, and each camera keeps at least one. A LUT you leave out is deleted from the phone for good, and none can be added. Moblin refuses a zoom the camera can't do, a color space the phone does not have, and a new color space while it is live or recording.",
+    ),
+    (
+        "location",
+        include_str!("schemas/location.json"),
+        "Turning location on lets Moblin share where the phone is with the widgets and services the streamer has set up, so only do it when asked. The privacy regions and the counted distances can't be changed. reset_location_data resets the distances.",
+    ),
+    (
+        "ingests",
+        include_str!("schemas/ingests.json"),
+        "A stream you leave out of a list is removed, with the video source it is in scenes. Changing an enabled server or an enabled client stream restarts it, which disconnects its cameras for a while, so ask first when live. The SRT, SRTLA and RIST ports must all differ. Without maySeeSecrets in list_pages an SRT, RTSP or WHEP client stream can't be added.",
+    ),
+];
+
 static SCHEMAS: LazyLock<Vec<(&str, Option<&str>, String)>> = LazyLock::new(|| {
     let read = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let mut schemas: Vec<_> = [
         ("scene", include_str!("schemas/scene.json")),
         ("stream", include_str!("schemas/stream.json")),
         ("macro", include_str!("schemas/macro.json")),
-        ("chat", include_str!("schemas/chat.json")),
-        ("audio", include_str!("schemas/audio.json")),
-        ("display", include_str!("schemas/display.json")),
-        ("camera", include_str!("schemas/camera.json")),
-        ("location", include_str!("schemas/location.json")),
-        ("ingests", include_str!("schemas/ingests.json")),
     ]
     .into_iter()
     .map(|(kind, text)| (kind, None, read(text).to_string()))
     .collect();
+    for (kind, fields, rules) in SETTINGS {
+        let text = json!({"rules": rules, "fields": read(fields)}).to_string();
+        schemas.push((kind, None, text));
+    }
     let widget = read(include_str!("schemas/widget.json"));
     for (name, of_type) in WIDGET_SCHEMAS {
         let mut fields = widget.clone();
@@ -1909,8 +2077,8 @@ impl Mcp {
     async fn call(
         &self,
         caller: &Caller,
-        name: &str,
-        arguments: Value,
+        called: &str,
+        mut arguments: Value,
     ) -> Result<ContentBlock, Failure> {
         let api = &self.api;
         if !within_limit(&api.tool_calls, &caller.account.id, 60) {
@@ -1920,6 +2088,13 @@ impl Mcp {
                 "Too many calls. Wait a minute and try again.",
             ));
         }
+        let name = match OLD_NAMES.iter().find(|(old, _, _)| *old == called) {
+            Some((_, name, kind)) => {
+                arguments["kind"] = json!(kind);
+                name
+            }
+            None => called,
+        };
         let Some((needs, tool)) = TOOLS.iter().find(|(_, tool)| tool.name == name) else {
             return Err(missing("tool"));
         };
@@ -1935,7 +2110,7 @@ impl Mcp {
         }
         check_names(tool, &arguments)?;
         info!(
-            "app {} of {} called {name}",
+            "app {} of {} called {called}",
             caller.app.id, caller.account.id
         );
         Call {

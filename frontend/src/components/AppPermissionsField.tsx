@@ -21,7 +21,7 @@ const levels: { access: Access; label: string; text: string }[] = [
     access: "control",
     label: t("View and control"),
     text: t(
-      "Also switch scenes, mute, record and end the stream, and change and delete scenes, widgets, streams, macros, ingests and chat, audio, display, camera and location settings.",
+      "Also switch scenes, mute, record and end the stream, and change and delete scenes, widgets, streams, macros, ingests and chat, audio, display, camera and location settings. Start polls, predictions, raids, ads and announcements, and limit the chat, on Twitch and Kick.",
     ),
   },
 ];
@@ -106,6 +106,15 @@ export default function AppPermissionsField(props: {
         checked={props.permissions.secrets}
         disabled={props.permissions.remoteControl === "none"}
         onChange={(secrets) => props.onChange({ ...props.permissions, secrets })}
+      />
+      <Choice
+        label={t("Moderate viewers")}
+        text={t(
+          "Ban, time out and unban viewers on your Twitch and Kick channels, and make them moderators and VIPs.",
+        )}
+        checked={props.permissions.moderate}
+        disabled={props.permissions.remoteControl !== "control"}
+        onChange={(moderate) => props.onChange({ ...props.permissions, moderate })}
       />
       <Choice
         label={t("Edit settings")}

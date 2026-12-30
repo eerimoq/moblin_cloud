@@ -497,6 +497,7 @@ pub struct Rights {
     pub remote_control: Access,
     pub secrets: bool,
     pub ai_apps: bool,
+    pub moderate: bool,
 }
 
 impl Rights {
@@ -508,6 +509,7 @@ impl Rights {
             remote_control: Access::Control,
             secrets: true,
             ai_apps: true,
+            moderate: true,
         }
     }
 
@@ -529,6 +531,7 @@ impl Rights {
             remote_control: self.remote_control.max(other.remote_control),
             secrets: self.secrets || other.secrets,
             ai_apps: self.ai_apps || other.ai_apps,
+            moderate: self.moderate || other.moderate,
         }
     }
 }
@@ -1483,6 +1486,7 @@ impl Accounts {
                         remote_control: Access::of(row.get(3)?),
                         secrets: row.get(4)?,
                         ai_apps: row.get(5)?,
+                        moderate: false,
                     })
                 },
             )

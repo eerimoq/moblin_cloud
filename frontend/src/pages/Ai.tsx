@@ -111,6 +111,13 @@ const permissions = (): Permission[] => [
     text: t("Start the stream. Ending it is always allowed."),
   },
   {
+    icon: "users",
+    title: t("Moderate viewers"),
+    text: t(
+      "Ban, time out and unban viewers on your Twitch and Kick channels, and make them moderators and VIPs.",
+    ),
+  },
+  {
     icon: "key",
     title: t("Secrets"),
     text: t(

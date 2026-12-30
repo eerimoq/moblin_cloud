@@ -51,9 +51,9 @@ class AppsConnect(AppsTestCase):
         self.assert_equal(app["name"], "Test AI")
         permissions = f"/account/apps/{app['id']}/permissions"
         self.dashboard.post(permissions, {"remoteControl": "control"})
-        self.assert_in("set_mute", client.tools())
+        self.assert_in("set_switch", client.tools())
         self.dashboard.post(permissions, {})
-        self.assert_not_in("set_mute", client.tools())
+        self.assert_not_in("set_switch", client.tools())
         self.dashboard.post(f"/account/apps/{app['id']}/remove")
         self.assert_equal(client.post("tools/list").status_code, 401)
         refused = client.refresh()
@@ -70,7 +70,7 @@ class AppsControl(AppsTestCase):
         events = self.dashboard.device_events(self.page_id, self.device)
         try:
             events.wait_for("snapshot")
-            client.call("switch_scene", {"id": scenes[1]["id"]})
+            client.call("select", {"kind": "scene", "id": scenes[1]["id"]})
             self.wait_until(
                 lambda: client.call("get_status")["state"].get("scene") == scenes[1]["id"],
                 "the scene to be switched",
@@ -82,7 +82,7 @@ class AppsControl(AppsTestCase):
             )
         finally:
             events.close()
-            client.call("switch_scene", {"id": scenes[0]["id"]})
+            client.call("select", {"kind": "scene", "id": scenes[0]["id"]})
             client.call("set_torch", {"on": False, "level": 1})
         self.assert_tool_error(
             lambda: client.call("set_live", {"on": True}),
@@ -98,48 +98,93 @@ class AppsControl(AppsTestCase):
         client.call(
             "update_item", {"kind": "stream", "id": stream["id"], "changes": {"name": before["name"]}}
         )
-        audio = client.call("get_audio_settings")
-        client.call("update_audio_settings", {"changes": {"gainDb": 6}})
-        self.assert_equal(client.call("get_audio_settings"), {**audio, "gainDb": 6})
-        client.call("update_audio_settings", {"changes": {"gainDb": audio["gainDb"]}})
-        self.assert_in("audioOutputToInputChannelsMap", client.call("get_schema", {"kind": "audio"}))
-        display = client.call("get_display_settings")
-        client.call("update_display_settings", {"changes": {"show": {"chat": False}}})
-        self.assert_equal(
-            client.call("get_display_settings"), {**display, "show": {**display["show"], "chat": False}}
+        audio = client.call("get_settings", {"kind": "audio"})
+        client.call("update_settings", {"kind": "audio", "changes": {"gainDb": 6}})
+        self.assert_equal(client.call("get_settings", {"kind": "audio"}), {**audio, "gainDb": 6})
+        client.call("update_settings", {"kind": "audio", "changes": {"gainDb": audio["gainDb"]}})
+        self.assert_in(
+            "audioOutputToInputChannelsMap", client.call("get_schema", {"kind": "audio"})["fields"]
         )
-        client.call("update_display_settings", {"changes": {"show": {"chat": display["show"]["chat"]}}})
-        self.assert_in("networkInterfaceNames", client.call("get_schema", {"kind": "display"}))
-        camera = client.call("get_camera_settings")
-        client.call("update_camera_settings", {"changes": {"zoom": {"speed": 3}}})
+        display = client.call("get_settings", {"kind": "display"})
+        client.call("update_settings", {"kind": "display", "changes": {"show": {"chat": False}}})
         self.assert_equal(
-            client.call("get_camera_settings"), {**camera, "zoom": {**camera["zoom"], "speed": 3}}
+            client.call("get_settings", {"kind": "display"}),
+            {**display, "show": {**display["show"], "chat": False}},
         )
-        client.call("update_camera_settings", {"changes": {"zoom": {"speed": camera["zoom"]["speed"]}}})
-        self.assert_in("videoStabilizationMode", client.call("get_schema", {"kind": "camera"}))
-        ingests = client.call("get_ingests")
+        client.call(
+            "update_settings", {"kind": "display", "changes": {"show": {"chat": display["show"]["chat"]}}}
+        )
+        self.assert_in("networkInterfaceNames", client.call("get_schema", {"kind": "display"})["fields"])
+        camera = client.call("get_settings", {"kind": "camera"})
+        client.call("update_settings", {"kind": "camera", "changes": {"zoom": {"speed": 3}}})
+        self.assert_equal(
+            client.call("get_settings", {"kind": "camera"}),
+            {**camera, "zoom": {**camera["zoom"], "speed": 3}},
+        )
+        client.call(
+            "update_settings", {"kind": "camera", "changes": {"zoom": {"speed": camera["zoom"]["speed"]}}}
+        )
+        self.assert_in("videoStabilizationMode", client.call("get_schema", {"kind": "camera"})["fields"])
+        ingests = client.call("get_settings", {"kind": "ingests"})
         self.assert_equal(ingests["rtmpServer"]["streams"][0]["streamKey"], "")
-        client.call("update_ingests", {"changes": {"whipServer": {"port": 8311}}})
+        client.call("update_settings", {"kind": "ingests", "changes": {"whipServer": {"port": 8311}}})
         self.assert_equal(
-            client.call("get_ingests"), {**ingests, "whipServer": {**ingests["whipServer"], "port": 8311}}
+            client.call("get_settings", {"kind": "ingests"}),
+            {**ingests, "whipServer": {**ingests["whipServer"], "port": 8311}},
         )
-        client.call("update_ingests", {"changes": {"whipServer": {"port": 8310}}})
-        self.assert_in("rtmpServer", client.call("get_schema", {"kind": "ingests"}))
-        location = client.call("get_location_settings")
+        client.call("update_settings", {"kind": "ingests", "changes": {"whipServer": {"port": 8310}}})
+        self.assert_in("rtmpServer", client.call("get_schema", {"kind": "ingests"})["fields"])
+        location = client.call("get_settings", {"kind": "location"})
         self.assert_not_in("privacyRegions", location)
         client.call(
-            "update_location_settings",
-            {"changes": {"distanceFilter": {"tenMeters": {}}, "privacyRegions": []}},
+            "update_settings",
+            {"kind": "location", "changes": {"distanceFilter": {"tenMeters": {}}, "privacyRegions": []}},
         )
         self.assert_equal(
-            client.call("get_location_settings"), {**location, "distanceFilter": {"tenMeters": {}}}
+            client.call("get_settings", {"kind": "location"}),
+            {**location, "distanceFilter": {"tenMeters": {}}},
         )
-        client.call("update_location_settings", {"changes": {"distanceFilter": location["distanceFilter"]}})
+        client.call(
+            "update_settings", {"kind": "location", "changes": {"distanceFilter": location["distanceFilter"]}}
+        )
         self.assert_equal(len(self.moblin.privacy_regions()), 1)
         client.call("reset_location_data", {"split": True})
-        reset = client.call("get_location_settings")
+        reset = client.call("get_settings", {"kind": "location"})
         self.assert_equal([reset["splitDistance"], reset["distance"]], [0, location["distance"]])
-        self.assert_in("distanceFilter", client.call("get_schema", {"kind": "location"}))
+        self.assert_in("distanceFilter", client.call("get_schema", {"kind": "location"})["fields"])
+
+
+class AppsPlatforms(AppsTestCase):
+    """Start channel events, limit the chat and moderate a viewer, only with the app's permission for it."""
+
+    login = "appsplatforms"
+
+    def run(self):
+        client = self.connected_client(remoteControl="control")
+        poll = {
+            "kind": "poll",
+            "platform": "twitch",
+            "title": "Pizza?",
+            "options": ["Yes", "No"],
+            "seconds": 300,
+        }
+        client.call("start_channel_event", poll)
+        self.assert_tool_error(
+            lambda: client.call("start_channel_event", poll),
+            "Twitch refused this. One may already be running, or the channel can't have polls.",
+        )
+        client.call("start_channel_event", {**poll, "kind": "prediction", "platform": "kick"})
+        client.call("start_channel_event", {"kind": "raid", "platform": "twitch", "channel": "friend"})
+        client.call("set_chat_mode", {"kind": "slow", "platform": "kick", "on": True, "seconds": 30})
+        client.call("set_chat_mode", {"kind": "slow", "platform": "kick", "on": False})
+        self.assert_not_in("moderate_user", client.tools())
+        moderator = self.connected_client(remoteControl="control", moderate=True)
+        timeout = {"kind": "timeout", "platform": "twitch", "user": "troll", "seconds": 600}
+        moderator.call("moderate_user", timeout)
+        self.assert_tool_error(
+            lambda: moderator.call("moderate_user", {**timeout, "user": "nobody"}),
+            "Twitch refused this. There may be no such user, or they may already be that or can't be.",
+        )
 
 
 class AppsFrame(AppsTestCase):
@@ -189,8 +234,8 @@ class AppsSecrets(AppsTestCase):
             self.assert_equal(saved_url(), "rtmp://other.example/app/key")
         finally:
             client.call("update_item", {**stream, "changes": {"url": url}})
-        self.assert_not_in("privacyRegions", client.call("get_location_settings"))
-        client.call("update_location_settings", {"changes": {"privacyRegions": []}})
+        self.assert_not_in("privacyRegions", client.call("get_settings", {"kind": "location"}))
+        client.call("update_settings", {"kind": "location", "changes": {"privacyRegions": []}})
         self.assert_equal(len(self.moblin.privacy_regions()), 1)
         apps = self.dashboard.get("/account/apps")["apps"]
         app = next(app for app in apps if app["permissions"]["secrets"])
@@ -237,7 +282,7 @@ class AppsAssistant(AppsTestCase):
             self.assert_equal(client.call("list_pages")["pages"][1]["remoteControl"], "view")
             self.assert_equal(client.call("get_status", {"page": self.page_id})["connected"], True)
             self.assert_tool_error(
-                lambda: client.call("set_mute", {"page": self.page_id, "on": True}),
+                lambda: client.call("set_switch", {"kind": "mute", "page": self.page_id, "on": True}),
                 "The streamer has not let you control Moblin.",
             )
         finally:
@@ -249,6 +294,7 @@ def tests(context: Context):
     return [
         AppsConnect(context),
         AppsControl(context),
+        AppsPlatforms(context),
         AppsFrame(context),
         AppsSecrets(context),
         AppsToken(context),

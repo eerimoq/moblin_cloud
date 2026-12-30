@@ -421,6 +421,8 @@ class FakeMoblin:
             {"id": self.ids["P2"], "name": "WiFi", "priority": 1, "enabled": True},
         ]
         self.controls: list[dict] = []
+        self.running: set[tuple[str, str]] = set()
+        self.platform_actions: list[dict] = []
         self.refuse_tips = False
         self._status_requested = threading.Event()
         self._status_thread: threading.Thread | None = None
@@ -741,9 +743,23 @@ class FakeMoblin:
             ),
             "deleteMacro": lambda: self.delete_macro(body["id"]),
             "setMacrosOrder": lambda: self.set_macros_order(body["ids"]),
+            "platformAction": lambda: self.platform_action(body["platform"], body["action"]),
         }
         handler = handlers.get(kind)
         return handler() if handler is not None else None
+
+    def platform_action(self, platform: str, action: dict) -> tuple[dict, dict | None]:
+        [(name, arguments)] = action.items()
+        result = "ok"
+        if name in ("createPoll", "createPrediction"):
+            if (platform, name) in self.running:
+                result = "refused"
+            self.running.add((platform, name))
+        elif "nobody" in (arguments.get("user"), arguments.get("channel")):
+            result = "refused"
+        if result == "ok":
+            self.platform_actions.append({platform: action})
+        return OK, {"platformAction": {"result": result}}
 
     def stream_handlers(self, body: dict) -> dict:
         return {
