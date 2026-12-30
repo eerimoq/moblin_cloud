@@ -376,12 +376,6 @@ class FakeMoblin:
                 "G6",
                 "L1",
                 "H1",
-                "Q1",
-                "Q2",
-                "Q3",
-                "Q4",
-                "Q5",
-                "Q6",
                 "N1",
                 "N2",
             ]
@@ -1080,13 +1074,15 @@ class FakeMoblin:
         def picked(display: dict) -> tuple[dict, dict | None]:
             if any(display[key] not in values for key, values in DISPLAY_PICKS.items()):
                 return ERROR, None
+            if any(button["id"] != button.get("type") for button in display.get("buttons", [])):
+                return ERROR, None
             return self.update_display(display)
 
         return self.patch(self.database["display"], [], body, picked)
 
     def display_button(self, old: list[dict], new: dict) -> dict | None:
-        button = find(old, new.get("id", ""))
-        if button is None or new.get("type") != button["type"]:
+        button = next((button for button in old if button["type"] == new.get("type")), None)
+        if button is None:
             return None
         page = new.get("page", 1)
         enabled = new.get("enabled", True)

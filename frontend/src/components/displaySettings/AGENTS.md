@@ -4,7 +4,7 @@ A copy of Moblin's Settings > Display (everything under `Settings/Display/`) in 
 
 - The page edits Moblin's `SettingsDisplay` as it stores it, as a local draft (`store.ts`, on `../settingsStore.ts`) that syncs like the chat settings. `updateDisplay` takes the whole display and Moblin applies each changed field with the side effects of its own views.
 - Moblin answers `error` for what its views would not do, which the backend turns into 409 and the store answers by taking Moblin's display: a quick button added, removed or of another type, a page outside 1 to 5, disabling a button that is on, a network interface added or with another interface name, an id used twice and a video position outside 0 to 1.
-- The quick buttons are Moblin's own list, one per type, so they are only ever changed, and `buttons` always holds every one of them. Their order is their position in the control bar, and a page lists them last first, like Moblin.
+- The quick buttons are Moblin's own list, one per type and with the type as id, so they are only ever changed, and `buttons` always holds every one of them. Their order is their position in the control bar, and a page lists them last first, like Moblin.
 - A button is named by its type (`quickButtonName`, Moblin's `toString()`), since the name is not sent. A type this copy does not know is shown as it is.
 - Moblin does not say which buttons are on, except the few the device's state tells (`quickButtonIsOn`). Only those have their Enabled toggle disabled while on, like in Moblin; for the others Moblin refuses.
 - Moblin adds a network interface when it sees one, so a removed one comes back the next time it is connected.

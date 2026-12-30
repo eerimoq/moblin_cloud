@@ -7,7 +7,7 @@
   },
   "buttons": [
     {
-      "id": "uuid, of a button that is there, since buttons can't be added or removed",
+      "id": "string, as get_display_settings shows it, the button's type, like Torch, since there is one button per type and none can be added or removed",
       "type": "string, what the button does, like Torch, Mute or Record, can't be changed",
       "enabled": "boolean, shown in the control bar, a button that is on can't be disabled",
       "page": "integer, 1 to 5, the control bar page it is on",

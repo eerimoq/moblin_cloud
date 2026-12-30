@@ -97,11 +97,9 @@ class DisplaySettingsButtons(DisplaySettingsTestCase):
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", page=6)), REFUSED)
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", page=0)))
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", type="Mute")))
-        self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Torch", id=new_id())))
+        self.assert_backend_error(409, lambda: self.patch(buttons=self.buttons("Torch", id="Teleport")))
         self.assert_backend_error(409, lambda: self.update(buttons=self.display()["buttons"][1:]))
-        self.assert_backend_error(
-            409, lambda: self.update(buttons=[*self.display()["buttons"], {**torch, "id": new_id()}])
-        )
+        self.assert_backend_error(409, lambda: self.update(buttons=[*self.display()["buttons"], torch]))
         self.control({"setMute": {"on": True}})
         self.assert_backend_error(409, lambda: self.update(buttons=self.buttons("Mute", enabled=False)))
         self.control({"setMute": {"on": False}})

@@ -28,9 +28,9 @@ def widget(widget_id: str, name: str, kind: str, **settings) -> dict:
     return {"id": widget_id, "name": name, "type": kind, "enabled": True, "effects": [], **settings}
 
 
-def quick_button(button_id: str, button_type: str, page: int = 1, enabled: bool = True) -> dict:
+def quick_button(button_type: str, page: int = 1, enabled: bool = True) -> dict:
     return {
-        "id": button_id,
+        "id": button_type,
         "type": button_type,
         "enabled": enabled,
         "backgroundColor": {"red": 63, "green": 63, "blue": 63},
@@ -170,12 +170,12 @@ def database(ids: dict[str, str], icon: str) -> dict:
                 "backgroundImageOpacity": 1.0,
             },
             "buttons": [
-                quick_button(ids["Q1"], "Torch"),
-                quick_button(ids["Q2"], "Mute"),
-                quick_button(ids["Q3"], "Record"),
-                quick_button(ids["Q4"], "Black screen"),
-                quick_button(ids["Q5"], "Widgets", page=2),
-                quick_button(ids["Q6"], "Grid", page=2, enabled=False),
+                quick_button("Torch"),
+                quick_button("Mute"),
+                quick_button("Record"),
+                quick_button("Black screen"),
+                quick_button("Widgets", page=2),
+                quick_button("Grid", page=2, enabled=False),
             ],
             "streamButtonColor": {"red": 255, "green": 59, "blue": 48},
             "show": {
