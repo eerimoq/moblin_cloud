@@ -870,6 +870,59 @@ function MessageTable(props: {
   );
 }
 
+function ConnectedTable(props: { connected: AdminStats["moblin"]["connected"]; now: number }) {
+  return (
+    <CountTable
+      columns={[
+        {
+          label: "Connected now",
+          hint: "The 10 devices that connected last of the ones connected right now.",
+        },
+        { label: "Since", width: "w-32 sm:w-44" },
+      ]}
+      empty={props.connected.length === 0}
+      emptyText="No Moblin is connected."
+    >
+      <For keyed={false} each={props.connected}>
+        {(moblin) => {
+          const name = () => moblin().account.name || moblin().account.id;
+          return (
+            <tr>
+              <td class="px-4 py-1.5 sm:px-5">
+                <div class="flex items-center gap-3">
+                  <span class="shrink-0">
+                    <Avatar picked={{ name: name(), avatar: moblin().account.avatar }} />
+                  </span>
+                  <div class="flex min-w-0 flex-col">
+                    <div class="flex flex-wrap items-center gap-x-1.5">
+                      <span class="font-semibold wrap-anywhere">{name()}</span>
+                      <AccountBadges account={moblin().account} />
+                    </div>
+                    <span class="text-[13px] wrap-anywhere text-muted">{moblin().device}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="px-2 py-1.5 text-right tabular-nums sm:px-4">
+                <div class="text-[14px] text-ink-2">
+                  {formatDuration(Math.max(0, props.now - moblin().since))}
+                </div>
+                <div class="text-[13px] text-muted">
+                  {new Date(moblin().since * 1000).toLocaleString("en", {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </div>
+              </td>
+            </tr>
+          );
+        }}
+      </For>
+    </CountTable>
+  );
+}
+
 function ToolCallTable(props: { calls: AdminStats["toolCalls"] }) {
   const failures = () => Object.entries(props.calls.failed).sort((a, b) => b[1] - a[1]);
   return (
@@ -1206,27 +1259,29 @@ function SignIn(props: {
 
 const tagClass = "shrink-0 rounded-full border px-2 text-[12px] leading-5 font-semibold";
 
+function AccountBadges(props: { account: AccountSummary }) {
+  return (
+    <>
+      <Show when={props.account.verified}>
+        <VerifiedBadge />
+      </Show>
+      <Show when={props.account.premium}>
+        <span class={[tagClass, "border-leaf/40 bg-leaf/10 text-leaf"]}>Premium</span>
+      </Show>
+      <Show when={props.account.banned}>
+        <span class={[tagClass, "border-danger-line bg-danger-bg text-danger-ink"]}>Banned</span>
+      </Show>
+    </>
+  );
+}
+
 function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) {
   const known = () => [props.account.name.toLowerCase(), props.account.handle.toLowerCase()];
   return (
     <Row
       name={props.account.name || props.account.id}
       avatar={props.account.avatar}
-      badges={
-        <>
-          <Show when={props.account.verified}>
-            <VerifiedBadge />
-          </Show>
-          <Show when={props.account.premium}>
-            <span class={[tagClass, "border-leaf/40 bg-leaf/10 text-leaf"]}>Premium</span>
-          </Show>
-          <Show when={props.account.banned}>
-            <span class={[tagClass, "border-danger-line bg-danger-bg text-danger-ink"]}>
-              Banned
-            </span>
-          </Show>
-        </>
-      }
+      badges={<AccountBadges account={props.account} />}
       detail={
         <>
           <Show when={props.account.handle !== props.account.name}>
@@ -2005,31 +2060,20 @@ function Loaded(props: {
             </div>
           </Part>
           <Part title="Moblin">
-            <Rows
-              title="Connected now"
-              hint="The 10 devices that connected last of the ones connected right now."
-              empty="No Moblin is connected."
-              items={props.stats.moblin.connected}
-            >
-              {(moblin) => (
-                <AccountRow account={moblin.account}>
-                  <span class="text-[13px] text-muted">
-                    {`${moblin.device}, since ${formatTime(moblin.since)}`}
-                  </span>
-                </AccountRow>
-              )}
-            </Rows>
-            <div class="grid gap-4 xl:grid-cols-2">
-              <MessageTable
-                title="Sent to Moblin"
-                hint="Remote control messages sent on Moblin's WebSocket connections since the backend started, per request: tips, status and settings requests for the device page, controls and so on. Counted in memory, so a restart starts over."
-                kinds={props.stats.moblin.messages.sent}
-              />
-              <MessageTable
-                title="Received from Moblin"
-                hint="Remote control messages Moblin sent since the backend started, per event, with responses split by their result and messages that could not be read as invalid. Counted in memory, so a restart starts over."
-                kinds={props.stats.moblin.messages.received}
-              />
+            <div class="flex flex-col gap-4">
+              <ConnectedTable connected={props.stats.moblin.connected} now={server().now} />
+              <div class="grid gap-4 xl:grid-cols-2">
+                <MessageTable
+                  title="Sent to Moblin"
+                  hint="Remote control messages sent on Moblin's WebSocket connections since the backend started, per request: tips, status and settings requests for the device page, controls and so on. Counted in memory, so a restart starts over."
+                  kinds={props.stats.moblin.messages.sent}
+                />
+                <MessageTable
+                  title="Received from Moblin"
+                  hint="Remote control messages Moblin sent since the backend started, per event, with responses split by their result and messages that could not be read as invalid. Counted in memory, so a restart starts over."
+                  kinds={props.stats.moblin.messages.received}
+                />
+              </div>
             </div>
           </Part>
           <Part title="AI apps">
