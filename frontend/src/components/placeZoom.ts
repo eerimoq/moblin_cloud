@@ -24,7 +24,7 @@ export function smoothZoom(created: L.Map, area: HTMLElement) {
           .subtract(created.getSize().divideBy(2))
           .add(internals._getMapPanePos())
       : roundedOrigin(center, zoom);
-  created.eachLayer((layer) => {
+  const scaleExactly = (layer: L.Layer) => {
     const grid = layer as unknown as {
       _setZoomTransform?: (
         level: { el: HTMLElement; origin: L.Point; zoom: number },
@@ -41,7 +41,9 @@ export function smoothZoom(created: L.Map, area: HTMLElement) {
         L.DomUtil.setTransform(level.el, exact.has(created) ? offset : offset.round(), scale);
       };
     }
-  });
+  };
+  created.eachLayer(scaleExactly);
+  created.on("layeradd", (event) => scaleExactly(event.layer));
   const endExact = () => {
     if (exact.delete(created)) {
       internals._move(created.getCenter(), created.getZoom(), { pinch: true });

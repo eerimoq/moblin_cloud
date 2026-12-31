@@ -69,19 +69,25 @@ to fetch `docker-compose.yml` again with the command above.
 
 ## Map
 
-Each streamer's map shows OpenStreetMap's streets, fetched as map tiles from
-https://tile.openstreetmap.org. Every viewer's browser fetches them from that
-server, which sees their IP address. Those servers are free but only for modest
-traffic, see https://operations.osmfoundation.org/policies/tiles/, so a busy copy
-should set `MAP_TILES_URL` to the address of a tile provider or its own tile
-server, with `{z}`, `{x}` and `{y}` where the zoom and tile numbers go:
+The travels maps show OpenStreetMap's data, fetched as vector tiles from
+https://tiles.openfreemap.org. Every viewer's browser fetches them from that
+server, which sees their IP address. It is free and has no request limits, but
+also no guarantees, see https://openfreemap.org.
+
+A browser without WebGL 2 fetches image tiles from https://tile.openstreetmap.org
+instead, and so do the small maps in the dashboard. Those servers are free but only
+for modest traffic, see https://operations.osmfoundation.org/policies/tiles/.
+
+Set `MAP_TILES_URL` to use the image tiles of a tile provider or your own tile
+server for every map, with `{z}`, `{x}` and `{y}` where the zoom and tile numbers
+go:
 
 ```dotenv
 MAP_TILES_URL=https://tiles.example.com/{z}/{x}/{y}.png
 ```
 
-The map credits “© OpenStreetMap contributors” unless `MAP_TILES_ATTRIBUTION` says
-what to show instead, as plain text. Run `docker compose up -d frontend` after
+Those tiles are credited “© OpenStreetMap contributors” unless
+`MAP_TILES_ATTRIBUTION` says what to show instead, as plain text. Run `docker compose up -d frontend` after
 changing them.
 
 The search for a place in the dashboard's Map section always asks OpenStreetMap's

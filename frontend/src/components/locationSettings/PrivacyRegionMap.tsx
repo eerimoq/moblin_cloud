@@ -1,13 +1,13 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createEffect, onCleanup, onSettled } from "solid-js";
-import { mapTiles } from "../../data/links";
 import {
   privacyRegionBounds,
   privacyRegionOf,
   type SettingsPrivacyRegion,
 } from "../../data/moblinLocationSettings";
 import { t } from "../../i18n";
+import { addRasterLayer } from "../baseLayer";
 
 type Area = Omit<SettingsPrivacyRegion, "id">;
 
@@ -37,7 +37,6 @@ export default function PrivacyRegionMap(props: {
   };
 
   onSettled(() => {
-    const tiles = mapTiles();
     const created = L.map(container, {
       zoomSnap: 0,
       scrollWheelZoom: false,
@@ -53,15 +52,8 @@ export default function PrivacyRegionMap(props: {
         .zoom({ position: "bottomright", zoomInTitle: t("Zoom in"), zoomOutTitle: t("Zoom out") })
         .addTo(created);
     }
-    const credit = document.createElement("span");
-    credit.textContent = tiles.attribution;
     created.attributionControl.setPrefix(false);
-    L.tileLayer(tiles.url, {
-      maxZoom: 19,
-      attribution: tiles.attribution
-        ? credit.innerHTML
-        : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-    }).addTo(created);
+    addRasterLayer(created);
     map = created;
     fit(props.region);
     created.on("resize", () => {

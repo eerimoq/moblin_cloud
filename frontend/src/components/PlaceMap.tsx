@@ -2,7 +2,6 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { JSX } from "@solidjs/web";
 import { createEffect, onSettled } from "solid-js";
-import { mapTiles } from "../data/links";
 import { t } from "../i18n";
 import {
   countryOutline,
@@ -15,6 +14,7 @@ import {
   type Spot,
   type View,
 } from "../data/places";
+import { addBaseLayer } from "./baseLayer";
 import { clusterMarker, liveGroupMarker, placeMarker } from "./placePins";
 import { placeDots } from "./placeDots";
 import { activeOnClick, smoothZoom } from "./placeZoom";
@@ -533,7 +533,6 @@ export default function PlaceMap(props: {
   );
 
   onSettled(() => {
-    const tiles = mapTiles();
     const start = latest.view;
     placed = start !== undefined;
     const created = L.map(container, {
@@ -591,15 +590,8 @@ export default function PlaceMap(props: {
       zoomOutFully.ariaDisabled = String(out);
     };
     created.on("zoomend zoomlevelschange", zoomedOut);
-    const credit = document.createElement("span");
-    credit.textContent = tiles.attribution;
     created.attributionControl.setPrefix(false);
-    L.tileLayer(tiles.url, {
-      maxZoom: 19,
-      attribution: tiles.attribution
-        ? credit.innerHTML
-        : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-    }).addTo(created);
+    addBaseLayer(created);
     map = created;
     border = L.layerGroup().addTo(created);
     pins = L.layerGroup().addTo(created);

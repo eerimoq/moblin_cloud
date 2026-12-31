@@ -21,6 +21,9 @@ export const mapTiles = () => ({
   attribution: window.config.mapTilesAttribution?.trim() || null,
 });
 
+export const mapStyle = () =>
+  window.config.mapTilesUrl?.trim() ? null : "https://tiles.openfreemap.org/styles/liberty";
+
 export const cloudName = () => {
   const name = instanceName();
   return name ? `Moblin Cloud — ${name}` : "Moblin Cloud";

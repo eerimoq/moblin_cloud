@@ -44,6 +44,16 @@ describe("mapTiles", () => {
   });
 });
 
+describe("mapStyle", () => {
+  it("is OpenFreeMap's unless a tile address is set", async () => {
+    vi.stubGlobal("window", { config: { mapTilesUrl: "  " } });
+    const { mapStyle } = await import("./links");
+    expect(mapStyle()).toBe("https://tiles.openfreemap.org/styles/liberty");
+    window.config.mapTilesUrl = "https://tiles.example/{z}/{x}/{y}.png";
+    expect(mapStyle()).toBeNull();
+  });
+});
+
 describe("namedPaths", () => {
   it("puts the tip page and the travels under the account name", async () => {
     vi.stubGlobal("window", { config: {} });
