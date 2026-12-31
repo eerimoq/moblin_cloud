@@ -1909,9 +1909,16 @@ async fn an_account_has_60_calls_a_minute_over_all_its_apps() {
         call(&address, &first, "list_pages", json!({})).await,
         Err("Too many calls. Wait a minute and try again.".to_string())
     );
-    let stats = api.tool_call_counts.stats();
-    assert_eq!(stats.done, 60);
-    assert_eq!(stats.failed, [("too-many-calls", 1)].into());
+    assert_eq!(
+        serde_json::to_value(api.tool_call_counts.stats()).unwrap(),
+        json!({
+            "done": 60,
+            "failed": {"too-many-calls": 1},
+            "tools": [
+                {"name": "list_pages", "done": 60, "failed": {"too-many-calls": 1}},
+            ],
+        })
+    );
     assert!(api.counters.all().is_empty());
 }
 
@@ -2193,4 +2200,37 @@ async fn the_streamer_and_their_apps_use_the_account_and_viewers_do_not() {
     unused();
     tool_names(&address, &token).await;
     assert!(last_used().abs_diff(crate::deliveries::now()) < 60);
+}
+
+#[tokio::test]
+async fn calls_are_counted_by_tool_and_kind() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "view"}));
+    call(&address, &token, "list_pages", json!({}))
+        .await
+        .unwrap();
+    for (name, arguments) in [
+        ("get_settings", json!({"kind": "chat"})),
+        ("get_chat_settings", json!({})),
+        ("get_settings", json!({"kind": "weather"})),
+        ("select", json!({"kind": "scene", "id": SCENE})),
+        ("make_coffee", json!({"kind": "scene"})),
+    ] {
+        call(&address, &token, name, arguments).await.unwrap_err();
+    }
+    assert_eq!(
+        serde_json::to_value(api.tool_call_counts.stats()).unwrap(),
+        json!({
+            "done": 1,
+            "failed": {"invalid-arguments": 1, "no-permission": 1, "not-found": 1, "offline": 2},
+            "tools": [
+                {"name": "get_settings", "kind": "chat", "done": 0, "failed": {"offline": 2}},
+                {"name": "get_settings", "done": 0, "failed": {"invalid-arguments": 1}},
+                {"name": "list_pages", "done": 1, "failed": {}},
+                {"name": "other", "done": 0, "failed": {"not-found": 1}},
+                {"name": "select", "kind": "scene", "done": 0, "failed": {"no-permission": 1}},
+            ],
+        })
+    );
 }

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::access::SignInState;
 use crate::accounts::{Account, AccountError, AccountOrder, AccountStats, Platform};
+use crate::apps::AppStats;
 use crate::counters::Counter;
 use crate::deliveries;
 use crate::limits::Limits;
@@ -31,6 +32,7 @@ pub(super) struct AdminStatsResponse {
     database: DatabaseStats,
     counters: Vec<Counter>,
     tool_calls: ToolCallStats,
+    apps: AppStats,
     sign_in: SignInState,
     banned: Vec<AccountSummary>,
     admins: Vec<AdminSummary>,
@@ -282,6 +284,7 @@ pub(super) fn admin_stats(api: &Api) -> AdminStatsResponse {
         database: database_stats(&api.database),
         counters: api.counters.all(),
         tool_calls: api.tool_call_counts.stats(),
+        apps: api.apps.stats(),
         sign_in: api.access.state(),
         banned: summaries(api.accounts.banned()),
         admins: admins(api),

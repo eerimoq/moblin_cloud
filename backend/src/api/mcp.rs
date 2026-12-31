@@ -564,6 +564,26 @@ const OLD_NAMES: [(&str, &str, &str); 21] = [
     ("set_gimbal_tracking", "set_switch", "gimbalTracking"),
 ];
 
+fn requested(called: &str, arguments: &mut Value) -> Option<&'static (Needs, Tool)> {
+    let name = match OLD_NAMES.iter().find(|(old, _, _)| *old == called) {
+        Some((_, name, kind)) => {
+            arguments["kind"] = json!(kind);
+            name
+        }
+        None => called,
+    };
+    TOOLS.iter().find(|(_, tool)| tool.name == name)
+}
+
+fn counted_kind(tool: &Tool, arguments: &Value) -> Option<String> {
+    let kind = arguments["kind"].as_str()?;
+    tool.input_schema["properties"]["kind"]["enum"]
+        .as_array()?
+        .iter()
+        .any(|known| known == kind)
+        .then(|| kind.to_string())
+}
+
 fn page_url(api: &Api, streamer: &Account) -> String {
     format!("{}/{}", api.auth.frontend_url, streamer.handle)
 }
@@ -2078,7 +2098,8 @@ impl Mcp {
         &self,
         caller: &Caller,
         called: &str,
-        mut arguments: Value,
+        tool: Option<&(Needs, Tool)>,
+        arguments: Value,
     ) -> Result<ContentBlock, Failure> {
         let api = &self.api;
         if !within_limit(&api.tool_calls, &caller.account.id, 60) {
@@ -2088,14 +2109,7 @@ impl Mcp {
                 "Too many calls. Wait a minute and try again.",
             ));
         }
-        let name = match OLD_NAMES.iter().find(|(old, _, _)| *old == called) {
-            Some((_, name, kind)) => {
-                arguments["kind"] = json!(kind);
-                name
-            }
-            None => called,
-        };
-        let Some((needs, tool)) = TOOLS.iter().find(|(_, tool)| tool.name == name) else {
+        let Some((needs, tool)) = tool else {
             return Err(missing("tool"));
         };
         if !needs.met(&caller.app.permissions) {
@@ -2118,7 +2132,7 @@ impl Mcp {
             caller,
             arguments,
         }
-        .run(name)
+        .run(&tool.name)
         .await
     }
 }
@@ -2153,16 +2167,19 @@ impl ServerHandler for Mcp {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let caller = caller(&context)?;
-        let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let result = self.call(&caller, &request.name, arguments).await;
+        let mut arguments = Value::Object(request.arguments.unwrap_or_default());
+        let tool = requested(&request.name, &mut arguments);
+        let name = tool.map_or("other", |(_, tool)| &tool.name);
+        let kind = tool.and_then(|(_, tool)| counted_kind(tool, &arguments));
+        let result = self.call(&caller, &request.name, tool, arguments).await;
         let counts = &self.api.tool_call_counts;
         Ok(match result {
             Ok(answer) => {
-                counts.done();
+                counts.done(name, kind.as_deref());
                 CallToolResult::success(vec![answer])
             }
             Err(failure) => {
-                counts.failed(failure.reason);
+                counts.failed(name, kind.as_deref(), failure.reason);
                 CallToolResult::error(vec![ContentBlock::text(failure.text)])
             }
         }

@@ -651,6 +651,7 @@ class AccountAdmin(AccountTestCase):
             [
                 "accounts",
                 "admins",
+                "apps",
                 "banned",
                 "counters",
                 "database",
@@ -714,7 +715,8 @@ class AccountAdmin(AccountTestCase):
         for moblin in stats["moblin"]["connected"]:
             self.assert_equal(sorted(moblin), ["account", "device", "since"])
         self.assert_equal(sorted(stats["pending"]), ["deliveries", "orders"])
-        self.assert_equal(sorted(stats["toolCalls"]), ["done", "failed"])
+        self.assert_equal(sorted(stats["toolCalls"]), ["done", "failed", "tools"])
+        self.assert_equal(sorted(stats["apps"]), ["accounts", "recent", "total"])
         for counter in stats["counters"]:
             self.assert_equal(sorted(counter), ["name", "today", "total", "week"])
             self.assert_true(counter["today"] <= counter["week"] <= counter["total"])

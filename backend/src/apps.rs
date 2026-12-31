@@ -225,6 +225,13 @@ pub struct App {
     pub last_used: Option<u64>,
 }
 
+#[derive(Debug, Default, PartialEq, Serialize)]
+pub struct AppStats {
+    pub total: u64,
+    pub accounts: u64,
+    pub recent: u64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Authorization {
     pub client_id: String,
@@ -472,6 +479,27 @@ impl Apps {
         ) {
             warn!("failed to save when app {} was used: {error:#}", app.id);
         }
+    }
+
+    pub fn stats(&self) -> AppStats {
+        self.database
+            .read()
+            .query_row(
+                "SELECT count(*), count(DISTINCT account), coalesce(sum(last_used >= ?1), 0)
+                 FROM app_grants",
+                [now().saturating_sub(7 * 24 * 60 * 60)],
+                |row| {
+                    Ok(AppStats {
+                        total: row.get(0)?,
+                        accounts: row.get(1)?,
+                        recent: row.get(2)?,
+                    })
+                },
+            )
+            .unwrap_or_else(|error| {
+                warn!("failed to count apps: {error:#}");
+                AppStats::default()
+            })
     }
 
     pub fn list(&self, account: &Account) -> Vec<App> {

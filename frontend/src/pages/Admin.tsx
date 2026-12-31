@@ -32,6 +32,7 @@ import {
   type SignInAccess,
   type SignInPerson,
 } from "../data/account";
+import { failureRows, kindRows, toolRows, type ToolRow } from "../data/toolCalls";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
 import { platformNames, providerName, providers, type SignInPlatform } from "../data/remoteControl";
 import { formatBytes, formatDay } from "../format";
@@ -924,39 +925,164 @@ function ConnectedTable(props: { connected: AdminStats["moblin"]["connected"]; n
   );
 }
 
-function ToolCallTable(props: { calls: AdminStats["toolCalls"] }) {
-  const failures = () => Object.entries(props.calls.failed).sort((a, b) => b[1] - a[1]);
+const share = (part: number) => `${(part * 100).toFixed(1)}%`;
+
+const countCellClass = "px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4";
+
+function ToolTable(props: { label: string; hint: string; tools: ToolRow[]; emptyText: string }) {
+  const [opened, setOpened] = createSignal<string[]>([]);
+  const toggle = (name: string) =>
+    setOpened((names) =>
+      names.includes(name) ? names.filter((other) => other !== name) : [...names, name],
+    );
+  return (
+    <TopTable
+      columns={[
+        { label: props.label, hint: props.hint },
+        { label: "Calls", width: "w-20 sm:w-24" },
+        { label: "Failed", width: "w-16 sm:w-20" },
+        { label: "Share", width: "w-16" },
+      ]}
+      items={props.tools}
+      emptyText={props.emptyText}
+    >
+      {(tool) => {
+        const open = () => opened().includes(tool().name);
+        return (
+          <>
+            <tr>
+              <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">
+                <Show when={tool().failed > 0} fallback={tool().name}>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 text-left hover:underline"
+                    aria-expanded={open() ? "true" : "false"}
+                    onClick={() => toggle(tool().name)}
+                  >
+                    {tool().name}
+                    <Icon
+                      name="chevron-down"
+                      class={
+                        open()
+                          ? "size-3.5 shrink-0 rotate-180 text-muted"
+                          : "size-3.5 shrink-0 text-muted"
+                      }
+                    />
+                  </button>
+                </Show>
+              </td>
+              <td class={countCellClass}>{format(tool().calls)}</td>
+              <td class={[countCellClass, { "text-muted/40": tool().failed === 0 }]}>
+                {format(tool().failed)}
+              </td>
+              <td class={[countCellClass, "text-muted"]}>{share(tool().share)}</td>
+            </tr>
+            <Show when={open()}>
+              <For keyed={false} each={tool().failures}>
+                {(failure) => (
+                  <tr
+                    class={problemReasons.includes(failure()[0]) ? "text-amber-ink" : "text-ink-2"}
+                  >
+                    <td class="py-0.5 pr-4 pl-8 text-[13px] sm:pl-10">
+                      {reasonLabels[failure()[0]] ?? failure()[0]}
+                    </td>
+                    <td />
+                    <td class={countCellClass}>{format(failure()[1])}</td>
+                    <td />
+                  </tr>
+                )}
+              </For>
+            </Show>
+          </>
+        );
+      }}
+    </TopTable>
+  );
+}
+
+function ToolFailureTable(props: { calls: AdminStats["toolCalls"] }) {
+  const failures = () => failureRows(props.calls.failed, props.calls.done);
   return (
     <CountTable
       columns={[
         {
-          label: "Tool calls",
-          hint: "What AI apps did or read through the MCP server since the backend started, then how often it failed and why. Counted in memory, so a restart starts over.",
+          label: "Failed tool calls",
+          hint: "Why tool calls failed since the backend started, with each reason's share of all calls. The amber ones are our or Moblin's fault.",
         },
-        { label: "Calls", width: "w-24" },
+        { label: "Calls", width: "w-20 sm:w-24" },
+        { label: "Share", width: "w-16" },
       ]}
-      empty={props.calls.done === 0 && failures().length === 0}
-      emptyText="No tool calls yet."
+      empty={failures().length === 0}
+      emptyText="No failed tool calls."
     >
-      <tr>
-        <td class="px-4 py-0.5 text-[14px] sm:px-5">Done</td>
-        <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-          {format(props.calls.done)}
-        </td>
-      </tr>
       <For keyed={false} each={failures()}>
         {(failure) => (
-          <tr class={problemReasons.includes(failure()[0]) ? "text-amber-ink" : "text-ink-2"}>
+          <tr class={problemReasons.includes(failure().reason) ? "text-amber-ink" : "text-ink-2"}>
             <td class="px-4 py-0.5 text-[14px] sm:px-5">
-              {reasonLabels[failure()[0]] ?? failure()[0]}
+              {reasonLabels[failure().reason] ?? failure().reason}
             </td>
-            <td class="px-2 py-0.5 text-right font-mono text-[14px] tabular-nums sm:px-4">
-              {format(failure()[1])}
-            </td>
+            <td class={countCellClass}>{format(failure().count)}</td>
+            <td class={[countCellClass, "text-muted"]}>{share(failure().share)}</td>
           </tr>
         )}
       </For>
     </CountTable>
+  );
+}
+
+function AiApps(props: { apps: AdminStats["apps"]; calls: AdminStats["toolCalls"] }) {
+  const failed = () => Object.values(props.calls.failed).reduce((sum, count) => sum + count, 0);
+  const problems = () =>
+    Object.entries(props.calls.failed).reduce(
+      (sum, [reason, count]) => (problemReasons.includes(reason) ? sum + count : sum),
+      0,
+    );
+  return (
+    <div class="flex flex-col gap-4">
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Tile
+          label="Connected apps"
+          value={format(props.apps.total)}
+          hint="AI apps and tokens that streamers have connected and not removed."
+        />
+        <Tile
+          label="Accounts"
+          value={format(props.apps.accounts)}
+          hint="Accounts with at least one connected AI app or token."
+        />
+        <Tile
+          label="Used in 7 days"
+          value={format(props.apps.recent)}
+          hint="Connected apps that asked the MCP server for something in the last 7 days."
+        />
+        <Tile
+          label="Tool calls"
+          value={format(props.calls.done + failed())}
+          hint="What AI apps did or read through the MCP server since the backend started, failed calls included. Counted in memory, so a restart starts over."
+        />
+        <Tile
+          label="Failed calls"
+          value={format(failed())}
+          hint="Tool calls that failed since the backend started, whatever the reason. Amber when any of them is our or Moblin's fault."
+          attention={problems() > 0}
+        />
+      </div>
+      <ToolTable
+        label="Tool"
+        hint="Tool calls per tool since the backend started, with the ones that failed and the tool's share of all calls. A tool called by an old name counts as the tool that replaced it, and a name that is no tool as other. Open a tool to see why its calls failed."
+        tools={toolRows(props.calls.tools)}
+        emptyText="No tool calls yet."
+      />
+      <div class="grid gap-4 xl:grid-cols-2">
+        <ToolTable
+          label="Tool and kind"
+          hint="The calls of the tools that take a kind, per kind, with each one's share of those calls. A call without a kind the tool knows is not here."
+          tools={kindRows(props.calls.tools)}
+          emptyText="No tool calls with a kind yet."
+        />
+        <ToolFailureTable calls={props.calls} />
+      </div>
+    </div>
   );
 }
 
@@ -2175,7 +2301,7 @@ function Loaded(props: {
             </div>
           </Part>
           <Part title="AI apps">
-            <ToolCallTable calls={props.stats.toolCalls} />
+            <AiApps apps={props.stats.apps} calls={props.stats.toolCalls} />
           </Part>
           <Part title="Rick Roll">
             <StepTable

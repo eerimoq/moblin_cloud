@@ -1,3 +1,4 @@
+import type { ToolCount } from "./toolCalls";
 import { createSignal, onSettled } from "solid-js";
 import { asset } from "../asset";
 import { takeAppRequest } from "./apps";
@@ -453,7 +454,8 @@ export type AdminStats = {
     tables: { name: string; rows: number }[];
   };
   counters: { name: string; today: number; week: number; total: number }[];
-  toolCalls: { done: number; failed: Record<string, number> };
+  toolCalls: { done: number; failed: Record<string, number>; tools: ToolCount[] };
+  apps: { total: number; accounts: number; recent: number };
   signIn: SignInAccess;
   banned: AccountSummary[];
   admins: { platform: SignInPlatform; userId: string; account: AccountSummary | null }[];

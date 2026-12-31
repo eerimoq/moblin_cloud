@@ -24,9 +24,22 @@ async fn admin_stats() {
     assert_eq!(account["admin"], true);
     api.counters.bump("tipOrders");
     api.counters.bump("tipOrders");
-    api.tool_call_counts.done();
-    api.tool_call_counts.done();
-    api.tool_call_counts.failed("offline");
+    api.tool_call_counts.done("list_pages", None);
+    api.tool_call_counts.done("select", Some("scene"));
+    api.tool_call_counts
+        .failed("select", Some("scene"), "offline");
+    api.apps
+        .add(
+            "1",
+            0,
+            crate::apps::NewApp {
+                name: "Test",
+                client: None,
+                permissions: Default::default(),
+                secret: "secret",
+            },
+        )
+        .unwrap();
     for (page, name) in [
         ("first", "Home"),
         ("second", "Harbour"),
@@ -127,7 +140,15 @@ async fn admin_stats() {
             "counters": [
                 {"name": "tipOrders", "today": 2, "week": 2, "total": 2},
             ],
-            "toolCalls": {"done": 2, "failed": {"offline": 1}},
+            "toolCalls": {
+                "done": 2,
+                "failed": {"offline": 1},
+                "tools": [
+                    {"name": "select", "kind": "scene", "done": 1, "failed": {"offline": 1}},
+                    {"name": "list_pages", "done": 1, "failed": {}},
+                ],
+            },
+            "apps": {"total": 1, "accounts": 1, "recent": 0},
             "signIn": {"restricted": false, "allowed": [], "requests": []},
             "banned": [],
             "admins": [

@@ -236,3 +236,38 @@ fn an_account_has_at_most_50_apps_and_signed_out_ones_make_room() {
     assert!(apps.of_token("token").is_some());
     assert!(apps.of_token("1").is_none());
 }
+
+#[test]
+fn the_apps_are_counted_with_their_accounts_and_the_ones_used_lately() {
+    let apps = apps();
+    assert_eq!(apps.stats(), AppStats::default());
+    let used = connected(&apps, "first");
+    let old = connected(&apps, "second");
+    apps.add(
+        "2",
+        0,
+        NewApp {
+            name: "Token",
+            client: None,
+            permissions: Permissions::default(),
+            secret: "third",
+        },
+    )
+    .unwrap();
+    apps.used(&used);
+    apps.database
+        .lock()
+        .execute(
+            "UPDATE app_grants SET last_used = ?2 WHERE id = ?1",
+            params![old.id, now() - 8 * 24 * 60 * 60],
+        )
+        .unwrap();
+    assert_eq!(
+        apps.stats(),
+        AppStats {
+            total: 3,
+            accounts: 2,
+            recent: 1,
+        }
+    );
+}
