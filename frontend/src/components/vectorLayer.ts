@@ -10,16 +10,25 @@ const link = (url: string, name: string) =>
   `<a href="${url}" target="_blank" rel="noopener">${name}</a>`;
 
 type Internals = {
-  _glMap: { resize: () => void };
+  _glMap: { resize: () => void; redraw: () => void };
   _resizeContainer: () => void;
   _update: () => void;
+  _follow: () => void;
+  _resize: () => void;
 };
 
 const VectorLayer = MaplibreGL.extend({
+  getEvents(this: Internals) {
+    return { move: this._follow, resize: this._resize };
+  },
+  _follow(this: Internals) {
+    this._update();
+    this._glMap.redraw();
+  },
   _resize(this: Internals) {
     this._resizeContainer();
     this._glMap.resize();
-    this._update();
+    this._follow();
   },
 }) as unknown as typeof MaplibreGL;
 
@@ -27,7 +36,6 @@ export function addVectorLayer(map: L.Map, style: string) {
   const layer = new VectorLayer({
     style,
     interactive: false,
-    updateInterval: 0,
     attributionControl: {
       customAttribution: [
         link("https://openfreemap.org", "OpenFreeMap"),
@@ -38,7 +46,4 @@ export function addVectorLayer(map: L.Map, style: string) {
   } as ConstructorParameters<typeof MaplibreGL>[0]);
   layer.addTo(map);
   layer.getMaplibreMap().setTransformConstrain((center, zoom) => ({ center: center.wrap(), zoom }));
-  const redraw = () => layer.getMaplibreMap().redraw();
-  map.on("move zoomend resize", redraw);
-  layer.on("remove", () => map.off("move zoomend resize", redraw));
 }
