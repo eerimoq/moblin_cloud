@@ -648,16 +648,25 @@ async fn controls_reach_the_only_connected_moblin() {
         .starts_with("The arguments are not valid")
     );
     let _second = connect_as(&address, &moblin_cloud_key, "B").await;
-    assert!(
+    assert_eq!(
         call(
             &address,
             &token,
             "select",
             json!({"kind": "scene", "id": SCENE})
         )
-        .await
-        .unwrap_err()
-        .starts_with("Several Moblins are connected.")
+        .await,
+        Err("Several Moblins are connected. Give the device id of the one you mean: Moblin 1 (A), Moblin 2 (B).".to_string())
+    );
+    assert_eq!(
+        call(
+            &address,
+            &token,
+            "select",
+            json!({"kind": "scene", "id": SCENE, "device": "Moblin 1"})
+        )
+        .await,
+        Err("There is no Moblin with this device id. The page has these Moblins, with their device ids: Moblin 1 (A, connected), Moblin 2 (B, connected).".to_string())
     );
 }
 
@@ -837,6 +846,7 @@ async fn the_status_has_no_whereabouts() {
                 "topRight": {
                     "bitrate": {"message": "5 Mbps", "ok": true},
                     "location": {"message": "59.3, 18.0", "ok": true},
+                    "audioInfo": {"audioLevel": {"value": {"_0": -63.5}}, "numberOfAudioChannels": 2},
                 },
             }}),
         )
@@ -2117,7 +2127,7 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
         (
             "get_status",
             json!({"device": "bogus"}),
-            "There is no Moblin with this device id. list_pages has the ids.",
+            "There is no Moblin with this device id. The page has no Moblins.",
         ),
         (
             "select",
