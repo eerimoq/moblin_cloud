@@ -14,8 +14,7 @@ export const formatBytes = (bytes: number) => {
 const midnight = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
-export const formatDay = (seconds: number, now = new Date()) => {
-  const date = new Date(seconds * 1000);
+const formatDay = (date: Date, now: Date) => {
   const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
   if (days === 0) {
     return "today";
@@ -28,4 +27,9 @@ export const formatDay = (seconds: number, now = new Date()) => {
     day: "numeric",
     year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
+};
+
+export const formatDayAndHour = (seconds: number, now = new Date()) => {
+  const date = new Date(seconds * 1000);
+  return `${formatDay(date, now)} at ${date.toLocaleTimeString("en", { hour: "numeric" })}`;
 };

@@ -35,7 +35,7 @@ import {
 import { failureRows, kindRows, toolRows, type ToolRow } from "../data/toolCalls";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
 import { platformNames, providerName, providers, type SignInPlatform } from "../data/remoteControl";
-import { formatBytes, formatDay } from "../format";
+import { formatBytes, formatDayAndHour } from "../format";
 import { ask } from "../components/Modal";
 import { createMenu, menuItemClass, menuListClass } from "../components/menu";
 import { VerifiedBadge } from "../components/VerifiedBadge";
@@ -1428,9 +1428,9 @@ function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) 
             )}
           </For>
           {[
-            `Signed up ${formatDay(props.account.signedUp)}`,
+            `Signed up ${formatDayAndHour(props.account.signedUp)}`,
             ...(props.account.lastUsed > 0
-              ? [`last used ${formatDay(props.account.lastUsed)}`]
+              ? [`last used ${formatDayAndHour(props.account.lastUsed)}`]
               : []),
           ].join(", ")}
         </>

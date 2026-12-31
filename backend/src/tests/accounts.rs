@@ -1493,7 +1493,7 @@ fn google_comes_last_and_is_never_the_shown_channel() {
 }
 
 #[test]
-fn an_account_is_used_at_most_once_a_day() {
+fn an_account_is_used_at_most_once_an_hour() {
     let accounts = Accounts::new(Database::temporary());
     sign_in(&accounts, "1", "Erik", "erik", "p", "k").unwrap();
     sign_in(&accounts, "2", "Other", "other", "q", "l").unwrap();
@@ -1510,13 +1510,13 @@ fn an_account_is_used_at_most_once_a_day() {
     let last_used = |id: &str| accounts.get(id).unwrap().last_used;
     let used = |id: &str| accounts.used(&accounts.get(id).unwrap());
     set("2", 5);
-    let recent = now() - 23 * 60 * 60;
+    let recent = now() - 30 * 60;
     set("1", recent);
     used("1");
     assert_eq!(last_used("1"), recent);
     accounts.seen_device("p", "a").unwrap();
     assert_eq!(last_used("1"), recent);
-    set("1", now() - 25 * 60 * 60);
+    set("1", now() - 90 * 60);
     used("1");
     assert!(last_used("1").abs_diff(now()) < 60);
     set("1", 0);

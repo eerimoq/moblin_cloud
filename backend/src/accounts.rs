@@ -553,7 +553,7 @@ pub enum AccountOrder {
     LastUsed,
 }
 
-const UNUSED_FOR_A_DAY: &str = "last_used + 86400 <= ?2";
+const UNUSED_FOR_AN_HOUR: &str = "last_used + 3600 <= ?2";
 
 pub fn device_ids(connection: &Connection, page_id: &str) -> Vec<String> {
     query_all(
@@ -948,11 +948,11 @@ impl Accounts {
 
     pub fn used(&self, account: &Account) {
         let now = now();
-        if now < account.last_used + 24 * 60 * 60 {
+        if now < account.last_used + 60 * 60 {
             return;
         }
         if let Err(error) = self.database.lock().execute(
-            &format!("UPDATE accounts SET last_used = ?2 WHERE id = ?1 AND {UNUSED_FOR_A_DAY}"),
+            &format!("UPDATE accounts SET last_used = ?2 WHERE id = ?1 AND {UNUSED_FOR_AN_HOUR}"),
             params![account.id, now],
         ) {
             warn!(
@@ -967,7 +967,7 @@ impl Accounts {
         let result = database.transaction().and_then(|transaction| {
             let now = now();
             transaction.execute(
-                &format!("UPDATE accounts SET last_used = ?2 WHERE page_id = ?1 AND {UNUSED_FOR_A_DAY}"),
+                &format!("UPDATE accounts SET last_used = ?2 WHERE page_id = ?1 AND {UNUSED_FOR_AN_HOUR}"),
                 params![page_id, now],
             )?;
             transaction.execute(
