@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::request::Parts;
+use chrono::{DateTime, SecondsFormat};
 use log::info;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
@@ -180,7 +181,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Read,
             Reads,
             "get_recent_activity",
-            "Get the latest tips, wheel spins, effects and videos from viewers. Amounts are in hundredths of the currency, and at is in Unix seconds.",
+            "Get the latest tips, wheel spins, effects and videos from viewers. Amounts are in hundredths of the currency, and at is when it was sent, in UTC.",
             json!({
                 "kind": {"type": "string", "enum": ["tip", "spin", "effect", "media"], "description": "Leave out for all of them."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many of each kind. 10 when left out."},
@@ -598,6 +599,17 @@ fn missing(what: &str) -> Failure {
         StatusCode::NOT_FOUND,
         &format!("There is no such {what}."),
     )
+}
+
+fn utc(seconds: u64) -> Option<String> {
+    DateTime::from_timestamp(seconds as i64, 0)
+        .map(|time| time.to_rfc3339_opts(SecondsFormat::Secs, true))
+}
+
+fn readable_times(list: &mut Value) {
+    for item in list["items"].as_array_mut().into_iter().flatten() {
+        item["at"] = json!(item["at"].as_u64().and_then(utc));
+    }
 }
 
 fn no_place() -> Failure {
@@ -1407,8 +1419,17 @@ impl Call<'_> {
             before,
             limit: Some(limit.unwrap_or(10)),
         };
-        let activity = recent(self.api, &user.streamer.page_id, query, false)?.0;
-        Ok(json!({ "note": VIEWER_TEXT, "activity": activity }))
+        let one_kind = query.kind.is_some();
+        let mut activity = json!(recent(self.api, &user.streamer.page_id, query, false)?.0);
+        if one_kind {
+            readable_times(&mut activity);
+        } else if let Some(lists) = activity.as_object_mut() {
+            lists.values_mut().for_each(readable_times);
+        }
+        Ok(json!({
+            "note": VIEWER_TEXT,
+            "activity": activity,
+        }))
     }
 
     fn all_places(&self) -> Result<Vec<Value>, Failure> {

@@ -6,6 +6,7 @@ use super::super::test_utils::*;
 use super::*;
 use crate::accounts::{Access, Permission};
 use crate::apps::NewApp;
+use crate::payments::{Item, Order, Payee};
 
 const SCENE: &str = "7F5E2B0A-0000-4000-8000-000000000001";
 const MACRO: &str = "7F5E2B0A-0000-4000-8000-000000000002";
@@ -2257,6 +2258,43 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
             "{name}"
         );
     }
+}
+
+#[tokio::test]
+async fn recent_activity_has_readable_times() {
+    let (address, api) = start_api(None).await;
+    let (_, _, page_id) = streamer(&api);
+    let token = app_token(&api, "1", json!({}));
+    let order = Order {
+        streamer: page_id,
+        item: Item::Tip { message: None },
+        user: "Viewer".to_string(),
+        payee: Payee::PayPal("MERCHANT00001".to_string()),
+        price: 500,
+        currency: "USD".to_string(),
+    };
+    let before = crate::deliveries::now();
+    api.orders.insert("TIP1", &order).unwrap();
+    api.orders.captured("TIP1", |_| Ok(())).unwrap();
+    let recent = async |arguments: Value| {
+        call(&address, &token, "get_recent_activity", arguments)
+            .await
+            .unwrap()
+    };
+    let all = recent(json!({})).await;
+    let tips = recent(json!({"kind": "tip"})).await;
+    let after = crate::deliveries::now();
+    for time in [
+        &all["activity"]["tip"]["items"][0]["at"],
+        &tips["activity"]["items"][0]["at"],
+    ] {
+        let time = time.as_str().unwrap();
+        assert!(time.ends_with('Z') && time.len() == 20, "{time}");
+        let seconds = DateTime::parse_from_rfc3339(time).unwrap().timestamp() as u64;
+        assert!((before..=after).contains(&seconds), "{time}");
+    }
+    assert_eq!(all["activity"]["spin"]["items"], json!([]));
+    assert_eq!(utc(1798700000).unwrap(), "2026-12-31T06:53:20Z");
 }
 
 #[tokio::test]
