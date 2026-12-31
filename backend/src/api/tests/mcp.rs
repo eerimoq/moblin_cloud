@@ -865,10 +865,121 @@ async fn the_status_has_no_whereabouts() {
                 "topLeft": {},
                 "topRight": {"bitrate": {"message": "5 Mbps", "ok": true}},
             },
-            "state": {"muted": false, "scene": SCENE, "filters": {"sepia": true, "crt": false}},
-            "choices": {"streams": [], "scenes": [{"id": SCENE, "name": "Main"}], "bitratePresets": [], "mics": []},
+            "state": {
+                "muted": false,
+                "scene": {"id": SCENE, "name": "Main"},
+                "filters": {"sepia": true, "crt": false},
+            },
             "moblinCloudWidgets": {"wheelOfLuckWidgetId": SCENE},
         })
+    );
+}
+
+#[tokio::test]
+async fn what_can_be_selected_is_listed_and_the_status_names_what_is() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "view"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    tokio::spawn(async move {
+        loop {
+            let request = receive(&mut socket).await;
+            if !request["request"]["data"]["getSettings"].is_object() {
+                answer(&mut socket, &request, Value::Null).await;
+                continue;
+            }
+            let settings = json!({
+                "streams": [{"id": SCENE, "name": "Twitch"}, {"id": MACRO, "name": "Kick"}],
+                "currentStreamId": MACRO,
+                "scenes": [{"id": SCENE, "name": "Main"}],
+                "mics": [{"id": "built-in", "name": "Built-in"}, {"id": "bt", "name": "Headset"}],
+                "bitratePresets": [{"id": SCENE, "bitrate": 5000000}, {"id": MACRO, "bitrate": 2500000}],
+                "zoomPresets": {
+                    "front": [{"id": MACRO, "name": "0.5x", "x": 0.5}],
+                    "back": [{"id": SCENE, "name": "2x", "x": 2.0}],
+                },
+                "autoSceneSwitchers": [{"id": SCENE, "name": "Evening"}],
+                "srt": {"connectionPriorities": []},
+            });
+            answer(
+                &mut socket,
+                &request,
+                json!({"getSettings": {"data": settings}}),
+            )
+            .await;
+            send_event(
+                &mut socket,
+                json!({"state": {"data": {
+                    "scene": MACRO,
+                    "mic": "bt",
+                    "bitrate": MACRO,
+                    "zoom": 2.0,
+                    "zoomPreset": SCENE.to_lowercase(),
+                    "autoSceneSwitcher": {"id": SCENE},
+                    "macros": [{"id": MACRO, "name": "Intro", "running": false}],
+                }}}),
+            )
+            .await;
+            send_event(
+                &mut socket,
+                json!({"status": {"general": {"isLive": false}, "topRight": {"bitrate": {"message": "", "ok": true}}}}),
+            )
+            .await;
+        }
+    });
+    for (kind, items) in [
+        (
+            "stream",
+            json!([{"id": SCENE, "name": "Twitch"}, {"id": MACRO, "name": "Kick"}]),
+        ),
+        (
+            "mic",
+            json!([{"id": "built-in", "name": "Built-in"}, {"id": "bt", "name": "Headset"}]),
+        ),
+        (
+            "bitrate",
+            json!([{"id": SCENE, "bitrate": 5000000}, {"id": MACRO, "bitrate": 2500000}]),
+        ),
+        (
+            "zoomPreset",
+            json!([
+                {"id": SCENE, "name": "2x", "x": 2.0, "camera": "back"},
+                {"id": MACRO, "name": "0.5x", "x": 0.5, "camera": "front"},
+            ]),
+        ),
+        (
+            "autoSceneSwitcher",
+            json!([{"id": SCENE, "name": "Evening"}]),
+        ),
+    ] {
+        assert_eq!(
+            call(&address, &token, "list_items", json!({"kind": kind})).await,
+            Ok(json!({"items": items})),
+            "{kind}"
+        );
+    }
+    let status = call(&address, &token, "get_status", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(
+        status["state"],
+        json!({
+            "scene": {"id": MACRO},
+            "mic": {"id": "bt", "name": "Headset"},
+            "bitrate": {"id": MACRO, "bitrate": 2500000},
+            "stream": {"id": MACRO, "name": "Kick"},
+            "zoom": 2.0,
+            "zoomPreset": {"id": SCENE, "name": "2x", "x": 2.0, "camera": "back"},
+            "autoSceneSwitcher": {"id": SCENE, "name": "Evening"},
+            "macros": [{"id": MACRO, "name": "Intro", "running": false}],
+        })
+    );
+    assert_eq!(status["choices"], Value::Null);
+    assert_eq!(
+        call(&address, &token, "list_items", json!({"kind": "torch"}))
+            .await
+            .unwrap_err(),
+        "The arguments are not valid: kind: unknown variant `torch`, expected one of `scene`, `widget`, `stream`, `macro`, `mic`, `bitrate`, `zoomPreset`, `autoSceneSwitcher`."
     );
 }
 
@@ -2086,7 +2197,7 @@ async fn a_refused_call_says_what_is_wrong_with_it() {
         (
             "get_item",
             json!({"kind": "scene", "id": "bogus"}),
-            "The arguments are not valid: id: UUID parsing failed: invalid character: found `o` at 1. Ids come from get_status and list_items.",
+            "The arguments are not valid: id: UUID parsing failed: invalid character: found `o` at 1. Ids come from list_items.",
         ),
         (
             "set_zoom",

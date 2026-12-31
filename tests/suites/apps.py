@@ -67,12 +67,23 @@ class AppsControl(AppsTestCase):
         client = self.connected_client(remoteControl="control")
         scenes = client.call("list_items", {"kind": "scene"})["items"]
         self.assert_equal([scene["name"] for scene in scenes], ["Main", "BRB", "Night"])
+        self.assert_equal(
+            client.call("list_items", {"kind": "mic"})["items"],
+            [{"id": "built-in", "name": "Built-in"}, {"id": "bt", "name": "Headset"}],
+        )
+        presets = client.call("list_items", {"kind": "bitrate"})["items"]
+        self.assert_equal([preset["bitrate"] for preset in presets], [5000000, 2500000])
+        state = client.call("get_status")["state"]
+        self.assert_equal(state["mic"], {"id": "built-in", "name": "Built-in"})
+        self.assert_equal(state["bitrate"], {"id": presets[0]["id"], "bitrate": 5000000})
         events = self.dashboard.device_events(self.page_id, self.device)
         try:
             events.wait_for("snapshot")
             client.call("select", {"kind": "scene", "id": scenes[1]["id"]})
             self.wait_until(
-                lambda: client.call("get_status")["state"].get("scene") == scenes[1]["id"],
+                lambda: (
+                    client.call("get_status")["state"].get("scene") == {"id": scenes[1]["id"], "name": "BRB"}
+                ),
                 "the scene to be switched",
             )
             client.call("set_torch", {"on": True, "level": 0.5})
