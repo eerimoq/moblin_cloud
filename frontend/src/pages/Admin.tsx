@@ -951,7 +951,7 @@ function ToolTable(props: { label: string; hint: string; tools: ToolRow[]; empty
         return (
           <>
             <tr>
-              <td class="px-4 py-0.5 font-mono text-[13px] break-all sm:px-5">
+              <td class="px-4 py-0.5 font-mono text-[13px] wrap-anywhere sm:px-5">
                 <Show when={tool().failed > 0} fallback={tool().name}>
                   <button
                     type="button"
@@ -1073,15 +1073,13 @@ function AiApps(props: { apps: AdminStats["apps"]; calls: AdminStats["toolCalls"
         tools={toolRows(props.calls.tools)}
         emptyText="No tool calls yet."
       />
-      <div class="grid gap-4 xl:grid-cols-2">
-        <ToolTable
-          label="Tool and kind"
-          hint="The calls of the tools that take a kind, per kind, with each one's share of those calls. A call without a kind the tool knows is not here."
-          tools={kindRows(props.calls.tools)}
-          emptyText="No tool calls with a kind yet."
-        />
-        <ToolFailureTable calls={props.calls} />
-      </div>
+      <ToolTable
+        label="Tool and kind"
+        hint="The calls of the tools that take a kind, per kind, with each one's share of those calls. A call without a kind the tool knows is not here."
+        tools={kindRows(props.calls.tools)}
+        emptyText="No tool calls with a kind yet."
+      />
+      <ToolFailureTable calls={props.calls} />
     </div>
   );
 }
