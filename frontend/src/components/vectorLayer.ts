@@ -37,6 +37,7 @@ export function addVectorLayer(map: L.Map, style: string) {
     },
   } as ConstructorParameters<typeof MaplibreGL>[0]);
   layer.addTo(map);
+  layer.getMaplibreMap().setTransformConstrain((center, zoom) => ({ center: center.wrap(), zoom }));
   const redraw = () => layer.getMaplibreMap().redraw();
   map.on("move zoomend resize", redraw);
   layer.on("remove", () => map.off("move zoomend resize", redraw));
