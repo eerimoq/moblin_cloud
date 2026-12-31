@@ -113,7 +113,7 @@ def start_backend(
                 fake_twitch.go_live(
                     streamer.login, f"Walking around {streamer.places[0][0]}", streamer.viewers
                 )
-        sign_in_urls += ["--twitch-sign-in-url", "http://localhost:8081", "--live-interval", "2"]
+        sign_in_urls += ["--twitch-sign-in-url", "http://localhost:8081", "--live-interval", "2000"]
     if "kick" in platforms:
         stack.enter_context(FakeKick(8082))
         sign_in_urls += ["--kick-sign-in-url", "http://localhost:8082"]

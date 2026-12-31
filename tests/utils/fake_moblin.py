@@ -321,12 +321,14 @@ class FakeMoblin:
         key: str | None = None,
         device_id: str | None = None,
         reconnect_delay: float = 1,
+        push_interval: float = 1,
     ):
         self.url = url
         self.api_url = api_url
         self.key = key
         self.device_id = device_id or str(uuid.uuid4()).upper()
         self.reconnect_delay = reconnect_delay
+        self.push_interval = push_interval
         self.icon = "AppIcon"
         self.ids = {
             name: str(uuid.uuid4()).upper()
@@ -1419,7 +1421,7 @@ class FakeMoblin:
                 if sent.get(part) != status[part]:
                     event[part] = sent[part] = status[part]
             self.send_event({"status": event})
-            self._stopped.wait(1)
+            self._stopped.wait(self.push_interval)
 
     def frame(self) -> bytes:
         width, height = 256, 144
@@ -1523,7 +1525,7 @@ class FakeMoblin:
     def run_preview(self):
         while self._preview_requested.is_set() and not self._stopped.is_set():
             self.send_cloud({"preview": {"preview": base64.b64encode(self.frame()).decode()}})
-            self._stopped.wait(1)
+            self._stopped.wait(self.push_interval)
 
     def handle(self, data: dict) -> tuple[dict, dict | None]:
         kind, body = next(iter(data.items()))

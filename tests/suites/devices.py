@@ -130,10 +130,13 @@ class DevicesAtMostFive(DevicesTestCase):
         again = self.connect("F3")
         self.assert_true(again.ok(), "a connected device connecting again replaces its session")
         self.assert_true(old.closed.wait(10), "the replaced connection is closed")
-        time.sleep(1)
-        devices = self.devices()
-        self.assert_equal([device["id"] for device in devices], [f"F{number}" for number in range(1, 6)])
-        self.assert_true(all(device["connected"] for device in devices), devices)
+        self.wait_until(
+            lambda: (
+                [(device["id"], device["connected"]) for device in self.devices()]
+                == [("F1", True), ("F2", True), ("F3", True), ("F4", True), ("F5", True)]
+            ),
+            "the five devices to be listed as connected",
+        )
         again.send({"ping": {}})
         again.wait_for(lambda message: "pong" in message)
         self.raw[0].close()
@@ -162,7 +165,7 @@ class DevicesReconnecting(DevicesTestCase):
         )
         self.assert_true(self.device("R1")["wheel"])
         self.dashboard.test_tip("While away")
-        time.sleep(2)
+        time.sleep(1)
         tip = self.dashboard.account()
         self.assert_true(tip["settings"]["connected"])
         back = self.connect("R1")
@@ -288,7 +291,8 @@ class DevicesProtocol(DevicesTestCase):
         device.event({"icon": {"id": "AppIconKing"}})
         self.wait_until(lambda: self.viewer.profile()["icon"] == "king", "the icon")
         device.event({"icon": {"id": "NoSuchIcon"}})
-        time.sleep(1)
+        device.send({"ping": {}})
+        device.wait_for(lambda message: "pong" in message)
         self.assert_equal(self.viewer.profile()["icon"], "king", "an unknown icon is ignored")
         self.dashboard.test_tip("Still works")
         self.wait_until(lambda: any(tip["message"] == "Still works" for tip in device.tips()), "the tip")
@@ -319,7 +323,7 @@ class DevicesWheelDevice(DevicesTestCase):
             lambda: all(any(t["message"] == "To both" for t in device.tips()) for device in [first, second]),
             "the tip on both devices",
         )
-        time.sleep(2)
+        time.sleep(1)
         self.assert_false(
             any(t["message"] == "To first" for t in second.tips()), "the spin went to one device"
         )
@@ -370,7 +374,7 @@ class DevicesControls(DevicesTestCase):
             lambda: self.dashboard.control_device(self.page_id, "K1", mute),
             "Moblin did not answer. Try again.",
         )
-        self.assert_true(2 <= time.monotonic() - started < 6, "waited about 2 seconds")
+        self.assert_true(1 <= time.monotonic() - started < 5, "waited about a second")
         device.answer = lambda data: ({"error": {}}, None)
         self.assert_backend_error(
             502,
@@ -486,9 +490,10 @@ class DevicesEvents(DevicesTestCase):
             self.assert_equal([status["sample"]["bitrate"], status["sample"]["totalBytes"]], [8000, 100])
             device.close(1000)
             self.assert_equal(events.wait_for("connection"), {"connected": False})
-        time.sleep(1)
+        self.wait_for_device("E1", watchers=[])
         device = self.connect("E1")
-        time.sleep(2)
+        device.send({"ping": {}})
+        device.wait_for(lambda message: "pong" in message)
         self.assert_false(
             any("startStatus" in request for request in device.requests),
             "status is only asked for while someone watches",
@@ -523,7 +528,8 @@ class DevicesTally(DevicesTestCase):
         self.wait_for_device("T1", connected=False, reconnecting=False, tally=None)
         last = self.connect("T1")
         self.wait_for_device("T1", connected=True)
-        time.sleep(0.5)
+        last.send({"ping": {}})
+        last.wait_for(lambda message: "pong" in message)
         self.assert_false(any("showTally" in request for request in last.requests), "no tally to show again")
 
 

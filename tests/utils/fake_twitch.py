@@ -99,6 +99,7 @@ class FakeTwitch:
         self.down = False
         self.live: dict[str, dict] = {}
         self.app_requests: list[float] = []
+        self.clip_requests: dict[str, int] = {}
         self.lock = threading.Lock()
         self.url = ""
         self._port = port
@@ -204,6 +205,9 @@ class FakeTwitch:
                             }
                         )
                     elif "broadcaster_id" in query:
+                        with fake.lock:
+                            asked = fake.clip_requests.get(query["broadcaster_id"], 0)
+                            fake.clip_requests[query["broadcaster_id"]] = asked + 1
                         day = f"{query['broadcaster_id']}/{query.get('started_at', '')[:10]}_{query.get('ended_at', '')[:10]}"
                         started = datetime.strptime(query["started_at"], "%Y-%m-%dT%H:%M:%SZ")
                         self.json(

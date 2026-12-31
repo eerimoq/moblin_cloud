@@ -191,17 +191,17 @@ struct Cli {
     premium_accounts: Option<String>,
     #[arg(long, hide = true, value_name = "SECONDS", default_value_t = payments::DEADLINE.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
     payment_deadline: u64,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().settle.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, hide = true, value_name = "MILLISECONDS", default_value_t = Timing::default().settle.as_millis() as u64, value_parser = clap::value_parser!(u64).range(1..))]
     settle_interval: u64,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().delivery_retry.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, hide = true, value_name = "MILLISECONDS", default_value_t = Timing::default().delivery_retry.as_millis() as u64, value_parser = clap::value_parser!(u64).range(1..))]
     delivery_retry_interval: u64,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().access_recheck.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, hide = true, value_name = "MILLISECONDS", default_value_t = Timing::default().access_recheck.as_millis() as u64, value_parser = clap::value_parser!(u64).range(1..))]
     access_recheck_interval: u64,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().moblin_answer.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, hide = true, value_name = "MILLISECONDS", default_value_t = Timing::default().moblin_answer.as_millis() as u64, value_parser = clap::value_parser!(u64).range(1..))]
     moblin_answer_timeout: u64,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().live.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, hide = true, value_name = "MILLISECONDS", default_value_t = Timing::default().live.as_millis() as u64, value_parser = clap::value_parser!(u64).range(1..))]
     live_interval: u64,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = Timing::default().clips.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    #[arg(long, hide = true, value_name = "MILLISECONDS", default_value_t = Timing::default().clips.as_millis() as u64, value_parser = clap::value_parser!(u64).range(1..))]
     clips_interval: u64,
 }
 
@@ -433,12 +433,12 @@ async fn main() -> Result<()> {
         cpu: Cpu::new(),
         stopping: tokio::sync::watch::channel(false).0,
         timing: Timing {
-            delivery_retry: Duration::from_secs(cli.delivery_retry_interval),
-            access_recheck: Duration::from_secs(cli.access_recheck_interval),
-            settle: Duration::from_secs(cli.settle_interval),
-            moblin_answer: Duration::from_secs(cli.moblin_answer_timeout),
-            live: Duration::from_secs(cli.live_interval),
-            clips: Duration::from_secs(cli.clips_interval),
+            delivery_retry: Duration::from_millis(cli.delivery_retry_interval),
+            access_recheck: Duration::from_millis(cli.access_recheck_interval),
+            settle: Duration::from_millis(cli.settle_interval),
+            moblin_answer: Duration::from_millis(cli.moblin_answer_timeout),
+            live: Duration::from_millis(cli.live_interval),
+            clips: Duration::from_millis(cli.clips_interval),
         },
     });
     tokio::spawn({

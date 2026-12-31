@@ -242,7 +242,9 @@ class Moblin:
         self._server = serve(self._handle_connection, "127.0.0.1", self._port, max_size=None)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
-        self._fake = FakeMoblin(self.remote_control_url(), self.api_url(), reconnect_delay=0.1)
+        self._fake = FakeMoblin(
+            self.remote_control_url(), self.api_url(), reconnect_delay=0.01, push_interval=0.1
+        )
         self._fake.start()
         self.wait_for_control_connection()
         return self

@@ -67,6 +67,7 @@ class FakePayPal:
         self._merchants: dict[str, str] = {}
         self._orders: dict[str, dict] = {}
         self._captures: dict[str, str] = {}
+        self.capturing: set[str] = set()
         self.down = False
         self.sellers_grant_permissions = True
         self.sellers_receive_payments = True
@@ -83,8 +84,8 @@ class FakePayPal:
     def plan_capture(self, order_id: str, outcome: str):
         """Makes the next capture of the order end as "pending" (under review), "declined", "refused"
         (the card is declined before anything is captured), "lost" (captured, but answered with a
-        server error), "failed" (a server error, nothing captured) or "slow" (captured after three
-        seconds)."""
+        server error), "failed" (a server error, nothing captured) or "slow" (captured a second after
+        it is listed in capturing)."""
         with self._lock:
             self._captures[order_id] = outcome
 
@@ -315,8 +316,10 @@ class FakePayPal:
                     return
                 with fake._lock:  # pylint: disable=protected-access
                     slow = fake._captures.get(order_id) == "slow"  # pylint: disable=protected-access
+                    if slow:
+                        fake.capturing.add(order_id)
                 if slow:
-                    time.sleep(3)
+                    time.sleep(1)
                 with fake._lock:  # pylint: disable=protected-access
                     if order["status"] == "COMPLETED":
                         self.json(error("UNPROCESSABLE_ENTITY", "ORDER_ALREADY_CAPTURED"), 422)

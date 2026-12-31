@@ -1,5 +1,4 @@
 import threading
-import time
 import uuid
 
 import requests
@@ -238,7 +237,9 @@ class LifecycleCaptureFinishesOnShutdown(TestCase):
         answers: list[dict] = []
         capture = threading.Thread(target=lambda: answers.append(viewer.capture_tip(order_id)))
         capture.start()
-        time.sleep(1)
+        self.wait_until(
+            lambda: order_id in self.backend.fake_paypal.capturing, "PayPal to be asked to capture"
+        )
         self.backend.restart(graceful=True)
         capture.join(30)
         self.assert_equal(answers, [{}])

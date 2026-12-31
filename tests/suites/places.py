@@ -869,7 +869,12 @@ class PlacesAutoClips(PlacesTestCase):
                 "links": [{"url": second, "description": "Second clip"}],
             },
         )
-        time.sleep(2.5)
+        twitch = self.backend.fake_twitch
+        asked = twitch.clip_requests[user_id_of("mapauto")]
+        self.wait_until(
+            lambda: twitch.clip_requests[user_id_of("mapauto")] >= asked + 2,
+            "Twitch to be asked for the clips again",
+        )
         self.assert_equal(self.links(streamer, page_id, here["id"]), ([second], None))
         self.assert_equal(
             [clip["slug"] for clip in streamer.place_clips(page_id, today, [])["dated"]],
@@ -912,7 +917,7 @@ class PlacesLive(PlacesTestCase):
             page_id, {"latitude": 35.69, "longitude": 139.75, "name": "Tokyo", "date": "2019-04-01"}
         )
         twitch.go_live("maplive", "Walking in Stockholm", 120)
-        time.sleep(2.5)
+        time.sleep(1)
         self.assert_equal(self.live(page_id), [])
         admin = self.sign_in("admin")
         account_id = self.account_id_of(admin, "maplive")
@@ -971,7 +976,7 @@ class PlacesLiveFromMoblin(PlacesTestCase):
         )
         moblin.set_live(False)
         moblin.connect_to_backend(streamer.moblin_cloud_key())
-        time.sleep(2.5)
+        time.sleep(1)
         self.assert_equal(self.live(page_id), [])
         moblin.set_live(True)
         self.wait_until(lambda: self.live(page_id) != [], "the streamer to be live")

@@ -165,7 +165,7 @@ class ReceivedCapturedOnce(ReceivedTestCase):
         device = RawDevice(self.backend.port, self.dashboard.moblin_cloud_key(), "CO1")
         try:
             self.wait_until(lambda: bool(device.tips()), "the tip")
-            time.sleep(2)
+            time.sleep(1)
             self.assert_equal([tip["requestId"] for tip in device.tips()], [order_id])
         finally:
             device.close()
@@ -212,8 +212,8 @@ class ReceivedTestLimit(TestCase):
         self.assert_equal(other.test_tip(), {})
         device = RawDevice(self.backend.port, dashboard.moblin_cloud_key(), "TL1")
         try:
-            self.wait_until(lambda: len(device.tips()) >= 5, "the test sends")
-            time.sleep(3)
+            self.wait_until(lambda: len(device.tips()) >= 7, "the test sends")
+            time.sleep(1)
             tips = [tip for tip in device.tips() if "message" in tip["kind"]]
             self.assert_equal(
                 [tip["message"] for tip in tips], ["4", "5", "6", "7", "8"], "the 5 newest test tips"

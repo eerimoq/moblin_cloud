@@ -107,7 +107,7 @@ class RecordingMoblin(FakeMoblin):
         wheel: list[str] | None = None,
         media: bool = False,
     ):
-        super().__init__(None, backend_url, key=key, device_id=device_id)
+        super().__init__(None, backend_url, key=key, device_id=device_id, push_interval=0.1)
         self.tips: list[dict] = []
         if wheel is not None:
             self.change_wheel([{"text": text, "weight": 1} for text in wheel])

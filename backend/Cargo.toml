@@ -37,3 +37,6 @@ tokio-tungstenite = "0.30"
 
 [profile.release]
 panic = "unwind"
+
+[profile.dev.package."*"]
+opt-level = 3

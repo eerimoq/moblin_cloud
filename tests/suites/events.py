@@ -24,18 +24,7 @@ class EventsTestCase(TestCase):
         return EventStream(dashboard or self.dashboard, f"/account/pages/{page_id or self.page_id}/events")
 
     def assert_event(self, events: EventStream, name: str):
-        self.assert_in(name, self.wait_names(events), f"a {name} event")
-
-    def wait_names(self, events: EventStream, timeout: float = 5) -> list[str]:
-        deadline = time.monotonic() + timeout
-        names: list[str] = []
-        while time.monotonic() < deadline:
-            try:
-                names.append(events.next(0.5)[0])
-            except TimeoutError:
-                if names:
-                    return names
-        return names
+        events.wait_for(name, 5)
 
 
 class EventsPage(EventsTestCase):
@@ -53,6 +42,7 @@ class EventsPage(EventsTestCase):
             self.assert_event(events, "page")
             device.push_wheel(["Dance"])
             self.assert_event(events, "page")
+            events.drain()
             self.dashboard.rename_device("EV1", "Renamed")
             self.assert_equal(
                 [name for name in events.drain(1) if name == "page"], [], "names are not on the page"

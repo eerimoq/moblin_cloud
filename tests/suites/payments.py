@@ -15,11 +15,11 @@ LOGGER = logging.getLogger(__name__)
 TIPS = {"amounts": [100, 700]}
 SPIN = {"options": [{"spins": 1, "price": 100}, {"spins": 3, "price": 250}]}
 WHEEL = [wheel_option("Push-ups"), wheel_option("Sing a song", 2), wheel_option("Nothing", 3)]
-DEADLINE = ["--payment-deadline", "2"]
+DEADLINE = ["--payment-deadline", "1"]
 
 
 def wait_past_deadline():
-    time.sleep(3.1)
+    time.sleep(2.1)
 
 
 class PaymentTestCase(TestCase):
@@ -487,7 +487,7 @@ class PaymentsTipAnswerLost(PaymentTestCase):
 
 
 class PaymentDeadlineTestCase(PaymentTestCase):
-    """The backend giving viewers 2 seconds to pay instead of half an hour, so a test can be too late."""
+    """The backend giving viewers a second to pay instead of half an hour, so a test can be too late."""
 
     def setup(self):
         self.backend.restart(extra=DEADLINE)
@@ -596,7 +596,7 @@ class PaymentsSettledWithoutTheViewer(TestCase):
     """Refund a late payment and give an abandoned one up without the viewer asking again."""
 
     def run(self):
-        self.backend.restart(extra=DEADLINE + ["--settle-interval", "1"])
+        self.backend.restart(extra=DEADLINE + ["--settle-interval", "1000"])
         abandoned = {}
         late = {}
         for provider in ["paypal", "stripe"]:
