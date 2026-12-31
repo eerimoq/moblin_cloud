@@ -29,18 +29,6 @@ dev-backend *args:
 dev-frontend backend="local":
 	python3 -m scripts.dev frontend {{backend}}
 
-[group('dev')]
-[doc("Runs the Twitch extension's dev server, talking to dev-backend: http://localhost:5174/extension/panel.html?channel=<Twitch user ID>.")]
-dev-extension:
-	cd frontend && npx vite -c vite.extension.config.ts
-
-[group('maintenance')]
-[doc("Builds the Twitch extension showing travels as frontend/extension/moblin-travels.zip, to upload in Twitch's console.")]
-extension:
-	cd frontend && npx tsc --noEmit && npx vite build -c vite.extension.config.ts
-	rm -f frontend/extension/moblin-travels.zip
-	cd frontend/extension/dist && zip -qr ../moblin-travels.zip .
-
 # Always connects as the same device, so the dashboard lists it once.
 [group('dev')]
 [doc("Connects the fake Moblin to dev-backend as the admin user's Moblin. Pass --platform kick or google if signed in with it, --device-id for another device.")]

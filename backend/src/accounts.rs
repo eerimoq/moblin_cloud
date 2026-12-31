@@ -781,17 +781,6 @@ impl Accounts {
                 |row| row.get(0), "read identities")
     }
 
-    pub fn page_of_twitch_id(&self, user_id: &str) -> Option<String> {
-        query_one(
-            &self.database.read(),
-            "SELECT page_id FROM identities JOIN accounts ON accounts.id = identities.account
-                 WHERE platform = 'twitch' AND user_id = ?1 AND NOT banned",
-            [user_id],
-            |row| row.get(0),
-            "read identities",
-        )
-    }
-
     pub fn page_of_handle(&self, handle: &str) -> Option<String> {
         query_one(
             &self.database.read(),

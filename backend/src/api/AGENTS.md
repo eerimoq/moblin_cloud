@@ -64,10 +64,9 @@ The router, `Api`, `Failure` and the session checks are in `../api.rs`; the hand
 - The connect page shows the address the code is sent to, since an app picks its own name.
 - A refresh token used again within a minute answers, since apps retry a lost answer. Later it means the token leaked, so the app is disconnected.
 
-## Twitch extension
+## Browsers
 
-- Browsers may only call from the frontend's origin, and from the Twitch extension's `https://<client id>.ext-twitch.tv` when `--twitch-extension-client-id` is given. Never allow every origin.
-- `GET /pages/twitch-id/{user id}` is for the extension, which only knows the channel's Twitch user id. The extension's JWT is not checked, since everything it reads is public.
+- Browsers may only call from the frontend's origin. Never allow every origin.
 
 ## Streams
 

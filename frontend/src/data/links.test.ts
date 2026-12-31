@@ -44,19 +44,6 @@ describe("mapTiles", () => {
   });
 });
 
-describe("cloudTravelsUrl", () => {
-  it("is the travels on Moblin Cloud, under the account name", async () => {
-    vi.stubGlobal("window", { config: {} });
-    const { cloudTravelsUrl } = await import("./links");
-    expect(cloudTravelsUrl("traveler")).toBe("https://cloud.moblin.app/traveler/travels");
-    expect(cloudTravelsUrl("traveler", "a b")).toBe(
-      "https://cloud.moblin.app/traveler/travels#a%20b",
-    );
-    window.config.frontendUrl = " https://example.com/ ";
-    expect(cloudTravelsUrl("traveler", "place")).toBe("https://example.com/traveler/travels#place");
-  });
-});
-
 describe("namedPaths", () => {
   it("puts the tip page and the travels under the account name", async () => {
     vi.stubGlobal("window", { config: {} });
