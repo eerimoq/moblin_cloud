@@ -55,6 +55,8 @@ async fn call(address: &str, token: &str, name: &str, arguments: Value) -> Resul
         .unwrap_or_else(|| panic!("{answer}"));
     if result["isError"] == true {
         Err(text.to_string())
+    } else if text == "Succeeded." {
+        Ok(Value::Null)
     } else {
         Ok(serde_json::from_str(text).unwrap())
     }
@@ -202,7 +204,7 @@ async fn viewing_is_enough_to_send_chat_messages() {
             request
         }
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     assert_eq!(request["request"]["data"]["sendMessage"]["text"], "Hi");
 }
 
@@ -242,7 +244,7 @@ async fn an_app_that_may_control_plays_the_toybox_sounds() {
     );
     assert_eq!(
         call(&address, &token, "play_effect", json!({"effect": "fart-2"})).await,
-        Ok(json!({"done": true}))
+        Ok(Value::Null)
     );
     let mut socket = connect(&address, &moblin_cloud_key).await;
     let request = receive(&mut socket).await;
@@ -298,7 +300,7 @@ async fn an_app_that_may_control_spins_the_wheel_and_plays_a_video() {
     );
     assert_eq!(
         call(&address, &token, "spin_wheel", json!({})).await,
-        Ok(json!({"done": true}))
+        Ok(Value::Null)
     );
     let request = receive(&mut socket).await;
     let spin = &request["request"]["data"]["tip"];
@@ -327,7 +329,7 @@ async fn an_app_that_may_control_spins_the_wheel_and_plays_a_video() {
     );
     assert_eq!(
         call(&address, &token, "play_video", video).await,
-        Ok(json!({"done": true}))
+        Ok(Value::Null)
     );
     let request = receive(&mut socket).await;
     let tip = &request["request"]["data"]["tip"];
@@ -452,7 +454,7 @@ async fn the_old_names_still_work_and_are_not_listed() {
         let expected = if new == "get_settings" {
             json!({"a": 1})
         } else {
-            json!({"done": true})
+            Value::Null
         };
         let (result, ()) = tokio::join!(
             call(&address, &token, old, arguments),
@@ -536,7 +538,7 @@ async fn controls_reach_the_only_connected_moblin() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     let (result, ()) = tokio::join!(
         call(
             &address,
@@ -550,7 +552,7 @@ async fn controls_reach_the_only_connected_moblin() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     for (tool, arguments, sent) in [
         (
             "select",
@@ -627,7 +629,7 @@ async fn controls_reach_the_only_connected_moblin() {
             call(&address, &token, tool, arguments),
             expect(&mut socket, sent, Value::Null)
         );
-        assert_eq!(result, Ok(json!({"done": true})), "{tool}");
+        assert_eq!(result, Ok(Value::Null), "{tool}");
     }
     for (tool, arguments, error) in [(
         "set_tally",
@@ -709,7 +711,7 @@ async fn an_unknown_argument_is_refused_instead_of_ignored() {
         ),
         expect(&mut socket, json!({"setMute": {"on": true}}), Value::Null)
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     call(&address, &token, "list_pages", json!({"any": "thing"}))
         .await
         .unwrap();
@@ -755,13 +757,13 @@ async fn going_live_is_its_own_permission_but_ending_is_not() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     for (token, on) in [(&control, false), (&live, true)] {
         let (result, ()) = tokio::join!(
             call(&address, token, "set_live", json!({"on": on})),
             expect(&mut socket, json!({"setLive": {"on": on}}), Value::Null)
         );
-        assert_eq!(result, Ok(json!({"done": true})));
+        assert_eq!(result, Ok(Value::Null));
     }
 }
 
@@ -810,7 +812,7 @@ async fn a_stream_that_goes_live_by_itself_needs_go_live() {
             update(token, changes),
             expect(&mut socket, patch, Value::Null)
         );
-        assert_eq!(result, Ok(json!({"done": true})));
+        assert_eq!(result, Ok(Value::Null));
     }
 }
 
@@ -1017,7 +1019,7 @@ async fn a_moblin_cloud_widget_is_only_picked_when_it_is_of_the_right_type() {
             ),
             moblin
         );
-        assert_eq!(result, Ok(json!({"done": true})));
+        assert_eq!(result, Ok(Value::Null));
     }
     let (result, ()) = tokio::join!(
         call(
@@ -1032,7 +1034,7 @@ async fn a_moblin_cloud_widget_is_only_picked_when_it_is_of_the_right_type() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     for (id, error) in [
         (
             SCENE,
@@ -1081,7 +1083,7 @@ async fn only_the_changes_are_sent_and_never_another_id() {
         ),
         moblin
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
 }
 
 #[tokio::test]
@@ -1173,7 +1175,7 @@ async fn only_an_app_with_secrets_sees_and_sets_them() {
                 call(&address, token, tool, arguments),
                 expect(&mut socket, json!({ request: forwarded }), Value::Null)
             );
-            assert_eq!(result, Ok(json!({"done": true})));
+            assert_eq!(result, Ok(Value::Null));
         }
     }
 }
@@ -1210,7 +1212,7 @@ async fn the_audio_settings_are_read_and_patched() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
 }
 
 #[tokio::test]
@@ -1352,7 +1354,7 @@ async fn platform_actions_are_sent() {
                 json!({"platformAction": {"result": "ok"}})
             )
         );
-        assert_eq!(result, Ok(json!({"done": true})), "{action}");
+        assert_eq!(result, Ok(Value::Null), "{action}");
     }
 }
 
@@ -1564,7 +1566,7 @@ async fn the_display_settings_are_read_and_patched() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
 }
 
 #[tokio::test]
@@ -1599,7 +1601,7 @@ async fn the_camera_settings_are_read_and_patched() {
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
 }
 
 #[tokio::test]
@@ -1647,7 +1649,7 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
     let (result, ()) = tokio::join!(
         call(
             &address,
@@ -1661,7 +1663,7 @@ async fn the_location_settings_are_read_and_patched_without_the_privacy_regions(
             Value::Null
         )
     );
-    assert_eq!(result, Ok(json!({"done": true})));
+    assert_eq!(result, Ok(Value::Null));
 }
 
 #[tokio::test]
@@ -1778,8 +1780,8 @@ async fn unpublished_places_need_edit() {
         .await
         .unwrap()
     };
-    assert_eq!(publish(true).await, json!({"done": true, "url": url}));
-    assert_eq!(publish(false).await, json!({"done": true}));
+    assert_eq!(publish(true).await, json!({"url": url}));
+    assert_eq!(publish(false).await, Value::Null);
     assert_eq!(
         call(&address, &edit, "get_place", get.clone())
             .await

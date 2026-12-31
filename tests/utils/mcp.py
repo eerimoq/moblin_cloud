@@ -131,7 +131,7 @@ class McpClient:
         text = result["content"][0]["text"]
         if result.get("isError"):
             raise ToolError(text)
-        return jsonlib.loads(text)
+        return {} if text == "Succeeded." else jsonlib.loads(text)
 
     def image(self, tool: str, arguments: dict | None = None) -> tuple[str, bytes]:
         result = self.request("tools/call", {"name": tool, "arguments": arguments or {}})
