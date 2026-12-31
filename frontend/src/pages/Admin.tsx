@@ -1941,6 +1941,14 @@ function Loaded(props: {
     />
   );
 
+  const versionTile = () => (
+    <Tile
+      label="Version"
+      value={server().version}
+      hint="The release tag the backend image was built from, dev for local builds."
+    />
+  );
+
   const uptimeTile = () => (
     <Tile
       label="Uptime"
@@ -2081,9 +2089,12 @@ function Loaded(props: {
             title="The server needs a look"
             items={healthIssues()}
           />
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-4 sm:grid-cols-3">
+            {versionTile()}
             {uptimeTile()}
             {cpuTile()}
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
             {memoryTile()}
             <Tile
               label="Backend errors"
@@ -2174,11 +2185,7 @@ function Loaded(props: {
         <Section shown={active() === "server"} title="Server" hint="The backend, right now.">
           <div class="flex flex-col gap-4">
             <div class="grid gap-4 sm:grid-cols-3">
-              <Tile
-                label="Version"
-                value={server().version}
-                hint="The release tag the backend image was built from, dev for local builds."
-              />
+              {versionTile()}
               {uptimeTile()}
               {cpuTile()}
             </div>
