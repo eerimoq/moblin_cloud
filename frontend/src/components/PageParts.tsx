@@ -203,7 +203,7 @@ export function CloudHeader(props: {
   return (
     <header
       class={[
-        "sticky top-0 z-20 border-b border-line/40 bg-page/92 backdrop-blur transition-transform duration-200",
+        "sticky top-0 z-20 border-b border-line/40 bg-page transition-transform duration-200",
         { "-translate-y-full": props.hidden },
       ]}
     >
