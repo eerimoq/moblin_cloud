@@ -11,7 +11,6 @@ import {
   monthEdge,
   monthsOf,
   monthStart,
-  placesIn,
   previousMonths,
   releaseSpeed,
   monthsPeriod,
@@ -184,16 +183,6 @@ export default function PeriodTimeline(props: {
       : period
         ? dateText(dayAt(period.from), language, dayAt(period.to - 1))
         : whenText(props.when);
-  };
-  const count = () => {
-    const months = shown();
-    if (!months || !props.counts) {
-      return null;
-    }
-    const places = placesIn(props.counts, months);
-    return places === 1
-      ? t("1 place")
-      : t("{count} places", { count: places.toLocaleString(language) });
   };
 
   const stopGlide = () => {
@@ -610,9 +599,6 @@ export default function PeriodTimeline(props: {
             </Show>
             <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">
               {text()}
-              <Show when={count()}>
-                {(places) => <span class="ml-1.5 font-normal text-muted">{places()}</span>}
-              </Show>
             </span>
           </div>
         </div>

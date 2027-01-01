@@ -20,7 +20,6 @@ import {
   movable,
   movedPeriod,
   nextPeriod,
-  placesIn,
   previousMonths,
   shiftedMonths,
   yearMonths,
@@ -343,11 +342,8 @@ describe("monthBounds", () => {
   });
 });
 
-describe("placesIn and monthBars", () => {
-  it("count a place of several months once in a period and in each of its bars", () => {
-    expect(placesIn(counts, span("2025-01", "2025-12"))).toBe(8);
-    expect(placesIn(counts, span("2025-02"))).toBe(2);
-    expect(placesIn(counts, span("2025-03"))).toBe(0);
+describe("monthBars", () => {
+  it("counts a place of several months in each of its bars", () => {
     expect(monthBars(counts, monthNumber("2025-01"), monthNumber("2025-03"))).toEqual([1, 0.25, 0]);
   });
 });

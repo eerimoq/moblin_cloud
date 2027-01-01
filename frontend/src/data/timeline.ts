@@ -68,13 +68,6 @@ export function monthBounds(
   };
 }
 
-export const placesIn = (counts: MonthCount[], months: Months) =>
-  counts
-    .filter(
-      ({ first, last }) => monthNumber(first) <= months.last && monthNumber(last) >= months.first,
-    )
-    .reduce((sum, { count }) => sum + count, 0);
-
 export function monthBars(counts: MonthCount[], first: number, last: number) {
   const bars = Array.from({ length: last - first + 1 }, () => 0);
   for (const entry of counts) {
