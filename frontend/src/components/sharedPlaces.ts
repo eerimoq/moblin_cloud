@@ -76,9 +76,9 @@ export function sharedPlaces(options: {
     options.onDraw({
       level: found[0].z + 3,
       tags: commonTags(found.flatMap((tile) => tile.tags)),
-      latest: latestIn(view, shown.latest, filters.days, filters.updated),
-      travelers: travelersIn(view, shown.travelers, filters.days, filters.updated),
-      countries: countriesInView(view, shown.countries, filters.days, filters.updated),
+      latest: latestIn(view, shown.latest, filters.updated),
+      travelers: travelersIn(view, shown.travelers, filters.updated),
+      countries: countriesInView(view, shown.countries, filters.updated),
       pins: found.flatMap(({ key, z, places }) =>
         places.map((entry, index): Pin => {
           if ("count" in entry) {

@@ -130,7 +130,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
   const visited = () => visitedCountries(mapped());
   const platform = () => props.platform ?? null;
   const openPlace = (place: string) => {
-    location.href = `${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "visited" } })}#${encodeURIComponent(place)}`;
+    location.href = `${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "all" } })}#${encodeURIComponent(place)}`;
   };
   const streamer = () => {
     const current = profile();
@@ -242,7 +242,7 @@ export default function Streamer(props: { platform?: Platform; login: string }) 
                       {t("{name}'s travels", { name: streamer()?.name ?? "" })}
                     </h2>
                     <a
-                      href={`${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "visited" } })}`}
+                      href={`${paths()?.travels}${filterSearch({ tags: picked(), when: { kind: "all" } })}`}
                       class={[ghostButtonClass, "h-10! px-4! text-[15px]!"]}
                     >
                       <Icon name="map" class="size-4 text-leaf" />

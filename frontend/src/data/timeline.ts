@@ -215,7 +215,7 @@ export function steppedEnd(stops: number[], { from, to }: Period, by: 1 | -1): P
 
 export const periodWhen = (range: Period, { from, to }: Period): When =>
   from <= range.from && to >= range.to
-    ? { kind: "visited" }
+    ? { kind: "all" }
     : { kind: "dates", from: dayAt(from), to: dayAt(to - 1) };
 
 export type Wheeled = { x: number; y: number; time: number; along: "time" | "zoom" | null };

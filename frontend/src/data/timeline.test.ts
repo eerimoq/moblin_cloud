@@ -371,7 +371,7 @@ describe("a streamer's period", () => {
   });
 
   it("is no dates when it is the whole range", () => {
-    expect(periodWhen(all, all)).toEqual({ kind: "visited" });
+    expect(periodWhen(all, all)).toEqual({ kind: "all" });
     expect(periodWhen(all, { from: 105, to: 121 })).toEqual({
       kind: "dates",
       from: dayAt(105),

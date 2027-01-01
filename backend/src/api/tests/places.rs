@@ -1288,28 +1288,6 @@ async fn tiles_are_filtered_by_days() {
         names(
             &get_json(
                 &address,
-                "/places/latest?west=-180&south=-85&east=180&north=85&after=2025-06-01"
-            )
-            .await
-            .1
-        ),
-        ["Solna"]
-    );
-    assert_eq!(
-        names(
-            &get_json(
-                &address,
-                "/places/latest?west=-180&south=-85&east=180&north=85&after=2025-05-31"
-            )
-            .await
-            .1
-        ),
-        ["Stockholm", "Solna"]
-    );
-    assert_eq!(
-        names(
-            &get_json(
-                &address,
                 "/places/latest?west=-180&south=-85&east=180&north=85&from=2025-06-03"
             )
             .await
@@ -1343,13 +1321,7 @@ async fn tiles_are_filtered_by_days() {
         )
         .is_empty()
     );
-    for days in [
-        "to=tomorrow",
-        "from=2025-02-30",
-        "from=",
-        "to=2025-6-1",
-        "after=soon",
-    ] {
+    for days in ["to=tomorrow", "from=2025-02-30", "from=", "to=2025-6-1"] {
         let (status, _) = get_json(&address, &format!("/places/tiles/0/0/0?{days}")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{days}");
     }

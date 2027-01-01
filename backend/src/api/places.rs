@@ -157,10 +157,9 @@ fn tile_filters(filter: Vec<(String, String)>) -> Option<TileFilters> {
     for (name, value) in filter {
         match name.as_str() {
             "tag" => filters.tags.push(value),
-            "from" | "to" | "after" if !is_date(&value) => return None,
+            "from" | "to" if !is_date(&value) => return None,
             "from" => filters.days.from = Some(value),
             "to" => filters.days.to = Some(value),
-            "after" => filters.days.after = Some(value),
             "verified" => filters.verified = value == "true",
             "sort" => filters.updated = value == "updated",
             "west" | "south" | "east" | "north" => {

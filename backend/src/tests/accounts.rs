@@ -1053,8 +1053,8 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
         to: Some(day.to_string()),
         ..Days::default()
     };
-    let after = |day: &str| Days {
-        after: Some(day.to_string()),
+    let from = |day: &str| Days {
+        from: Some(day.to_string()),
         ..Days::default()
     };
     assert_eq!(found(&[], all()), (0, vec![]));
@@ -1069,7 +1069,7 @@ fn a_tile_only_has_the_places_of_verified_accounts_when_asked_for() {
     assert_eq!(found(&[], all()), (2, names(&["Soon", "Old"])));
     assert_eq!(found(&["food"], all()), (1, names(&["Old"])));
     assert_eq!(found(&[], to("2026-01-01")), (1, names(&["Old"])));
-    assert_eq!(found(&[], after("2026-01-01")), (1, names(&["Soon"])));
+    assert_eq!(found(&[], from("2026-01-01")), (1, names(&["Soon"])));
     assert_eq!(
         places
             .latest(

@@ -964,11 +964,7 @@ fn a_tiles_latest_places_can_be_the_most_recently_updated_first() {
         ["Old", "Undated", "New"]
     );
     assert_eq!(
-        latest_names(&places, &after("2025-01-15"), false),
-        ["Soon", "Later"]
-    );
-    assert_eq!(
-        latest_names(&places, &after("2025-01-15"), true),
+        latest_names(&places, &days(Some("2025-01-16"), None), true),
         ["Later", "Soon"]
     );
     let tile = places
@@ -1657,14 +1653,6 @@ fn days(from: Option<&str>, to: Option<&str>) -> Days {
     Days {
         from: from.map(str::to_string),
         to: to.map(str::to_string),
-        after: None,
-    }
-}
-
-fn after(day: &str) -> Days {
-    Days {
-        after: Some(day.to_string()),
-        ..Days::default()
     }
 }
 
@@ -1724,22 +1712,6 @@ fn a_tile_only_has_the_places_of_the_days_asked_for() {
     assert_eq!(in_days(&places, Some("2025-01-21"), None).0, ["2"]);
     assert_eq!(latest(Some("2025-01-21"), None), ["Later", "Soon"]);
     assert_eq!(latest(Some("2025-01-20"), None), ["Later", "Soon", "Trip"]);
-    let planned = |day: &str| -> Vec<String> {
-        let tile = places.latest(tile_view((1, 1, 0)), &[], &after(day), false, false);
-        tile.latest.iter().map(|pin| pin.name.clone()).collect()
-    };
-    assert_eq!(planned("2025-01-14"), ["Trip", "Soon", "Later"]);
-    assert_eq!(planned("2025-01-15"), ["Soon", "Later"]);
-    assert_eq!(planned("2031-02-01"), ["Later"]);
-    assert!(planned("2031-03-01").is_empty());
-    assert_eq!(
-        places
-            .tile((1, 1, 0), &[], &after("2025-01-15"), false)
-            .unwrap()
-            .places
-            .len(),
-        1
-    );
     assert_eq!(
         in_days(&places, Some("2025-01-18"), Some("2031-02-01")),
         (
@@ -1775,15 +1747,9 @@ fn a_tiles_limits_only_count_the_places_of_the_days_asked_for() {
         .tile((18, x, y), &[], &days(None, Some("2026-01-01")), false)
         .unwrap();
     assert_eq!(tile.places.len(), 1);
-    let planned = places.latest(
-        tile_view((1, 1, 0)),
-        &[],
-        &after("2026-01-01"),
-        false,
-        false,
-    );
-    assert_eq!(planned.latest.len(), 50);
-    assert_eq!(planned.latest[0].name, "Planned 0");
+    let planned = in_days(&places, Some("2026-01-01"), None).1;
+    assert_eq!(planned.len(), 50);
+    assert_eq!(planned[0], "Planned 119");
 }
 
 #[test]
@@ -1872,19 +1838,6 @@ fn tiles_of_different_days_are_kept_apart() {
         .shown("erik", place("Soon", Some("2031-02-01")))
         .unwrap();
     assert_eq!(in_days(&places, None, Some("2026-01-01")).0, ["Old"]);
-    let planned = |places: &Places| -> Vec<String> {
-        let tile = places
-            .tile((1, 1, 0), &[], &after("2026-01-01"), false)
-            .unwrap();
-        tile.places
-            .iter()
-            .map(|entry| match entry {
-                TileEntry::Place(pin) => pin.name.clone(),
-                TileEntry::Cluster { count, .. } => count.to_string(),
-            })
-            .collect()
-    };
-    assert_eq!(planned(&places), ["Soon"]);
     assert_eq!(in_days(&places, None, None).0, ["2"]);
     assert_eq!(in_days(&places, Some("2026-01-02"), None).0, ["Soon"]);
     assert_eq!(
@@ -1897,7 +1850,6 @@ fn tiles_of_different_days_are_kept_apart() {
     places
         .shown("erik", place("Newer", Some("2021-05-01")))
         .unwrap();
-    assert_eq!(planned(&places), ["Soon"]);
     assert_eq!(in_days(&places, None, None).0, ["2"]);
     assert_eq!(in_days(&places, Some("2026-01-02"), None).0, ["2"]);
     assert_eq!(
@@ -2018,9 +1970,9 @@ fn a_tiles_travelers_are_the_streamers_with_places_in_it() {
     places
         .shown("erik", place("Last", Some("2031-04-01")))
         .unwrap();
-    let planned = travelers(&places, &[], &after("2025-01-01"), false, false);
+    let planned = travelers(&places, &[], &days(Some("2026-01-01"), None), false, false);
     assert_eq!(traveler_pages(&planned), ["erik", "anna"]);
-    assert_eq!(planned[0].date.as_deref(), Some("2031-02-01"));
+    assert_eq!(planned[0].date.as_deref(), Some("2031-04-01"));
     assert_eq!(planned[0].count, 2);
 }
 
@@ -2443,7 +2395,7 @@ fn a_views_latest_places_follow_the_filters() {
         ["Stockholm"]
     );
     assert_eq!(
-        latest_in(&places, sweden, &[], &after("2025-01-31")),
+        latest_in(&places, sweden, &[], &days(Some("2025-02-01"), None)),
         ["Solna"]
     );
     places
@@ -2629,7 +2581,7 @@ fn the_visited_countries_are_those_of_every_published_place_matching_the_filters
         visited(&[], &days(None, Some("2022-06-01"))),
         ["australia", "sweden"]
     );
-    assert_eq!(visited(&[], &after("2023-01-01")), ["norway"]);
+    assert_eq!(visited(&[], &days(Some("2023-01-02"), None)), ["norway"]);
     assert_eq!(visited(&["boats"], &Days::default()), Vec::<String>::new());
     assert_eq!(
         places.visited(&[], &Days::default(), true),

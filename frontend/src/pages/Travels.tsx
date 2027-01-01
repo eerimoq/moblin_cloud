@@ -86,7 +86,6 @@ import {
   pickedView,
   placeMark,
   viewSearch,
-  planned,
   loadedPlace,
   placePicture,
   placesIn,
@@ -210,7 +209,7 @@ export default function Travels() {
     linkedSpot === null ? null : { spot: linkedSpot, scroll: true },
   );
   const day = today();
-  const days = createMemo(() => daysOf(when(), day));
+  const days = createMemo(() => daysOf(when()));
   const query = () => filterSearch({ ...filters(), streamers: [] });
   const shared = sharedPlaces({
     onDraw: ({ pins, level, tags, latest, travelers, countries }) => {
@@ -366,11 +365,7 @@ export default function Travels() {
   const everyStop = createMemo(
     () => {
       const limit = dayNumber(day) + 3653;
-      const places =
-        when().kind === "dates"
-          ? localPlaces()
-          : localPlaces().filter((place) => inDays(place, days()));
-      return timelineDays(places)
+      return timelineDays(localPlaces())
         .map(dayNumber)
         .filter((stop) => stop <= limit);
     },
@@ -409,9 +404,6 @@ export default function Travels() {
       const { from, to } = range();
       const picked = when();
       const within = (day: number) => Math.max(from, Math.min(to, day));
-      if (picked.kind === "planned") {
-        return { from: within(dayNumber(day) + 1), to };
-      }
       return picked.kind === "dates"
         ? {
             from: picked.from ? within(dayNumber(picked.from)) : from,
@@ -465,7 +457,6 @@ export default function Travels() {
   const timelined = () => everyStop().length > 1;
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
-  const plans = createMemo(() => localPlaces().some((place) => planned(place, day)));
   const loadedIn = (id: string, page: string | undefined) =>
     page === undefined ? undefined : loadedPlace(id, maps()[page]?.places, picked(), days());
   const sharedPins = createMemo(() =>
@@ -480,7 +471,7 @@ export default function Travels() {
     return (
       places &&
       withLoaded(places, (place) => loadedIn(place.id, place.page), sharedFields).sort(
-        shownOrder(days(), updated()),
+        shownOrder(updated()),
       )
     );
   });
@@ -667,19 +658,18 @@ export default function Travels() {
         const traveler = travelerOf(
           page,
           restedSeen().filter((place) => owners.get(place.id) === page),
-          days(),
         );
         return traveler ? [traveler] : [];
       })
-      .sort(shownOrder(days(), updated()));
+      .sort(shownOrder(updated()));
   });
-  const countries = createMemo(() => countriesIn(restedSeen(), days(), updated()));
+  const countries = createMemo(() => countriesIn(restedSeen(), updated()));
   const sharedVisited = sharedCountries(() => {
     if (!fogShown() || route() !== null || grouped()) {
       return null;
     }
     const { when, ...others } = filters();
-    return tileSearch({ ...others, days: daysOf(when, day) });
+    return tileSearch({ ...others, days: daysOf(when) });
   });
   const visited = createMemo(() => {
     if (route() || grouped()) {
@@ -1081,20 +1071,13 @@ export default function Travels() {
     );
   const pickAllTime = () => {
     const today = allTimeDay();
-    if (when().kind === "visited") {
+    if (when().kind === "all") {
       move(today);
     } else {
       keptAt = today;
-      pickWhen({ kind: "visited" }, "timeline");
+      pickWhen({ kind: "all" }, "timeline");
     }
   };
-
-  const placesTitle = () =>
-    when().kind === "visited"
-      ? t("Visited places")
-      : when().kind === "planned"
-        ? t("Planned places")
-        : t("Places");
 
   const shownListing = () =>
     listing() === "countries" || (listing() === "streamers" && !route()) ? listing() : "places";
@@ -1103,7 +1086,7 @@ export default function Travels() {
     <div class="min-w-0 flex-1">
       <IconSwitch
         options={[
-          { kind: "places", name: placesTitle(), icon: "location" },
+          { kind: "places", name: t("Places"), icon: "location" },
           ...(route()
             ? []
             : [{ kind: "streamers" as const, name: t("Streamers"), icon: "users" as const }]),
@@ -1134,7 +1117,6 @@ export default function Travels() {
         </Show>
         <PlaceDaysPicker
           when={when()}
-          planned={(route() === null && !grouped()) || plans()}
           onPick={(when) => pickWhen(when, when.kind === "dates" ? "fields" : null)}
         />
         <Show when={shownListing() === "places"}>
@@ -1185,7 +1167,7 @@ export default function Travels() {
     </div>
   );
 
-  const filtered = () => picked().length > 0 || when().kind !== "visited" || verified();
+  const filtered = () => picked().length > 0 || when().kind !== "all" || verified();
 
   const action = (
     name: string,
@@ -1229,7 +1211,7 @@ export default function Travels() {
           <Show when={!zoomedOut()}>{zoomOut()}</Show>
           <Show when={filtered()}>
             {action(t("Clear filters"), "close", () =>
-              filter({ tags: [], when: { kind: "visited" }, verified: false }),
+              filter({ tags: [], when: { kind: "all" }, verified: false }),
             )}
           </Show>
         </div>
@@ -1285,12 +1267,7 @@ export default function Travels() {
             {action(t("Clear filters"), "close", () =>
               filter({
                 tags: [],
-                when: {
-                  kind:
-                    byDays(localPlaces(), daysOf({ kind: "visited" }, day)).length > 0
-                      ? "visited"
-                      : "all",
-                },
+                when: { kind: "all" },
               }),
             )}
           </>
@@ -1327,7 +1304,7 @@ export default function Travels() {
 
   const tileFilters = () => {
     const { when, ...others } = filtersOf();
-    return { ...others, days: daysOf(when, day) };
+    return { ...others, days: daysOf(when) };
   };
 
   const tiled = () => whereOf() === null && pickedStreamers(location.search).length === 0;
@@ -1955,7 +1932,7 @@ export default function Travels() {
                 speed={playSpeed()}
                 onSpeed={pickPlaySpeed}
                 today={allTimeDay()}
-                isAllTime={when().kind === "visited"}
+                isAllTime={when().kind === "all"}
                 onAllTime={pickAllTime}
                 all={allPlacesShown()}
                 onAll={flipAllPlaces}

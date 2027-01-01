@@ -39,7 +39,6 @@ import {
   pickedWhen,
   planned,
   today,
-  soonestFirst,
   tileSearch,
   sharedFields,
   toggledStreamer,
@@ -119,15 +118,11 @@ describe("travelerOf", () => {
 
   it("sums a streamer's places", () => {
     expect(
-      travelerOf(
-        "page",
-        [
-          place("a", 10, 20, "2025-01-01", 5),
-          place("b", -5, 30, "2025-03-01", 9),
-          place("c", 0, 0),
-        ],
-        {},
-      ),
+      travelerOf("page", [
+        place("a", 10, 20, "2025-01-01", 5),
+        place("b", -5, 30, "2025-03-01", 9),
+        place("c", 0, 0),
+      ]),
     ).toEqual({
       page: "page",
       count: 3,
@@ -140,16 +135,8 @@ describe("travelerOf", () => {
     });
   });
 
-  it("takes the soonest planned day", () => {
-    expect(
-      travelerOf("page", [place("a", 0, 0, "2030-05-01"), place("b", 0, 0, "2030-02-01")], {
-        after: "2026-01-01",
-      })?.date,
-    ).toBe("2030-02-01");
-  });
-
   it("is nothing without places", () => {
-    expect(travelerOf("page", [], {})).toBeNull();
+    expect(travelerOf("page", [])).toBeNull();
   });
 });
 
@@ -726,7 +713,7 @@ describe("countriesInView", () => {
       { ...countries[1], code: "SE" },
       { ...countries[0], code: "NO" },
     ]);
-    expect(countriesInView(view, countries, {}, true).map((found) => found.tag)).toEqual([
+    expect(countriesInView(view, countries, true).map((found) => found.tag)).toEqual([
       "norway",
       "sweden",
     ]);
@@ -750,17 +737,8 @@ describe("countriesIn", () => {
     ]);
   });
 
-  it("orders by the soonest day for the planned places", () => {
-    expect(countriesIn(places, { after: "2025-01-01" }).map((country) => country.tag)).toEqual([
-      "sweden",
-      "norway",
-      "denmark",
-    ]);
-    expect(countriesIn(places, { after: "2025-01-01" })[0].date).toBe("2025-03-01");
-  });
-
   it("orders by the last update", () => {
-    expect(countriesIn(places, {}, true).map((country) => country.tag)).toEqual([
+    expect(countriesIn(places, true).map((country) => country.tag)).toEqual([
       "sweden",
       "norway",
       "denmark",
@@ -1006,19 +984,9 @@ describe("latestIn", () => {
       { ...place("Stockholm", 59.33, 18.07, "2025-06-01"), updatedAt: 100 },
       { ...place("Uppsala", 59.86, 17.64, "2023-07-01"), updatedAt: 200 },
     ];
-    expect(
-      names(latestIn({ west: -180, south: -85, east: 180, north: 85 }, places, {}, true)),
-    ).toEqual(["Solna", "Uppsala", "Stockholm", "Old"]);
-    expect(
-      names(
-        latestIn(
-          { west: -180, south: -85, east: 180, north: 85 },
-          places,
-          { after: "2020-01-01" },
-          true,
-        ),
-      ),
-    ).toEqual(["Solna", "Uppsala", "Stockholm", "Old"]);
+    expect(names(latestIn({ west: -180, south: -85, east: 180, north: 85 }, places, true))).toEqual(
+      ["Solna", "Uppsala", "Stockholm", "Old"],
+    );
   });
 
   it("is at most 50 places", () => {
@@ -1109,7 +1077,7 @@ describe("tags", () => {
   });
 
   it("are a part of the address", () => {
-    expect(filterSearch({ tags: ["old town & more", "food"], when: { kind: "visited" } })).toBe(
+    expect(filterSearch({ tags: ["old town & more", "food"], when: { kind: "all" } })).toBe(
       "?tag=old%20town%20%26%20more&tag=food",
     );
     expect(pickedTags("?tag=Old+Town&other=1&tag=%23food&tag=food&tag=")).toEqual([
@@ -1166,26 +1134,24 @@ describe("pinTilts", () => {
 
 describe("the days filter", () => {
   it.each([
-    ["", { kind: "visited" }],
-    ["?tag=food", { kind: "visited" }],
-    ["?when=planned", { kind: "planned" }],
+    ["", { kind: "all" }],
+    ["?tag=food", { kind: "all" }],
+    ["?when=planned", { kind: "all" }],
     ["?when=all&tag=food", { kind: "all" }],
-    ["?when=soon", { kind: "visited" }],
+    ["?when=soon", { kind: "all" }],
     ["?when=dates", { kind: "dates" }],
     ["?from=2025-06-01", { kind: "dates", from: "2025-06-01" }],
     ["?to=2025-06-30&when=planned", { kind: "dates", to: "2025-06-30" }],
     ["?from=2025-06-01&to=2025-06-30", { kind: "dates", from: "2025-06-01", to: "2025-06-30" }],
-    ["?from=2025-02-30&to=last%20summer", { kind: "visited" }],
-    ["?from=1899-12-31&to=2025-6-1", { kind: "visited" }],
+    ["?from=2025-02-30&to=last%20summer", { kind: "all" }],
+    ["?from=1899-12-31&to=2025-6-1", { kind: "all" }],
   ])("reads %s", (search, when) => {
     expect(pickedWhen(search)).toEqual(when);
   });
 
   it.each([
-    [[], { kind: "visited" }, ""],
-    [["old town", "food"], { kind: "visited" }, "?tag=old%20town&tag=food"],
-    [[], { kind: "planned" }, "?when=planned"],
-    [["food"], { kind: "all" }, "?tag=food&when=all"],
+    [[], { kind: "all" }, ""],
+    [["old town", "food"], { kind: "all" }, "?tag=old%20town&tag=food"],
     [[], { kind: "dates" }, "?when=dates"],
     [[], { kind: "dates", from: "2025-06-01" }, "?from=2025-06-01"],
     [
@@ -1199,10 +1165,10 @@ describe("the days filter", () => {
   });
 
   it("keeps only verified streamers in the address", () => {
-    expect(filterSearch({ tags: ["food"], when: { kind: "planned" }, verified: true })).toBe(
-      "?tag=food&when=planned&verified=true",
+    expect(filterSearch({ tags: ["food"], when: { kind: "all" }, verified: true })).toBe(
+      "?tag=food&verified=true",
     );
-    expect(filterSearch({ tags: [], when: { kind: "visited" }, verified: true })).toBe(
+    expect(filterSearch({ tags: [], when: { kind: "all" }, verified: true })).toBe(
       "?verified=true",
     );
     expect(pickedVerified("?tag=food&verified=true")).toBe(true);
@@ -1219,11 +1185,9 @@ describe("the days filter", () => {
         live: "only",
         updated: true,
       }),
-    ).toBe("?tag=food&when=all&verified=true&live=only&sort=updated");
-    expect(filterSearch({ tags: [], when: { kind: "visited" }, live: "hidden" })).toBe(
-      "?live=hidden",
-    );
-    expect(filterSearch({ tags: [], when: { kind: "visited" }, live: "all" })).toBe("");
+    ).toBe("?tag=food&verified=true&live=only&sort=updated");
+    expect(filterSearch({ tags: [], when: { kind: "all" }, live: "hidden" })).toBe("?live=hidden");
+    expect(filterSearch({ tags: [], when: { kind: "all" }, live: "all" })).toBe("");
     expect(pickedLive("?tag=food&live=only")).toBe("only");
     expect(pickedLive("?live=hidden")).toBe("hidden");
     expect(pickedLive("?live=none")).toBe("none");
@@ -1234,11 +1198,11 @@ describe("the days filter", () => {
   it("keeps the recently updated order in the address", () => {
     expect(
       filterSearch({ tags: ["food"], when: { kind: "all" }, verified: true, updated: true }),
-    ).toBe("?tag=food&when=all&verified=true&sort=updated");
-    expect(
-      filterSearch({ tags: [], when: { kind: "visited" }, verified: false, updated: true }),
-    ).toBe("?sort=updated");
-    expect(filterSearch({ tags: [], when: { kind: "visited" } })).toBe("");
+    ).toBe("?tag=food&verified=true&sort=updated");
+    expect(filterSearch({ tags: [], when: { kind: "all" }, verified: false, updated: true })).toBe(
+      "?sort=updated",
+    );
+    expect(filterSearch({ tags: [], when: { kind: "all" } })).toBe("");
     expect(pickedUpdated("?tag=food&sort=updated")).toBe(true);
     expect(pickedUpdated("?sort=date")).toBe(false);
     expect(pickedUpdated("")).toBe(false);
@@ -1247,8 +1211,8 @@ describe("the days filter", () => {
   it("keeps the picked streamers in the address", () => {
     expect(
       filterSearch({ streamers: ["page 1", "page2"], tags: ["food"], when: { kind: "all" } }),
-    ).toBe("?streamer=page%201&streamer=page2&tag=food&when=all");
-    expect(filterSearch({ streamers: [], tags: [], when: { kind: "visited" } })).toBe("");
+    ).toBe("?streamer=page%201&streamer=page2&tag=food");
+    expect(filterSearch({ streamers: [], tags: [], when: { kind: "all" } })).toBe("");
     expect(pickedStreamers("?streamer=page%201&tag=food&streamer=page2&streamer=")).toEqual([
       "page 1",
       "page2",
@@ -1327,11 +1291,9 @@ describe("the days filter", () => {
   });
 
   it("turns a choice into days", () => {
-    expect(daysOf({ kind: "visited" }, "2026-12-10")).toEqual({ to: "2026-12-10" });
-    expect(daysOf({ kind: "planned" }, "2026-12-31")).toEqual({ after: "2026-12-31" });
-    expect(daysOf({ kind: "all" }, "2026-12-10")).toEqual({});
-    expect(daysOf({ kind: "dates" }, "2026-12-10")).toEqual({});
-    expect(daysOf({ kind: "dates", from: "2025-06-01", to: "2025-06-30" }, "2026-12-10")).toEqual({
+    expect(daysOf({ kind: "all" })).toEqual({});
+    expect(daysOf({ kind: "dates" })).toEqual({});
+    expect(daysOf({ kind: "dates", from: "2025-06-01", to: "2025-06-30" })).toEqual({
       from: "2025-06-01",
       to: "2025-06-30",
     });
@@ -1342,7 +1304,6 @@ describe("the days filter", () => {
     expect(tileSearch({ tags: ["food"], days: { to: "2026-12-10" } })).toBe(
       "?tag=food&to=2026-12-10",
     );
-    expect(tileSearch({ tags: [], days: { after: "2026-12-10" } })).toBe("?after=2026-12-10");
     expect(tileSearch({ tags: ["food"], days: { to: "2026-12-10" }, verified: true })).toBe(
       "?tag=food&to=2026-12-10&verified=true",
     );
@@ -1404,12 +1365,11 @@ describe("the days filter", () => {
     const found = travelersIn(view, travelers);
     expect(found.map((traveler) => traveler.page)).toEqual(["anna", "erik", "bo"]);
     expect(found[0]).toMatchObject({ count: 4, more: true, updatedAt: 300, date: "2025-05-01" });
-    expect(travelersIn(view, travelers, {}, true).map((traveler) => traveler.page)).toEqual([
+    expect(travelersIn(view, travelers, true).map((traveler) => traveler.page)).toEqual([
       "anna",
       "erik",
       "bo",
     ]);
-    expect(travelersIn(view, travelers, { after: "2023-01-01" })[0].date).toBe("2024-01-01");
     expect(
       travelersIn({ south: 0, west: 170, north: 30, east: 3 }, travelers).map(
         (traveler) => traveler.page,
@@ -1448,15 +1408,12 @@ describe("the days filter", () => {
     [trip, { from: "2025-01-20" }, true],
     [trip, { from: "2025-01-21" }, false],
     [trip, { from: "2025-01-17", to: "2025-01-18" }, true],
-    [trip, { after: "2025-01-14" }, true],
-    [trip, { after: "2025-01-15" }, false],
-    [{}, { after: "1900-01-01" }, false],
     [{ date: "2025-01-15", endDate: "2025-01-10" }, { from: "2025-01-12" }, true],
   ])("has %j in %j: %s", (place, days, found) => {
     expect(inDays(place, days)).toBe(found);
   });
 
-  it("keeps the order, but has what is to come soonest first", () => {
+  it("keeps the order", () => {
     const places = [
       { name: "Later", date: "2031-03-01" },
       { name: "Soon", date: "2031-02-01" },
@@ -1464,41 +1421,14 @@ describe("the days filter", () => {
       { name: "Old", date: "2020-05-01" },
       { name: "Undated" },
     ];
-    const names = (days: { from?: string; to?: string; after?: string }) =>
+    const names = (days: { from?: string; to?: string }) =>
       byDays(places, days).map((place) => place.name);
     expect(names({})).toEqual(["Later", "Soon", "Trip", "Old", "Undated"]);
     expect(names({ to: "2026-12-10" })).toEqual(["Trip", "Old", "Undated"]);
     expect(names({ from: "2026-12-11" })).toEqual(["Later", "Soon"]);
-    expect(names({ after: "2026-12-10" })).toEqual(["Soon", "Later"]);
     expect(names({ from: "2025-01-20" })).toEqual(["Later", "Soon", "Trip"]);
-    expect(names({ after: "2025-01-15" })).toEqual(["Soon", "Later"]);
-    expect(names({ after: "2025-01-14" })).toEqual(["Trip", "Soon", "Later"]);
     expect(names({ from: "2025-01-18", to: "2031-02-01" })).toEqual(["Soon", "Trip"]);
     expect(places[0].name).toBe("Later");
-    expect(
-      [{}, { to: "2026-12-10" }, { from: "2026-12-11" }, { after: "2026-12-10" }].map(soonestFirst),
-    ).toEqual([false, false, false, true]);
-  });
-
-  it("has what is to come soonest first in a view too", () => {
-    const place = (name: string, date: string) => ({
-      id: name,
-      page: "erik",
-      latitude: 59.33,
-      longitude: 18.07,
-      name,
-      date,
-      updatedAt: 0,
-    });
-    const view = { west: 17.9, south: 59.2, east: 18.2, north: 59.4 };
-    const places = [place("Later", "2031-03-01"), place("Soon", "2031-02-01")];
-    expect(latestIn(view, [...places], { after: "2026-12-10" }).map((found) => found.name)).toEqual(
-      ["Soon", "Later"],
-    );
-    expect(latestIn(view, [...places], { to: "2031-12-11" }).map((found) => found.name)).toEqual([
-      "Later",
-      "Soon",
-    ]);
   });
 
   it("takes today from the earliest time zone", () => {

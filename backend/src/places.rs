@@ -226,34 +226,19 @@ pub fn cell(latitude: f64, longitude: f64) -> i64 {
 pub struct Days {
     pub from: Option<String>,
     pub to: Option<String>,
-    pub after: Option<String>,
 }
 
 impl Days {
     fn any(&self) -> bool {
-        self.from.is_some() || self.to.is_some() || self.after.is_some()
-    }
-
-    fn soonest_first(&self) -> bool {
-        self.after.is_some()
+        self.from.is_some() || self.to.is_some()
     }
 
     fn kept(&self) -> bool {
-        self.from.is_none() && (self.to.is_none() || self.after.is_none())
-    }
-
-    fn places(&self, verified: bool) -> &'static str {
-        if self.after.is_some() {
-            "places INDEXED BY places_date_cell"
-        } else if verified {
-            "places INDEXED BY places_verified_cell"
-        } else {
-            "places"
-        }
+        self.from.is_none()
     }
 
     fn values(&self) -> impl Iterator<Item = Value> {
-        [&self.to, &self.from, &self.after]
+        [&self.to, &self.from]
             .into_iter()
             .flatten()
             .cloned()
@@ -264,7 +249,7 @@ impl Days {
         let mut parameter = tags + 3;
         let mut within = String::new();
         if self.to.is_some() {
-            within += &if self.from.is_some() || self.after.is_some() {
+            within += &if self.from.is_some() {
                 format!(" AND date <= ?{parameter}")
             } else {
                 format!(" AND (date IS NULL OR date <= ?{parameter})")
@@ -273,10 +258,6 @@ impl Days {
         }
         if self.from.is_some() {
             within += &format!(" AND coalesce(end_date, date) >= ?{parameter}");
-            parameter += 1;
-        }
-        if self.after.is_some() {
-            within += &format!(" AND date > ?{parameter}");
         }
         within
     }
@@ -285,10 +266,12 @@ impl Days {
 fn source(tags: &[String], days: &Days, verified: bool) -> String {
     let within = days.within(tags.len()) + if verified { " AND verified = 1" } else { "" };
     if tags.is_empty() {
-        return format!(
-            "{} WHERE cell >= ?1 AND cell < ?2{within}",
-            days.places(verified)
-        );
+        let index = if verified {
+            " INDEXED BY places_verified_cell"
+        } else {
+            ""
+        };
+        return format!("places{index} WHERE cell >= ?1 AND cell < ?2{within}");
     }
     if others(tags) == 0 {
         let countries = (0..tags.len())
@@ -634,7 +617,6 @@ pub struct Traveler {
 
 #[derive(Default)]
 struct Travelers {
-    soonest: bool,
     seen: HashSet<String>,
     pages: HashMap<String, Traveler>,
 }
@@ -670,9 +652,7 @@ impl Travelers {
         traveler.count += 1;
         traveler.more |= more;
         traveler.updated_at = traveler.updated_at.max(updated_at);
-        if place.date.is_some()
-            && (traveler.date.is_none() || (place.date < traveler.date) == self.soonest)
-        {
+        if place.date > traveler.date {
             traveler.date = place.date.clone();
         }
         traveler.south = traveler.south.min(place.latitude);
@@ -692,8 +672,6 @@ impl Travelers {
         travelers.sort_by(|first, second| {
             let order = if updated {
                 second.updated_at.cmp(&first.updated_at)
-            } else if self.soonest {
-                (first.date.is_none(), &first.date).cmp(&(second.date.is_none(), &second.date))
             } else {
                 second.date.cmp(&first.date)
             };
@@ -835,30 +813,15 @@ fn tag_keys(tags: &[String]) -> Vec<String> {
     tags
 }
 
-fn newest(mut latest: Vec<(i64, Pin)>, days: &Days, updated: bool) -> Vec<Pin> {
+fn newest(mut latest: Vec<(i64, Pin)>, updated: bool) -> Vec<Pin> {
     latest.sort_by(|first, second| {
         if updated {
             return (second.1.updated_at, second.0).cmp(&(first.1.updated_at, first.0));
         }
-        let newest = (&second.1.date, second.0).cmp(&(&first.1.date, first.0));
-        if days.soonest_first() {
-            newest.reverse()
-        } else {
-            newest
-        }
+        (&second.1.date, second.0).cmp(&(&first.1.date, first.0))
     });
     latest.dedup_by_key(|(position, _)| *position);
     latest.into_iter().take(50).map(|(_, pin)| pin).collect()
-}
-
-fn order(days: &Days, updated: bool) -> (&'static str, &'static str) {
-    if updated {
-        ("updated_at", " DESC")
-    } else if days.soonest_first() {
-        ("date", "")
-    } else {
-        ("date", " DESC")
-    }
 }
 
 fn forget_clips(database: &Connection, id: &str) -> rusqlite::Result<()> {
@@ -1132,12 +1095,11 @@ impl Places {
         };
         let tags = if days.any() {
             let within_days = days.within(0);
-            let places = days.places(false);
             query_all(
                 &database,
                 &format!(
                     "SELECT tag, count(*) FROM (
-                         SELECT tag FROM {places} CROSS JOIN place_tags ON place = id
+                         SELECT tag FROM places CROSS JOIN place_tags ON place = id
                          WHERE places.cell >= ?1 AND places.cell < ?2{within_days}
                          LIMIT 5000
                      ) GROUP BY tag ORDER BY count(*) DESC, tag LIMIT 20"
@@ -1217,17 +1179,14 @@ impl Places {
                 "read places",
             ));
         }
-        let mut travelers = Travelers {
-            soonest: days.soonest_first(),
-            ..Travelers::default()
-        };
+        let mut travelers = Travelers::default();
         let mut counted = Vec::new();
         for (_, place) in &found {
             if travelers.add(place, found.len() == 1000) {
                 counted.push((place.clone(), found.len() == 1000));
             }
         }
-        let (first, order) = order(days, updated);
+        let first = if updated { "updated_at" } else { "date" };
         let mut tagged = tag_filter(tags, 0);
         if verified {
             tagged += " AND verified = 1";
@@ -1243,9 +1202,9 @@ impl Places {
                     "SELECT id, page, latitude, longitude, name, picture, date, position, end_date,
                         updated_at FROM (
                      SELECT rowid AS position, * FROM places WHERE true{within_days}
-                     ORDER BY {first}{order}, rowid{order} LIMIT 5000
+                     ORDER BY {first} DESC, rowid DESC LIMIT 5000
                  ) WHERE cell >= ?1 AND cell < ?2{tagged}{inside}
-                 ORDER BY {first}{order}, position{order} LIMIT 50"
+                 ORDER BY {first} DESC, position DESC LIMIT 50"
                 ),
                 parameters([0, 1 << 40], None),
                 dated,
@@ -1253,7 +1212,7 @@ impl Places {
             )
         });
         drop(database);
-        let latest = newest(found, days, updated);
+        let latest = newest(found, updated);
         for place in &latest {
             if travelers.add(place, true) {
                 counted.push((place.clone(), true));
@@ -1262,7 +1221,7 @@ impl Places {
         Latest {
             latest,
             travelers: travelers.first(updated),
-            countries: self.countries(&counted, days.soonest_first(), updated),
+            countries: self.countries(&counted, updated),
         }
     }
 
@@ -1313,7 +1272,7 @@ impl Places {
         )
     }
 
-    fn countries(&self, counted: &[(Pin, bool)], soonest: bool, updated: bool) -> Vec<Country> {
+    fn countries(&self, counted: &[(Pin, bool)], updated: bool) -> Vec<Country> {
         let ids: Vec<&str> = counted.iter().map(|(place, _)| place.id.as_str()).collect();
         let found: Vec<(String, String)> = query_all(
             &self.database.read(),
@@ -1328,10 +1287,7 @@ impl Places {
         for (place, tag) in &found {
             tags.entry(place).or_default().push(tag);
         }
-        let mut countries = Travelers {
-            soonest,
-            ..Travelers::default()
-        };
+        let mut countries = Travelers::default();
         let mut streamers: HashMap<&str, HashSet<&str>> = HashMap::new();
         for (place, more) in counted {
             for tag in tags.get(place.id.as_str()).into_iter().flatten() {

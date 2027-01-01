@@ -509,7 +509,7 @@ class PlacesUpdated(PlacesTestCase):
 
 
 class PlacesDays(PlacesTestCase):
-    """Show only the places of the days asked for in a tile, up to a day for the visited ones and after a day for the planned ones, soonest first."""
+    """Show only the places of the days asked for in a tile, up to a day, from a day or both."""
 
     def run(self):
         streamer = self.sign_in("mapdays")
@@ -534,14 +534,11 @@ class PlacesDays(PlacesTestCase):
 
         self.assert_equal(found(), [["Later", "Soon", "Trip", "Visited", "Oldest"], [5], ["trains", "boats"]])
         self.assert_equal(found(to="2026-01-01"), [["Trip", "Visited", "Oldest"], [3], ["boats"]])
-        self.assert_equal(found(after="2026-01-01"), [["Soon", "Later"], [2], ["trains"]])
-        self.assert_equal(found(after="2025-01-15"), [["Soon", "Later"], [2], ["trains"]])
-        self.assert_equal(found(after="2025-01-14"), [["Trip", "Soon", "Later"], [3], ["trains"]])
         self.assert_equal(found(**{"from": "2025-01-20"}), [["Later", "Soon", "Trip"], [3], ["trains"]])
         self.assert_equal(found("trains", to="2026-01-01"), [[], [], ["boats"]])
         self.assert_equal(found(**{"from": "2025-01-20", "to": "2025-01-31"}), [["Trip"], ["Trip"], []])
         self.assert_equal(found(**{"from": "2025-01-21", "to": "2025-01-31"}), [[], [], []])
-        for days in [{"to": "tomorrow"}, {"from": "2025-02-30"}, {"after": "2025-13-01"}]:
+        for days in [{"to": "tomorrow"}, {"from": "2025-02-30"}]:
             response = requests.get(f"{self.backend.url}/places/tiles/0/0/0", params=days, timeout=10)
             self.assert_equal(response.status_code, 404)
         streamer.delete_account()
@@ -643,7 +640,7 @@ class PlacesCountries(PlacesTestCase):
 
         self.assert_equal(counted(), [["greenland", 3, 2]])
         self.assert_equal(counted(to="2026-01-01"), [["greenland", 2, 1]])
-        self.assert_equal(counted(after="2026-01-01"), [["greenland", 1, 1]])
+        self.assert_equal(counted(**{"from": "2026-01-01"}), [["greenland", 1, 1]])
         self.assert_equal(counted("ice"), [["greenland", 1, 1]])
         self.assert_equal(counted("trains"), [])
         self.assert_equal(

@@ -302,13 +302,13 @@ fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         "UPDATE place_tags SET cell = (SELECT cell FROM places WHERE id = place)
          WHERE cell IS NULL;
          DROP INDEX IF EXISTS places_cell;
+         DROP INDEX IF EXISTS places_date_cell;
          CREATE INDEX IF NOT EXISTS places_cell_days
              ON places (cell, latitude, longitude, date, end_date);
          CREATE INDEX IF NOT EXISTS places_verified_cell
              ON places (cell, latitude, longitude, date, end_date) WHERE verified = 1;
          CREATE INDEX IF NOT EXISTS places_date ON places (date);
          CREATE INDEX IF NOT EXISTS places_updated ON places (updated_at);
-         CREATE INDEX IF NOT EXISTS places_date_cell ON places (date, cell);
          CREATE INDEX IF NOT EXISTS place_tags_tag_cell ON place_tags (tag, cell, place);
          CREATE INDEX IF NOT EXISTS place_tags_cell ON place_tags (cell, tag);",
     )?;

@@ -286,11 +286,9 @@ export function updatedText(updatedAt: number, language: string, now = Date.now(
   return relative.format(-Math.floor(days / 365), "year");
 }
 
-export type Days = { from?: string; to?: string; after?: string };
+export type Days = { from?: string; to?: string };
 
-export type When =
-  | { kind: "visited" | "planned" | "all" }
-  | { kind: "dates"; from?: string; to?: string };
+export type When = { kind: "all" } | { kind: "dates"; from?: string; to?: string };
 
 export const today = () => new Date(Date.now() + 14 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -314,25 +312,16 @@ export function pickedWhen(search: string): When {
   };
   const from = day("from");
   const to = day("to");
-  const kind = asked.get("when");
-  if (from || to || kind === "dates") {
+  if (from || to || asked.get("when") === "dates") {
     return { kind: "dates", ...(from && { from }), ...(to && { to }) };
   }
-  return { kind: kind === "planned" || kind === "all" ? kind : "visited" };
+  return { kind: "all" };
 }
 
-export function daysOf(when: When, day: string): Days {
-  switch (when.kind) {
-    case "visited":
-      return { to: day };
-    case "planned":
-      return { after: day };
-    case "all":
-      return {};
-    case "dates":
-      return { ...(when.from && { from: when.from }), ...(when.to && { to: when.to }) };
-  }
-}
+export const daysOf = (when: When): Days =>
+  when.kind === "dates"
+    ? { ...(when.from && { from: when.from }), ...(when.to && { to: when.to }) }
+    : {};
 
 const searchOf = (pairs: [string, string | undefined][]) => {
   const kept = pairs.filter(([, value]) => value !== undefined && value !== "");
@@ -379,9 +368,7 @@ export const filterSearch = ({
             ["to", when.to],
           ] satisfies [string, string | undefined][])
         : ([["when", "dates"]] satisfies [string, string][])
-      : when.kind === "visited"
-        ? []
-        : ([["when", when.kind]] satisfies [string, string][])),
+      : []),
     ...verifiedPairs(verified),
     ...(live === "all" ? [] : ([["live", live]] satisfies [string, string][])),
     ...updatedPairs(updated),
@@ -455,7 +442,6 @@ const tilePairs = ({
   ...tagPairs(tags),
   ["from", days.from],
   ["to", days.to],
-  ["after", days.after],
   ...verifiedPairs(verified),
 ];
 
@@ -477,23 +463,16 @@ export const latestSearch = (view: View, filters: TileFilters) =>
     ...filtersPairs(filters),
   ]);
 
-export const soonestFirst = (days: Days) => days.after !== undefined;
-
 export const inDays = (place: { date?: string; endDate?: string }, days: Days) =>
   (days.to === undefined || place.date === undefined || place.date <= days.to) &&
   (days.from === undefined ||
-    (place.date !== undefined &&
-      (lastDay(place.date, place.endDate) ?? place.date) >= days.from)) &&
-  (days.after === undefined || (place.date !== undefined && place.date > days.after));
+    (place.date !== undefined && (lastDay(place.date, place.endDate) ?? place.date) >= days.from));
 
-export function byDays<T extends { date?: string; endDate?: string }>(places: T[], days: Days) {
-  const found = places.filter((place) => inDays(place, days));
-  return soonestFirst(days)
-    ? found.sort((first, second) => (first.date ?? "").localeCompare(second.date ?? ""))
-    : found;
-}
+export const byDays = <T extends { date?: string; endDate?: string }>(places: T[], days: Days) =>
+  places.filter((place) => inDays(place, days));
 
-export const planned = (place: { date?: string }, day: string) => inDays(place, { after: day });
+export const planned = (place: { date?: string }, day: string) =>
+  place.date !== undefined && place.date > day;
 
 export const timelineDays = (places: { date?: string }[]) =>
   [
@@ -966,37 +945,31 @@ const boxIn = (view: View, box: View) =>
     ? box.west <= view.east && box.east >= view.west
     : box.east >= view.west || box.west <= view.east);
 
-const dayFirst = (first: string | undefined, second: string | undefined, soonest: boolean) =>
+const dayFirst = (first: string | undefined, second: string | undefined) =>
   first === second
     ? 0
     : first === undefined
       ? 1
       : second === undefined
         ? -1
-        : soonest
-          ? first.localeCompare(second)
-          : second.localeCompare(first);
+        : second.localeCompare(first);
 
 type Dated = { date?: string; updatedAt: number };
 
-export const shownOrder = (days: Days, updated: boolean) => (first: Dated, second: Dated) =>
-  updated
-    ? second.updatedAt - first.updatedAt
-    : dayFirst(first.date, second.date, soonestFirst(days));
+export const shownOrder = (updated: boolean) => (first: Dated, second: Dated) =>
+  updated ? second.updatedAt - first.updatedAt : dayFirst(first.date, second.date);
 
-export const latestIn = (view: View, places: SharedPlace[], days: Days = {}, updated = false) =>
-  placesIn(view, places).sort(shownOrder(days, updated)).slice(0, 50);
+export const latestIn = (view: View, places: SharedPlace[], updated = false) =>
+  placesIn(view, places).sort(shownOrder(updated)).slice(0, 50);
 
 type Summed = { count: number; more?: boolean; updatedAt: number; date?: string };
 
 function summed<T extends Summed>(
   entries: T[],
   keyOf: (entry: T) => string,
-  days: Days,
   updated: boolean,
 ): T[] {
-  const soonest = soonestFirst(days);
-  const order = shownOrder(days, updated);
+  const order = shownOrder(updated);
   const merged = new Map<string, T>();
   for (const entry of entries) {
     const known = merged.get(keyOf(entry));
@@ -1007,7 +980,7 @@ function summed<T extends Summed>(
     known.count += entry.count;
     known.more = known.more || entry.more;
     known.updatedAt = Math.max(known.updatedAt, entry.updatedAt);
-    if (dayFirst(entry.date, known.date, soonest) < 0) {
+    if (dayFirst(entry.date, known.date) < 0) {
       known.date = entry.date;
     }
   }
@@ -1016,8 +989,8 @@ function summed<T extends Summed>(
   );
 }
 
-export function travelerOf(page: string, places: Place[], days: Days): Traveler | null {
-  const [first] = [...places].sort(shownOrder(days, false));
+export function travelerOf(page: string, places: Place[]): Traveler | null {
+  const [first] = [...places].sort(shownOrder(false));
   if (!first) {
     return null;
   }
@@ -1035,16 +1008,10 @@ export function travelerOf(page: string, places: Place[], days: Days): Traveler 
   };
 }
 
-export function travelersIn(
-  view: View,
-  travelers: Traveler[],
-  days: Days = {},
-  updated = false,
-): Traveler[] {
+export function travelersIn(view: View, travelers: Traveler[], updated = false): Traveler[] {
   return summed(
     travelers.filter((traveler) => boxIn(view, traveler)),
     (traveler) => traveler.page,
-    days,
     updated,
   );
 }
@@ -1052,13 +1019,11 @@ export function travelersIn(
 export function countriesInView(
   view: View,
   countries: SharedCountry[],
-  days: Days = {},
   updated = false,
 ): ListedCountry[] {
   return summed(
     countries.filter((country) => boxIn(view, country)),
     (country) => country.tag,
-    days,
     updated,
   ).flatMap((country) => {
     const code = countryCode(country.tag);
@@ -1537,7 +1502,6 @@ export type Country = {
 
 export function countriesIn(
   places: { tags: string[]; date?: string; updatedAt: number }[],
-  days: Days = {},
   updated = false,
 ): Country[] {
   return summed(
@@ -1550,7 +1514,6 @@ export function countriesIn(
       }),
     ),
     (country) => country.tag,
-    days,
     updated,
   );
 }

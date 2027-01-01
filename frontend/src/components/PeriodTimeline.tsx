@@ -59,7 +59,7 @@ function monthsText(months: Months) {
 
 function whenText(when: When) {
   if (when.kind !== "dates") {
-    return when.kind === "visited" ? t("All time") : when.kind === "all" ? t("All") : t("Planned");
+    return t("All time");
   }
   if (when.from && when.to) {
     return dateText(when.from, language, when.to);
@@ -141,14 +141,11 @@ export default function PeriodTimeline(props: {
   };
   const marked = () => passing() ?? chosen();
   const edges = () =>
-    marked() ??
-    (props.when.kind === "visited" || props.when.kind === "all"
-      ? { from: first(), to: last() }
-      : null);
+    marked() ?? (props.when.kind === "all" ? { from: first(), to: last() } : null);
   const clear = () => edges() ?? { from: first(), to: last() };
   const path = (wanted: boolean) => {
     const { from, to } = clear();
-    const [start, end] = props.when.kind === "planned" ? [0, 0] : [x(from), x(to)];
+    const [start, end] = [x(from), x(to)];
     return bars()
       .flatMap((height, index) => {
         const month = bounds().first + index;
@@ -294,10 +291,10 @@ export default function PeriodTimeline(props: {
     props.onPick({ kind: "dates", from: dayAt(from), to: dayAt(to - 1) });
 
   const pick = (months: Months | null) =>
-    months ? pickPeriod(monthsPeriod(months)) : props.onPick({ kind: "visited" });
+    months ? pickPeriod(monthsPeriod(months)) : props.onPick({ kind: "all" });
 
   const isPicked = (months: Months | null) =>
-    months ? sameMonths(months, picked()) : props.when.kind === "visited";
+    months ? sameMonths(months, picked()) : props.when.kind === "all";
 
   const pickFitted = (months: Months | null) => {
     if (isPicked(months)) {
