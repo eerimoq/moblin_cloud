@@ -443,11 +443,10 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Changes,
             "create_item",
-            "Create a scene, widget, stream or macro and get its id. Its fields and their allowed values are in the schema of its kind, or of its type for a widget, so read that with get_schema first, unless you already have. get_item has a similar one to copy. A new widget is in no scene unless sceneIds names some, where it gets Moblin's usual place for its type, which update_item on the scene changes. Secrets, like keys and a stream's address, are only set with maySeeSecrets in list_pages. Without it the streamer enters them in Moblin. A new alerts, wheel of luck or browser widget shows nothing from the tip page until set_moblin_cloud_widget picks it.",
+            "Create a scene, widget, stream or macro and get its id. Its fields and their allowed values are in the schema of its kind, or of its type for a widget, so read that with get_schema first, unless you already have. get_item has a similar one to copy. A new widget is in no scene until update_item on a scene adds it. Secrets, like keys and a stream's address, are only set with maySeeSecrets in list_pages. Without it the streamer enters them in Moblin. A new alerts, wheel of luck or browser widget shows nothing from the tip page until set_moblin_cloud_widget picks it.",
             json!({
                 "kind": kind,
                 "item": {"type": "object", "description": "Its settings, with a name. The id is made for you."},
-                "sceneIds": {"type": "array", "items": {"type": "string"}, "description": "Ids of the scenes to add a new widget to."},
             }),
             &["kind", "item"],
         ),
@@ -1292,14 +1291,8 @@ impl Call<'_> {
         struct New {
             kind: Kind,
             item: Map<String, Value>,
-            #[serde(default, rename = "sceneIds")]
-            scene_ids: Vec<Uuid>,
         }
-        let New {
-            kind,
-            mut item,
-            scene_ids,
-        } = self.args()?;
+        let New { kind, mut item } = self.args()?;
         let id = Uuid::new_v4().to_string().to_uppercase();
         item.insert("id".to_string(), json!(id));
         let item = Value::Object(item);
@@ -1307,7 +1300,7 @@ impl Call<'_> {
             Kind::Scene => Control::CreateScene { scene: item },
             Kind::Widget => Control::CreateWidget {
                 widget: item,
-                scene_ids,
+                scene_ids: Vec::new(),
                 secrets: false,
             },
             Kind::Stream => Control::CreateStream {

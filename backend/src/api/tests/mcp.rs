@@ -702,6 +702,19 @@ async fn an_unknown_argument_is_refused_instead_of_ignored() {
         .await,
         Err("There is no argument named device. get_page_settings takes page.".to_string())
     );
+    assert_eq!(
+        call(
+            &address,
+            &token,
+            "create_item",
+            json!({"kind": "widget", "item": {"name": "Text", "type": "Text"}, "sceneIds": [SCENE]})
+        )
+        .await,
+        Err(
+            "There is no argument named sceneIds. create_item takes device, item, kind, page."
+                .to_string()
+        )
+    );
     let (result, ()) = tokio::join!(
         call(
             &address,
