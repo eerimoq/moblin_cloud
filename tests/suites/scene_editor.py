@@ -51,7 +51,9 @@ class SceneEditorReads(SceneEditorTestCase):
         self.assert_equal(options["canvasSize"], {"width": 1920, "height": 1080})
         video_source = next(widget for widget in widgets if widget["type"] == "Video source")
         self.assert_true(self.control({"getVideoSourceSnapshot": {"id": video_source["id"]}})["image"])
-        self.assert_equal(self.control({"getVideoSourceSnapshot": {"id": widgets[0]["id"]}})["image"], None)
+        self.assert_backend_error(
+            409, lambda: self.control({"getVideoSourceSnapshot": {"id": widgets[0]["id"]}})
+        )
 
 
 class SceneEditorChanges(SceneEditorTestCase):
@@ -73,6 +75,15 @@ class SceneEditorChanges(SceneEditorTestCase):
             self.assert_backend_error(
                 409, lambda: self.control({"createWidget": {"widget": widget, "sceneIds": []}})
             )
+            for alerts in [
+                {"chatBot": {"commands": [{"id": new_id(), "name": " "}]}},
+                {"speechToText": {"strings": [{"id": new_id(), "string": ""}]}},
+            ]:
+                blank = {"id": new_id(), "name": "Blank", "type": "Alerts", "enabled": True, "alerts": alerts}
+                self.assert_backend_error(
+                    409,
+                    lambda blank=blank: self.control({"createWidget": {"widget": blank, "sceneIds": []}}),
+                )
             scene_id = new_id()
             scene = {
                 "id": scene_id,

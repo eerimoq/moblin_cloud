@@ -82,7 +82,7 @@
       "commands": [
         {
           "id": "uuid",
-          "name": "string, the chat bot command's name, lower case without spaces",
+          "name": "string, the chat bot command's name, not blank, saved in lower case without spaces",
           "alert": "same as alerts.twitch.follows",
           "imageType": "File"
         }
@@ -92,7 +92,7 @@
       "strings": [
         {
           "id": "uuid",
-          "string": "string, the spoken words that show the alert",
+          "string": "string, the spoken words that show the alert, not blank",
           "alert": "same as alerts.twitch.follows"
         }
       ]
@@ -103,9 +103,9 @@
       "model": "string",
       "role": "string, the AI's personality"
     },
-    "aiEnabled": "boolean",
+    "aiEnabled": "boolean, only turned on when ai has a baseUrl, apiKey, model and role",
     "ttsMonster": {
-      "apiToken": "string, secret"
+      "apiToken": "string, secret, only changed on the phone, a change here is ignored"
     }
   }
 }

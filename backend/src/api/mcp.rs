@@ -870,6 +870,31 @@ struct Changes {
     changes: Map<String, Value>,
 }
 
+fn uppercase_ids(value: &mut Value) {
+    match value {
+        Value::String(text) if text.len() == 36 && Uuid::try_parse(text).is_ok() => {
+            *text = text.to_uppercase();
+        }
+        Value::Array(items) => items.iter_mut().for_each(uppercase_ids),
+        Value::Object(members) => members
+            .iter_mut()
+            .filter(|(name, _)| *name != "streamKey")
+            .for_each(|(_, member)| uppercase_ids(member)),
+        _ => {}
+    }
+}
+
+impl Changes {
+    fn patch(self) -> Map<String, Value> {
+        let mut patch = Value::Object(self.changes);
+        uppercase_ids(&mut patch);
+        match patch {
+            Value::Object(patch) => patch,
+            _ => Map::new(),
+        }
+    }
+}
+
 type Requested = (PlatformAction, &'static str, &'static str);
 
 struct Call<'a> {
@@ -1297,10 +1322,9 @@ impl Call<'_> {
 
     async fn update_item(&self) -> Result<Value, Failure> {
         let target: ItemId = self.args()?;
-        let Changes { mut changes } = self.args()?;
-        changes.remove("id");
+        let mut patch = self.args::<Changes>()?.patch();
+        patch.remove("id");
         let ItemId { kind, id } = target;
-        let patch = changes;
         let control = match kind {
             Kind::Scene => Control::PatchScene { id, patch },
             Kind::Widget => Control::PatchWidget {
@@ -1351,7 +1375,7 @@ impl Call<'_> {
 
     async fn update_settings(&self) -> Result<Value, Failure> {
         let kind = self.arg("kind")?;
-        let Changes { changes: mut patch } = self.args()?;
+        let mut patch = self.args::<Changes>()?.patch();
         let secrets = false;
         self.send(match kind {
             Settings::Chat => Control::PatchChat { patch, secrets },
@@ -2124,7 +2148,7 @@ const SETTINGS: [(&str, &str, &str); 6] = [
     (
         "chat",
         include_str!("schemas/chat.json"),
-        "Give null to clear a field.",
+        "Give null to clear a field. predefinedMessages and predefinedMessagesFilter are only changed on the phone, so a change to them is ignored. A language's voice in textToSpeechLanguageVoices can be replaced, and only removed when no other language has one.",
     ),
     (
         "audio",

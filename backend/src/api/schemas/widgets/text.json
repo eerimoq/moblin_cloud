@@ -1,6 +1,6 @@
 {
   "text": {
-    "formatString": "string, text with placeholders Moblin fills in, any letter case, and \\n for a new line: {time} {shortTime} {date} {fullDate} {bitrate} {bitrateAndTotal} {bonding} {resolution} {fps} {debugOverlay} {speed} {averageSpeed} {cyclingSpeed} {wind} (each takes a unit, {speed:km/h}: m/s, km/h or mph) {altitude} {altitudeAscent} {altitudeDescent} {splitAltitudeAscent} {splitAltitudeDescent} {distance} {splitDistance} (each takes a unit, {distance:km}: m, km, ft, yd, mi, nmi or ly) {slope} {conditions} {temperature} {feelsLikeTemperature} (each of the two takes a unit, {temperature:c}: k, c or f) {country} {countryFlag} {state} {area} {city} {neighborhood} {timer} {stopwatch} {checkbox} {rating} {lapTimes} {subtitles} ({subtitles:<language identifier>} for a translation) {muted} {heartRate} {runningPace} {runningCadence} {runningDistance} (each takes a device name, {heartRate:<device name>}) {activeEnergyBurned} {power} {stepCount} {workoutDistance} {cyclingPower} {cyclingCadence} {teslaBatteryLevel} {teslaDrive} {teslaMedia} {browserTitle} {gForce} {gForceRecentMax} {gForceMax} {latestSubscriber} {latestFollower} {systemMonitor}",
+    "formatString": "string, not empty in a new widget, text with placeholders Moblin fills in, any letter case, and \\n for a new line: {time} {shortTime} {date} {fullDate} {bitrate} {bitrateAndTotal} {bonding} {resolution} {fps} {debugOverlay} {speed} {averageSpeed} {cyclingSpeed} {wind} (each takes a unit, {speed:km/h}: m/s, km/h or mph) {altitude} {altitudeAscent} {altitudeDescent} {splitAltitudeAscent} {splitAltitudeDescent} {distance} {splitDistance} (each takes a unit, {distance:km}: m, km, ft, yd, mi, nmi or ly) {slope} {conditions} {temperature} {feelsLikeTemperature} (each of the two takes a unit, {temperature:c}: k, c or f) {country} {countryFlag} {state} {area} {city} {neighborhood} {timer} {stopwatch} {checkbox} {rating} {lapTimes} {subtitles} ({subtitles:<language identifier>} for a translation) {muted} {heartRate} {runningPace} {runningCadence} {runningDistance} (each takes a device name, {heartRate:<device name>}) {activeEnergyBurned} {power} {stepCount} {workoutDistance} {cyclingPower} {cyclingCadence} {teslaBatteryLevel} {teslaDrive} {teslaMedia} {browserTitle} {gForce} {gForceRecentMax} {gForceMax} {latestSubscriber} {latestFollower} {systemMonitor}",
     "backgroundColor": {
       "red": "integer, 0 to 255",
       "green": "integer, 0 to 255",
@@ -24,7 +24,7 @@
     "timers": [
       {
         "id": "uuid",
-        "delta": "integer, minutes its buttons add and remove: 1, 2, 5, 15 or 60",
+        "delta": "integer, minutes its buttons add and remove: 1, 2, 5, 15 or 60, 5 in a new widget",
         "endTime": "number, seconds since 1970 when it ends, kept by Moblin"
       }
     ],

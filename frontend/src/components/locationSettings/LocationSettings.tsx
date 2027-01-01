@@ -148,7 +148,7 @@ function PrivacyRegions(props: LocationFormProps) {
       >
         <ButtonRow
           label={t("Create")}
-          disabled={disabled()}
+          disabled={disabled() || props.location.privacyRegions.length >= 50}
           onClick={() =>
             props.edit((draft) => {
               draft.privacyRegions.push(newPrivacyRegion(newUuid()));

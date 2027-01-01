@@ -15,6 +15,7 @@ import { BackendError } from "../../data/backend";
 import {
   encodeScene,
   encodeWidget,
+  fixNewAlerts,
   migrateWidgetSizesToLayouts,
   normalizeScene,
   normalizeWidget,
@@ -396,6 +397,17 @@ export function createEditor(
             const players = clone(state.scoreboardPlayers);
             for (const widget of widgets) {
               const old = synced.widgets.find((candidate) => sameId(candidate.id, widget.id));
+              const gallery = state.gallery;
+              if (gallery && fixNewAlerts(widget, old, gallery)) {
+                setState((draft) => {
+                  const current = draft.widgets.find((candidate) =>
+                    sameId(candidate.id, widget.id),
+                  );
+                  if (current) {
+                    fixNewAlerts(current, old, gallery);
+                  }
+                });
+              }
               if (!old) {
                 const sceneIds = scenes
                   .filter(

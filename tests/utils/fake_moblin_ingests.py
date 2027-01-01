@@ -44,6 +44,11 @@ def find_stream(streams: list[dict], stream_id: str) -> dict | None:
     return next((stream for stream in streams if stream["id"].upper() == stream_id.upper()), None)
 
 
+def clean_url(url: str) -> str:
+    scheme, separator, rest = url.replace(" ", "").partition(":")
+    return scheme.lower() + separator + rest
+
+
 def shown(ingests: dict, secrets: bool) -> dict:
     ingests = copy.deepcopy(ingests)
     if not secrets:
@@ -106,6 +111,8 @@ def updated(old: dict, new: dict, secrets: bool) -> dict | None:
             secret = SECRETS.get(kind)
             if secret is not None and not secrets:
                 stream[secret] = "" if old_stream is None else old_stream[secret]
+            if secret is not None and (old_stream is None or old_stream[secret] != stream[secret]):
+                stream[secret] = clean_url(stream[secret]) if secret == "url" else stream[secret].strip()
             if old_stream is None:
                 if secret in ["streamKey", "streamId"]:
                     stream[secret] = stream[secret] or uuid.uuid4().hex

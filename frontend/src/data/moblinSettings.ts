@@ -1480,6 +1480,51 @@ export const encodeWidget = (widget: SettingsWidget): Record<string, unknown> =>
 export const encodeScene = (scene: SettingsScene): Record<string, unknown> =>
   encodeVideoSource(scene);
 
+export const allAlerts = (alerts: SettingsWidget["alerts"]): SettingsAlert[] => [
+  alerts.twitch.follows,
+  alerts.twitch.subscriptions,
+  alerts.twitch.raids,
+  alerts.kick.subscriptions,
+  alerts.kick.giftedSubscriptions,
+  alerts.kick.hosts,
+  alerts.kick.rewards,
+  alerts.moblinCloud.tips,
+  ...alerts.twitch.cheerBits.map((item) => item.alert),
+  ...alerts.kick.kickGifts.map((item) => item.alert),
+  ...alerts.chatBot.commands.map((item) => item.alert),
+  ...alerts.speechToText.strings.map((item) => item.alert),
+];
+
+export const fixNewAlerts = (
+  widget: SettingsWidget,
+  old: SettingsWidget | undefined,
+  gallery: AlertsMediaGallery,
+) => {
+  const firstImage = gallery.bundledImages[0];
+  const firstSound = gallery.bundledSounds[0];
+  if (widget.type !== "Alerts" || !firstImage || !firstSound) {
+    return false;
+  }
+  const known = old ? allAlerts(old.alerts) : [];
+  const images = [...gallery.bundledImages, ...gallery.customImages];
+  const sounds = [...gallery.bundledSounds, ...gallery.customSounds];
+  let fixed = false;
+  for (const alert of allAlerts(widget.alerts)) {
+    if (known.some((candidate) => sameId(candidate.id, alert.id))) {
+      continue;
+    }
+    if (!images.some((image) => sameId(image.id, alert.imageId))) {
+      alert.imageId = firstImage.id;
+      fixed = true;
+    }
+    if (alert.soundId !== null && !sounds.some((sound) => sameId(sound.id, alert.soundId))) {
+      alert.soundId = firstSound.id;
+      fixed = true;
+    }
+  }
+  return fixed;
+};
+
 export const makeUniqueName = (base: string, names: string[]) => {
   if (!names.includes(base)) {
     return base;

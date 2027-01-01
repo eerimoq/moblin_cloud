@@ -48,7 +48,7 @@ class IngestsSettingsChanges(IngestsSettingsTestCase):
             rtmpServer={
                 "streams": [
                     {"id": drone["id"], "name": "Big drone"},
-                    {"id": NEW_ID, "name": "Action camera", "streamKey": "actionkey"},
+                    {"id": NEW_ID, "name": "Action camera", "streamKey": " actionkey "},
                 ]
             }
         )
@@ -139,7 +139,8 @@ class IngestsSettingsSecrets(IngestsSettingsTestCase):
         )
         self.dashboard.set_assistant_secrets("twitch", assistant_id, True)
         self.assert_equal(as_assistant({"getIngests": {}})["ingests"], saved)
-        as_assistant({"patchIngests": {"patch": {"srtClient": {"streams": [client]}}}})
+        typed = {**client, "url": " SRT://192.168.1.5: 4000"}
+        as_assistant({"patchIngests": {"patch": {"srtClient": {"streams": [typed]}}}})
         self.assert_equal(self.ingests()["srtClient"], {"streams": [{**client, "enabled": False}]})
 
     def teardown(self):

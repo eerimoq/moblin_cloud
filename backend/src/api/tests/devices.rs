@@ -263,6 +263,23 @@ async fn controls_are_sent_to_moblin() {
         "Moblin could not answer. Try again.",
     )
     .await;
+    for (body, text) in [
+        (
+            json!({"instantReplay": {}}),
+            "Moblin is already saving an instant replay.",
+        ),
+        (
+            json!({"skipMediaShare": {}}),
+            "Moblin is not playing a video.",
+        ),
+    ] {
+        let call = tokio::spawn(control(body.clone()));
+        let request = receive(&mut socket).await;
+        assert_eq!(request["request"]["data"], body);
+        refuse(&mut socket, &request).await;
+        let response = call.await.unwrap().unwrap();
+        assert_answer(response, StatusCode::CONFLICT, text).await;
+    }
     let call = tokio::spawn(control(
         json!({"sendMessage": {"text": "Hi!", "name": "Someone else"}}),
     ));

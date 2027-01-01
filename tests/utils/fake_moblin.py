@@ -162,6 +162,24 @@ REACTIONS = {
     "megaCook",
     "swarmIt",
 }
+FILTERS = {
+    "pixellate",
+    "movie",
+    "grayScale",
+    "sepia",
+    "triple",
+    "twin",
+    "fourThree",
+    "crt",
+    "pinch",
+    "whirlpool",
+    "poll",
+    "blurFaces",
+    "privacy",
+    "beauty",
+    "moblinInMouth",
+    "cameraMan",
+}
 MACRO_FILTERS = {
     "Movie",
     "4:3",
@@ -275,12 +293,62 @@ def in_ranges(old: dict, new: dict, ranges: dict[str, tuple[float, float]]) -> b
     return all(new[key] == old[key] or low <= new[key] <= high for key, (low, high) in ranges.items())
 
 
+def changed_to_blank(old: list[dict], new: list[dict], key: str) -> bool:
+    return any(
+        item.get(key, "").strip() == "" and item.get(key, "") != (find(old, item["id"]) or {}).get(key)
+        for item in new
+    )
+
+
+def valid_alerts(old: dict | None, widget: dict) -> bool:
+    return not any(
+        changed_to_blank(get_path(old or {}, path) or [], get_path(widget, path) or [], key)
+        for path, key in [
+            (["alerts", "chatBot", "commands"], "name"),
+            (["alerts", "speechToText", "strings"], "string"),
+        ]
+    )
+
+
+def all_alerts(widget: dict | None) -> list[dict]:
+    alerts = (widget or {}).get("alerts", {})
+    singles = [
+        ("twitch", "follows"),
+        ("twitch", "subscriptions"),
+        ("twitch", "raids"),
+        ("kick", "subscriptions"),
+        ("kick", "giftedSubscriptions"),
+        ("kick", "hosts"),
+        ("kick", "rewards"),
+        ("moblinCloud", "tips"),
+    ]
+    lists = [
+        ("twitch", "cheerBits"),
+        ("kick", "kickGifts"),
+        ("chatBot", "commands"),
+        ("speechToText", "strings"),
+    ]
+    found = [get_path(alerts, list(path)) for path in singles]
+    for path in lists:
+        found += [item.get("alert") for item in get_path(alerts, list(path)) or []]
+    return [alert for alert in found if isinstance(alert, dict)]
+
+
+def fix_new_alerts(old: dict | None, widget: dict, gallery: dict):
+    known = [alert.get("id", "").upper() for alert in all_alerts(old)]
+    images = gallery["bundledImages"] + gallery.get("customImages", [])
+    sounds = gallery["bundledSounds"] + gallery.get("customSounds", [])
+    for alert in all_alerts(widget):
+        if alert.get("id", "").upper() in known:
+            continue
+        if find(images, alert.get("imageId") or "") is None:
+            alert["imageId"] = gallery["bundledImages"][0]["id"]
+        if alert.get("soundId") is not None and find(sounds, alert["soundId"]) is None:
+            alert["soundId"] = gallery["bundledSounds"][0]["id"]
+
+
 def index_of(items: list[dict], item_id: str) -> int | None:
     return next((index for index, item in enumerate(items) if same_id(item["id"], item_id)), None)
-
-
-def optional(key: str, data: bytes | None) -> dict:
-    return {} if data is None else {key: base64.b64encode(data).decode()}
 
 
 def wheel_of(options: list[dict] | None) -> dict | None:
@@ -586,14 +654,15 @@ class FakeMoblin:
                 timer.start()
         self.send_media()
 
-    def finish_media(self, request_id: str | None = None, reason: str = "finished"):
+    def finish_media(self, request_id: str | None = None, reason: str = "finished") -> bool:
         with self._media_lock:
             playing = self.media_playing
             if playing is None or request_id not in (None, playing["requestId"]):
-                return
+                return False
             self.media_last_ended = {"requestId": playing["requestId"], "reason": {reason: {}}}
             self.media_playing = None
         self.send_media()
+        return True
 
     def change_icon(self, icon: str):
         self.icon = icon
@@ -705,10 +774,7 @@ class FakeMoblin:
             "deleteScene": lambda: self.delete_item("scenes", body["id"]),
             "deleteWidget": lambda: self.delete_item("widgets", body["id"]),
             "setScoreboardPlayers": lambda: self.set_scoreboard_players(body["players"]),
-            "getVideoSourceSnapshot": lambda: (
-                OK,
-                {"getVideoSourceSnapshot": optional("image", self.video_source_snapshot(body["id"]))},
-            ),
+            "getVideoSourceSnapshot": lambda: self.get_video_source_snapshot(body["id"]),
             **self.stream_handlers(body),
             "getChat": lambda: (
                 OK,
@@ -907,6 +973,10 @@ class FakeMoblin:
             )
             and all(len({item["id"].upper() for item in items}) == len(items) for items in lists)
             and all(not url or url.startswith(("http://", "https://")) for url in urls)
+            and not any(
+                changed_to_blank(get_path(old, ["nicknames", "nicknames"]) or [], lists[1], key)
+                for key in ["user", "nickname"]
+            )
             and all(self.valid_permissions(old_commands.get(name, {}), commands[name]) for name in commands)
             and all(self.valid_custom_command(old, command) for command in chat.get("customCommands", []))
             and all(self.valid_alias(old.get("aliases", []), alias) for alias in chat.get("aliases", []))
@@ -1325,8 +1395,9 @@ class FakeMoblin:
 
     def create_item(self, kind: str, item: dict) -> tuple[dict, dict | None]:
         items = self.database[kind]
-        if find(items, item["id"]) is not None:
+        if find(items, item["id"]) is not None or not valid_alerts(None, item):
             return ERROR, None
+        fix_new_alerts(None, item, self.gallery())
         items.append(item)
         self.remove_dead_scene_widgets()
         self.scenes_changed()
@@ -1339,6 +1410,9 @@ class FakeMoblin:
             return ERROR, None
         if kind == "scenes" and not item.get("enabled", True) and self.is_last_enabled_scene(items[index]):
             return ERROR, None
+        if not valid_alerts(items[index], item):
+            return ERROR, None
+        fix_new_alerts(items[index], item, self.gallery())
         items[index] = item
         self.remove_dead_scene_widgets()
         self.scenes_changed()
@@ -1370,11 +1444,11 @@ class FakeMoblin:
         if kind == "widgets" and picked is not None and same_id(picked, item_id):
             self.send_media()
 
-    def video_source_snapshot(self, widget_id: str) -> bytes | None:
+    def get_video_source_snapshot(self, widget_id: str) -> tuple[dict, dict | None]:
         found = find(self.database["widgets"], widget_id)
         if found is None or found.get("type") != "Video source":
-            return None
-        return self.frame()
+            return ERROR, None
+        return OK, {"getVideoSourceSnapshot": {"image": base64.b64encode(self.frame()).decode()}}
 
     def set_scoreboard_players(self, players: list[dict]) -> tuple[dict, dict | None]:
         if len({player["id"].upper() for player in players}) != len(players):
@@ -1558,6 +1632,9 @@ class FakeMoblin:
         elif kind == "triggerReaction" and next(iter(body["reaction"])) not in REACTIONS:
             LOGGER.debug("Unknown reaction %s", body)
             result = {"unknownRequest": {}}
+        elif kind == "setFilter" and next(iter(body["filter"])) not in FILTERS:
+            LOGGER.debug("Unknown filter %s", body)
+            result = {"unknownRequest": {}}
         elif kind == "tip" and "message" in body["kind"] and self.refuse_tips:
             LOGGER.debug("Refusing tip %s", body)
             result = {"error": {}}
@@ -1588,7 +1665,6 @@ class FakeMoblin:
                 "torchLevel": max(0.01, min(1.0, body.get("level", self.state["torchLevel"]))),
             },
             "setZoom": lambda: {"zoom": body["x"]},
-            "setZoomPreset": lambda: self.zoom_preset(body["id"].upper()),
             "setScene": lambda: {"scene": body["id"].upper()},
             "setMic": lambda: {"mic": body["id"]},
             "setBitratePreset": lambda: {"bitrate": body["id"].upper()},
@@ -1599,6 +1675,10 @@ class FakeMoblin:
             return {"error": {}}, None
         if kind in changes:
             self.change_state(**changes[kind]())
+        elif kind == "setZoomPreset":
+            preset = find(self.database["camera"]["zoom"]["back"], body["id"])
+            assert preset is not None
+            self.change_state(zoomPreset=preset["id"], zoom=float(preset["x"]))
         elif kind in (
             "setMoblinCloudAlertsWidget",
             "setMoblinCloudWheelOfLuckWidget",
@@ -1607,24 +1687,19 @@ class FakeMoblin:
         ):
             wheel = kind in ("setMoblinCloudWheelOfLuckWidget", "setTipsWheelOfLuckWidget")
             widget_id = body.get("id")
-            widget = None if widget_id is None else find(self.database["widgets"], widget_id)
-            if widget_id is None or (
-                widget is not None and widget["type"] == ("Wheel of luck" if wheel else "Alerts")
-            ):
-                key = "wheelOfLuckWidgetId" if wheel else "alertsWidgetId"
-                self.database["moblinCloud"][key] = None if widget_id is None else widget_id.upper()
-                if wheel:
-                    self.send_wheel()
+            key = "wheelOfLuckWidgetId" if wheel else "alertsWidgetId"
+            self.database["moblinCloud"][key] = None if widget_id is None else widget_id.upper()
+            if wheel:
+                self.send_wheel()
         elif kind == "setTipsMediaShareWidget":
             widget_id = body.get("id")
-            widget = None if widget_id is None else find(self.database["widgets"], widget_id)
-            if widget_id is None or (widget is not None and widget["type"] == "Browser"):
-                self.database["moblinCloud"]["mediaShareWidgetId"] = (
-                    None if widget_id is None else widget_id.upper()
-                )
-                self.send_media()
+            self.database["moblinCloud"]["mediaShareWidgetId"] = (
+                None if widget_id is None else widget_id.upper()
+            )
+            self.send_media()
         elif kind == "skipMediaShare":
-            self.finish_media(reason="skipped")
+            if not self.finish_media(reason="skipped"):
+                return ERROR, None
         elif kind == "setStream":
             stream = find(self.database["streams"], body["id"])
             assert stream is not None
@@ -1636,10 +1711,10 @@ class FakeMoblin:
         elif kind == "setSrtConnectionPrioritiesEnabled":
             self.priorities_enabled = body["enabled"]
         elif kind == "setSrtConnectionPriority":
-            for priority in self.priorities:
-                if priority["id"] == body["id"].upper():
-                    priority["priority"] = max(1, min(10, body["priority"]))
-                    priority["enabled"] = body["enabled"]
+            priority = find(self.priorities, body["id"])
+            assert priority is not None
+            priority["priority"] = max(1, min(10, body["priority"]))
+            priority["enabled"] = body["enabled"]
         elif kind == "setAutoSceneSwitcher":
             switcher = body.get("id")
             self.database["autoSceneSwitchers"]["switcherId"] = switcher and switcher.upper()
@@ -1676,14 +1751,24 @@ class FakeMoblin:
             "setBitratePreset": settings["bitratePresets"],
             "startMacro": self.database["macros"]["macros"],
             "stopMacro": self.database["macros"]["macros"],
+            "setZoomPreset": self.database["camera"]["zoom"]["back"],
+            "setSrtConnectionPriority": self.priorities,
+            "setAutoSceneSwitcher": self.database["autoSceneSwitchers"]["switchers"],
         }
-        return kind not in items or find(items[kind], body["id"]) is not None
-
-    def zoom_preset(self, preset: str) -> dict:
-        zoom = next(
-            (item["x"] for item in self.database["camera"]["zoom"]["back"] if item["id"] == preset), 1.0
-        )
-        return {"zoomPreset": preset, "zoom": float(zoom)}
+        types = {
+            "setMoblinCloudAlertsWidget": "Alerts",
+            "setTipsAlertsWidget": "Alerts",
+            "setMoblinCloudWheelOfLuckWidget": "Wheel of luck",
+            "setTipsWheelOfLuckWidget": "Wheel of luck",
+            "setTipsMediaShareWidget": "Browser",
+        }
+        item_id = body.get("id")
+        if item_id is None:
+            return kind in types or kind == "setAutoSceneSwitcher" or kind not in items
+        if kind in types:
+            widget = find(self.database["widgets"], item_id)
+            return widget is not None and widget["type"] == types[kind]
+        return kind not in items or find(items[kind], item_id) is not None
 
     def status(self) -> dict:
         live = self.state["streaming"]

@@ -12,6 +12,7 @@ import type { CameraFormProps } from "./CameraSettings";
 import { editById, sameId } from "../../data/moblinSettings";
 import { allLuts } from "../../data/moblinCameraSettings";
 import { removeWhere } from "../../store";
+import { isValidNonEmpty } from "../../data/streamUrls";
 import { t } from "../../i18n";
 
 function DiskLuts(props: CameraFormProps & { kind: "diskLutsCube" | "diskLutsPng" }) {
@@ -28,6 +29,7 @@ function DiskLuts(props: CameraFormProps & { kind: "diskLutsCube" | "diskLutsPng
               stack={props.stack}
               label={t("Name")}
               value={lut.name}
+              validate={isValidNonEmpty}
               onSubmit={(name) =>
                 props.edit((draft) =>
                   editById(draft.color[props.kind], lut.id, (item) => {

@@ -82,18 +82,18 @@
   "fps": "integer, one of 120, 100, 60, 50, 30, 25, 15, not changed while live or recording",
   "autoFps": "boolean, low light boost",
   "bitrate": "integer, bits per second, 50000 to 50000000",
-  "bitrateRateControl": "ABR | CBR | VBR, VBR needs iOS 26, not changed while live",
+  "bitrateRateControl": "ABR | CBR | VBR, VBR needs iOS 26 and is saved as ABR on an older one, not changed while live",
   "codec": "H.265/HEVC | H.264/AVC, not changed while live",
-  "h264Profile": "Baseline | Main | High, used when codec is H.264/AVC",
+  "h264Profile": "Baseline | Main | High, used when codec is H.264/AVC, not changed while live",
   "colorRange": "Full | Limited, not changed while live or recording",
   "bFrames": "boolean, not changed while live",
   "adaptiveEncoderResolution": "boolean, not changed while live",
-  "adaptiveEncoderResolutionThreashold": "number, 1 to 3, scales the bitrates where the resolution drops",
+  "adaptiveEncoderResolutionThreashold": "number, 1 to 3, scales the bitrates where the resolution drops, not changed while live",
   "srt": {
-    "latency": "integer, milliseconds, 0 to 65535",
-    "maximumBandwidthFollowInput": "boolean",
-    "overheadBandwidth": "integer, percent, 5 to 100",
-    "adaptiveBitrateEnabled": "boolean",
+    "latency": "integer, milliseconds, 0 to 65535, not changed while live",
+    "maximumBandwidthFollowInput": "boolean, not changed while live",
+    "overheadBandwidth": "integer, percent, 5 to 100, not changed while live",
+    "adaptiveBitrateEnabled": "boolean, not changed while live",
     "adaptiveBitrate": {
       "algorithm": "one of {\"belabox\": {}} | {\"fastIrl\": {}} | {\"slowIrl\": {}} | {\"customIrl\": {}}",
       "fastIrlSettings": {
@@ -124,42 +124,42 @@
         }
       ]
     },
-    "dnsLookupStrategy": "System | IPv4 | IPv6 | IPv4 and IPv6",
-    "implementation": "Moblin | Official",
-    "srtlaImplementation": "Classic | Experimental",
-    "bigPackets": "boolean"
+    "dnsLookupStrategy": "System | IPv4 | IPv6 | IPv4 and IPv6, not changed while live",
+    "implementation": "Moblin | Official, not changed while live",
+    "srtlaImplementation": "Classic | Experimental, not changed while live",
+    "bigPackets": "boolean, not changed while live"
   },
   "rtmp": {
-    "adaptiveBitrateEnabled": "boolean"
+    "adaptiveBitrateEnabled": "boolean, not changed while live"
   },
   "rist": {
-    "adaptiveBitrateEnabled": "boolean",
-    "bonding": "boolean"
+    "adaptiveBitrateEnabled": "boolean, not changed while live",
+    "bonding": "boolean, not changed while live"
   },
   "whip": {
     "headers": [
       {
-        "name": "string, secret, Authorization, no other can be added",
+        "name": "string, secret, Authorization, no other can be added, the headers are not changed while live",
         "value": "string, secret, starts with Bearer and a space"
       }
     ],
-    "httpTransport": "one of {\"standard\": {}} | {\"remoteControl\": {}}"
+    "httpTransport": "one of {\"standard\": {}} | {\"remoteControl\": {}}, not changed while live"
   },
-  "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic",
+  "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic, not changed while live",
   "audioCodec": "AAC | OPUS, not changed while live",
-  "audioBitrate": "integer, bits per second, 32000 to 320000 in steps of 32000",
+  "audioBitrate": "integer, bits per second, 32000 to 320000 in steps of 32000, not changed while live",
   "chat": {
     "bttvEmotes": "boolean",
     "ffzEmotes": "boolean",
     "seventvEmotes": "boolean"
   },
   "recording": {
-    "overrideStream": "boolean, record with resolution below and not the stream's",
-    "resolution": "4032x3024 | 3840x2160 | 2560x1440 | 1920x1440 | 1920x1080 | 1664x936 | 1280x720 | 1024x768 | 960x540 | 854x480 | 640x360 | 426x240, used when overrideStream is true",
-    "videoCodec": "H.265/HEVC | H.264/AVC",
-    "videoBitrate": "integer, bits per second, up to 50000000, 0 is automatic",
-    "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic",
-    "audioBitrate": "integer, bits per second, steps of 32000 up to 320000, 0 is automatic",
+    "overrideStream": "boolean, record with resolution below and not the stream's, not changed while live or recording",
+    "resolution": "4032x3024 | 3840x2160 | 2560x1440 | 1920x1440 | 1920x1080 | 1664x936 | 1280x720 | 1024x768 | 960x540 | 854x480 | 640x360 | 426x240, used when overrideStream is true, not changed while live or recording",
+    "videoCodec": "H.265/HEVC | H.264/AVC, not changed while recording",
+    "videoBitrate": "integer, bits per second, up to 50000000, 0 is automatic, not changed while recording",
+    "maxKeyFrameInterval": "integer, seconds, 0 to 10, 0 is automatic, not changed while recording",
+    "audioBitrate": "integer, bits per second, steps of 32000 up to 320000, 0 is automatic, not changed while recording",
     "autoStartRecording": "boolean, start recording when going live",
     "autoStopRecording": "boolean, stop recording when the stream ends",
     "cleanRecordings": "boolean, record without widgets",
@@ -172,8 +172,8 @@
   "backgroundStreaming": "boolean",
   "backgroundStreamingPiP": "boolean, picture in picture when backgroundStreaming is true",
   "estimatedViewerDelay": "number, seconds, 0 to 15",
-  "ntpPoolAddress": "string, for timecodes, changed only when codec is H.265/HEVC",
-  "timecodesEnabled": "boolean, changed only for SRT and RIST streams with codec H.265/HEVC",
+  "ntpPoolAddress": "string, for timecodes, changed only when codec is H.265/HEVC, not changed while live",
+  "timecodesEnabled": "boolean, changed only for SRT and RIST streams with codec H.265/HEVC, not changed while live",
   "replay": {
     "enabled": "boolean",
     "transitionType": "fade | stingers | none",
@@ -199,7 +199,7 @@
   "multiStreaming": {
     "destinations": [
       {
-        "name": "string, not empty, unique in the stream, entries are matched by position",
+        "name": "string, not empty, unique in the stream. The entries have no ids, so the list replaces the stream's: give every entry whole, also its url, or the url becomes a made up one. None is added or removed while live or recording, and none is added to a stream that is not RTMP",
         "url": "string, secret, an rtmp:// or rtmps:// address like the stream's url, not changed while live or recording",
         "enabled": "boolean, only changed for RTMP streams, not while live or recording"
       }

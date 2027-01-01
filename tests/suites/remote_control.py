@@ -205,6 +205,12 @@ class RemoteControlDeviceStatus(RemoteControlTestCase):
                 ),
                 "Moblin could not answer. Try again.",
             )
+            self.assert_backend_error(
+                502,
+                lambda: self.dashboard.control_device(
+                    page_id, device, {"setFilter": {"filter": {"fishEye": {}}, "on": True}}
+                ),
+            )
             self.dashboard.control_device(page_id, device, {"setMute": {"on": True}})
             self.wait_until(
                 lambda: events.wait_for("state")["data"].get("muted") is True, "the mute to be reported"
@@ -290,6 +296,12 @@ class RemoteControlMoblinCloudSettings(RemoteControlTestCase):
                 422,
                 lambda: self.dashboard.control_device(
                     page_id, device, {"setMoblinCloudWheelOfLuckWidget": {"id": "W"}}
+                ),
+            )
+            self.assert_backend_error(
+                502,
+                lambda: self.dashboard.control_device(
+                    page_id, device, {"setMoblinCloudWheelOfLuckWidget": {"id": alerts}}
                 ),
             )
             self.dashboard.control_device(page_id, device, {"setTipsWheelOfLuckWidget": {}})

@@ -6,6 +6,7 @@ import { t, tRich } from "../../../i18n";
 
 export function General(props: WizardPageProps) {
   const wizard = props.wizard;
+  const name = () => wizard.state.name.trim();
   return (
     <>
       <Field
@@ -54,7 +55,7 @@ export function General(props: WizardPageProps) {
       <Section>
         <ButtonRow
           label={t("Create")}
-          disabled={wizard.state.name === ""}
+          disabled={name() === "" || wizard.uniqueName(name()) !== name()}
           onClick={() => wizard.create()}
         />
       </Section>

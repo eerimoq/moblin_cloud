@@ -175,8 +175,8 @@
     "nicknames": [
       {
         "id": "uuid, unique, a new one for a new nickname",
-        "user": "string, the user's name",
-        "nickname": "string, shown and said instead of the name"
+        "user": "string, the user's name, not blank",
+        "nickname": "string, shown and said instead of the name, not blank"
       }
     ]
   },

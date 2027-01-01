@@ -57,6 +57,15 @@ fn control_failure(control: &Control, error: RequestError) -> Failure {
             &format!("Moblin refused the change. Reload the {edits} and try again."),
         );
     }
+    if error == RequestError::Failed
+        && let Some(text) = match control {
+            Control::InstantReplay {} => Some("Moblin is already saving an instant replay."),
+            Control::SkipMediaShare {} => Some("Moblin is not playing a video."),
+            _ => None,
+        }
+    {
+        return failure("nothing-done", StatusCode::CONFLICT, text);
+    }
     request_failure(error)
 }
 

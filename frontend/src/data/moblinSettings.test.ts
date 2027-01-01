@@ -7,6 +7,7 @@ import {
   encodeEffect,
   encodeScene,
   encodeWidget,
+  fixNewAlerts,
   makeUniqueName,
   migrateWidgetSizesToLayouts,
   newWidget,
@@ -411,5 +412,54 @@ describe("encodeScene", () => {
     expect(encoded.backCameraId).toBeUndefined();
     expect(encoded.widgets).toEqual(scene.widgets);
     expect(normalizeScene(roundTrip(encoded))).toEqual(scene);
+  });
+});
+
+describe("fixNewAlerts", () => {
+  const gallery = {
+    bundledImages: [{ id: "11111111-1111-4111-8111-111111111111", name: "Pixels" }],
+    customImages: [{ id: "22222222-2222-4222-8222-222222222222", name: "Mine" }],
+    bundledSounds: [{ id: "33333333-3333-4333-8333-333333333333", name: "Notification" }],
+    customSounds: [],
+  };
+
+  test("a new widget's alerts get Moblin's first image and sound", () => {
+    const widget = defaultWidget(widgetId, "Alerts");
+    widget.alerts.twitch.raids.imageId = "22222222-2222-4222-8222-222222222222";
+    widget.alerts.twitch.raids.soundId = null;
+    expect(fixNewAlerts(widget, undefined, gallery)).toBe(true);
+    expect([
+      widget.alerts.twitch.follows.imageId,
+      widget.alerts.twitch.follows.soundId,
+      widget.alerts.twitch.cheerBits[0].alert.imageId,
+      widget.alerts.twitch.raids.imageId,
+      widget.alerts.twitch.raids.soundId,
+    ]).toEqual([
+      "11111111-1111-4111-8111-111111111111",
+      "33333333-3333-4333-8333-333333333333",
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      null,
+    ]);
+    expect(fixNewAlerts(widget, undefined, gallery)).toBe(false);
+  });
+
+  test("only the alerts Moblin does not have are fixed", () => {
+    const old = defaultWidget(widgetId, "Alerts");
+    const widget = defaultWidget(widgetId, "Alerts");
+    const follows = widget.alerts.twitch.follows.imageId;
+    widget.alerts.twitch.cheerBits.push({
+      ...widget.alerts.twitch.cheerBits[0],
+      alert: { ...widget.alerts.twitch.follows, id: "44444444-4444-4444-8444-444444444444" },
+    });
+    expect(fixNewAlerts(widget, old, gallery)).toBe(true);
+    expect([
+      widget.alerts.twitch.follows.imageId === follows,
+      widget.alerts.twitch.cheerBits[1].alert.imageId,
+    ]).toEqual([true, "11111111-1111-4111-8111-111111111111"]);
+  });
+
+  test("other widgets are left alone", () => {
+    expect(fixNewAlerts(defaultWidget(widgetId, "Text"), undefined, gallery)).toBe(false);
   });
 });

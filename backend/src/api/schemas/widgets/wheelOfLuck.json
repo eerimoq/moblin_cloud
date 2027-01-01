@@ -4,7 +4,7 @@
     "onlyShowWhenSpinning": "boolean",
     "options": [
       {
-        "id": "uuid",
+        "id": "uuid, the wheel always has at least one option",
         "text": "string",
         "weight": "integer, one of 1 to 10, 20, 40, 60, 80, 100",
         "function": "Unused | Record | Stream | Zoom in | Zoom out | Gimbal up | Gimbal down | Gimbal left | Gimbal right | Gimbal preset | Gimbal animate | Gimbal tracking | Mute | Torch | Black screen | Scene | Switch scene | Widget | Macro | Stream deck layout | Play sound | Instant replay | Stop replay | Snapshot | Pause TTS | Pixellate | Movie | Gray scale | Sepia | Triple | Twin | 4:3 | Pinch | Whirlpool | Poll | Blur faces | Privacy | Beauty | Camera man, run when the option wins; zoom, gimbal direction and gimbal preset are refused",

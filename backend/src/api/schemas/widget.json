@@ -5,7 +5,7 @@
   "enabled": "boolean",
   "effects": [
     {
-      "id": "uuid, keep it to change the effect",
+      "id": "uuid, keep it to change the effect. Only Browser, Map, QR code, Image, Snapshot and Video source widgets have effects, and a change to another widget's is ignored",
       "enabled": "boolean",
       "type": "shape | grayScale | sepia | whirlpool | pinch | removeBackground | dewarp360 | anamorphicLens | lut | opacity | mask, can't be changed",
       "removeBackground": {

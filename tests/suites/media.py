@@ -286,6 +286,11 @@ class MediaModerated(MediaTestCase):
             )
             self.assert_equal([video["id"] for video in self.dashboard.media_queue()["queued"]], [first])
             self.assert_equal(player.tip_with_id(first), None, "nothing is sent while paused")
+            self.assert_backend_error(
+                409,
+                lambda: self.dashboard.control_device(self.page_id, "PLAYER", {"skipMediaShare": {}}),
+                "Moblin is not playing a video.",
+            )
             self.assert_equal(self.dashboard.pause_media(False), {})
             self.wait_until(
                 lambda: (self.dashboard.media_queue()["playing"] or {}).get("id") == first,

@@ -67,6 +67,11 @@ class ChatSettingsChanges(ChatSettingsTestCase):
         self.assert_equal(self.chat()["aliases"], [renamed, alias])
         command = chat["customCommands"][0]
         self.assert_backend_error(409, lambda: self.update(customCommands=[command, command]))
+        nickname = {"id": "5D4C3B2A-1F0E-4D9C-8B7A-6F5E4D3C2B1A", "user": "someone", "nickname": " "}
+        self.assert_backend_error(409, lambda: self.update(nicknames={"nicknames": [nickname]}))
+        self.assert_backend_error(
+            409, lambda: self.update(nicknames={"nicknames": [{**nickname, "user": "", "nickname": "Name"}]})
+        )
         self.assert_backend_error(409, lambda: self.update(customCommands=[{**command, "name": ""}]))
         self.assert_backend_error(
             409, lambda: self.update(botCommandPermissions={"scene": {"minimumSubscriberTier": 4}})

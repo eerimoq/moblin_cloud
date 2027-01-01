@@ -4,7 +4,7 @@
     "slides": [
       {
         "id": "uuid",
-        "widgetId": "uuid or null, the id from list_items of a Text or Image widget",
+        "widgetId": "uuid, the id from list_items of a Text or Image widget. A new slide needs one, and a new slideshow at least one slide",
         "time": "integer, seconds shown: 5, 10, 15, 30, 45, 60, 90, 120, 180, 240 or 300"
       }
     ]

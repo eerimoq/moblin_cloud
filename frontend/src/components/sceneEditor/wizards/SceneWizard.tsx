@@ -24,7 +24,8 @@ export function SceneWizard(props: {
 }) {
   const editor = props.editor;
   const [scene, setScene] = createSignal(defaultScene(newUuid()));
-  const [name, setName] = createSignal("");
+  const [typed, setName] = createSignal("");
+  const name = () => typed().trim();
   const nameError = () =>
     editor.state.scenes.some((candidate) => candidate.name === name())
       ? t("The name '{name}' is already in use.", { name: name() })
@@ -61,7 +62,7 @@ export function SceneWizard(props: {
           <>
             <InlineField
               header={t("Name")}
-              value={name()}
+              value={typed()}
               placeholder={t("My scene")}
               error={nameError()}
               onInput={setName}

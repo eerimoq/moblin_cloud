@@ -1068,7 +1068,12 @@ async fn only_the_changes_are_sent_and_never_another_id() {
         &mut socket,
         json!({"patchMacro": {
             "id": MACRO.to_lowercase(),
-            "patch": {"name": "Outro", "sound": null, "repeat": {"count": 3}},
+            "patch": {
+                "name": "Outro",
+                "sound": null,
+                "repeat": {"count": 3},
+                "actions": [{"id": "3F2B8C1E-5A4D-4E7F-9B6A-1C2D3E4F5A6B"}],
+            },
         }}),
         Value::Null,
     );
@@ -1079,6 +1084,7 @@ async fn only_the_changes_are_sent_and_never_another_id() {
             "update_item",
             json!({"kind": "macro", "id": MACRO, "changes": {
                 "id": "changed", "name": "Outro", "sound": null, "repeat": {"count": 3},
+                "actions": [{"id": "3f2b8c1e-5a4d-4e7f-9b6a-1c2d3e4f5a6b"}],
             }})
         ),
         moblin

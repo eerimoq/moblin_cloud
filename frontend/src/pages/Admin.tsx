@@ -104,6 +104,7 @@ const reasonLabels: Record<string, string> = {
   "too-many-calls": "Over 60 calls in a minute",
   "not-found": "Nothing with that id",
   refused: "Moblin refused the change",
+  "nothing-done": "Moblin had nothing to replay or skip",
 };
 
 const problemReasons = [
