@@ -31,6 +31,7 @@ export function timelineStrip(options: {
   range: () => Period;
   edges: () => Period | null;
   startSpan: () => number;
+  isCarried?: () => boolean;
   onPress: () => void;
   onWheel?: () => void;
   onTimeStart?: (at: number) => void;
@@ -163,7 +164,9 @@ export function timelineStrip(options: {
   createEffect(
     () => ({ span: span(), day: options.at() }),
     (view) => {
-      Object.assign(timelineView, view);
+      if (options.isCarried?.() ?? true) {
+        Object.assign(timelineView, view);
+      }
     },
   );
 
@@ -300,6 +303,7 @@ export function timelineStrip(options: {
 
 export function TimelineBox(props: {
   columns: string;
+  disabled?: boolean;
   menu?: JSX.Element;
   onKeyDown?: (event: KeyboardEvent) => void;
   onClick?: (event: MouseEvent) => void;
@@ -318,11 +322,15 @@ export function TimelineBox(props: {
   });
 
   return (
-    <div ref={(element) => (box = element)} class="relative shrink-0 select-none">
+    <div
+      ref={(element) => (box = element)}
+      inert={props.disabled}
+      class="relative shrink-0 bg-card select-none"
+    >
       <div
         role="group"
         aria-label={t("Timeline")}
-        class={`grid ${props.columns} grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px]`}
+        class={`grid ${props.columns} grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] ${props.disabled ? "opacity-50" : ""}`}
         onKeyDown={(event) => props.onKeyDown?.(event)}
         onClick={(event) => props.onClick?.(event)}
       >

@@ -59,7 +59,6 @@ function MapToggle(props: {
 export default function MapToggles(props: {
   live: LiveLayer;
   onPick: (live: LiveLayer) => void;
-  timeline?: boolean;
   onTimeline?: (shown: boolean) => void;
 }) {
   const live = () => props.live === "all" || props.live === "only";
@@ -86,7 +85,7 @@ export default function MapToggles(props: {
         onFlip={() => pick(live(), !others())}
       />
       <MapToggle name={t("Fog of war")} icon="cloud" on={fogShown()} onFlip={flipFog} />
-      <Show when={props.timeline}>
+      <Show when={props.onTimeline}>
         <MapToggle
           name={t("Timeline")}
           icon="clock"

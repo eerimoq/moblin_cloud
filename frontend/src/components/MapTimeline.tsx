@@ -28,6 +28,7 @@ const speedFormat = new Intl.NumberFormat(language);
 const speedText = (speed: number) => `${speedFormat.format(speed)}×`;
 
 export default function MapTimeline(props: {
+  disabled: boolean;
   days: number[];
   stops: number[];
   outside: number[];
@@ -66,7 +67,11 @@ export default function MapTimeline(props: {
     at: () => props.at,
     range: () => props.range,
     edges,
-    startSpan: () => widestSpan(props.stops[props.stops.length - 1] - props.stops[0]),
+    startSpan: () =>
+      props.disabled
+        ? wholeSpan(props.today, props.range)
+        : widestSpan(props.stops[props.stops.length - 1] - props.stops[0]),
+    isCarried: () => !props.disabled,
     onPress: () => {
       strip.stopGlide();
       setTrimming(null);
@@ -194,6 +199,7 @@ export default function MapTimeline(props: {
 
   return (
     <TimelineBox
+      disabled={props.disabled}
       columns="grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1.3fr))_repeat(2,minmax(0,1fr))]"
       onKeyDown={keyDown}
       onClick={(event) => {

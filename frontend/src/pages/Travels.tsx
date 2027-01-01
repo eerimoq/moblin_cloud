@@ -372,6 +372,10 @@ export default function Travels() {
     },
     { equals: sameData },
   );
+  const timelined = () => everyStop().length > 1;
+  const timelineOpen = () => timelined() && timelineShown();
+  const streamersTimeline = () =>
+    everyone() || !timelineShown() ? null : timelined() ? "enabled" : "disabled";
   const everyMonth = sharedMonths(() =>
     timelineShown() ? tileSearch({ tags: [], verified: false, days: {} }) : null,
   );
@@ -442,7 +446,7 @@ export default function Travels() {
   );
   const at = () => dayWithin(period(), until() ?? lastStop());
   const reached = createMemo(() => {
-    return until() !== null && at() < lastStop() ? dayAt(at()) : null;
+    return timelined() && until() !== null && at() < lastStop() ? dayAt(at()) : null;
   });
   const reachedStop = createMemo(() => {
     const day = reached();
@@ -457,8 +461,6 @@ export default function Travels() {
     return stop === null ? timed() : untilDay(timed(), stop);
   });
   const mapped = () => (allPlacesShown() ? timed() : tagged());
-  const timelined = () => everyStop().length > 1;
-  const timelineOpen = () => timelined() && timelineShown();
   const sorted = createMemo(() => (updated() ? recentlyUpdated(tagged()) : tagged()));
   const every = createMemo(() => tagsOf(dated()));
   const loadedIn = (id: string, page: string | undefined) =>
@@ -584,7 +586,7 @@ export default function Travels() {
       return { places: [place, ...place.spots], title: t("Show the place"), close: true };
     }
     return route() || grouped()
-      ? { places: timelined() ? timed() : tagged(), title: t("Show all places"), close: false }
+      ? { places: timed(), title: t("Show all places"), close: false }
       : { places: shownLatest() ?? [], title: t("Show the listed places"), close: false };
   });
   const seen = createMemo(() => {
@@ -617,7 +619,8 @@ export default function Travels() {
     });
   });
   const listKey = () => (timelineOpen() ? `${where()} ${filterSearch(filters())}` : null);
-  const stripped = () => timelineOpen() && stacked();
+  const stripped = () => streamersTimeline() !== null && stacked();
+  const listStripped = () => stripped() && (timelineOpen() || listed().length < 2);
   const covered = () => (route() ? current() : opened()) !== null;
   const selectListed = (place: { id: string }) =>
     select({ page: (route() ? only() : pageOf().get(place.id)) ?? "", id: place.id });
@@ -1618,7 +1621,7 @@ export default function Travels() {
             <Match when={restedSeen().length === 0 && restedLast().length === 0}>
               {ownEmpty()}
             </Match>
-            <Match when={stripped() && shownListing() === "places"}>{null}</Match>
+            <Match when={listStripped() && shownListing() === "places"}>{null}</Match>
             <Match when={shownListing() === "countries"}>
               <Show
                 when={countries().length > 0}
@@ -1878,7 +1881,6 @@ export default function Travels() {
               <MapToggles
                 live={liveLayer()}
                 onPick={(live) => filter({ live })}
-                timeline={everyone() || timelined()}
                 onTimeline={(shown) => {
                   pause();
                   settle();
@@ -1926,30 +1928,33 @@ export default function Travels() {
                 onPick={(when) => pickWhen(when, "timeline")}
               />
             </Show>
-            <Show when={timelineOpen()}>
-              <MapTimeline
-                days={seenStops()}
-                stops={everyStop()}
-                outside={outsideStops()}
-                range={range()}
-                period={period()}
-                onTrim={trimTo}
-                marks={stopMarks()}
-                first={firstStop()}
-                last={lastStop()}
-                at={at()}
-                playing={playing()}
-                speed={playSpeed()}
-                onSpeed={pickPlaySpeed}
-                today={allTimeDay()}
-                isAllTime={when().kind === "all"}
-                onAllTime={pickAllTime}
-                all={allPlacesShown()}
-                onAll={flipAllPlaces}
-                onPlayPause={() => (playing() ? pause() : play())}
-                onMove={move}
-                onSlide={slide}
-              />
+            <Show when={streamersTimeline()} keyed>
+              {(state) => (
+                <MapTimeline
+                  disabled={state === "disabled"}
+                  days={seenStops()}
+                  stops={everyStop()}
+                  outside={outsideStops()}
+                  range={range()}
+                  period={period()}
+                  onTrim={trimTo}
+                  marks={stopMarks()}
+                  first={firstStop()}
+                  last={lastStop()}
+                  at={at()}
+                  playing={playing()}
+                  speed={playSpeed()}
+                  onSpeed={pickPlaySpeed}
+                  today={allTimeDay()}
+                  isAllTime={when().kind === "all"}
+                  onAllTime={pickAllTime}
+                  all={allPlacesShown()}
+                  onAll={flipAllPlaces}
+                  onPlayPause={() => (playing() ? pause() : play())}
+                  onMove={move}
+                  onSlide={slide}
+                />
+              )}
             </Show>
           </>
         }
