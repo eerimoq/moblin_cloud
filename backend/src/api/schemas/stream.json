@@ -82,7 +82,7 @@
   "fps": "integer, one of 120, 100, 60, 50, 30, 25, 15, not changed while live or recording",
   "autoFps": "boolean, low light boost",
   "bitrate": "integer, bits per second, 50000 to 50000000",
-  "bitrateRateControl": "ABR | CBR | VBR, VBR needs iOS 26 and is saved as ABR on an older one, not changed while live",
+  "bitrateRateControl": "ABR | CBR | VBR, VBR needs iOS 26, not changed while live",
   "codec": "H.265/HEVC | H.264/AVC, not changed while live",
   "h264Profile": "Baseline | Main | High, used when codec is H.264/AVC, not changed while live",
   "colorRange": "Full | Limited, not changed while live or recording",
