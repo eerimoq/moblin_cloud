@@ -318,14 +318,11 @@ export function TimelineBox(props: {
   });
 
   return (
-    <div
-      ref={(element) => (box = element)}
-      class="relative shrink-0 select-none lg:absolute lg:right-[54px] lg:bottom-[25.4px] lg:left-[54px] lg:mx-auto lg:max-w-2xl"
-    >
+    <div ref={(element) => (box = element)} class="relative shrink-0 select-none">
       <div
         role="group"
         aria-label={t("Timeline")}
-        class={`grid ${props.columns} grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding`}
+        class={`grid ${props.columns} grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px]`}
         onKeyDown={(event) => props.onKeyDown?.(event)}
         onClick={(event) => props.onClick?.(event)}
       >
