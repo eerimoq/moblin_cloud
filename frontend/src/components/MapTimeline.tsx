@@ -5,7 +5,6 @@ import {
   dayAfter,
   dayAt,
   dayShares,
-  narrowestSpan,
   placeBefore,
   playSpeeds,
   releaseSpeed,
@@ -128,7 +127,6 @@ export default function MapTimeline(props: {
   const [trimming, setTrimming] = createSignal<Period | null>(null);
   const range = () => props.range.to - props.range.from;
   const history = () => props.stops[props.stops.length - 1] - props.stops[0];
-  const widest = () => widestSpan(range(), carried);
   const limited = (days: number) => clampedSpan(days, range(), carried);
   const edges = () => trimming() ?? props.period;
   const span = createMemo(() => limited(zoom() ?? widestSpan(history())));
@@ -390,7 +388,7 @@ export default function MapTimeline(props: {
       <div
         role="group"
         aria-label={t("Timeline")}
-        class="grid grid-cols-[minmax(0,1.6fr)_repeat(7,minmax(0,1fr))] grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
+        class="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1.3fr))_repeat(2,minmax(0,1fr))] grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
         onKeyDown={keyDown}
         onClick={(event) => {
           if (event.detail > 0 && !speedButton.contains(event.target)) {
@@ -556,26 +554,6 @@ export default function MapTimeline(props: {
           }}
         />
         <TimelineButton
-          name={t("All places")}
-          icon="eye"
-          on={props.all}
-          onPress={() => props.onAll()}
-        />
-        <button
-          ref={(element) => (speedButton = element)}
-          type="button"
-          title={t("Playback speed")}
-          aria-label={`${t("Playback speed")} ${speedText(props.speed)}`}
-          aria-haspopup="menu"
-          aria-expanded={pickingSpeed() ? "true" : "false"}
-          class="group bg-card text-[14px] font-semibold text-muted tabular-nums hover:text-ink aria-expanded:text-ink"
-          onClick={() => setPickingSpeed(!pickingSpeed())}
-        >
-          <span class="flex size-full items-center justify-center transition-colors group-focus-visible:bg-ghost-hover group-aria-expanded:bg-ghost-hover">
-            {speedText(props.speed)}
-          </span>
-        </button>
-        <TimelineButton
           name={t("Previous place")}
           icon="chevron-left"
           disabled={before() === undefined}
@@ -592,17 +570,25 @@ export default function MapTimeline(props: {
           disabled={after() === undefined}
           onPress={() => props.onMove(after() ?? props.at)}
         />
+        <button
+          ref={(element) => (speedButton = element)}
+          type="button"
+          title={t("Playback speed")}
+          aria-label={`${t("Playback speed")} ${speedText(props.speed)}`}
+          aria-haspopup="menu"
+          aria-expanded={pickingSpeed() ? "true" : "false"}
+          class="group bg-card text-[14px] font-semibold text-muted tabular-nums hover:text-ink aria-expanded:text-ink"
+          onClick={() => setPickingSpeed(!pickingSpeed())}
+        >
+          <span class="flex size-full items-center justify-center transition-colors group-focus-visible:bg-ghost-hover group-aria-expanded:bg-ghost-hover">
+            {speedText(props.speed)}
+          </span>
+        </button>
         <TimelineButton
-          name={t("Zoom the timeline out")}
-          icon="zoom-out"
-          disabled={span() >= widest()}
-          onPress={() => scale(1.6)}
-        />
-        <TimelineButton
-          name={t("Zoom the timeline in")}
-          icon="zoom-in"
-          disabled={span() <= narrowestSpan}
-          onPress={() => scale(1 / 1.6)}
+          name={t("All places")}
+          icon="eye"
+          on={props.all}
+          onPress={() => props.onAll()}
         />
       </div>
       <Show when={pickingSpeed()}>
@@ -611,7 +597,7 @@ export default function MapTimeline(props: {
           role="menu"
           aria-label={t("Playback speed")}
           onKeyDown={speedKeyDown}
-          class="absolute bottom-[40px] left-[calc(100%*2.6/8.6)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
+          class="absolute bottom-[40px] right-[calc(100%*1.5/7.9-2.5rem)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
         >
           {playSpeeds.map((speed) => (
             <button

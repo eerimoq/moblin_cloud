@@ -478,11 +478,6 @@ export default function PeriodTimeline(props: {
     }
   };
 
-  const scale = (factor: number) => {
-    touched = true;
-    glideTo(heading ?? at(), clampedZoom(zoom() * factor));
-  };
-
   onSettled(() => {
     const measure = () => {
       timelineView.width = strip.clientWidth;
@@ -517,7 +512,7 @@ export default function PeriodTimeline(props: {
       <div
         role="group"
         aria-label={t("Timeline")}
-        class="grid grid-cols-[repeat(3,minmax(0,1fr))_repeat(4,2.625rem)] grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-cols-[repeat(3,minmax(0,1fr))_repeat(4,4rem)] lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
+        class="grid grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,2.625rem)] grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,4rem)] lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
       >
         <div class="col-span-full min-w-0 bg-card">
           <div
@@ -648,18 +643,6 @@ export default function PeriodTimeline(props: {
           icon="chevron-right"
           disabled={beside(1) === null}
           onPress={() => pickBeside(1)}
-        />
-        <TimelineButton
-          name={t("Zoom the timeline out")}
-          icon="zoom-out"
-          disabled={zoom() >= clampedZoom(Infinity)}
-          onPress={() => scale(1.6)}
-        />
-        <TimelineButton
-          name={t("Zoom the timeline in")}
-          icon="zoom-in"
-          disabled={zoom() <= clampedZoom(0)}
-          onPress={() => scale(1 / 1.6)}
         />
       </div>
     </div>
