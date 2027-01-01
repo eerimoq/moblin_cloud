@@ -2329,12 +2329,8 @@ async fn the_schemas_have_every_kind_and_widget_type() {
         let schema = call(&address, &token, "get_schema", json!({"kind": kind}))
             .await
             .unwrap();
-        assert!(
-            schema["id"] == "uuid" || schema["rules"].is_string(),
-            "{kind}"
-        );
-        let fields = schema.get("fields").unwrap_or(&schema);
-        assert!(fields.as_object().unwrap().len() > 3, "{kind}");
+        assert!(schema["rules"].as_str().unwrap().len() > 50, "{kind}");
+        assert!(schema["fields"].as_object().unwrap().len() > 3, "{kind}");
     }
     let types = WIDGET_SCHEMAS.map(|(name, _)| name);
     assert_eq!(
@@ -2346,9 +2342,12 @@ async fn the_schemas_have_every_kind_and_widget_type() {
         let schema = call(&address, &token, "get_schema", arguments)
             .await
             .unwrap();
-        assert_eq!(schema["id"], "uuid", "{name}");
-        assert!(schema["effects"].is_array(), "{name}");
-        assert!(schema["type"].as_str().unwrap().contains(name), "{name}");
+        let fields = &schema["fields"];
+        assert_eq!(fields["id"], "uuid", "{name}");
+        assert!(fields["effects"].is_array(), "{name}");
+        assert!(fields["type"].as_str().unwrap().contains(name), "{name}");
+        let rules = schema["rules"].as_str().unwrap();
+        assert!(rules.starts_with("A new widget is in no scene"), "{name}");
     }
     assert_eq!(
         call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
