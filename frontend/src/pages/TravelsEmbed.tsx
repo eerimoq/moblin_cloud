@@ -1,9 +1,10 @@
-import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { createMemo, createSignal, onSettled } from "solid-js";
 import { asset } from "../asset";
 import MapToggles, { fogShown } from "../components/MapToggles";
 import PlaceMap from "../components/PlaceMap";
 import type { Pin } from "../data/places";
 import { followLive, withLive } from "../components/liveStreams";
+import { sharedCountries } from "../components/sharedCountries";
 import { sharedPlaces } from "../components/sharedPlaces";
 import { pages } from "../data/links";
 import {
@@ -11,7 +12,6 @@ import {
   layerShows,
   pickedCountries,
   pickedVerified,
-  placeCountries,
   placeMark,
   tileSearch,
   today,
@@ -47,7 +47,7 @@ export default function TravelsEmbed() {
       : live().streams,
   );
   const [layer, setLayer] = createSignal<LiveLayer>("all");
-  const [countries, setCountries] = createSignal<string[] | null>(null);
+  const countries = sharedCountries(() => (fogShown() ? tileSearch(filters()) : null));
   const others = createMemo(() => {
     if (!layerShows(layer(), false)) {
       return [];
@@ -68,22 +68,15 @@ export default function TravelsEmbed() {
       grouped: (stream) => inDays(stream, filters().days),
     }),
   );
-  const visited = createMemo(() =>
-    pickedCountries([
-      ...(layerShows(layer(), false) ? (countries() ?? []) : []),
-      ...(layerShows(layer(), true) ? streams().flatMap((stream) => stream.tags) : []),
-    ]),
-  );
-  createEffect(
-    () => fogShown() && countries() === null,
-    (wanted) => {
-      if (wanted) {
-        placeCountries(tileSearch(filters()))
-          .then(setCountries)
-          .catch(() => {});
-      }
-    },
-  );
+  const visited = createMemo(() => {
+    const visitedByOthers = layerShows(layer(), false) ? countries() : [];
+    return visitedByOthers === null
+      ? []
+      : pickedCountries([
+          ...visitedByOthers,
+          ...(layerShows(layer(), true) ? streams().flatMap((stream) => stream.tags) : []),
+        ]);
+  });
 
   onSettled(() => {
     document.documentElement.style.scrollbarGutter = "auto";

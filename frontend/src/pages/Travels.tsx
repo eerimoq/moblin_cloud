@@ -24,6 +24,7 @@ import ShareButton from "../components/ShareButton";
 import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../data/places";
 import { followLive, withLive } from "../components/liveStreams";
+import { sharedCountries } from "../components/sharedCountries";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
@@ -56,7 +57,6 @@ import {
   visitedCountries,
   latestStarted,
   layerShows,
-  placeCountries,
   tileSearch,
   dateText,
   daysOf,
@@ -585,15 +585,25 @@ export default function Travels() {
       .sort(shownOrder(days(), updated()));
   });
   const countries = createMemo(() => countriesIn(restedSeen(), days(), updated()));
-  const [sharedVisited, setSharedVisited] = createSignal<string[]>([]);
-  const visited = createMemo(() =>
-    route() || grouped()
-      ? visitedCountries(mapped())
+  const sharedVisited = sharedCountries(() => {
+    if (!fogShown() || route() !== null || grouped()) {
+      return null;
+    }
+    const { when, ...others } = filters();
+    return tileSearch({ ...others, days: daysOf(when, day) });
+  });
+  const visited = createMemo(() => {
+    if (route() || grouped()) {
+      return visitedCountries(mapped());
+    }
+    const others = layerShows(liveLayer(), false) ? sharedVisited() : [];
+    return others === null
+      ? []
       : pickedCountries([
-          ...(layerShows(liveLayer(), false) ? sharedVisited() : []),
+          ...others,
           ...(layerShows(liveLayer(), true) ? shownLive().flatMap((stream) => stream.tags) : []),
-        ]),
-  );
+        ]);
+  });
   const face = () => ({
     ...streamerPin(streamer()),
     accent: shownMap()?.profile?.accent ?? "blue",
@@ -1179,34 +1189,6 @@ export default function Travels() {
     const { when, ...others } = filtersOf();
     return { ...others, days: daysOf(when, day) };
   };
-
-  let visitedAsked = "";
-  createEffect(
-    () => {
-      if (!fogShown() || route() !== null || grouped()) {
-        return null;
-      }
-      const { when, ...others } = filters();
-      return tileSearch({ ...others, days: daysOf(when, day) });
-    },
-    (search) => {
-      if (search === null || search === visitedAsked) {
-        return;
-      }
-      visitedAsked = search;
-      placeCountries(search)
-        .then((found) => {
-          if (visitedAsked === search) {
-            setSharedVisited(found);
-          }
-        })
-        .catch(() => {
-          if (visitedAsked === search) {
-            visitedAsked = "";
-          }
-        });
-    },
-  );
 
   const tiled = () => whereOf() === null && pickedStreamers(location.search).length === 0;
 
