@@ -11,25 +11,25 @@ export const formatBytes = (bytes: number) => {
   return `${bytes} B`;
 };
 
-const midnight = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+const ago = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"} ago`;
 
-const formatDay = (date: Date, now: Date) => {
-  const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
-  if (days === 0) {
-    return "today";
+export const formatAgo = (seconds: number, now = Date.now()) => {
+  const age = Math.floor(now / 1000 - seconds);
+  if (age < 60) {
+    return "just now";
   }
-  if (days === 1) {
-    return "yesterday";
+  if (age < 3_600) {
+    return ago(Math.floor(age / 60), "minute");
   }
-  return date.toLocaleDateString("en", {
-    month: "short",
-    day: "numeric",
-    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
-  });
-};
-
-export const formatDayAndHour = (seconds: number, now = new Date()) => {
-  const date = new Date(seconds * 1000);
-  return `${formatDay(date, now)} at ${date.toLocaleTimeString("en", { hour: "numeric" })}`;
+  if (age < 86_400) {
+    return ago(Math.floor(age / 3_600), "hour");
+  }
+  const days = Math.floor(age / 86_400);
+  if (days < 30) {
+    return ago(days, "day");
+  }
+  if (days < 365) {
+    return ago(Math.floor(days / 30), "month");
+  }
+  return ago(Math.floor(days / 365), "year");
 };

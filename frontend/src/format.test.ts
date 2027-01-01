@@ -1,22 +1,39 @@
 import { expect, test } from "vitest";
-import { formatDayAndHour } from "./format";
+import { formatAgo } from "./format";
 
-const now = new Date(2026, 11, 30, 12, 2);
+const now = new Date(2026, 11, 30, 12, 2).getTime();
 const at = (...date: [number, number, number, number, number]) =>
   new Date(...date).getTime() / 1000;
 
-test("a time earlier the same day is today", () => {
-  expect(formatDayAndHour(at(2026, 11, 30, 0, 1), now)).toBe("today at 12 AM");
+test("a time less than a minute ago is just now", () => {
+  expect(formatAgo(at(2026, 11, 30, 12, 1) + 1, now)).toBe("just now");
 });
 
-test("a time late the day before is yesterday", () => {
-  expect(formatDayAndHour(at(2026, 11, 29, 23, 59), now)).toBe("yesterday at 11 PM");
+test("a time after now is just now", () => {
+  expect(formatAgo(at(2026, 11, 30, 12, 3), now)).toBe("just now");
 });
 
-test("an older day the same year has no year", () => {
-  expect(formatDayAndHour(at(2026, 11, 28, 12, 0), now)).toBe("Dec 28 at 12 PM");
+test("a time less than an hour ago is in minutes", () => {
+  expect(formatAgo(at(2026, 11, 30, 12, 1), now)).toBe("1 minute ago");
+  expect(formatAgo(at(2026, 11, 30, 11, 3), now)).toBe("59 minutes ago");
 });
 
-test("a day of another year has its year", () => {
-  expect(formatDayAndHour(at(2025, 2, 5, 14, 5), now)).toBe("Mar 5, 2025 at 2 PM");
+test("a time less than a day ago is in whole hours", () => {
+  expect(formatAgo(at(2026, 11, 30, 11, 2), now)).toBe("1 hour ago");
+  expect(formatAgo(at(2026, 11, 29, 12, 3), now)).toBe("23 hours ago");
+});
+
+test("a time less than 30 days ago is in whole days", () => {
+  expect(formatAgo(at(2026, 11, 29, 12, 2), now)).toBe("1 day ago");
+  expect(formatAgo(at(2026, 11, 1, 11, 0), now)).toBe("29 days ago");
+});
+
+test("a time less than a year ago is in months of 30 days", () => {
+  expect(formatAgo(at(2026, 10, 30, 12, 2), now)).toBe("1 month ago");
+  expect(formatAgo(at(2026, 0, 10, 12, 2), now)).toBe("11 months ago");
+});
+
+test("an older time is in years of 365 days", () => {
+  expect(formatAgo(at(2025, 11, 30, 12, 2), now)).toBe("1 year ago");
+  expect(formatAgo(at(2024, 2, 5, 14, 5), now)).toBe("2 years ago");
 });

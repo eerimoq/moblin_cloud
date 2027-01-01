@@ -35,7 +35,8 @@ import {
 import { failureRows, kindRows, toolRows, type ToolRow } from "../data/toolCalls";
 import { BackendError, isForbidden, isSignedOut } from "../data/backend";
 import { platformNames, providerName, providers, type SignInPlatform } from "../data/remoteControl";
-import { formatBytes, formatDayAndHour } from "../format";
+import { formatAgo, formatBytes } from "../format";
+import { now as clock } from "../components/Latest";
 import { ask } from "../components/Modal";
 import { createMenu, menuItemClass, menuListClass } from "../components/menu";
 import { VerifiedBadge } from "../components/VerifiedBadge";
@@ -1427,12 +1428,17 @@ function AccountRow(props: { account: AccountSummary; children?: JSX.Element }) 
               </span>
             )}
           </For>
-          {[
-            `Signed up ${formatDayAndHour(props.account.signedUp)}`,
-            ...(props.account.lastUsed > 0
-              ? [`last used ${formatDayAndHour(props.account.lastUsed)}`]
-              : []),
-          ].join(", ")}
+          <span title={formatTime(props.account.signedUp)}>
+            {`Joined ${formatAgo(props.account.signedUp, clock())}`}
+          </span>
+          <Show when={props.account.lastUsed > 0}>
+            {", "}
+            <span title={formatTime(props.account.lastUsed)}>
+              {clock() / 1000 - props.account.lastUsed < 3_600
+                ? "used in the last hour"
+                : `used ${formatAgo(props.account.lastUsed, clock())}`}
+            </span>
+          </Show>
         </>
       }
     >
