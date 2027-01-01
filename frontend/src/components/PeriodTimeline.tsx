@@ -4,6 +4,7 @@ import {
   dayAt,
   dayNumber,
   heldDay,
+  heldFingers,
   isWithin,
   monthBars,
   monthBounds,
@@ -87,7 +88,7 @@ export default function PeriodTimeline(props: {
     along: "time" | "zoom" | "edge" | null;
   } | null = null;
   let pinch: { distance: number; span: number } | null = null;
-  const touches = new Map<number, { x: number; y: number }>();
+  const fingers = heldFingers();
   let moves: { x: number; time: number }[] = [];
   let gliding = 0;
   let touched = false;
@@ -386,36 +387,31 @@ export default function PeriodTimeline(props: {
     }
   };
 
-  const distance = () => {
-    const [one, other] = [...touches.values()];
-    return Math.max(16, Math.abs(one.x - other.x));
-  };
-
   const hold = (edge: "from" | "to" | null = null) => {
     const held = edge && edges()?.[edge];
     moves = [];
-    const [touch] = touches.values();
-    drag =
-      touches.size === 1
-        ? {
-            ...touch,
-            at: held === null || held === undefined ? at() : heldDay(held, at(), zoom() / 2),
-            span: zoom(),
-            edge,
-            along: null,
-          }
-        : null;
-    pinch = touches.size === 2 ? { distance: distance(), span: zoom() } : null;
+    const finger = fingers.single();
+    const spread = fingers.spread();
+    drag = finger
+      ? {
+          ...finger,
+          at: held === null || held === undefined ? at() : heldDay(held, at(), zoom() / 2),
+          span: zoom(),
+          edge,
+          along: null,
+        }
+      : null;
+    pinch = spread === null ? null : { distance: spread, span: zoom() };
   };
 
   const release = (event: PointerEvent, keep: boolean) => {
-    if (!touches.delete(event.pointerId)) {
+    if (!fingers.lift(event.pointerId)) {
       return;
     }
     const held = drag;
     const speed = releaseSpeed(moves, event.timeStamp);
     hold();
-    if (touches.size > 0) {
+    if (fingers.count() > 0) {
       return;
     }
     if (held?.along === "edge" && held.edge && keep) {
@@ -521,7 +517,7 @@ export default function PeriodTimeline(props: {
             onPointerDown={(event) => {
               if (event.button === 0) {
                 event.currentTarget.setPointerCapture(event.pointerId);
-                touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                fingers.press(event.pointerId, event.clientX, event.clientY);
                 const grip = (event.target as Element).closest<HTMLElement>("[data-edge]");
                 touched = true;
                 if (origin) {
@@ -533,13 +529,13 @@ export default function PeriodTimeline(props: {
               }
             }}
             onPointerMove={(event) => {
-              if (!touches.has(event.pointerId)) {
+              if (!fingers.move(event.pointerId, event.clientX, event.clientY)) {
                 return;
               }
-              touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-              if (pinch) {
+              const spread = fingers.spread();
+              if (pinch && spread !== null) {
                 stopGlide();
-                setZoom(clampedZoom((pinch.span * pinch.distance) / distance()));
+                setZoom(clampedZoom((pinch.span * pinch.distance) / spread));
               } else if (drag) {
                 const right = event.clientX - drag.x;
                 const down = event.clientY - drag.y;

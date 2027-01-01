@@ -153,6 +153,34 @@ export function releaseSpeed(moves: { x: number; time: number }[], now: number) 
     : 0;
 }
 
+export type Finger = { x: number; y: number };
+
+export function heldFingers() {
+  const fingers = new Map<number, Finger>();
+  return {
+    press: (id: number, x: number, y: number) => {
+      fingers.set(id, { x, y });
+    },
+    move: (id: number, x: number, y: number) => {
+      if (!fingers.has(id)) {
+        return false;
+      }
+      fingers.set(id, { x, y });
+      return true;
+    },
+    lift: (id: number) => fingers.delete(id),
+    count: () => fingers.size,
+    single: (): Finger | null => (fingers.size === 1 ? [...fingers.values()][0] : null),
+    spread: (): number | null => {
+      if (fingers.size !== 2) {
+        return null;
+      }
+      const [one, other] = [...fingers.values()];
+      return Math.max(16, Math.abs(one.x - other.x));
+    },
+  };
+}
+
 export type Period = { from: number; to: number };
 
 export const heldDay = (day: number, at: number, reach: number) =>

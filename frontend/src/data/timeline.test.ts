@@ -6,6 +6,7 @@ import {
   dayBefore,
   dayNumber,
   heldDay,
+  heldFingers,
   isWithin,
   timelineTicks,
   dayShares,
@@ -411,5 +412,62 @@ describe("wheeledAlong", () => {
     expect(along([...sideways, ...down]).at(-1)).toBe("zoom");
     const right: [number, number][] = Array.from({ length: 12 }, () => [9, 1]);
     expect(along([...down, ...right]).at(-1)).toBe("time");
+  });
+});
+
+describe("heldFingers", () => {
+  it("has a single finger while one is down", () => {
+    const fingers = heldFingers();
+    fingers.press(1, 100, 30);
+    expect(fingers.move(1, 120, 35)).toBe(true);
+    expect(fingers.single()).toEqual({ x: 120, y: 35 });
+    expect(fingers.spread()).toBe(null);
+  });
+
+  it("has the sideways spread of two fingers, whatever their heights", () => {
+    const fingers = heldFingers();
+    fingers.press(1, 100, 30);
+    fingers.press(2, 260, 5);
+    expect(fingers.single()).toBe(null);
+    expect(fingers.spread()).toBe(160);
+    fingers.move(2, 105, 60);
+    expect(fingers.spread()).toBe(16);
+  });
+
+  it("has neither with three fingers", () => {
+    const fingers = heldFingers();
+    fingers.press(1, 100, 30);
+    fingers.press(2, 260, 30);
+    fingers.press(3, 300, 30);
+    expect(fingers.single()).toBe(null);
+    expect(fingers.spread()).toBe(null);
+  });
+
+  it("goes back to the finger that stays when the other is lifted", () => {
+    const fingers = heldFingers();
+    fingers.press(1, 100, 30);
+    fingers.press(2, 260, 30);
+    expect(fingers.lift(1)).toBe(true);
+    expect(fingers.lift(1)).toBe(false);
+    expect(fingers.single()).toEqual({ x: 260, y: 30 });
+    expect(fingers.count()).toBe(1);
+  });
+
+  it("ignores a move of a finger that was never pressed", () => {
+    const fingers = heldFingers();
+    expect(fingers.move(7, 10, 10)).toBe(false);
+    expect(fingers.count()).toBe(0);
+  });
+
+  it("takes the next finger for a pinch when a lift never arrives", () => {
+    const fingers = heldFingers();
+    fingers.press(1, 4, 30);
+    fingers.press(2, 200, 30);
+    expect(fingers.single()).toBe(null);
+    expect(fingers.spread()).toBe(196);
+    fingers.move(2, 300, 30);
+    expect(fingers.spread()).toBe(296);
+    fingers.move(2, 300, 60);
+    expect(fingers.spread()).toBe(296);
   });
 });

@@ -6,6 +6,7 @@ import {
   dayAt,
   dayShares,
   heldDay,
+  heldFingers,
   placeBefore,
   playSpeeds,
   releaseSpeed,
@@ -144,7 +145,7 @@ export default function MapTimeline(props: {
     along: "time" | "zoom" | "edge" | null;
   } | null = null;
   let pinch: { distance: number; span: number } | null = null;
-  const touches = new Map<number, { x: number; y: number }>();
+  const fingers = heldFingers();
   let moves: { x: number; time: number }[] = [];
   let gliding = 0;
   let wheeled: Wheeled | null = null;
@@ -201,11 +202,6 @@ export default function MapTimeline(props: {
   const scale = (factor: number) => setZoom(limited(span() * factor));
 
   const draggedSpan = (from: number, pixels: number) => limited(from * 2 ** (pixels / 50));
-
-  const distance = () => {
-    const [one, other] = [...touches.values()];
-    return Math.max(16, Math.abs(one.x - other.x));
-  };
 
   const stopGlide = () => {
     cancelAnimationFrame(gliding);
@@ -275,23 +271,23 @@ export default function MapTimeline(props: {
 
   const hold = (edge: "from" | "to" | null = null) => {
     moves = [];
-    const [touch] = touches.values();
-    drag =
-      touches.size === 1
-        ? {
-            ...touch,
-            at: props.at,
-            span: span(),
-            edge,
-            period: props.period,
-            along: null,
-          }
-        : null;
-    pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
+    const finger = fingers.single();
+    const spread = fingers.spread();
+    drag = finger
+      ? {
+          ...finger,
+          at: props.at,
+          span: span(),
+          edge,
+          period: props.period,
+          along: null,
+        }
+      : null;
+    pinch = spread === null ? null : { distance: spread, span: span() };
   };
 
   const release = (event: PointerEvent) => {
-    if (touches.delete(event.pointerId)) {
+    if (fingers.lift(event.pointerId)) {
       setTrimming(null);
       hold();
     }
@@ -438,7 +434,7 @@ export default function MapTimeline(props: {
             onPointerDown={(event) => {
               if (event.button === 0) {
                 event.currentTarget.setPointerCapture(event.pointerId);
-                touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                fingers.press(event.pointerId, event.clientX, event.clientY);
                 const grip = (event.target as Element).closest<HTMLElement>("[data-edge]");
                 stopGlide();
                 setTrimming(null);
@@ -446,12 +442,12 @@ export default function MapTimeline(props: {
               }
             }}
             onPointerMove={(event) => {
-              if (!touches.has(event.pointerId)) {
+              if (!fingers.move(event.pointerId, event.clientX, event.clientY)) {
                 return;
               }
-              touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-              if (pinch) {
-                setZoom(limited((pinch.span * pinch.distance) / distance()));
+              const spread = fingers.spread();
+              if (pinch && spread !== null) {
+                setZoom(limited((pinch.span * pinch.distance) / spread));
               } else if (drag) {
                 const right = event.clientX - drag.x;
                 const down = event.clientY - drag.y;
