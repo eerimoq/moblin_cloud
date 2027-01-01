@@ -120,7 +120,7 @@ export default function MapTimeline(props: {
   speed: number;
   onSpeed: (speed: number) => void;
   today: number;
-  allTime: boolean;
+  isAllTime: boolean;
   onAllTime: () => void;
   all: boolean;
   onAll: () => void;
@@ -560,7 +560,7 @@ export default function MapTimeline(props: {
         </div>
         <TimelineShortcut
           name={t("All time")}
-          on={props.allTime}
+          on={props.isAllTime}
           onPress={() => {
             stopGlide();
             setZoom(limited(wholeSpan(props.today, props.range)));

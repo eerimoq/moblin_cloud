@@ -1955,7 +1955,7 @@ export default function Travels() {
                 speed={playSpeed()}
                 onSpeed={pickPlaySpeed}
                 today={allTimeDay()}
-                allTime={when().kind === "visited"}
+                isAllTime={when().kind === "visited"}
                 onAllTime={pickAllTime}
                 all={allPlacesShown()}
                 onAll={flipAllPlaces}
