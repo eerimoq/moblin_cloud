@@ -12,7 +12,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/Various/Utils/Utils.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "0c1507950"
     },
     {
       "files": [
@@ -325,7 +325,7 @@
       "moblin": [
         "Moblin/Various/Settings/SettingsStream.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "0c1507950"
     },
     {
       "files": [
@@ -786,7 +786,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/RemoteControl/RemoteControlSceneConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "0c1507950"
     },
     {
       "files": [
@@ -796,7 +796,7 @@
         "Moblin/Various/Settings/SettingsStream.swift",
         "Moblin/RemoteControl/RemoteControlStreamConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "0c1507950"
     },
     {
       "files": [
@@ -933,7 +933,7 @@
         "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "0c1507950"
     },
     {
       "files": [
@@ -993,7 +993,7 @@
         "Moblin/RemoteControl/RemoteControlCameraConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlCamera.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "0c1507950"
     },
     {
       "files": [
