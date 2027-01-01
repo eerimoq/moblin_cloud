@@ -53,14 +53,6 @@ export const shiftedMonths = ({ first, last }: Months, by: number): Months => {
   return { first: first + by * size, last: last + by * size };
 };
 
-export function monthsAround(month: number, size: number): Months {
-  if (size === 12) {
-    return yearMonths(Math.floor(month / 12));
-  }
-  const first = month - Math.floor((size - 1) / 2);
-  return { first, last: first + size - 1 };
-}
-
 export function monthBounds(
   day: string,
   counts: MonthCount[] | null,
@@ -180,29 +172,13 @@ export const monthsPeriod = ({ first, last }: Months): Period => ({
 
 const periodMonths = ({ from, to }: Period) => monthsOf(dayAt(from), dayAt(to - 1));
 
-const isYear = (months: Months | null) =>
-  months !== null && months.first % 12 === 0 && months.last === months.first + 11;
-
-export function movable(period: Period, range: Period, by: number) {
-  const { from, to } = isYear(periodMonths(period))
-    ? monthsPeriod({
-        first: yearMonths(Number(dayAt(range.from).slice(0, 4))).first,
-        last: yearMonths(Number(dayAt(range.to - 1).slice(0, 4))).last,
-      })
-    : range;
+export function movable(period: Period, { from, to }: Period, by: number) {
   return Math.max(Math.min(0, from - period.from), Math.min(Math.max(0, to - period.to), by));
 }
 
-export function movedPeriod(period: Period, by: number): Period {
-  const months = periodMonths(period);
-  if (!months) {
-    const days = Math.round(by);
-    return { from: period.from + days, to: period.to + days };
-  }
-  const size = months.last - months.first + 1;
-  const month = monthEdge(period.from + by);
-  const first = isYear(months) ? Math.round(month / 12) * 12 : month;
-  return monthsPeriod({ first, last: first + size - 1 });
+export function movedPeriod({ from, to }: Period, by: number): Period {
+  const days = Math.round(by);
+  return { from: from + days, to: to + days };
 }
 
 export function nextPeriod(period: Period, by: 1 | -1): Period {

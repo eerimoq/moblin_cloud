@@ -13,7 +13,6 @@ import {
   monthDays,
   monthEdge,
   monthNumber,
-  monthsAround,
   monthsOf,
   monthStart,
   movable,
@@ -246,14 +245,7 @@ describe("previousMonths", () => {
   });
 });
 
-describe("monthsAround and shiftedMonths", () => {
-  it("are a month, its calendar year or as many months around it", () => {
-    const month = monthNumber("2026-05");
-    expect(monthsAround(month, 1)).toEqual(span("2026-05"));
-    expect(monthsAround(month, 12)).toEqual(yearMonths(2026));
-    expect(monthsAround(month, 3)).toEqual(span("2026-04", "2026-06"));
-  });
-
+describe("shiftedMonths", () => {
   it("are as many months before or after", () => {
     expect(shiftedMonths(span("2026-01"), -1)).toEqual(span("2025-12"));
     expect(shiftedMonths(yearMonths(2026), 1)).toEqual(yearMonths(2027));
@@ -264,40 +256,25 @@ describe("monthsAround and shiftedMonths", () => {
 describe("a moved period", () => {
   const dates = (from: string, to: string) => ({ from: dayNumber(from), to: dayNumber(to) + 1 });
 
-  it("keeps its days until it is moved", () => {
-    for (const period of [
-      dates("2026-03-10", "2026-06-20"),
-      dates("2026-03-01", "2026-06-30"),
-      dates("2026-01-01", "2026-12-31"),
-      dates("2025-04-01", "2026-03-31"),
-      dates("2026-02-14", "2026-02-14"),
-    ]) {
-      expect(movedPeriod(period, 0.4)).toEqual(period);
-    }
-  });
-
-  it("keeps its length in days, months or calendar years", () => {
+  it("keeps its length in days", () => {
     expect(movedPeriod(dates("2026-03-10", "2026-06-20"), 5.2)).toEqual(
       dates("2026-03-15", "2026-06-25"),
     );
-    expect(movedPeriod(dates("2026-01-01", "2026-03-31"), 32)).toEqual(
-      dates("2026-02-01", "2026-04-30"),
+    expect(movedPeriod(dates("2026-01-01", "2026-12-31"), -31)).toEqual(
+      dates("2025-12-01", "2026-11-30"),
     );
-    expect(movedPeriod(dates("2026-01-01", "2026-12-31"), 100)).toEqual(
+    expect(movedPeriod(dates("2026-01-01", "2026-12-31"), 0.4)).toEqual(
       dates("2026-01-01", "2026-12-31"),
-    );
-    expect(movedPeriod(dates("2026-01-01", "2026-12-31"), -250)).toEqual(
-      dates("2025-01-01", "2025-12-31"),
     );
   });
 
-  it("stays in the range, a calendar year in the years it touches", () => {
+  it("stays in the range", () => {
     const range = dates("2008-12-01", "2027-05-31");
     const days = dates("2027-01-10", "2027-05-20");
     expect(movable(days, range, 400)).toBe(11);
     expect(movable(days, range, 5)).toBe(5);
     expect(movable(dates("2027-04-01", "2027-06-30"), range, 10)).toBe(0);
-    expect(movable(dates("2026-01-01", "2026-12-31"), range, 900)).toBe(365);
+    expect(movable(dates("2026-01-01", "2026-12-31"), range, 900)).toBe(151);
   });
 
   it("is followed by one just as long", () => {

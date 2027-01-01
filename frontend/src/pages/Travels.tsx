@@ -38,7 +38,6 @@ import MapToggles, {
   fogShown,
   pickPlaySpeed,
   playSpeed,
-  periodsShown,
   timelineShown,
 } from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
@@ -367,23 +366,26 @@ export default function Travels() {
   const everyStop = createMemo(
     () => {
       const limit = dayNumber(day) + 3653;
-      const shown = stops();
-      return [
-        ...new Set([
-          ...shown,
-          ...timelineDays(untimed())
-            .map(dayNumber)
-            .filter((stop) => stop <= limit),
-        ]),
-      ].sort((first, second) => first - second);
+      const places =
+        when().kind === "dates"
+          ? localPlaces()
+          : localPlaces().filter((place) => inDays(place, days()));
+      return timelineDays(places)
+        .map(dayNumber)
+        .filter((stop) => stop <= limit);
     },
     { equals: sameData },
   );
-  const months = sharedMonths(() =>
-    (everyone() ? periodsShown() : timelineShown())
+  const everyMonth = sharedMonths(() =>
+    timelineShown() ? tileSearch({ tags: [], verified: false, days: {} }) : null,
+  );
+  const narrowed = () => picked().length > 0 || verified();
+  const narrowedMonths = sharedMonths(() =>
+    everyone() && timelineShown() && narrowed()
       ? tileSearch({ tags: picked(), verified: verified(), days: {} })
       : null,
   );
+  const months = () => (narrowed() ? narrowedMonths() : null) ?? everyMonth();
   const range = createMemo(
     (): Period => {
       const stops = everyStop();
@@ -392,10 +394,10 @@ export default function Travels() {
         localDay(new Date()),
         stops.length > 0
           ? [
-              ...(months() ?? []),
+              ...(everyMonth() ?? []),
               { first: dayAt(stops[0]), last: dayAt(stops[stops.length - 1]), count: 0 },
             ]
-          : months(),
+          : everyMonth(),
         picked.kind === "dates" ? monthsOf(picked.from, picked.to) : null,
       );
       return { from: monthStart(reach.first), to: monthStart(reach.last + 1) };
@@ -419,8 +421,9 @@ export default function Travels() {
     },
     { equals: sameData },
   );
-  const firstStop = () => stops()[0] ?? period().from;
-  const lastStop = () => stops()[stops().length - 1] ?? period().from;
+  const emptyStop = () => Math.max(period().from, Math.min(period().to - 1, dayNumber(day)));
+  const firstStop = () => stops()[0] ?? emptyStop();
+  const lastStop = () => stops()[stops().length - 1] ?? emptyStop();
   const timedSeen = createMemo(() => {
     const view = bounds();
     return view ? placesIn(view, timed()) : timed();
@@ -925,7 +928,7 @@ export default function Travels() {
   const toggle = (tag: string) => filter({ tags: toggledTag(filtersOf().tags, tag) });
 
   let ticking = 0;
-  let keptAt: number | null = null;
+  let keptAt: number | null | undefined;
   let resting: number | undefined;
 
   const pause = () => {
@@ -1013,18 +1016,20 @@ export default function Travels() {
 
   createEffect(
     () => ({
-      who: `${where()} ${filters().streamers.join()}`,
-      filters: filterSearch(filters()),
+      when: when(),
+      filters: `${where()} ${filterSearch(filters())}`,
     }),
     (now, before) => {
       pause();
       settle();
-      if (before !== undefined && now.who !== before.who) {
-        setUntil(timelineShown() && timelineView.span !== null ? timelineView.day : null);
-      } else {
+      if (keptAt !== undefined) {
         setUntil(keptAt);
+      } else if (before !== undefined && now.when === before.when && timelineShown()) {
+        setUntil(timelineView.span === null ? null : timelineView.day);
+      } else {
+        setUntil(null);
       }
-      keptAt = null;
+      keptAt = undefined;
     },
   );
 
@@ -1054,7 +1059,7 @@ export default function Travels() {
       return false;
     }
     return everyone()
-      ? periodsShown() &&
+      ? timelineShown() &&
           (datesBy() === "timeline" ||
             (datesBy() === null && monthsOf(picked.from, picked.to) !== null))
       : timelined() && timelineShown() && datesBy() === "timeline";
@@ -1871,9 +1876,13 @@ export default function Travels() {
               <MapToggles
                 live={liveLayer()}
                 onPick={(live) => filter({ live })}
-                periods={everyone()}
-                timeline={timelined()}
-                onTimeline={() => move(Infinity)}
+                timeline={everyone() || timelined()}
+                onTimeline={(shown) => {
+                  move(Infinity);
+                  if (shown && timelineView.span !== null) {
+                    setUntil(timelineView.day);
+                  }
+                }}
               />
               <Show
                 when={route()}
@@ -1907,10 +1916,11 @@ export default function Travels() {
             <Show when={stripped() && !covered()}>
               <PlaceStrip places={shownList().places} onSelect={selectListed} />
             </Show>
-            <Show when={everyone() && periodsShown()}>
+            <Show when={everyone() && timelineShown()}>
               <PeriodTimeline
                 when={when()}
                 counts={months()}
+                every={everyMonth()}
                 onPick={(when) => pickWhen(when, "timeline")}
               />
             </Show>

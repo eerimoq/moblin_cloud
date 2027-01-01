@@ -7,15 +7,13 @@ import Icon, { type IconName } from "./Icon";
 
 const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
 
-const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") === "1");
-
-const [periodsShown, setPeriodsShown] = createSignal(readStored("placePeriods") !== "0");
+const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") !== "0");
 
 const [allPlacesShown, setAllPlacesShown] = createSignal(readStored("placeTimelineAll") === "1");
 
 const [playSpeed, setPlaySpeed] = createSignal(storedSpeed(readStored("placeTimelineSpeed")));
 
-export { allPlacesShown, fogShown, periodsShown, playSpeed, timelineShown };
+export { allPlacesShown, fogShown, playSpeed, timelineShown };
 
 export function pickPlaySpeed(speed: number) {
   setPlaySpeed(speed);
@@ -55,9 +53,8 @@ function MapToggle(props: {
 export default function MapToggles(props: {
   live: LiveLayer;
   onPick: (live: LiveLayer) => void;
-  periods?: boolean;
   timeline?: boolean;
-  onTimeline?: () => void;
+  onTimeline?: (shown: boolean) => void;
 }) {
   const live = () => props.live === "all" || props.live === "only";
   const others = () => props.live === "all" || props.live === "hidden";
@@ -92,18 +89,6 @@ export default function MapToggles(props: {
           store("placeFog", shown ? "1" : null);
         }}
       />
-      <Show when={props.periods}>
-        <MapToggle
-          name={t("Timeline")}
-          icon="clock"
-          on={periodsShown()}
-          onFlip={() => {
-            const shown = !periodsShown();
-            setPeriodsShown(shown);
-            store("placePeriods", shown ? null : "0");
-          }}
-        />
-      </Show>
       <Show when={props.timeline}>
         <MapToggle
           name={t("Timeline")}
@@ -112,8 +97,8 @@ export default function MapToggles(props: {
           onFlip={() => {
             const shown = !timelineShown();
             setTimelineShown(shown);
-            store("placeTimeline", shown ? "1" : null);
-            props.onTimeline?.();
+            store("placeTimeline", shown ? null : "0");
+            props.onTimeline?.(shown);
           }}
         />
       </Show>

@@ -7,7 +7,6 @@ import {
   monthBounds,
   monthNumber,
   monthEdge,
-  monthsAround,
   monthsOf,
   monthStart,
   placesIn,
@@ -72,6 +71,7 @@ function whenText(when: When) {
 export default function PeriodTimeline(props: {
   when: When;
   counts: MonthCount[] | null;
+  every: MonthCount[] | null;
   onPick: (when: When) => void;
 }) {
   let box!: HTMLDivElement;
@@ -91,9 +91,9 @@ export default function PeriodTimeline(props: {
   let touched = false;
   let fitting = false;
   let landed = 0;
-  let origin: { at: number; period: Period | null } | null = null;
+  let heading: number | null = null;
+  let origin: { at: number; period: Period | null; beside: number } | null = null;
   let wheeling: number | undefined;
-  let wheelingTo: number | null = null;
   let wheeled: Wheeled | null = null;
   const today = localDay(new Date());
   const previous = previousMonths(today);
@@ -107,7 +107,7 @@ export default function PeriodTimeline(props: {
     () => (props.when.kind === "dates" ? monthsOf(props.when.from, props.when.to) : null),
     { equals: sameMonths },
   );
-  const bounds = createMemo(() => monthBounds(today, props.counts, picked()), {
+  const bounds = createMemo(() => monthBounds(today, props.every, picked()), {
     equals: sameMonths,
   });
   const first = () => monthStart(bounds().first);
@@ -143,25 +143,31 @@ export default function PeriodTimeline(props: {
       ? { from: first(), to: last() }
       : null);
   const clear = () => edges() ?? { from: first(), to: last() };
-  const inside = (month: number) => {
-    const days = marked();
-    return days
-      ? monthStart(month) < days.to && monthStart(month + 1) > days.from
-      : props.when.kind === "visited" || props.when.kind === "all";
-  };
-  const path = (wanted: boolean) =>
-    bars()
-      .map((height, index) => {
+  const path = (wanted: boolean) => {
+    const { from, to } = clear();
+    const [start, end] = props.when.kind === "planned" ? [0, 0] : [x(from), x(to)];
+    return bars()
+      .flatMap((height, index) => {
         const month = bounds().first + index;
         const left = x(monthStart(month));
         const right = x(monthStart(month + 1));
-        if (height === 0 || right < 0 || left > width() || inside(month) !== wanted) {
-          return "";
+        if (height === 0 || right < 0 || left > width()) {
+          return [];
         }
         const edge = Math.max(left + 1, right - (right - left > 4 ? 1 : 0));
-        return `M${left.toFixed(1)} 49V${(49 - height * 29).toFixed(1)}H${edge.toFixed(1)}V49Z`;
+        const top = (49 - height * 29).toFixed(1);
+        const parts = wanted
+          ? [[Math.max(left, start), Math.min(edge, end)]]
+          : [
+              [left, Math.min(edge, start)],
+              [Math.max(left, end), edge],
+            ];
+        return parts
+          .filter(([from, to]) => to > from)
+          .map(([from, to]) => `M${from.toFixed(1)} 49V${top}H${to.toFixed(1)}V49Z`);
       })
       .join("");
+  };
   const ticks = createMemo(() =>
     width() > 0
       ? timelineTicks(at() - zoom() / 2, at() + zoom() / 2, Math.max(28, 48 / perDay())).map(
@@ -197,9 +203,11 @@ export default function PeriodTimeline(props: {
 
   const glideTo = (day: number, days: number) => {
     stopGlide();
+    heading = day;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setAt(day);
       setZoom(days);
+      heading = null;
       return;
     }
     const from = { at: at(), zoom: zoom() };
@@ -209,7 +217,12 @@ export default function PeriodTimeline(props: {
       const eased = 1 - (1 - passed) ** 3;
       setAt(from.at + (day - from.at) * eased);
       setZoom(from.zoom * (days / from.zoom) ** eased);
-      gliding = passed < 1 ? requestAnimationFrame(tick) : 0;
+      if (passed < 1) {
+        gliding = requestAnimationFrame(tick);
+      } else {
+        gliding = 0;
+        heading = null;
+      }
     };
     gliding = requestAnimationFrame(tick);
   };
@@ -223,6 +236,7 @@ export default function PeriodTimeline(props: {
     const days = marked();
     const length = days ? days.to - days.from : 0;
     stopGlide();
+    heading = null;
     const span = carried.span ?? (days ? Math.max(length * 3, 456) : whole().span);
     setAt(carried.span !== null ? carried.day : days ? (days.from + days.to) / 2 : whole().day);
     setZoom(clampedZoom(span));
@@ -248,7 +262,7 @@ export default function PeriodTimeline(props: {
   };
 
   createEffect(
-    () => ({ when: props.when, bounds: bounds(), known: props.counts !== null }),
+    () => ({ when: props.when, bounds: bounds(), known: props.every !== null }),
     (now, before) => {
       if (before === undefined || (!touched && now.when === before.when)) {
         place();
@@ -294,39 +308,51 @@ export default function PeriodTimeline(props: {
 
   const middleOf = ({ from, to }: Period) => (from + to) / 2;
 
-  const passed = (day: number) => {
-    origin ??= { at: at(), period: chosen() };
-    const { at: start, period } = origin;
-    if (!period) {
-      const middle = clamped(day);
-      const size = zoom() > 1100 ? 12 : 1;
-      return {
-        at: middle,
-        period: monthsPeriod(monthsAround(monthNumber(dayAt(middle)), size)),
-        beside: 0,
-      };
-    }
-    const middle = middleOf(period);
-    const by = movable(period, { from: first(), to: last() }, day - start);
-    return { at: start + by, period: movedPeriod(period, by), beside: middle - start };
+  const begin = (from: number) => {
+    const period = chosen();
+    origin = { at: from, period, beside: period ? middleOf(period) - (heading ?? from) : 0 };
+    heading = null;
+    return origin;
   };
 
   const pass = (day: number) => {
-    const { at, period } = passed(day);
-    setAt(at);
-    setPassing(period);
+    const { at: start, period } = origin ?? begin(at());
+    if (!period) {
+      setAt(clamped(day));
+      return;
+    }
+    const by = movable(period, { from: first(), to: last() }, day - start);
+    setAt(start + by);
+    setPassing(movedPeriod(period, by));
   };
 
-  const land = (day: number) => {
-    const { period, beside } = passed(day);
+  const land = () => {
+    const period = passing();
+    const beside = origin?.beside ?? 0;
     origin = null;
     setPassing(null);
-    if (samePeriod(period, chosen())) {
-      rest(beside);
-    } else {
+    if (period && !samePeriod(period, chosen())) {
       landed = beside;
       pickPeriod(period);
+    } else if (period) {
+      rest(beside);
     }
+  };
+
+  const coast = (day: number) => {
+    stopGlide();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      land();
+      return;
+    }
+    const from = at();
+    const started = performance.now();
+    const tick = (now: number) => {
+      const passed = Math.max(0, Math.min(1, (now - started) / 350));
+      pass(from + (day - from) * (1 - (1 - passed) ** 3));
+      gliding = requestAnimationFrame(passed < 1 ? tick : land);
+    };
+    gliding = requestAnimationFrame(tick);
   };
 
   const trimmed = (edge: "from" | "to", day: number): Period | null => {
@@ -403,8 +429,7 @@ export default function PeriodTimeline(props: {
     if (held?.along === "edge" && held.edge && keep) {
       trim();
     } else if (held?.along === "time" && keep) {
-      const pixels = event.clientX - held.x + speed * 200;
-      land(held.at - pixels / perDay());
+      coast(held.at - (event.clientX - held.x + speed * 200) / perDay());
     } else if (passing()) {
       origin = null;
       setPassing(null);
@@ -420,20 +445,15 @@ export default function PeriodTimeline(props: {
     wheeled = wheeledAlong(wheeled, event.deltaX * pixels, event.deltaY * pixels, event.timeStamp);
     const along = event.ctrlKey ? "zoom" : wheeled.along;
     if (along === "time") {
-      wheelingTo = at() + (event.deltaX * pixels) / perDay();
-      pass(wheelingTo);
+      pass(at() + (event.deltaX * pixels) / perDay());
     } else if (along === "zoom") {
       setZoom(
         clampedZoom(zoom() * Math.exp(event.deltaY * pixels * (event.ctrlKey ? 0.01 : 0.002))),
       );
     }
-    if (wheelingTo !== null) {
-      const day = wheelingTo;
+    if (origin) {
       clearTimeout(wheeling);
-      wheeling = window.setTimeout(() => {
-        wheelingTo = null;
-        land(day);
-      }, 250);
+      wheeling = window.setTimeout(land, 250);
     }
   };
 
@@ -459,7 +479,7 @@ export default function PeriodTimeline(props: {
 
   const scale = (factor: number) => {
     touched = true;
-    glideTo(at(), clampedZoom(zoom() * factor));
+    glideTo(heading ?? at(), clampedZoom(zoom() * factor));
   };
 
   onSettled(() => {
@@ -526,10 +546,10 @@ export default function PeriodTimeline(props: {
                 touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
                 const grip = (event.target as Element).closest<HTMLElement>("[data-edge]");
                 touched = true;
-                if (wheelingTo !== null) {
+                if (origin) {
+                  stopGlide();
                   clearTimeout(wheeling);
-                  land(wheelingTo);
-                  wheelingTo = null;
+                  land();
                 }
                 hold((grip?.dataset.edge as "from" | "to" | undefined) ?? null);
               }
@@ -552,7 +572,9 @@ export default function PeriodTimeline(props: {
                     : Math.abs(down) > Math.abs(right)
                       ? "zoom"
                       : "time";
-                  origin = drag.along === "time" ? { at: drag.at, period: chosen() } : null;
+                  if (drag.along === "time") {
+                    begin(drag.at);
+                  }
                 }
                 if (drag.along === "edge" && drag.edge) {
                   setPassing(trimmed(drag.edge, drag.at + right / perDay()));
