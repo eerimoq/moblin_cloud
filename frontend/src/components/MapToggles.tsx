@@ -9,11 +9,13 @@ const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
 
 const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") === "1");
 
+const [periodsShown, setPeriodsShown] = createSignal(readStored("placePeriods") !== "0");
+
 const [allPlacesShown, setAllPlacesShown] = createSignal(readStored("placeTimelineAll") === "1");
 
 const [playSpeed, setPlaySpeed] = createSignal(storedSpeed(readStored("placeTimelineSpeed")));
 
-export { allPlacesShown, fogShown, playSpeed, timelineShown };
+export { allPlacesShown, fogShown, periodsShown, playSpeed, timelineShown };
 
 export function pickPlaySpeed(speed: number) {
   setPlaySpeed(speed);
@@ -53,6 +55,7 @@ function MapToggle(props: {
 export default function MapToggles(props: {
   live: LiveLayer;
   onPick: (live: LiveLayer) => void;
+  periods?: boolean;
   timeline?: boolean;
   onTimeline?: () => void;
 }) {
@@ -89,6 +92,18 @@ export default function MapToggles(props: {
           store("placeFog", shown ? "1" : null);
         }}
       />
+      <Show when={props.periods}>
+        <MapToggle
+          name={t("Timeline")}
+          icon="clock"
+          on={periodsShown()}
+          onFlip={() => {
+            const shown = !periodsShown();
+            setPeriodsShown(shown);
+            store("placePeriods", shown ? null : "0");
+          }}
+        />
+      </Show>
       <Show when={props.timeline}>
         <MapToggle
           name={t("Timeline")}

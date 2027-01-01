@@ -25,6 +25,7 @@ import { spotName } from "../components/PlaceSpotsField";
 import type { Pin } from "../data/places";
 import { followLive, withLive } from "../components/liveStreams";
 import { sharedCountries } from "../components/sharedCountries";
+import { sharedMonths } from "../components/sharedMonths";
 import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
@@ -37,9 +38,11 @@ import MapToggles, {
   fogShown,
   pickPlaySpeed,
   playSpeed,
+  periodsShown,
   timelineShown,
 } from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
+import PeriodBar from "../components/PeriodBar";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Avatar as StreamerAvatar } from "../components/HeaderPickers";
 import { Avatar, pathsOf } from "../components/StreamerParts";
@@ -178,6 +181,7 @@ export default function Travels() {
     equals: sameData,
   });
   const grouped = () => group().length > 0;
+  const everyone = () => where() === null && !grouped();
   const several = () => group().length > 1;
   const verified = createMemo(() => filters().verified && !grouped());
   const updated = createMemo(() => filters().updated);
@@ -592,6 +596,11 @@ export default function Travels() {
     const { when, ...others } = filters();
     return tileSearch({ ...others, days: daysOf(when, day) });
   });
+  const months = sharedMonths(() =>
+    everyone() && periodsShown()
+      ? tileSearch({ tags: picked(), verified: verified(), days: {} })
+      : null,
+  );
   const visited = createMemo(() => {
     if (route() || grouped()) {
       return visitedCountries(mapped());
@@ -1751,6 +1760,7 @@ export default function Travels() {
               <MapToggles
                 live={liveLayer()}
                 onPick={(live) => filter({ live })}
+                periods={everyone()}
                 timeline={timelined()}
                 onTimeline={() => move(Infinity)}
               />
@@ -1785,6 +1795,9 @@ export default function Travels() {
             </PlaceMap>
             <Show when={stripped() && !covered()}>
               <PlaceStrip places={shownList().places} onSelect={selectListed} />
+            </Show>
+            <Show when={everyone() && periodsShown()}>
+              <PeriodBar when={when()} counts={months()} onPick={(when) => filter({ when })} />
             </Show>
             <Show when={timelined() && timelineShown()}>
               <MapTimeline

@@ -1205,6 +1205,29 @@ async fn the_countries_with_places_matching_the_filters_are_listed() {
 }
 
 #[tokio::test]
+async fn the_places_are_counted_per_month() {
+    let (address, api) = start_api(None).await;
+    let (session, _, page_id) = streamer(&api);
+    let path = format!("{page_id}/places");
+    post(
+        &address,
+        Some(&session),
+        &path,
+        &json!({"latitude": 59.91, "longitude": 10.75, "name": "Oslo", "tags": ["Norway"], "date": "2026-01-30", "endDate": "2026-02-02"}),
+    )
+    .await;
+    api.places.show(&page_id);
+    let response = reqwest::get(format!("http://{address}/places/months"))
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["cache-control"], "public, max-age=600");
+    let months: Value = response.json().await.unwrap();
+    assert_eq!(months, json!([["2026-01", "2026-02", 1]]));
+    let (_, others) = get_json(&address, "/places/months?tag=sweden").await;
+    assert_eq!(others, json!([]));
+}
+
+#[tokio::test]
 async fn tiles_are_filtered_by_days() {
     let (address, api) = start_api(None).await;
     let (session, _, page_id) = streamer(&api);

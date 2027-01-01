@@ -882,6 +882,11 @@ export const placeLatest = (view: View, filters: TileFilters) =>
 
 export const placeCountries = (search: string) => call<string[]>(`/places/countries${search}`);
 
+export const placeMonths = (search: string) =>
+  call<[string, string, number][]>(`/places/months${search}`).then((months) =>
+    months.map(([first, last, count]) => ({ first, last, count })),
+  );
+
 export type LiveStream = {
   page: string;
   place: string;

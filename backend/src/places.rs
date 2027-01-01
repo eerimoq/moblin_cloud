@@ -1292,6 +1292,27 @@ impl Places {
         )
     }
 
+    pub fn months(&self, tags: &[String], verified: bool) -> Vec<(String, String, u32)> {
+        let tags = &tag_keys(tags);
+        let source = source(tags, &Days::default(), verified);
+        query_all(
+            &self.database.read(),
+            &format!(
+                "SELECT substr(date, 1, 7) AS first, substr(coalesce(end_date, date), 1, 7) AS last,
+                     count(*)
+                 FROM (SELECT date, end_date FROM {source} LIMIT 100000)
+                 WHERE date IS NOT NULL GROUP BY first, last ORDER BY first, last"
+            ),
+            params_from_iter(
+                [Value::from(0), Value::from(1i64 << 40)]
+                    .into_iter()
+                    .chain(tags.iter().cloned().map(Value::from)),
+            ),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            "count places per month",
+        )
+    }
+
     fn countries(&self, counted: &[(Pin, bool)], soonest: bool, updated: bool) -> Vec<Country> {
         let ids: Vec<&str> = counted.iter().map(|(place, _)| place.id.as_str()).collect();
         let found: Vec<(String, String)> = query_all(

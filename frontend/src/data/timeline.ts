@@ -3,6 +3,73 @@ export const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00
 export const dayAt = (number: number) =>
   new Date(Math.floor(number) * 86400000).toISOString().slice(0, 10);
 
+export type Months = { first: number; last: number };
+
+export type MonthCount = { first: string; last: string; count: number };
+
+export const monthNumber = (day: string) =>
+  Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+
+export const monthAt = (number: number) =>
+  `${Math.floor(number / 12)}-${String((number % 12) + 1).padStart(2, "0")}`;
+
+export const monthDays = ({ first, last }: Months) => ({
+  from: `${monthAt(first)}-01`,
+  to: new Date(Date.UTC(Math.floor(last / 12), (last % 12) + 1, 0)).toISOString().slice(0, 10),
+});
+
+export function monthsOf(from?: string, to?: string): Months | null {
+  if (from === undefined || to === undefined || from > to) {
+    return null;
+  }
+  const months = { first: monthNumber(from), last: monthNumber(to) };
+  const days = monthDays(months);
+  return days.from === from && days.to === to ? months : null;
+}
+
+export const yearMonths = (year: number): Months => ({ first: year * 12, last: year * 12 + 11 });
+
+export function previousMonths(day: string) {
+  const month = monthNumber(day) - 1;
+  return {
+    month: { first: month, last: month },
+    year: yearMonths(Number(day.slice(0, 4)) - 1),
+  };
+}
+
+export const toggledMonths = (picked: Months | null, month: number): Months =>
+  picked?.first === month && picked.last === month
+    ? yearMonths(Math.floor(month / 12))
+    : { first: month, last: month };
+
+export function periodYears(day: string, counts: MonthCount[] | null) {
+  const latest = Number(day.slice(0, 4));
+  const earliest = counts
+    ? Math.min(latest - 2, ...counts.map(({ last }) => Number(last.slice(0, 4))))
+    : 0;
+  const first = Math.max(latest - 9, earliest);
+  return Array.from({ length: latest - first + 1 }, (_, index) => first + index);
+}
+
+export const placesIn = (counts: MonthCount[], months: Months) =>
+  counts
+    .filter(
+      ({ first, last }) => monthNumber(first) <= months.last && monthNumber(last) >= months.first,
+    )
+    .reduce((sum, { count }) => sum + count, 0);
+
+export function monthBars(counts: MonthCount[], first: number, last: number) {
+  const bars = Array.from({ length: last - first + 1 }, () => 0);
+  for (const entry of counts) {
+    const to = Math.min(last, monthNumber(entry.last));
+    for (let month = Math.max(first, monthNumber(entry.first)); month <= to; month++) {
+      bars[month - first] += entry.count;
+    }
+  }
+  const most = Math.max(1, ...bars);
+  return bars.map((count) => (count === 0 ? 0 : Math.max(0.05, count / most)));
+}
+
 export type Tick = { day: number; kind: "day" | "month" | "year" };
 
 const tickSteps: { kind: Tick["kind"]; count: number; days: number }[] = [

@@ -133,6 +133,7 @@ Tests are Vitest in Node, `src/**/*.test.ts`, for the pure code in `src/data/` a
 ### Timeline
 
 - A click or tap never moves it, which is on purpose, and it never moves the map. A drag goes the way it started, sideways or up and down, so a slanted drag in time does not zoom.
+- The shared map's year and month bar (`PeriodBar`) is not this timeline: a tap or drag there does pick, since it sets the Dates filter. A drag only sets it when let go, or every month passed would ask for new tiles. Its bars are empty with a backend from before `/places/months`, and everything else in it still works. Hiding it keeps the filter, which the sidebar's Dates still show.
 - A hidden timeline never filters: hiding it moves it to its end.
 - While it is dragged, the sidebar (`rested`) only follows every 200 ms: building tiles and pictures and changing the page's height at every place made a drag on a phone stop.
 - The list keeps its places until the first pictures of the next ones are loaded (`readyPictures`), and a tile keeps its element and its old picture under the new one (`layers`), since a loaded picture is still drawn some frames after its `img` is in the page. A layer covers the whole tile without being see-through, or the old picture shows beside a narrower one.

@@ -2637,6 +2637,65 @@ fn the_visited_countries_are_those_of_every_published_place_matching_the_filters
     );
 }
 
+#[test]
+fn the_published_places_are_counted_by_their_first_and_last_month() {
+    let places = Places::unkept(Database::temporary());
+    for (page, name, date, tags) in [
+        ("erik", "One", "2020-01-01", vec!["sweden", "food"]),
+        ("erik", "Two", "2020-01-31", vec!["sweden"]),
+        ("anna", "Three", "2022-05-02", vec!["norway", "food"]),
+    ] {
+        places.shown(page, tagged_on(name, date, &tags)).unwrap();
+    }
+    places
+        .shown(
+            "anna",
+            NewPlace {
+                end_date: Some("2022-07-01".to_string()),
+                ..tagged_on("Trip", "2022-05-30", &["norway"])
+            },
+        )
+        .unwrap();
+    places.shown("erik", place("Undated", None)).unwrap();
+    places
+        .add("bo", tagged_on("Private", "2023-01-01", &["finland"]))
+        .unwrap();
+    let months = |tags: &[&str], verified: bool| -> Vec<(String, String, u32)> {
+        let tags: Vec<String> = tags.iter().map(|tag| tag.to_string()).collect();
+        places.months(&tags, verified)
+    };
+    let month = |first: &str, last: &str, count: u32| (first.to_string(), last.to_string(), count);
+    assert_eq!(
+        months(&[], false),
+        [
+            month("2020-01", "2020-01", 2),
+            month("2022-05", "2022-05", 1),
+            month("2022-05", "2022-07", 1),
+        ]
+    );
+    assert_eq!(
+        months(&["food"], false),
+        [
+            month("2020-01", "2020-01", 1),
+            month("2022-05", "2022-05", 1),
+        ]
+    );
+    assert_eq!(months(&["sweden"], false), [month("2020-01", "2020-01", 2)]);
+    assert_eq!(months(&[], true), []);
+    places
+        .database
+        .lock()
+        .execute("UPDATE places SET verified = 1 WHERE page = 'anna'", [])
+        .unwrap();
+    assert_eq!(
+        months(&[], true),
+        [
+            month("2022-05", "2022-05", 1),
+            month("2022-05", "2022-07", 1),
+        ]
+    );
+}
+
 fn summarized(places: &Places, page: &str) -> Vec<(String, Option<String>, Option<String>, bool)> {
     places
         .feed(page, 1_749_038_400, 0)

@@ -256,6 +256,15 @@ pub(super) async fn handle_place_countries(
     Ok(([(CACHE_CONTROL, "public, max-age=600")], Json(countries)).into_response())
 }
 
+pub(super) async fn handle_place_months(
+    State(api): State<Arc<Api>>,
+    Query(filter): Query<Vec<(String, String)>>,
+) -> Result<Response, StatusCode> {
+    let filters = tile_filters(filter).ok_or(StatusCode::NOT_FOUND)?;
+    let months = api.places.months(&filters.tags, filters.verified);
+    Ok(([(CACHE_CONTROL, "public, max-age=600")], Json(months)).into_response())
+}
+
 pub async fn watch_live(api: Arc<Api>) {
     loop {
         api.live

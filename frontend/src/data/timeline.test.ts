@@ -7,6 +7,16 @@ import {
   dayNumber,
   timelineTicks,
   dayShares,
+  monthAt,
+  monthBars,
+  monthDays,
+  monthNumber,
+  monthsOf,
+  periodYears,
+  placesIn,
+  previousMonths,
+  toggledMonths,
+  yearMonths,
   placeBefore,
   releaseSpeed,
   storedSpeed,
@@ -174,5 +184,84 @@ describe("widestSpan", () => {
   it("has room for the range on both sides of its last day", () => {
     expect(widestSpan(100)).toBeCloseTo(220);
     expect(widestSpan(3)).toBe(14);
+  });
+});
+
+const span = (first: string, last = first) => ({
+  first: monthNumber(first),
+  last: monthNumber(last),
+});
+
+describe("monthNumber and monthAt", () => {
+  it.each(["2026-01", "2026-12", "1999-07"])("count %s and back", (month) => {
+    expect(monthAt(monthNumber(month))).toBe(month);
+  });
+});
+
+describe("monthDays and monthsOf", () => {
+  it.each([
+    ["2026-01", "2026-12", "2026-01-01", "2026-12-31"],
+    ["2026-02", "2026-02", "2026-02-01", "2026-02-28"],
+    ["2024-02", "2024-02", "2024-02-01", "2024-02-29"],
+    ["2025-11", "2026-04", "2025-11-01", "2026-04-30"],
+  ])("are the days from %s to %s and back", (first, last, from, to) => {
+    expect(monthDays(span(first, last))).toEqual({ from, to });
+    expect(monthsOf(from, to)).toEqual(span(first, last));
+  });
+
+  it.each([
+    [undefined, undefined],
+    ["2026-01-01", undefined],
+    [undefined, "2026-12-31"],
+    ["2026-01-02", "2026-01-31"],
+    ["2024-02-01", "2024-02-28"],
+    ["2026-03-01", "2026-01-31"],
+  ])("are no whole months from %s to %s", (from, to) => {
+    expect(monthsOf(from, to)).toBeNull();
+  });
+});
+
+describe("previousMonths", () => {
+  it.each([
+    ["2027-01-01", "2026-12", 2026],
+    ["2026-10-31", "2026-09", 2025],
+  ])("are the calendar month and year before %s", (day, month, year) => {
+    expect(previousMonths(day)).toEqual({ month: span(month), year: yearMonths(year) });
+  });
+});
+
+describe("toggledMonths", () => {
+  it("is the month, or its year when the month is picked already", () => {
+    const month = monthNumber("2026-05");
+    expect(toggledMonths(null, month)).toEqual(span("2026-05"));
+    expect(toggledMonths(span("2026-05", "2026-06"), month)).toEqual(span("2026-05"));
+    expect(toggledMonths(span("2026-05"), month)).toEqual(yearMonths(2026));
+  });
+});
+
+const counts = [
+  { first: "2024-12", last: "2025-02", count: 2 },
+  { first: "2025-01", last: "2025-01", count: 6 },
+];
+
+describe("periodYears", () => {
+  const first = (month: string | null) =>
+    periodYears("2027-01-01", month === null ? null : [{ first: month, last: month, count: 1 }])[0];
+
+  it("start with the first place, but are at least 3 and at most 10", () => {
+    expect(first("2021-05")).toBe(2021);
+    expect(first("2027-01")).toBe(2025);
+    expect(first("1999-05")).toBe(2018);
+    expect(first(null)).toBe(2018);
+    expect(periodYears("2027-01-01", [])).toEqual([2025, 2026, 2027]);
+  });
+});
+
+describe("placesIn and monthBars", () => {
+  it("count a place of several months once in a period and in each of its bars", () => {
+    expect(placesIn(counts, span("2025-01", "2025-12"))).toBe(8);
+    expect(placesIn(counts, span("2025-02"))).toBe(2);
+    expect(placesIn(counts, span("2025-03"))).toBe(0);
+    expect(monthBars(counts, monthNumber("2025-01"), monthNumber("2025-03"))).toEqual([1, 0.25, 0]);
   });
 });
