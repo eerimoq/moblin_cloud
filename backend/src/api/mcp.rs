@@ -2148,7 +2148,7 @@ const SETTINGS: [(&str, &str, &str); 6] = [
     (
         "chat",
         include_str!("schemas/chat.json"),
-        "Give null to clear a field. predefinedMessages and predefinedMessagesFilter are only changed on the phone, so a change to them is ignored. A language's voice in textToSpeechLanguageVoices can be replaced, and only removed when no other language has one.",
+        "Give null to clear a field. predefinedMessages and predefinedMessagesFilter are only changed on the phone, so a change to them is ignored. A language's voice in textToSpeechLanguageVoices can be replaced but not removed: null for one removes every language's voice.",
     ),
     (
         "audio",
