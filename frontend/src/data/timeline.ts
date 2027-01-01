@@ -162,6 +162,12 @@ export function releaseSpeed(moves: { x: number; time: number }[], now: number) 
 
 export type Period = { from: number; to: number };
 
+export const heldDay = (day: number, at: number, reach: number) =>
+  Math.max(at - reach, Math.min(at + reach, day));
+
+export const isWithin = ({ from, to }: Period, at: number, reach: number) =>
+  from >= at - reach && to <= at + reach;
+
 export const samePeriod = (one: Period | null, other: Period | null) =>
   one?.from === other?.from && one?.to === other?.to;
 

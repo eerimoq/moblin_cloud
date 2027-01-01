@@ -5,6 +5,8 @@ import {
   dayAt,
   dayBefore,
   dayNumber,
+  heldDay,
+  isWithin,
   timelineTicks,
   dayShares,
   monthAt,
@@ -284,6 +286,22 @@ describe("a moved period", () => {
     expect(nextPeriod(dates("2026-01-01", "2026-01-31"), 1)).toEqual(
       dates("2026-02-01", "2026-02-28"),
     );
+  });
+});
+
+describe("heldDay", () => {
+  it("is the day itself in view and the side of the view beyond it", () => {
+    expect(heldDay(95, 100, 10)).toBe(95);
+    expect(heldDay(20, 100, 10)).toBe(90);
+    expect(heldDay(300, 100, 10)).toBe(110);
+  });
+});
+
+describe("isWithin", () => {
+  it("needs both ends in view", () => {
+    expect(isWithin({ from: 95, to: 105 }, 100, 10)).toBe(true);
+    expect(isWithin({ from: 20, to: 105 }, 100, 10)).toBe(false);
+    expect(isWithin({ from: 95, to: 300 }, 100, 10)).toBe(false);
   });
 });
 

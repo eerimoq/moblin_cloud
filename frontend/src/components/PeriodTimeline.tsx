@@ -3,6 +3,8 @@ import { dateText, localDay, type When } from "../data/places";
 import {
   dayAt,
   dayNumber,
+  heldDay,
+  isWithin,
   monthBars,
   monthBounds,
   monthNumber,
@@ -27,7 +29,7 @@ import {
   type Wheeled,
 } from "../data/timeline";
 import { language, t } from "../i18n";
-import { TimelineButton, TimelineShortcut, tickText } from "./MapTimeline";
+import { TimelineButton, TimelineHandles, TimelineShortcut, tickText } from "./MapTimeline";
 
 const longMonth = new Intl.DateTimeFormat(language, {
   month: "long",
@@ -370,11 +372,13 @@ export default function PeriodTimeline(props: {
 
   const trim = () => {
     const period = passing();
+    const beside = period && !isWithin(period, at(), zoom() / 2) ? middleOf(period) - at() : 0;
     setPassing(null);
     if (period && !samePeriod(period, chosen() ?? { from: first(), to: last() })) {
+      landed = beside;
       pickPeriod(period);
     } else {
-      rest();
+      rest(beside);
     }
   };
 
@@ -402,13 +406,14 @@ export default function PeriodTimeline(props: {
   };
 
   const hold = (edge: "from" | "to" | null = null) => {
+    const held = edge && edges()?.[edge];
     moves = [];
     const [touch] = touches.values();
     drag =
       touches.size === 1
         ? {
             ...touch,
-            at: (edge && edges()?.[edge]) ?? at(),
+            at: held === null || held === undefined ? at() : heldDay(held, at(), zoom() / 2),
             span: zoom(),
             edge,
             along: null,
@@ -603,22 +608,7 @@ export default function PeriodTimeline(props: {
             </svg>
             <Show when={edges()}>
               {(days) => (
-                <>
-                  <span
-                    data-edge="from"
-                    class="absolute inset-y-0 flex w-8 cursor-ew-resize items-start justify-end pt-5 lg:w-5"
-                    style={{ right: `${width() - x(days().from) - 4}px` }}
-                  >
-                    <span class="box-content h-6.5 w-1.5 rounded-full border border-card bg-ink" />
-                  </span>
-                  <span
-                    data-edge="to"
-                    class="absolute inset-y-0 flex w-8 cursor-ew-resize items-start pt-5 lg:w-5"
-                    style={{ left: `${x(days().to) - 4}px` }}
-                  >
-                    <span class="box-content h-6.5 w-1.5 rounded-full border border-card bg-ink" />
-                  </span>
-                </>
+                <TimelineHandles from={x(days().from)} to={x(days().to)} width={width()} />
               )}
             </Show>
             <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">

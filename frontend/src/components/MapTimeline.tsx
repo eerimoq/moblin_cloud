@@ -5,6 +5,7 @@ import {
   dayAfter,
   dayAt,
   dayShares,
+  heldDay,
   placeBefore,
   playSpeeds,
   releaseSpeed,
@@ -74,9 +75,35 @@ export function TimelineShortcut(props: { name: string; on: boolean; onPress: ()
   );
 }
 
-const handle = () => (
-  <span class="box-content h-6.5 w-1.5 rounded-full border border-card bg-ink" />
-);
+export function TimelineHandles(props: { from: number; to: number; width: number }) {
+  const handle = (edge: "from" | "to") => {
+    const at = () => Math.max(5, Math.min(props.width - 5, props[edge]));
+    const held = () => at() !== props[edge];
+    const leftward = () => (held() ? at() > 5 : edge === "from");
+    const covered = () => (edge === "from" ? props.to < 5 : props.from > props.width - 5);
+    return (
+      <span
+        data-edge={edge}
+        class={`absolute inset-y-0 w-8 cursor-ew-resize items-start pt-5 lg:w-5 ${covered() ? "hidden" : "flex"} ${leftward() ? "justify-end" : ""}`}
+        style={
+          leftward()
+            ? { right: `${props.width - at() - 4}px`, left: "auto" }
+            : { left: `${at() - 4}px`, right: "auto" }
+        }
+      >
+        <span
+          class={`box-content h-6.5 w-1.5 rounded-full border border-card bg-ink ${held() ? "opacity-60" : ""}`}
+        />
+      </span>
+    );
+  };
+  return (
+    <>
+      {handle("from")}
+      {handle("to")}
+    </>
+  );
+}
 
 export default function MapTimeline(props: {
   days: number[];
@@ -445,7 +472,7 @@ export default function MapTimeline(props: {
                     trimmedPeriod(
                       drag.period,
                       drag.edge,
-                      drag.period[drag.edge] + right / perDay(),
+                      heldDay(drag.period[drag.edge], drag.at, drag.span / 2) + right / perDay(),
                       props.range.from,
                       props.range.to,
                     ),
@@ -525,20 +552,7 @@ export default function MapTimeline(props: {
                 stroke-width="1"
               />
             </svg>
-            <span
-              data-edge="from"
-              class="absolute inset-y-0 flex w-8 cursor-ew-resize items-start justify-end pt-5 lg:w-5"
-              style={{ right: `${width() - x(edges().from) - 4}px` }}
-            >
-              {handle()}
-            </span>
-            <span
-              data-edge="to"
-              class="absolute inset-y-0 flex w-8 cursor-ew-resize items-start pt-5 lg:w-5"
-              style={{ left: `${x(edges().to) - 4}px` }}
-            >
-              {handle()}
-            </span>
+            <TimelineHandles from={x(edges().from)} to={x(edges().to)} width={width()} />
             <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">
               {text()}
             </span>
