@@ -87,13 +87,10 @@ export type SettingsStreamSrt = {
     belaboxSettings: { minimumBitrate: number };
   };
   connectionPriorities: { enabled: boolean; priorities: SrtConnectionPriority[] };
-  mpegtsPacketsPerPacket: number;
   dnsLookupStrategy: DnsLookupStrategy;
   implementation: SrtImplementation;
   srtlaImplementation: SrtlaImplementation;
   bigPackets: boolean;
-  bigPacketsMigrated: boolean;
-  implemenationMigrated: boolean;
 };
 
 export type HttpHeader = { name: string; value: string };
@@ -351,13 +348,10 @@ export const defaultStream = (id: string, name = "My stream"): SettingsStream =>
         connectionPriority(derivedId(`${id}:priority:WiFi`), "WiFi"),
       ],
     },
-    mpegtsPacketsPerPacket: 7,
     dnsLookupStrategy: "System",
     implementation: "Moblin",
     srtlaImplementation: "Classic",
     bigPackets: true,
-    bigPacketsMigrated: true,
-    implemenationMigrated: true,
   },
   rtmp: { adaptiveBitrateEnabled: true },
   rist: { adaptiveBitrateEnabled: true, bonding: true },

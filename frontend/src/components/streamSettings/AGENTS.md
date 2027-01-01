@@ -13,6 +13,7 @@ A copy of Moblin's stream settings (`StreamsSettingsView.swift`, everything unde
 - Multi-streaming destinations have no ids in Moblin's JSON, so `normalizeStream` derives them from the index and `encodeStream` leaves them out. One is created with its URL, a secret, so only those who get the secrets can create one.
 - A Moblin without `srtlaImplementation` ignores it, so the picker shows Classic again on the next refetch there.
 - `normalizeStream` fills missing keys with Moblin's decode defaults and keeps any field it does not know, so a newer Moblin's settings survive an update.
+- Moblin refuses a stream with a field it does not know, so `defaultStream` only has fields Moblin still decodes. The SRT migration keys Moblin removed (`mpegtsPacketsPerPacket`, `bigPacketsMigrated` and `implemenationMigrated`) are only sent back to a Moblin that sent them, and a stream created on such a Moblin runs its migration once: big packets are turned on and the implementation is official below 1 second of latency.
 
 Left out on purpose:
 

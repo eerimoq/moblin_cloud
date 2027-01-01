@@ -53,6 +53,22 @@ describe("normalizeStream", () => {
     expect((encodeStream(stream).srt as Record<string, unknown>).newerSrtField).toBe(true);
   });
 
+  test("a stream's SRT settings only have the fields Moblin decodes", () => {
+    const srt = encodeStream(normalizeStream({ id: streamId })).srt as Record<string, unknown>;
+    expect(Object.keys(srt).sort()).toEqual([
+      "adaptiveBitrate",
+      "adaptiveBitrateEnabled",
+      "bigPackets",
+      "connectionPriorities",
+      "dnsLookupStrategy",
+      "implementation",
+      "latency",
+      "maximumBandwidthFollowInput",
+      "overheadBandwidth",
+      "srtlaImplementation",
+    ]);
+  });
+
   test("Moblin's priorities are kept", () => {
     const priorities = [{ id: "A", name: "Cellular", priority: 3, enabled: false }];
     const stream = normalizeStream({

@@ -1040,7 +1040,7 @@ impl Call<'_> {
                         "Moblin could not answer this. It does not know the id, or it is too old for this."
                     }
                     "refused" => {
-                        "Moblin refused the change. It does not know the id, a value is one it does not allow, a new list entry has no id, or it is too old for an AI app's changes. get_schema has the fields and the values Moblin allows."
+                        "Moblin refused the change. It does not know the id, a field is not one of the item's or is of another type of widget or effect, a value is one it does not allow, a new list entry has no id, or it is too old for an AI app's changes. get_schema has the fields and the values Moblin allows."
                     }
                     "moblin-error" => {
                         "Moblin refused this. It does not know the id, or it is too old for this. Get the ids again with list_items."
