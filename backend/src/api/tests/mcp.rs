@@ -2352,9 +2352,73 @@ async fn the_schemas_have_every_kind_and_widget_type() {
     assert_eq!(
         call(&address, &token, "get_schema", json!({"kind": "bogus"})).await,
         Err(
-            "The kind must be scene, widget, stream, macro, chat, audio, display, camera, location or ingests."
+            "The kind must be one of scene, widget, stream, macro, chat, audio, display, camera, location, ingests, pageSettings, place."
                 .to_string()
         )
+    );
+}
+
+#[tokio::test]
+async fn the_page_settings_and_place_schemas_need_no_remote_control() {
+    let (address, api) = start_api(None).await;
+    streamer(&api);
+    let token = app_token(&api, "1", json!({"editSettings": true}));
+    let page = call(
+        &address,
+        &token,
+        "get_schema",
+        json!({"kind": "pageSettings"}),
+    )
+    .await
+    .unwrap();
+    assert!(
+        page["rules"]
+            .as_str()
+            .unwrap()
+            .starts_with("Prices and amounts are in hundredths")
+    );
+    let fields = page["fields"].as_object().unwrap();
+    assert_eq!(fields.len(), 11);
+    for field in PAGE_SETTINGS {
+        assert!(fields.contains_key(field), "{field}");
+    }
+    assert_eq!(
+        fields["currency"],
+        "AUD | BRL | CAD | CHF | CZK | DKK | EUR | GBP | HKD | MXN | NOK | NZD | PLN | SEK | SGD | USD, only changed on the streamer's own page, ignored on a page you assist, and refused unless tips, spin, effects and media are all off"
+    );
+    assert_eq!(
+        fields["spin"]["options"][0]["price"],
+        "integer, 50 to 10000000, the price of those spins, one to five options"
+    );
+    assert_eq!(
+        fields["subMedia"]["tier3"],
+        "integer, 0 to 100, the free videos a month of a tier 3 subscriber of the streamer's channel, and at least one tier is above 0"
+    );
+    assert_eq!(
+        fields["accent"],
+        "blue | purple | pink | red | orange | green | #rrggbb, the tip page's color, a #rrggbb one only on a premium account"
+    );
+    assert_eq!(
+        fields["font"],
+        "rounded | modern | serif | mono | handwritten | pixel, another than rounded only on a premium account"
+    );
+    let place = call(&address, &token, "get_schema", json!({"kind": "place"}))
+        .await
+        .unwrap();
+    assert!(
+        place["rules"]
+            .as_str()
+            .unwrap()
+            .starts_with("The entries of links, spots and tags have no ids")
+    );
+    let fields = place["fields"].as_object().unwrap();
+    assert_eq!(fields.len(), 10);
+    for field in PLACE_FIELDS {
+        assert!(fields.contains_key(field), "{field}");
+    }
+    assert_eq!(
+        place["fields"]["links"][0]["spot"],
+        "integer, may be left out, the position in spots, counted from 0, of the spot the link is for"
     );
 }
 

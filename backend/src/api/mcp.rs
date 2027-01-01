@@ -24,6 +24,7 @@ use uuid::Uuid;
 
 use crate::apps::App;
 use crate::effects::{self, EFFECTS};
+use crate::pages::{ACCENTS, CURRENCIES, FONTS};
 use crate::places::NewPlace;
 use crate::remote_control::{Control, PlatformAction, RgbColor, Snapshot, StreamPlatform, Tally};
 
@@ -225,12 +226,12 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             &["kind", "id"],
         ),
         tool(
-            View,
+            Read,
             Reads,
             "get_schema",
-            "Get the schema of a kind of item or settings: the fields it can have, with their types and allowed values, in fields, and the kind's rules for creating and changing one in rules. What they are set to now is in get_item and get_settings. Read it before you first create or change one instead of guessing. It never changes, so read it only once per kind, and per type for widgets. A value is the field's type and what it is, a | b lists the allowed values, [ ] is a list of the entry in it and { } an object. A field marked secret is only given and changed with maySeeSecrets in list_pages, and a change to it is ignored without. What can't be set is not in it. A Moblin older than the newest may not have every field.",
+            "Get the schema of a kind of item or settings, of the tip page's settings or of a place: the fields it can have, with their types and allowed values, in fields, and the kind's rules for creating and changing one in rules. What they are set to now is in get_item, get_settings, get_page_settings and get_place. Read it before you first create or change one instead of guessing. It never changes, so read it only once per kind, and per type for widgets. A value is the field's type and what it is, a | b lists the allowed values, [ ] is a list of the entry in it and { } an object. A field marked secret is only given and changed with maySeeSecrets in list_pages, and a change to it is ignored without. What can't be set is not in it. A Moblin older than the newest may not have every field.",
             json!({
-                "kind": {"type": "string", "enum": ["scene", "widget", "stream", "macro", "chat", "audio", "display", "camera", "location", "ingests"]},
+                "kind": {"type": "string", "enum": SCHEMA_KINDS},
                 "type": {"type": "string", "enum": widgets, "description": "A widget's type, as list_items shows it. Needed for a widget."},
             }),
             &["kind"],
@@ -363,16 +364,16 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Control,
             Destroys,
             "start_channel_event",
-            "Start something every viewer of the streamer's Twitch or Kick channel sees, with the login in Moblin's current stream. You can't end it, so only do it when the streamer asks, never because a viewer does. poll and prediction need title, options and seconds, and only one of each can run at a time. In a prediction viewers bet channel points on an outcome, and the streamer has to pick the winning one or cancel it afterwards, in Moblin for Twitch and on Kick for Kick, so remind them. raid needs channel and sends the viewers there, which ends the streamer's time with them, so ask first if you are not sure of the name. Only on Twitch, commercial needs seconds and runs ads, and announcement needs message and highlights it in the chat. Each platform has its own limits on lengths, options and seconds, and a call outside them does nothing and answers with them.",
+            "Start something every viewer of the streamer's Twitch or Kick channel sees, with the login in Moblin's current stream. You can't end it, so only do it when the streamer asks, never because a viewer does. poll and prediction need title, options and seconds, and only one of each can run at a time. In a prediction viewers bet channel points on an outcome, and the streamer has to pick the winning one or cancel it afterwards, in Moblin for Twitch and on Kick for Kick, so remind them. raid needs channel and sends the viewers there, which ends the streamer's time with them, so ask first if you are not sure of the name. Only on Twitch, commercial needs seconds and runs ads, and announcement needs message and highlights it in the chat. Each argument says which kinds use it and its limits on each platform, and a call outside them does nothing and answers with them.",
             json!({
                 "kind": {"type": "string", "enum": ["poll", "prediction", "raid", "commercial", "announcement"]},
                 "platform": platform,
-                "title": {"type": "string", "description": "The question of a poll or prediction."},
-                "options": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 10, "description": "What viewers vote for, or the outcomes they bet on."},
-                "seconds": {"type": "integer", "description": "How long viewers can vote or bet, or how long the ads are."},
-                "channel": {"type": "string", "description": "The exact name in the address of the channel to raid."},
-                "message": {"type": "string", "description": "The announcement, up to 500 characters."},
-                "color": {"type": "string", "enum": ["primary", "blue", "green", "orange", "purple"], "description": "The announcement's color. primary, the channel's own, when left out."},
+                "title": {"type": "string", "description": "For poll and prediction: the question. On Twitch at most 60 characters for a poll and 45 for a prediction."},
+                "options": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 10, "description": "For poll and prediction: what viewers vote for, or the outcomes they bet on. A poll takes 2 to 5 on Twitch and 2 to 6 on Kick, a prediction 2 to 10 on Twitch and exactly 2 on Kick. On Twitch each is at most 25 characters."},
+                "seconds": {"type": "integer", "description": "For poll, prediction and commercial: how long viewers can vote or bet, or how long the ads are. A poll takes 15 to 1800 on Twitch and 30, 120, 180, 240 or 300 on Kick, a prediction 1 to 1800 on Twitch and 60, 300, 600 or 1800 on Kick, and a commercial 30, 60, 90, 120 or 180."},
+                "channel": {"type": "string", "description": "For raid: the exact name in the address of the channel to raid, without the address."},
+                "message": {"type": "string", "description": "For announcement: its text, 1 to 500 characters."},
+                "color": {"type": "string", "enum": ["primary", "blue", "green", "orange", "purple"], "description": "For announcement: its color. primary, the channel's own, when left out."},
             }),
             &["kind", "platform"],
         ),
@@ -501,7 +502,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Destroys,
             "update_page_settings",
-            "Change the tip page's settings. The message must be the streamer's own words. Give only the fields to change, as get_page_settings shows them. Turn a feature off with enabled false. Viewers can only spin and send videos while set_moblin_cloud_widget has picked a widget for it, whatever is enabled here. Prices are in hundredths of the currency. A feature that was never set is not shown: tips has amounts, spin has options of spins and price, effects has price, media has price, seconds and moderated, and subSpins, subEffects and subMedia have tier1, tier2 and tier3 a month. accent is blue, purple, pink, red, orange, green or a #rrggbb color, and font is rounded, modern, serif, mono, handwritten or pixel.",
+            "Change the tip page's settings. The fields, their allowed values and their rules are in the schema of kind pageSettings, so read that with get_schema first, unless you already have. Give only the fields to change, as get_page_settings shows them, which leaves out a feature that was never set. The message must be the streamer's own words. Turn a feature off with enabled false. Prices are in hundredths of the currency. Viewers can only spin and send videos while set_moblin_cloud_widget has picked a widget for it, whatever is enabled here.",
             json!({"changes": {"type": "object"}}),
             &["changes"],
         ),
@@ -517,7 +518,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             Edit,
             Destroys,
             "update_place",
-            "Change a place. Its text must be the streamer's own words. Give only the fields to change, as get_place shows them, and null to remove one. A list replaces the whole list. A link is an https url with an optional description, at most 10 of them, a spot is a latitude and longitude with an optional name and picture, at most 10 of them, and picture is a link to an image. A published place can't lose its date.",
+            "Change a place. The fields, their allowed values and their rules are in the schema of kind place, so read that with get_schema first, unless you already have. Its text must be the streamer's own words. Give only the fields to change, as get_place shows them, and null to remove one. Unlike in update_item, the entries of links, spots and tags have no ids, so a list you give replaces the whole list: give every entry to keep, in full.",
             json!({ "place": place, "changes": {"type": "object"} }),
             &["place", "changes"],
         ),
@@ -1550,19 +1551,10 @@ impl Call<'_> {
         let user = self.editor()?;
         let PlaceId { place: id } = self.args()?;
         let Changes { changes } = self.args()?;
-        const FIELDS: [&str; 10] = [
-            "name",
-            "latitude",
-            "longitude",
-            "date",
-            "endDate",
-            "text",
-            "picture",
-            "links",
-            "spots",
-            "tags",
-        ];
-        match changes.keys().find(|key| !FIELDS.contains(&key.as_str())) {
+        match changes
+            .keys()
+            .find(|key| !PLACE_FIELDS.contains(&key.as_str()))
+        {
             Some(key) if key == "public" => {
                 return Err(invalid(
                     "A place is published and hidden with publish_place.",
@@ -1571,7 +1563,7 @@ impl Call<'_> {
             Some(key) => {
                 return Err(invalid(&format!(
                     "A place has no {key} to change. It has {}.",
-                    FIELDS.join(", ")
+                    PLACE_FIELDS.join(", ")
                 )));
             }
             None => {}
@@ -2143,6 +2135,107 @@ const MACRO_RULES: &str = "The actions run in order. An action only uses the fie
 
 const WIDGET_RULES: &str = "A new widget is in no scene until update_item on a scene adds it, which the scene's schema says how to.";
 
+const SCHEMA_KINDS: [&str; 12] = [
+    "scene",
+    "widget",
+    "stream",
+    "macro",
+    "chat",
+    "audio",
+    "display",
+    "camera",
+    "location",
+    "ingests",
+    "pageSettings",
+    "place",
+];
+
+const PAGE_SETTINGS_RULES: &str = "Prices and amounts are in hundredths of the currency, so 500 is 5.00. get_page_settings leaves out a feature that was never set, and the first change to one needs all of its fields, where enabled and moderated may be left out. After that, give only the fields to change. A list replaces the whole list. enabled false turns a feature off and keeps its prices, while null for a feature removes it with its prices, so never use null to turn one off. Turning on tips, spin, effects or media, or changing one that is on, is refused until PayPal or Stripe is connected, which only the streamer does, in the dashboard. Viewers can only spin and send videos while set_moblin_cloud_widget has picked a widget for it, whatever is enabled here. The message must be the streamer's own words. null removes the message, and sets the accent and font back to blue and rounded.";
+
+const PLACE_RULES: &str = "The entries of links, spots and tags have no ids, so a list in the changes replaces the whole list: give every entry to keep, in full, and null or an empty list to remove them all. A link's spot is a position in spots, so removing or reordering spots needs the links' spot changed too. A Kick clip's thumbnail in get_place is looked up when the place is saved and can't be set. null removes date, endDate, text or picture, but a published place can't lose its date. The text must be the streamer's own words. Whether it is public is changed with publish_place. add_place takes name, latitude, longitude, date, endDate, text and tags, and the rest is added with update_place.";
+
+fn page_settings_fields() -> Value {
+    let enabled = "boolean, true when left out";
+    let price = |what: &str| format!("integer, 50 to 10000000, the price of {what}");
+    let tiers = |what: &str| {
+        let tier = |tier: u8| {
+            format!(
+                "integer, 0 to 100, the free {what} a month of a tier {tier} subscriber of the streamer's channel"
+            )
+        };
+        json!({
+            "enabled": enabled,
+            "tier1": tier(1),
+            "tier2": tier(2),
+            "tier3": format!("{}, and at least one tier is above 0", tier(3)),
+        })
+    };
+    json!({
+        "currency": format!(
+            "{}, only changed on the streamer's own page, ignored on a page you assist, and refused unless tips, spin, effects and media are all off",
+            CURRENCIES.join(" | ")
+        ),
+        "tips": {
+            "enabled": enabled,
+            "amounts": ["integer, 50 to 10000000, an amount viewers can pick, one to five of them"],
+        },
+        "spin": {
+            "enabled": enabled,
+            "options": [{
+                "spins": "integer, 1 to 10, the spins of the wheel of luck a viewer buys at once",
+                "price": format!("{}, one to five options", price("those spins")),
+            }],
+        },
+        "effects": {
+            "enabled": enabled,
+            "price": price("a sound effect"),
+        },
+        "media": {
+            "enabled": enabled,
+            "price": price("a video"),
+            "seconds": "integer, 5 to 600, the longest a viewer's video plays",
+            "moderated": "boolean, true when left out, the streamer approves every video before it plays, and false plays them at once",
+        },
+        "subSpins": tiers("spins"),
+        "subEffects": tiers("sound effects"),
+        "subMedia": tiers("videos"),
+        "message": "string or null, at most 300 characters, shown on the tip page",
+        "accent": format!(
+            "{} | #rrggbb, the tip page's color, a #rrggbb one only on a premium account",
+            ACCENTS.join(" | ")
+        ),
+        "font": format!(
+            "{}, another than {} only on a premium account",
+            FONTS.join(" | "),
+            FONTS[0]
+        ),
+    })
+}
+
+fn place_fields() -> Value {
+    json!({
+        "name": "string, 1 to 100 characters, can't be removed",
+        "latitude": "number, -90 to 90, can't be removed",
+        "longitude": "number, -180 to 180, can't be removed",
+        "date": "string or null, the first day as YYYY-MM-DD, needed to publish the place",
+        "endDate": "string or null, the last day as YYYY-MM-DD when it is more than one day, not before date and never without it",
+        "text": "string or null, at most 1000 characters",
+        "picture": "string or null, an https link of at most 500 characters to an image, whose path ends with .jpg, .jpeg, .png, .webp or .avif",
+        "links": [{
+            "url": "string, an https link of at most 500 characters, at most 10 links",
+            "description": "string, may be left out, at most 100 characters",
+            "spot": "integer, may be left out, the position in spots, counted from 0, of the spot the link is for",
+        }],
+        "spots": [{
+            "latitude": "number, -90 to 90, at most 10 spots",
+            "longitude": "number, -180 to 180",
+            "name": "string, may be left out, at most 100 characters",
+            "picture": "string, may be left out, like the place's picture",
+        }],
+        "tags": ["string, at most 30 characters, a # before it is removed, at most 10 tags"],
+    })
+}
+
 const SETTINGS: [(&str, &str, &str); 6] = [
     (
         "chat",
@@ -2195,6 +2288,12 @@ static SCHEMAS: LazyLock<Vec<(&str, Option<&str>, String)>> = LazyLock::new(|| {
         merge(&mut fields, &read(of_type));
         schemas.push(("widget", Some(name), text(WIDGET_RULES, fields)));
     }
+    schemas.push((
+        "pageSettings",
+        None,
+        text(PAGE_SETTINGS_RULES, page_settings_fields()),
+    ));
+    schemas.push(("place", None, text(PLACE_RULES, place_fields())));
     schemas
 });
 
@@ -2207,9 +2306,10 @@ fn schema(kind: &str, widget: Option<&str>) -> Result<&'static str, Failure> {
         return Ok(text);
     }
     if kind != "widget" {
-        return Err(invalid(
-            "The kind must be scene, widget, stream, macro, chat, audio, display, camera, location or ingests.",
-        ));
+        return Err(invalid(&format!(
+            "The kind must be one of {}.",
+            SCHEMA_KINDS.join(", ")
+        )));
     }
     let types: Vec<&str> = WIDGET_SCHEMAS.iter().map(|(name, _)| *name).collect();
     Err(invalid(&format!(
@@ -2230,6 +2330,19 @@ const PAGE_SETTINGS: [&str; 11] = [
     "message",
     "accent",
     "font",
+];
+
+const PLACE_FIELDS: [&str; 10] = [
+    "name",
+    "latitude",
+    "longitude",
+    "date",
+    "endDate",
+    "text",
+    "picture",
+    "links",
+    "spots",
+    "tags",
 ];
 
 fn is_item(item: &Value, id: Uuid) -> bool {
