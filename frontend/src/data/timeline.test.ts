@@ -9,19 +9,30 @@ import {
   dayShares,
   monthAt,
   monthBars,
+  monthBounds,
   monthDays,
+  monthEdge,
   monthNumber,
+  monthsAround,
   monthsOf,
-  periodYears,
+  monthStart,
+  movable,
+  movedPeriod,
+  nextPeriod,
   placesIn,
   previousMonths,
-  toggledMonths,
+  shiftedMonths,
   yearMonths,
   placeBefore,
   releaseSpeed,
   storedSpeed,
+  periodWhen,
+  steppedEnd,
+  trimmedPeriod,
+  wheeledAlong,
   widestSpan,
   type Tick,
+  type Wheeled,
 } from "./timeline";
 
 const named = (ticks: Tick[]) => ticks.map((tick) => `${tick.kind} ${dayAt(tick.day)}`);
@@ -178,6 +189,11 @@ describe("clampedSpan", () => {
   it("shows two weeks of a short range", () => {
     expect(clampedSpan(500, 3)).toBe(14);
   });
+
+  it("stretches to a zoom carried over", () => {
+    expect(clampedSpan(5000, 700, 4000)).toBe(4000);
+    expect(clampedSpan(1000, 700, 400)).toBe(1000);
+  });
 });
 
 describe("widestSpan", () => {
@@ -230,12 +246,83 @@ describe("previousMonths", () => {
   });
 });
 
-describe("toggledMonths", () => {
-  it("is the month, or its year when the month is picked already", () => {
+describe("monthsAround and shiftedMonths", () => {
+  it("are a month, its calendar year or as many months around it", () => {
     const month = monthNumber("2026-05");
-    expect(toggledMonths(null, month)).toEqual(span("2026-05"));
-    expect(toggledMonths(span("2026-05", "2026-06"), month)).toEqual(span("2026-05"));
-    expect(toggledMonths(span("2026-05"), month)).toEqual(yearMonths(2026));
+    expect(monthsAround(month, 1)).toEqual(span("2026-05"));
+    expect(monthsAround(month, 12)).toEqual(yearMonths(2026));
+    expect(monthsAround(month, 3)).toEqual(span("2026-04", "2026-06"));
+  });
+
+  it("are as many months before or after", () => {
+    expect(shiftedMonths(span("2026-01"), -1)).toEqual(span("2025-12"));
+    expect(shiftedMonths(yearMonths(2026), 1)).toEqual(yearMonths(2027));
+    expect(shiftedMonths(span("2026-01", "2026-03"), -1)).toEqual(span("2025-10", "2025-12"));
+  });
+});
+
+describe("a moved period", () => {
+  const dates = (from: string, to: string) => ({ from: dayNumber(from), to: dayNumber(to) + 1 });
+
+  it("keeps its days until it is moved", () => {
+    for (const period of [
+      dates("2026-03-10", "2026-06-20"),
+      dates("2026-03-01", "2026-06-30"),
+      dates("2026-01-01", "2026-12-31"),
+      dates("2025-04-01", "2026-03-31"),
+      dates("2026-02-14", "2026-02-14"),
+    ]) {
+      expect(movedPeriod(period, 0.4)).toEqual(period);
+    }
+  });
+
+  it("keeps its length in days, months or calendar years", () => {
+    expect(movedPeriod(dates("2026-03-10", "2026-06-20"), 5.2)).toEqual(
+      dates("2026-03-15", "2026-06-25"),
+    );
+    expect(movedPeriod(dates("2026-01-01", "2026-03-31"), 32)).toEqual(
+      dates("2026-02-01", "2026-04-30"),
+    );
+    expect(movedPeriod(dates("2026-01-01", "2026-12-31"), 100)).toEqual(
+      dates("2026-01-01", "2026-12-31"),
+    );
+    expect(movedPeriod(dates("2026-01-01", "2026-12-31"), -250)).toEqual(
+      dates("2025-01-01", "2025-12-31"),
+    );
+  });
+
+  it("stays in the range, a calendar year in the years it touches", () => {
+    const range = dates("2008-12-01", "2027-05-31");
+    const days = dates("2027-01-10", "2027-05-20");
+    expect(movable(days, range, 400)).toBe(11);
+    expect(movable(days, range, 5)).toBe(5);
+    expect(movable(dates("2027-04-01", "2027-06-30"), range, 10)).toBe(0);
+    expect(movable(dates("2026-01-01", "2026-12-31"), range, 900)).toBe(365);
+  });
+
+  it("is followed by one just as long", () => {
+    expect(nextPeriod(dates("2026-03-10", "2026-03-19"), 1)).toEqual(
+      dates("2026-03-20", "2026-03-29"),
+    );
+    expect(nextPeriod(dates("2026-01-01", "2026-01-31"), 1)).toEqual(
+      dates("2026-02-01", "2026-02-28"),
+    );
+  });
+});
+
+describe("monthEdge", () => {
+  it.each([
+    ["2026-12-01", "2026-12"],
+    ["2026-12-14", "2026-12"],
+    ["2026-12-20", "2027-01"],
+  ])("is the start of a month nearest %s", (day, month) => {
+    expect(monthAt(monthEdge(dayNumber(day)))).toBe(month);
+  });
+});
+
+describe("monthStart", () => {
+  it("is the day a month starts", () => {
+    expect(dayAt(monthStart(monthNumber("2026-12")))).toBe("2026-12-01");
   });
 });
 
@@ -244,16 +331,20 @@ const counts = [
   { first: "2025-01", last: "2025-01", count: 6 },
 ];
 
-describe("periodYears", () => {
-  const first = (month: string | null) =>
-    periodYears("2027-01-01", month === null ? null : [{ first: month, last: month, count: 1 }])[0];
+describe("monthBounds", () => {
+  const places = (...months: string[]) =>
+    months.map((month) => ({ first: month, last: month, count: 1 }));
 
-  it("start with the first place, but are at least 3 and at most 10", () => {
-    expect(first("2021-05")).toBe(2021);
-    expect(first("2027-01")).toBe(2025);
-    expect(first("1999-05")).toBe(2018);
-    expect(first(null)).toBe(2018);
-    expect(periodYears("2027-01-01", [])).toEqual([2025, 2026, 2027]);
+  it("have every place, and at least the last year", () => {
+    expect(monthBounds("2027-01-01", null, null)).toEqual(span("2026-01", "2027-01"));
+    expect(monthBounds("2027-01-01", places("2008-12", "2027-05"), null)).toEqual(
+      span("2008-12", "2027-05"),
+    );
+  });
+
+  it("have the picked months, and at most 10 years ahead", () => {
+    expect(monthBounds("2027-01-01", [], yearMonths(1999)).first).toBe(monthNumber("1999-01"));
+    expect(monthBounds("2027-01-01", places("9999-12"), null).last).toBe(monthNumber("2037-01"));
   });
 });
 
@@ -263,5 +354,71 @@ describe("placesIn and monthBars", () => {
     expect(placesIn(counts, span("2025-02"))).toBe(2);
     expect(placesIn(counts, span("2025-03"))).toBe(0);
     expect(monthBars(counts, monthNumber("2025-01"), monthNumber("2025-03"))).toEqual([1, 0.25, 0]);
+  });
+});
+
+describe("a streamer's period", () => {
+  const stops = [100, 110, 120];
+  const all = { from: 100, to: 121 };
+
+  it("is trimmed to whole days, within the places and never to nothing", () => {
+    expect(trimmedPeriod(all, "from", 104.6, 100, 121)).toEqual({ from: 105, to: 121 });
+    expect(trimmedPeriod(all, "from", 500, 100, 121)).toEqual({ from: 120, to: 121 });
+    expect(trimmedPeriod(all, "to", 20, 100, 121)).toEqual({ from: 100, to: 101 });
+    expect(trimmedPeriod(all, "to", 500, 100, 121)).toEqual(all);
+  });
+
+  it("steps its end a place at a time", () => {
+    expect(steppedEnd(stops, all, -1)).toEqual({ from: 100, to: 111 });
+    expect(steppedEnd(stops, { from: 100, to: 105 }, 1)).toEqual({ from: 100, to: 111 });
+    expect(steppedEnd(stops, all, 1)).toBeNull();
+    expect(steppedEnd(stops, { from: 115, to: 121 }, -1)).toBeNull();
+  });
+
+  it("is no dates when it is the whole range", () => {
+    expect(periodWhen(all, all)).toEqual({ kind: "visited" });
+    expect(periodWhen(all, { from: 105, to: 121 })).toEqual({
+      kind: "dates",
+      from: dayAt(105),
+      to: dayAt(120),
+    });
+  });
+});
+
+describe("wheeledAlong", () => {
+  const along = (moves: [number, number][], from: Wheeled | null = null) => {
+    let wheeled = from;
+    return moves.map(([x, y]) => {
+      wheeled = wheeledAlong(wheeled, x, y, (wheeled?.time ?? 0) + 16);
+      return wheeled.along;
+    });
+  };
+  const sideways: [number, number][] = [
+    [-8, 3],
+    [-14, -4],
+    [-3, 6],
+    [-20, 5],
+    [-4, -9],
+    [-10, 3],
+    [-2, 2],
+    [-1, 1],
+    [0, 1],
+    [0, 1],
+  ];
+
+  it("keeps to the way a crooked scroll started", () => {
+    expect(new Set(along(sideways))).toEqual(new Set(["time"]));
+    expect(new Set(along(sideways.map(([x, y]) => [y, x])))).toEqual(new Set(["zoom"]));
+  });
+
+  it("waits for a few pixels", () => {
+    expect(along([[1, 1]])).toEqual([null]);
+  });
+
+  it("turns without a pause when the scroll clearly does", () => {
+    const down: [number, number][] = Array.from({ length: 12 }, () => [1, 9]);
+    expect(along([...sideways, ...down]).at(-1)).toBe("zoom");
+    const right: [number, number][] = Array.from({ length: 12 }, () => [9, 1]);
+    expect(along([...down, ...right]).at(-1)).toBe("time");
   });
 });

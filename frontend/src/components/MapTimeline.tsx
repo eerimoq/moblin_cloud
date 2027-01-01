@@ -9,9 +9,15 @@ import {
   placeBefore,
   playSpeeds,
   releaseSpeed,
+  steppedEnd,
   timelineTicks,
+  timelineView,
+  trimmedPeriod,
+  wheeledAlong,
   widestSpan,
+  type Period,
   type Tick,
+  type Wheeled,
 } from "../data/timeline";
 import { accentAttributes } from "../data/remoteControl";
 import { language, t } from "../i18n";
@@ -27,9 +33,9 @@ const speedFormat = new Intl.NumberFormat(language);
 
 const speedText = (speed: number) => `${speedFormat.format(speed)}×`;
 
-const tickText = (tick: Tick) => tickFormats[tick.kind].format(tick.day * 86400000);
+export const tickText = (tick: Tick) => tickFormats[tick.kind].format(tick.day * 86400000);
 
-function TimelineButton(props: {
+export function TimelineButton(props: {
   name: string;
   icon: IconName;
   disabled?: boolean;
@@ -53,8 +59,17 @@ function TimelineButton(props: {
   );
 }
 
+const handle = () => (
+  <span class="box-content h-6.5 w-1.5 rounded-full border border-card bg-ink" />
+);
+
 export default function MapTimeline(props: {
   days: number[];
+  stops: number[];
+  outside: number[];
+  range: Period;
+  period: Period;
+  onTrim: (period: Period) => void;
   marks: { accent?: string; days: number[] }[];
   first: number;
   last: number;
@@ -79,16 +94,25 @@ export default function MapTimeline(props: {
     y: number;
     at: number;
     span: number;
-    along: "time" | "zoom" | null;
+    edge: "from" | "to" | null;
+    period: Period;
+    along: "time" | "zoom" | "edge" | null;
   } | null = null;
   let pinch: { distance: number; span: number } | null = null;
   const touches = new Map<number, { x: number; y: number }>();
   let moves: { x: number; time: number }[] = [];
   let gliding = 0;
-  const [width, setWidth] = createSignal(0);
-  const [zoom, setZoom] = createSignal(Infinity);
-  const range = () => props.last - props.first;
-  const span = createMemo(() => clampedSpan(zoom(), range()));
+  let wheeled: Wheeled | null = null;
+  const carried = timelineView.span;
+  const [width, setWidth] = createSignal(timelineView.width);
+  const [zoom, setZoom] = createSignal<number | null>(carried);
+  const [trimming, setTrimming] = createSignal<Period | null>(null);
+  const range = () => props.range.to - props.range.from;
+  const history = () => props.stops[props.stops.length - 1] - props.stops[0];
+  const widest = () => widestSpan(range(), carried);
+  const limited = (days: number) => clampedSpan(days, range(), carried);
+  const edges = () => trimming() ?? props.period;
+  const span = createMemo(() => limited(zoom() ?? widestSpan(history())));
   const perDay = () => width() / span();
   const x = (day: number) => width() / 2 + (day - props.at) * perDay();
   const before = () => placeBefore(props.days, props.at);
@@ -96,7 +120,11 @@ export default function MapTimeline(props: {
     dayAfter(props.days, props.at) ?? (props.at < props.last ? props.last : undefined);
   const ticks = createMemo(() =>
     width() > 0
-      ? timelineTicks(props.at - span() / 2, props.at + span() / 2, 64 / perDay()).map((tick) => ({
+      ? timelineTicks(
+          props.at - span() / 2,
+          props.at + span() / 2,
+          (48 / perDay() > 7 ? 48 : 64) / perDay(),
+        ).map((tick) => ({
           day: tick.day,
           x: x(tick.day),
           text: tickText(tick),
@@ -108,17 +136,27 @@ export default function MapTimeline(props: {
     const at = props.at;
     const reach = span() / 2;
     return (shares()[index] ?? [])
-      .filter(({ day }) => day <= at === passed && Math.abs(day - at) <= reach)
+      .filter(({ day }) => day <= at === passed && Math.abs(day - props.at) <= reach)
       .map(
         ({ day, from, to }) =>
-          `M${x(day).toFixed(1)} ${(19 + from * 16).toFixed(1)}V${(19 + to * 16).toFixed(1)}`,
+          `M${x(day).toFixed(1)} ${(20 + from * 29).toFixed(1)}V${(20 + to * 29).toFixed(1)}`,
       )
       .join("");
   };
-  const scale = (factor: number) => setZoom(clampedSpan(span() * factor, range()));
+  const outside = () =>
+    props.outside
+      .filter((day) => Math.abs(day - props.at) <= span() / 2)
+      .map((day) => `M${x(day).toFixed(1)} 20V49`)
+      .join("");
+  const text = () => {
+    const period = trimming();
+    return period
+      ? dateText(dayAt(period.from), language, dayAt(period.to - 1))
+      : dateText(dayAt(props.at), language);
+  };
+  const scale = (factor: number) => setZoom(limited(span() * factor));
 
-  const draggedSpan = (from: number, pixels: number) =>
-    clampedSpan(from * 2 ** (pixels / 50), range());
+  const draggedSpan = (from: number, pixels: number) => limited(from * 2 ** (pixels / 50));
 
   const distance = () => {
     const [one, other] = [...touches.values()];
@@ -178,15 +216,39 @@ export default function MapTimeline(props: {
     );
   };
 
-  const hold = () => {
+  createEffect(
+    () => ({ span: span(), day: props.at }),
+    (view) => {
+      Object.assign(timelineView, view);
+    },
+  );
+
+  const trim = (period: Period) => {
+    if (period.from !== props.period.from || period.to !== props.period.to) {
+      props.onTrim(period);
+    }
+  };
+
+  const hold = (edge: "from" | "to" | null = null) => {
     moves = [];
     const [touch] = touches.values();
-    drag = touches.size === 1 ? { ...touch, at: props.at, span: span(), along: null } : null;
+    drag =
+      touches.size === 1
+        ? {
+            ...touch,
+            at: props.at,
+            span: span(),
+            edge,
+            period: props.period,
+            along: null,
+          }
+        : null;
     pinch = touches.size === 2 ? { distance: distance(), span: span() } : null;
   };
 
   const release = (event: PointerEvent) => {
     if (touches.delete(event.pointerId)) {
+      setTrimming(null);
       hold();
     }
   };
@@ -194,9 +256,11 @@ export default function MapTimeline(props: {
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
     const pixels = event.deltaMode === 0 ? 1 : 20;
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && !event.ctrlKey) {
+    wheeled = wheeledAlong(wheeled, event.deltaX * pixels, event.deltaY * pixels, event.timeStamp);
+    const along = event.ctrlKey ? "zoom" : wheeled.along;
+    if (along === "time") {
       props.onSlide(props.at + (event.deltaX * pixels) / perDay());
-    } else {
+    } else if (along === "zoom") {
       scale(Math.exp(event.deltaY * pixels * (event.ctrlKey ? 0.01 : 0.002)));
     }
   };
@@ -212,6 +276,15 @@ export default function MapTimeline(props: {
     if (event.key === " " && event.target === strip) {
       event.preventDefault();
       props.onPlayPause();
+      return;
+    }
+    if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      const period = steppedEnd(props.stops, props.period, event.key === "ArrowLeft" ? -1 : 1);
+      if (period) {
+        setZoom(span());
+        trim(period);
+      }
       return;
     }
     const wanted = keys[event.key]?.();
@@ -270,7 +343,12 @@ export default function MapTimeline(props: {
   };
 
   onSettled(() => {
-    const observer = new ResizeObserver(() => setWidth(strip.clientWidth));
+    const measure = () => {
+      timelineView.width = strip.clientWidth;
+      setWidth(strip.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(strip);
     strip.addEventListener("wheel", wheel, { passive: false });
     const keepUnselected = (event: Event) => event.preventDefault();
@@ -293,7 +371,7 @@ export default function MapTimeline(props: {
       <div
         role="group"
         aria-label={t("Timeline")}
-        class="grid grid-cols-7 grid-rows-[54px_36px] gap-px border-t border-line bg-line lg:grid-rows-[54px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
+        class="grid grid-cols-7 grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
         onKeyDown={keyDown}
         onClick={(event) => {
           if (event.detail > 0 && !speedButton.contains(event.target)) {
@@ -308,17 +386,19 @@ export default function MapTimeline(props: {
             tabindex="0"
             aria-label={t("Timeline")}
             aria-orientation="horizontal"
-            aria-valuemin={props.first}
-            aria-valuemax={props.last}
+            aria-valuemin={props.range.from}
+            aria-valuemax={props.range.to - 1}
             aria-valuenow={Math.floor(props.at)}
-            aria-valuetext={dateText(dayAt(props.at), language)}
-            class="relative size-full cursor-grab touch-none outline-none focus-visible:bg-ghost active:cursor-grabbing"
+            aria-valuetext={text()}
+            class="relative size-full cursor-grab touch-none overflow-hidden outline-none focus-visible:bg-ghost active:cursor-grabbing"
             onPointerDown={(event) => {
               if (event.button === 0) {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-                hold();
+                const grip = (event.target as Element).closest<HTMLElement>("[data-edge]");
                 stopGlide();
+                setTrimming(null);
+                hold((grip?.dataset.edge as "from" | "to" | undefined) ?? null);
               }
             }}
             onPointerMove={(event) => {
@@ -327,12 +407,15 @@ export default function MapTimeline(props: {
               }
               touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
               if (pinch) {
-                setZoom(clampedSpan((pinch.span * pinch.distance) / distance(), range()));
+                setZoom(limited((pinch.span * pinch.distance) / distance()));
               } else if (drag) {
                 const right = event.clientX - drag.x;
                 const down = event.clientY - drag.y;
                 if (drag.along === null && Math.max(Math.abs(right), Math.abs(down)) > 3) {
-                  if (Math.abs(down) > Math.abs(right)) {
+                  if (drag.edge) {
+                    drag.along = "edge";
+                    setZoom(span());
+                  } else if (Math.abs(down) > Math.abs(right)) {
                     drag.along = "zoom";
                     drag.y += Math.sign(down) * 3;
                   } else {
@@ -340,7 +423,17 @@ export default function MapTimeline(props: {
                     drag.x += Math.sign(right) * 3;
                   }
                 }
-                if (drag.along !== null) {
+                if (drag.along === "edge" && drag.edge) {
+                  setTrimming(
+                    trimmedPeriod(
+                      drag.period,
+                      drag.edge,
+                      drag.period[drag.edge] + right / perDay(),
+                      props.range.from,
+                      props.range.to,
+                    ),
+                  );
+                } else if (drag.along !== null) {
                   const zooming = drag.along === "zoom";
                   moves = moves.filter(({ time }) => event.timeStamp - time <= 100);
                   moves.push({ x: zooming ? event.clientY : event.clientX, time: event.timeStamp });
@@ -355,7 +448,12 @@ export default function MapTimeline(props: {
             onPointerUp={(event) => {
               const along = drag?.along;
               const speed = along ? releaseSpeed(moves, event.timeStamp) : 0;
+              const period = along === "edge" ? trimming() : null;
               release(event);
+              if (period) {
+                trim(period);
+                return;
+              }
               if (
                 Math.abs(speed) > 0.1 &&
                 !matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -365,30 +463,31 @@ export default function MapTimeline(props: {
             }}
             onPointerCancel={release}
           >
-            <svg width={width()} height="54" class="pointer-events-none block" aria-hidden="true">
+            <svg width={width()} height="66" class="pointer-events-none block" aria-hidden="true">
               <rect
                 x="0"
                 y="0"
-                width={Math.max(0, x(props.first))}
-                height="54"
+                width={Math.max(0, x(edges().from))}
+                height="66"
                 class="fill-muted/15"
               />
               <rect
-                x={Math.min(width(), x(props.last))}
+                x={Math.min(width(), x(edges().to))}
                 y="0"
-                width={Math.max(0, width() - x(props.last))}
-                height="54"
+                width={Math.max(0, width() - x(edges().to))}
+                height="66"
                 class="fill-muted/15"
               />
+              <path d={outside()} class="stroke-muted/40" stroke-width="2" />
               <path
                 d={ticks()
-                  .map((tick) => `M${tick.x.toFixed(1)} 37V42`)
+                  .map((tick) => `M${tick.x.toFixed(1)} 49V54`)
                   .join("")}
                 class="stroke-muted"
               />
               <For each={ticks()} keyed={(tick) => tick.day}>
                 {(tick) => (
-                  <text x={tick().x} y="51" text-anchor="middle" class="fill-muted text-[10px]">
+                  <text x={tick().x} y="63" text-anchor="middle" class="fill-muted text-[10px]">
                     {tick().text}
                   </text>
                 )}
@@ -402,10 +501,29 @@ export default function MapTimeline(props: {
                   <path d={marks(index, true)} class="stroke-leaf" />
                 </g>
               ))}
-              <path d={`M${width() / 2} 17V37`} class="stroke-ink" stroke-width="1.5" />
+              <path d={`M${x(props.at)} 17V52`} class="stroke-ink" stroke-width="1.5" />
+              <path
+                d={`M${x(props.at)} 48l3.5 6h-7Z`}
+                class="fill-ink stroke-card"
+                stroke-width="1"
+              />
             </svg>
+            <span
+              data-edge="from"
+              class="absolute inset-y-0 flex w-8 cursor-ew-resize items-start justify-end pt-5 lg:w-5"
+              style={{ right: `${width() - x(edges().from) - 4}px` }}
+            >
+              {handle()}
+            </span>
+            <span
+              data-edge="to"
+              class="absolute inset-y-0 flex w-8 cursor-ew-resize items-start pt-5 lg:w-5"
+              style={{ left: `${x(edges().to) - 4}px` }}
+            >
+              {handle()}
+            </span>
             <span class="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 text-[12px] font-semibold whitespace-nowrap text-ink tabular-nums">
-              {dateText(dayAt(props.at), language)}
+              {text()}
             </span>
           </div>
         </div>
@@ -449,7 +567,7 @@ export default function MapTimeline(props: {
         <TimelineButton
           name={t("Zoom the timeline out")}
           icon="zoom-out"
-          disabled={span() >= widestSpan(range())}
+          disabled={span() >= widest()}
           onPress={() => scale(1.6)}
         />
         <TimelineButton
