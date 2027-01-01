@@ -1912,7 +1912,8 @@ export default function Travels() {
               <PeriodTimeline
                 when={when()}
                 counts={months()}
-                every={everyMonth()}
+                range={range()}
+                known={everyMonth() !== null}
                 onPick={(when) => pickWhen(when, "timeline")}
               />
             </Show>
