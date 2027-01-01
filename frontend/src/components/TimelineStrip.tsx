@@ -253,7 +253,6 @@ export function timelineStrip(options: {
   };
 
   return {
-    at: options.at,
     edges: options.edges,
     shaded: () => options.edges() ?? options.range(),
     width,

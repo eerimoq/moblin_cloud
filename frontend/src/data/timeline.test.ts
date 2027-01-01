@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  carriedPeriod,
   clampedSpan,
   dayAfter,
   dayAt,
@@ -7,6 +8,7 @@ import {
   dayNumber,
   heldDay,
   heldFingers,
+  heldPeriod,
   isWithin,
   timelineTicks,
   dayShares,
@@ -286,6 +288,46 @@ describe("a moved period", () => {
     expect(nextPeriod(dates("2026-01-01", "2026-01-31"), 1)).toEqual(
       dates("2026-02-01", "2026-02-28"),
     );
+  });
+});
+
+describe("a carried period", () => {
+  const range = { from: 0, to: 1000 };
+  const days = { from: 400, to: 600 };
+
+  it("moves with the strip, at its place beside the middle", () => {
+    const held = heldPeriod(days, range, 450, 450);
+    expect(carriedPeriod(held, range, 550)).toEqual({ period: { from: 500, to: 700 }, rest: 550 });
+    expect(carriedPeriod(held, range, 450.4)).toEqual({ period: days, rest: 450 });
+  });
+
+  it("stops at the ends of the range while the strip goes on to them", () => {
+    const held = heldPeriod(days, range, 500, 500);
+    expect(carriedPeriod(held, range, 999)).toEqual({ period: { from: 800, to: 1000 }, rest: 999 });
+    expect(carriedPeriod(held, range, 0)).toEqual({ period: { from: 0, to: 200 }, rest: 0 });
+  });
+
+  it("waits at an end for the strip to come back to its middle", () => {
+    const last = heldPeriod({ from: 800, to: 1000 }, range, 999, 999);
+    expect(carriedPeriod(last, range, 950)).toEqual({
+      period: { from: 800, to: 1000 },
+      rest: 950,
+    });
+    expect(carriedPeriod(last, range, 850)).toEqual({ period: { from: 750, to: 950 }, rest: 850 });
+    const first = heldPeriod({ from: 0, to: 200 }, range, 0, 0);
+    expect(carriedPeriod(first, range, 60)).toEqual({ period: { from: 0, to: 200 }, rest: 60 });
+    expect(carriedPeriod(first, range, 150)).toEqual({ period: { from: 50, to: 250 }, rest: 150 });
+  });
+
+  it("goes on to where the strip was going when it was taken hold of", () => {
+    const held = heldPeriod(days, range, 450, 500);
+    expect(carriedPeriod(held, range, 460)).toEqual({ period: { from: 410, to: 610 }, rest: 510 });
+  });
+
+  it("never moves when it is the whole range", () => {
+    const held = heldPeriod(range, range, 300, 300);
+    expect(carriedPeriod(held, range, 20)).toEqual({ period: range, rest: 20 });
+    expect(carriedPeriod(held, range, 980)).toEqual({ period: range, rest: 980 });
   });
 });
 

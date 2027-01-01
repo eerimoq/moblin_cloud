@@ -1,9 +1,12 @@
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { dateText, localDay, type When } from "../data/places";
 import {
+  carriedPeriod,
   dayAt,
   dayNumber,
+  heldPeriod,
   isWithin,
+  middleOf,
   monthBars,
   monthNumber,
   monthEdge,
@@ -17,6 +20,7 @@ import {
   samePeriod,
   timelineView,
   wholeSpan,
+  type HeldPeriod,
   type MonthCount,
   type Months,
   type Period,
@@ -81,9 +85,12 @@ export default function PeriodTimeline(props: {
 }) {
   let touched = false;
   let fitting = false;
-  let landed = 0;
+  let landed: number | undefined;
   let heading: number | null = null;
-  let origin: { at: number; period: Period | null; beside: number } | null = null;
+  let carrying: {
+    held: HeldPeriod | null;
+    carried: { period: Period; rest: number } | null;
+  } | null = null;
   let wheeling: number | undefined;
   const today = localDay(new Date());
   const previous = previousMonths(today);
@@ -129,7 +136,7 @@ export default function PeriodTimeline(props: {
     startSpan: () => whole().span,
     onPress: () => {
       touched = true;
-      if (origin) {
+      if (carrying) {
         strip.stopGlide();
         clearTimeout(wheeling);
         land();
@@ -137,7 +144,7 @@ export default function PeriodTimeline(props: {
     },
     onWheel: () => {
       touched = true;
-      if (origin) {
+      if (carrying) {
         clearTimeout(wheeling);
         wheeling = window.setTimeout(land, 250);
       }
@@ -149,9 +156,10 @@ export default function PeriodTimeline(props: {
     onEdgeEnd: () => trim(),
     onCancel: () => {
       if (passing()) {
-        origin = null;
+        const day = carrying?.held?.rest ?? at();
+        carrying = null;
         setPassing(null);
-        rest();
+        rest(day);
       }
     },
   });
@@ -217,13 +225,13 @@ export default function PeriodTimeline(props: {
     strip.stopGlide();
     heading = null;
     const wanted = carried.span ?? (days ? Math.max(length * 3, 456) : whole().span);
-    setAt(carried.span !== null ? carried.day : days ? (days.from + days.to) / 2 : whole().day);
+    setAt(carried.span !== null ? carried.day : days ? middleOf(days) : whole().day);
     strip.zoomTo(wanted);
   };
 
-  const rest = (beside = 0) => {
+  const rest = (day?: number) => {
     const days = marked();
-    glideTo(days ? clamped((days.from + days.to) / 2) - beside : clamped(at()), span());
+    glideTo(clamped(day ?? (days ? middleOf(days) : at())), span());
   };
 
   const fit = () => {
@@ -231,10 +239,7 @@ export default function PeriodTimeline(props: {
     if (days) {
       const length = days.to - days.from;
       const widest = Math.max(length * 8, 456);
-      glideTo(
-        (days.from + days.to) / 2,
-        strip.limited(Math.max(length * 3, Math.min(widest, span()))),
-      );
+      glideTo(middleOf(days), strip.limited(Math.max(length * 3, Math.min(widest, span()))));
     } else {
       glideTo(whole().day, strip.limited(whole().span));
     }
@@ -254,7 +259,7 @@ export default function PeriodTimeline(props: {
           rest(landed);
         }
         fitting = false;
-        landed = 0;
+        landed = undefined;
       }
     },
   );
@@ -278,36 +283,39 @@ export default function PeriodTimeline(props: {
     }
   };
 
-  const middleOf = ({ from, to }: Period) => (from + to) / 2;
+  const settle = (period: Period, day: number) => {
+    setPassing(null);
+    if (samePeriod(period, chosen() ?? props.range)) {
+      rest(day);
+    } else {
+      landed = day;
+      pickPeriod(period);
+    }
+  };
 
   const begin = (from: number) => {
     const period = chosen();
-    origin = { at: from, period, beside: period ? middleOf(period) - (heading ?? from) : 0 };
+    const held = period && heldPeriod(period, props.range, from, heading ?? from);
     heading = null;
-    return origin;
+    carrying = { held, carried: null };
+    return carrying;
   };
 
-  const pass = (day: number) => {
-    const { at: start, period } = origin ?? begin(at());
-    if (!period) {
-      setAt(clamped(day));
-      return;
+  const pass = (wanted: number) => {
+    const current = carrying ?? begin(at());
+    const day = clamped(wanted);
+    setAt(day);
+    if (current.held) {
+      current.carried = carriedPeriod(current.held, props.range, day);
+      setPassing(current.carried.period);
     }
-    const by = movable(period, props.range, day - start);
-    setAt(start + by);
-    setPassing(movedPeriod(period, by));
   };
 
   const land = () => {
-    const period = passing();
-    const beside = origin?.beside ?? 0;
-    origin = null;
-    setPassing(null);
-    if (period && !samePeriod(period, chosen())) {
-      landed = beside;
-      pickPeriod(period);
-    } else if (period) {
-      rest(beside);
+    const carried = carrying?.carried;
+    carrying = null;
+    if (carried) {
+      settle(carried.period, carried.rest);
     }
   };
 
@@ -334,13 +342,8 @@ export default function PeriodTimeline(props: {
 
   const trim = () => {
     const period = passing();
-    const beside = period && !isWithin(period, at(), span() / 2) ? middleOf(period) - at() : 0;
-    setPassing(null);
-    if (period && !samePeriod(period, chosen() ?? props.range)) {
-      landed = beside;
-      pickPeriod(period);
-    } else {
-      rest(beside);
+    if (period) {
+      settle(period, isWithin(period, at(), span() / 2) ? middleOf(period) : at());
     }
   };
 

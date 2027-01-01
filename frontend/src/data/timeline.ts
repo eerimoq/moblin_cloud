@@ -208,6 +208,23 @@ export function movedPeriod({ from, to }: Period, by: number): Period {
   return { from: from + days, to: to + days };
 }
 
+export const middleOf = ({ from, to }: Period) => (from + to) / 2;
+
+export type HeldPeriod = { period: Period; anchor: number; rest: number };
+
+export function heldPeriod(period: Period, range: Period, at: number, rest: number): HeldPeriod {
+  const middle = middleOf(period);
+  const waits = at > middle ? period.to >= range.to : period.from <= range.from;
+  return waits ? { period, anchor: middle, rest: middle } : { period, anchor: at, rest };
+}
+
+export function carriedPeriod({ period, anchor, rest }: HeldPeriod, range: Period, day: number) {
+  const wanted = day - anchor;
+  const by = movable(period, range, wanted);
+  const moved = movedPeriod(period, by);
+  return { period: moved, rest: by === wanted ? rest + moved.from - period.from : day };
+}
+
 export function nextPeriod(period: Period, by: 1 | -1): Period {
   const months = periodMonths(period);
   return months
