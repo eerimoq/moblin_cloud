@@ -75,7 +75,7 @@ export function timelineStrip(options: {
       : [],
   );
   const zoomTo = (days: number) => setZoom(limited(days));
-  const draggedSpan = (from: number, pixels: number) => limited(from * 2 ** (pixels / 50));
+  const draggedSpan = (from: number, pixels: number) => limited(from * 2 ** (-pixels / 50));
 
   const stopGlide = () => {
     cancelAnimationFrame(frames.time);
