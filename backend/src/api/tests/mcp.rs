@@ -239,7 +239,7 @@ async fn an_app_that_may_control_plays_the_toybox_sounds() {
     let (_, moblin_cloud_key, _) = streamer(&api);
     let token = app_token(&api, "1", json!({"remoteControl": "control"}));
     assert_eq!(
-        call(&address, &token, "play_effect", json!({"effect": "burp"})).await,
+        call(&address, &token, "play_effect", json!({"effect": "nope"})).await,
         Err("There is no such effect.".to_string())
     );
     assert_eq!(

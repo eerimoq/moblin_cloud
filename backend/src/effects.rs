@@ -4,7 +4,7 @@ pub struct Effect {
     pub kind: &'static str,
 }
 
-pub const EFFECTS: [Effect; 13] = [
+pub const EFFECTS: [Effect; 36] = [
     Effect {
         id: "fart",
         name: "Fart",
@@ -68,6 +68,121 @@ pub const EFFECTS: [Effect; 13] = [
     Effect {
         id: "coin-dropping",
         name: "Coin dropping",
+        kind: "sound",
+    },
+    Effect {
+        id: "applause",
+        name: "Applause",
+        kind: "sound",
+    },
+    Effect {
+        id: "cheering",
+        name: "Cheering",
+        kind: "sound",
+    },
+    Effect {
+        id: "crowd-cheer",
+        name: "Crowd cheer",
+        kind: "sound",
+    },
+    Effect {
+        id: "crowd-gasp",
+        name: "Crowd gasp",
+        kind: "sound",
+    },
+    Effect {
+        id: "aww",
+        name: "Aww",
+        kind: "sound",
+    },
+    Effect {
+        id: "boo",
+        name: "Boo",
+        kind: "sound",
+    },
+    Effect {
+        id: "tada",
+        name: "Tada",
+        kind: "sound",
+    },
+    Effect {
+        id: "fanfare",
+        name: "Fanfare",
+        kind: "sound",
+    },
+    Effect {
+        id: "sad-trombone",
+        name: "Sad trombone",
+        kind: "sound",
+    },
+    Effect {
+        id: "drum-roll",
+        name: "Drum roll",
+        kind: "sound",
+    },
+    Effect {
+        id: "rimshot",
+        name: "Rimshot",
+        kind: "sound",
+    },
+    Effect {
+        id: "airhorn",
+        name: "Airhorn",
+        kind: "sound",
+    },
+    Effect {
+        id: "referee-whistle",
+        name: "Referee whistle",
+        kind: "sound",
+    },
+    Effect {
+        id: "wolf-whistle",
+        name: "Wolf whistle",
+        kind: "sound",
+    },
+    Effect {
+        id: "boxing-bell",
+        name: "Boxing bell",
+        kind: "sound",
+    },
+    Effect {
+        id: "crickets",
+        name: "Crickets",
+        kind: "sound",
+    },
+    Effect {
+        id: "heartbeat",
+        name: "Heartbeat",
+        kind: "sound",
+    },
+    Effect {
+        id: "glass-shattering",
+        name: "Glass shattering",
+        kind: "sound",
+    },
+    Effect {
+        id: "splash",
+        name: "Splash",
+        kind: "sound",
+    },
+    Effect {
+        id: "burp",
+        name: "Burp",
+        kind: "sound",
+    },
+    Effect {
+        id: "rooster",
+        name: "Rooster",
+        kind: "sound",
+    },
+    Effect {
+        id: "cow-moo",
+        name: "Cow moo",
+        kind: "sound",
+    },
+    Effect {
+        id: "sheep",
+        name: "Sheep",
         kind: "sound",
     },
 ];

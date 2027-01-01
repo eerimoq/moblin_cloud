@@ -26,7 +26,7 @@ import type { Control, MoblinReaction, Named } from "../data/account";
 import { allFeatureVideos, featureVideos } from "../data/featureVideos";
 import { links } from "../data/links";
 import { formatBits } from "../data/moblin";
-import { effectImage, effectName, soundBoardEffects } from "../data/effects";
+import { effectImage, effectName, soundBoardGroups } from "../data/effects";
 import { appleReactions, macroReactions, reactionImage } from "../data/moblinMacros";
 import { t } from "../i18n";
 import Icon from "./Icon";
@@ -270,18 +270,25 @@ function ReactionsSection(props: {
 
 function SoundBoard(props: { remote: Remote }) {
   return (
-    <div class="grid grid-cols-3 gap-2">
-      <For each={soundBoardEffects}>
-        {(effect) => (
-          <ImageButton
-            image={effectImage(effect)}
-            name={effectName(effect)}
-            disabled={props.remote.disabled("effect")}
-            onPress={() => void props.remote.effect(effect)}
-          />
-        )}
-      </For>
-    </div>
+    <For each={soundBoardGroups}>
+      {(group) => (
+        <div class="flex flex-col">
+          <span class="px-4 pb-1.5 text-[13px] text-phone-border uppercase">{group.name}</span>
+          <div class="grid grid-cols-3 gap-2">
+            <For each={group.effects}>
+              {(effect) => (
+                <ImageButton
+                  image={effectImage(effect)}
+                  name={effectName(effect)}
+                  disabled={props.remote.disabled("effect")}
+                  onPress={() => void props.remote.effect(effect)}
+                />
+              )}
+            </For>
+          </div>
+        </div>
+      )}
+    </For>
   );
 }
 

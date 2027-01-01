@@ -1531,15 +1531,17 @@ function SoundInfo(props: {
           {t("{name} by {author}", { name: props.credit.title, author: props.credit.author })}
         </span>
         <span class="block">
-          {tRich("From {freesound}, license CC0.", {
-            freesound: (
+          {tRich("From {site}, license CC0.", {
+            site: (
               <a
                 href={props.credit.url}
                 target="_blank"
                 rel="noopener"
                 class="underline hover:text-ink"
               >
-                Freesound
+                {props.credit.url.startsWith("https://bigsoundbank.com/")
+                  ? "BigSoundBank"
+                  : "Freesound"}
               </a>
             ),
           })}

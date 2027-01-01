@@ -37,6 +37,29 @@ async fn effects_are_played_by_moblin() {
         {"id": "sfx-magic", "kind": "sound"},
         {"id": "whoosh", "kind": "sound"},
         {"id": "coin-dropping", "kind": "sound"},
+        {"id": "applause", "kind": "sound"},
+        {"id": "cheering", "kind": "sound"},
+        {"id": "crowd-cheer", "kind": "sound"},
+        {"id": "crowd-gasp", "kind": "sound"},
+        {"id": "aww", "kind": "sound"},
+        {"id": "boo", "kind": "sound"},
+        {"id": "tada", "kind": "sound"},
+        {"id": "fanfare", "kind": "sound"},
+        {"id": "sad-trombone", "kind": "sound"},
+        {"id": "drum-roll", "kind": "sound"},
+        {"id": "rimshot", "kind": "sound"},
+        {"id": "airhorn", "kind": "sound"},
+        {"id": "referee-whistle", "kind": "sound"},
+        {"id": "wolf-whistle", "kind": "sound"},
+        {"id": "boxing-bell", "kind": "sound"},
+        {"id": "crickets", "kind": "sound"},
+        {"id": "heartbeat", "kind": "sound"},
+        {"id": "glass-shattering", "kind": "sound"},
+        {"id": "splash", "kind": "sound"},
+        {"id": "burp", "kind": "sound"},
+        {"id": "rooster", "kind": "sound"},
+        {"id": "cow-moo", "kind": "sound"},
+        {"id": "sheep", "kind": "sound"},
     ]);
     assert_eq!(
         public().await,
@@ -71,7 +94,7 @@ async fn effects_are_played_by_moblin() {
         })
     );
     for request in [
-        json!({"effect": "burp"}),
+        json!({"effect": "nope"}),
         json!({"effect": "fart", "price": 200}),
         json!({"effect": "fart", "message": "a".repeat(201)}),
     ] {
@@ -147,7 +170,7 @@ async fn streamers_test_their_effects() {
             .json(&request)
             .send()
     };
-    let response = test(json!({"effect": "burp"})).await.unwrap();
+    let response = test(json!({"effect": "nope"})).await.unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let response = test(json!({"effect": "perfect-fart"})).await.unwrap();
     assert_eq!(response.status(), StatusCode::ACCEPTED);
@@ -227,7 +250,7 @@ async fn subscribers_play_effects_every_month() {
         "Tier 2 subscribers can't play effects here.",
     )
     .await;
-    assert_eq!(play(&tier1, "burp").await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(play(&tier1, "nope").await.status(), StatusCode::BAD_REQUEST);
     let response = play(&tier1, "fart-2").await;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     assert_eq!(response.json::<Value>().await.unwrap(), json!({"left": 0}));
