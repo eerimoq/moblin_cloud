@@ -448,13 +448,13 @@ export default function MapTimeline(props: {
         />
         <TimelineButton
           name={t("Zoom the timeline out")}
-          icon="map-zoom-out"
+          icon="zoom-out"
           disabled={span() >= widestSpan(range())}
           onPress={() => scale(1.6)}
         />
         <TimelineButton
           name={t("Zoom the timeline in")}
-          icon="map-zoom-in"
+          icon="zoom-in"
           disabled={span() <= narrowestSpan}
           onPress={() => scale(1 / 1.6)}
         />
