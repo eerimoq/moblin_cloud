@@ -14,6 +14,7 @@ import {
   timelineView,
   trimmedPeriod,
   wheeledAlong,
+  wholeSpan,
   widestSpan,
   type Period,
   type Tick,
@@ -59,6 +60,21 @@ export function TimelineButton(props: {
   );
 }
 
+export function TimelineShortcut(props: { name: string; on: boolean; onPress: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.on ? "true" : "false"}
+      class="group min-w-0 bg-card text-[12px] leading-tight lg:text-[13px] font-semibold text-muted hover:text-ink aria-pressed:text-ink"
+      onClick={() => props.onPress()}
+    >
+      <span class="flex size-full items-center justify-center px-0.5 transition-colors group-hover:bg-ghost-hover group-aria-pressed:bg-ghost-hover">
+        {props.name}
+      </span>
+    </button>
+  );
+}
+
 const handle = () => (
   <span class="box-content h-6.5 w-1.5 rounded-full border border-card bg-ink" />
 );
@@ -77,6 +93,9 @@ export default function MapTimeline(props: {
   playing: boolean;
   speed: number;
   onSpeed: (speed: number) => void;
+  today: number;
+  allTime: boolean;
+  onAllTime: () => void;
   all: boolean;
   onAll: () => void;
   onPlayPause: () => void;
@@ -371,7 +390,7 @@ export default function MapTimeline(props: {
       <div
         role="group"
         aria-label={t("Timeline")}
-        class="grid grid-cols-7 grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
+        class="grid grid-cols-[minmax(0,1.6fr)_repeat(7,minmax(0,1fr))] grid-rows-[66px_36px] gap-px border-t border-line bg-line lg:grid-rows-[66px_30px] lg:overflow-hidden lg:rounded lg:border-2 lg:border-black/20 lg:bg-clip-padding"
         onKeyDown={keyDown}
         onClick={(event) => {
           if (event.detail > 0 && !speedButton.contains(event.target)) {
@@ -527,6 +546,15 @@ export default function MapTimeline(props: {
             </span>
           </div>
         </div>
+        <TimelineShortcut
+          name={t("All time")}
+          on={props.allTime}
+          onPress={() => {
+            stopGlide();
+            setZoom(limited(wholeSpan(props.today, props.range)));
+            props.onAllTime();
+          }}
+        />
         <TimelineButton
           name={t("All places")}
           icon="eye"
@@ -583,7 +611,7 @@ export default function MapTimeline(props: {
           role="menu"
           aria-label={t("Playback speed")}
           onKeyDown={speedKeyDown}
-          class="absolute bottom-[40px] left-[calc(100%/7)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
+          class="absolute bottom-[40px] left-[calc(100%*2.6/8.6)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
         >
           {playSpeeds.map((speed) => (
             <button

@@ -245,5 +245,8 @@ export const timelineView: { span: number | null; day: number; width: number } =
 export const widestSpan = (range: number, carried: number | null = null) =>
   Math.max(narrowestSpan, range * 2.2, carried ?? 0);
 
+export const wholeSpan = (day: number, { from, to }: Period) =>
+  Math.max(day - from, to - day) * 2.1;
+
 export const clampedSpan = (span: number, range: number, carried: number | null = null) =>
   Math.max(narrowestSpan, Math.min(widestSpan(range, carried), span));

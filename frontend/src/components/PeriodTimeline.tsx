@@ -20,13 +20,14 @@ import {
   timelineTicks,
   timelineView,
   wheeledAlong,
+  wholeSpan,
   type MonthCount,
   type Months,
   type Period,
   type Wheeled,
 } from "../data/timeline";
 import { language, t } from "../i18n";
-import { TimelineButton, tickText } from "./MapTimeline";
+import { TimelineButton, TimelineShortcut, tickText } from "./MapTimeline";
 
 const longMonth = new Intl.DateTimeFormat(language, {
   month: "long",
@@ -229,7 +230,7 @@ export default function PeriodTimeline(props: {
 
   const whole = () => {
     const day = dayNumber(today);
-    return { day, span: Math.max(day - first(), last() - day) * 2.1 };
+    return { day, span: wholeSpan(day, { from: first(), to: last() }) };
   };
 
   const place = () => {
@@ -505,16 +506,7 @@ export default function PeriodTimeline(props: {
   });
 
   const shortcut = (name: string, months: Months | null) => (
-    <button
-      type="button"
-      aria-pressed={isPicked(months) ? "true" : "false"}
-      class="group min-w-0 bg-card text-[12px] leading-tight lg:text-[13px] font-semibold text-muted hover:text-ink aria-pressed:text-ink"
-      onClick={() => pickFitted(months)}
-    >
-      <span class="flex size-full items-center justify-center px-0.5 transition-colors group-hover:bg-ghost-hover group-aria-pressed:bg-ghost-hover">
-        {name}
-      </span>
-    </button>
+    <TimelineShortcut name={name} on={isPicked(months)} onPress={() => pickFitted(months)} />
   );
 
   return (

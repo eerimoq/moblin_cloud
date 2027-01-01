@@ -1074,6 +1074,21 @@ export default function Travels() {
     pickWhen(periodWhen(range(), trimmed), "timeline");
   };
 
+  const allTimeDay = () =>
+    Math.max(
+      dayNumber(localDay(new Date())),
+      ...everyStop().filter((stop) => stop <= dayNumber(day)),
+    );
+  const pickAllTime = () => {
+    const today = allTimeDay();
+    if (when().kind === "visited") {
+      move(today);
+    } else {
+      keptAt = today;
+      pickWhen({ kind: "visited" }, "timeline");
+    }
+  };
+
   const placesTitle = () =>
     when().kind === "visited"
       ? t("Visited places")
@@ -1939,6 +1954,9 @@ export default function Travels() {
                 playing={playing()}
                 speed={playSpeed()}
                 onSpeed={pickPlaySpeed}
+                today={allTimeDay()}
+                allTime={when().kind === "visited"}
+                onAllTime={pickAllTime}
                 all={allPlacesShown()}
                 onAll={flipAllPlaces}
                 onPlayPause={() => (playing() ? pause() : play())}
