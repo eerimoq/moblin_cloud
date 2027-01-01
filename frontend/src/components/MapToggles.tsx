@@ -5,25 +5,31 @@ import { t } from "../i18n";
 import { readStored, store } from "../storage";
 import Icon, { type IconName } from "./Icon";
 
-const [fogShown, setFogShown] = createSignal(readStored("placeFog") === "1");
+function storedSwitch(key: string, usual: boolean) {
+  const other = usual ? "0" : "1";
+  const [on, setOn] = createSignal((readStored(key) === other) !== usual);
+  const flip = () => {
+    const wanted = !on();
+    setOn(wanted);
+    store(key, wanted === usual ? null : other);
+    return wanted;
+  };
+  return [on, flip] as const;
+}
 
-const [timelineShown, setTimelineShown] = createSignal(readStored("placeTimeline") !== "0");
+const [fogShown, flipFog] = storedSwitch("placeFog", false);
 
-const [allPlacesShown, setAllPlacesShown] = createSignal(readStored("placeTimelineAll") === "1");
+const [timelineShown, flipTimeline] = storedSwitch("placeTimeline", true);
+
+const [allPlacesShown, flipAllPlaces] = storedSwitch("placeTimelineAll", false);
 
 const [playSpeed, setPlaySpeed] = createSignal(storedSpeed(readStored("placeTimelineSpeed")));
 
-export { allPlacesShown, fogShown, playSpeed, timelineShown };
+export { allPlacesShown, flipAllPlaces, fogShown, playSpeed, timelineShown };
 
 export function pickPlaySpeed(speed: number) {
   setPlaySpeed(speed);
   store("placeTimelineSpeed", speed === 1 ? null : String(speed));
-}
-
-export function flipAllPlaces() {
-  const shown = !allPlacesShown();
-  setAllPlacesShown(shown);
-  store("placeTimelineAll", shown ? "1" : null);
 }
 
 function MapToggle(props: {
@@ -79,27 +85,13 @@ export default function MapToggles(props: {
         on={others()}
         onFlip={() => pick(live(), !others())}
       />
-      <MapToggle
-        name={t("Fog of war")}
-        icon="cloud"
-        on={fogShown()}
-        onFlip={() => {
-          const shown = !fogShown();
-          setFogShown(shown);
-          store("placeFog", shown ? "1" : null);
-        }}
-      />
+      <MapToggle name={t("Fog of war")} icon="cloud" on={fogShown()} onFlip={flipFog} />
       <Show when={props.timeline}>
         <MapToggle
           name={t("Timeline")}
           icon="clock"
           on={timelineShown()}
-          onFlip={() => {
-            const shown = !timelineShown();
-            setTimelineShown(shown);
-            store("placeTimeline", shown ? null : "0");
-            props.onTimeline?.(shown);
-          }}
+          onFlip={() => props.onTimeline?.(flipTimeline())}
         />
       </Show>
     </div>

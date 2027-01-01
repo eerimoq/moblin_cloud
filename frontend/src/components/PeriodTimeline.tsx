@@ -4,12 +4,12 @@ import {
   carriedPeriod,
   dayAt,
   dayNumber,
+  dayWithin,
   heldPeriod,
   isWithin,
   middleOf,
   monthBars,
   monthNumber,
-  monthEdge,
   monthsOf,
   monthStart,
   previousMonths,
@@ -17,8 +17,11 @@ import {
   movable,
   movedPeriod,
   nextPeriod,
+  periodMonths,
   samePeriod,
   timelineView,
+  trimmedMonths,
+  whenPeriod,
   wholeSpan,
   type HeldPeriod,
   type MonthCount,
@@ -27,13 +30,11 @@ import {
 } from "../data/timeline";
 import { language, t } from "../i18n";
 import {
-  isMotionReduced,
   TimelineBox,
   TimelineButton,
   TimelineShortcut,
   TimelineStrip,
   timelineStrip,
-  type Edge,
 } from "./TimelineStrip";
 
 const longMonth = new Intl.DateTimeFormat(language, {
@@ -111,18 +112,9 @@ export default function PeriodTimeline(props: {
   const bars = createMemo(() => monthBars(props.counts ?? [], bounds().first, bounds().last));
   const shown = () => {
     const period = passing();
-    return period ? monthsOf(dayAt(period.from), dayAt(period.to - 1)) : picked();
+    return period ? periodMonths(period) : picked();
   };
-  const clamped = (day: number) => Math.max(first(), Math.min(last() - 1, day));
-  const chosen = (): Period | null => {
-    if (props.when.kind !== "dates") {
-      return null;
-    }
-    const { from, to } = props.when;
-    return from || to
-      ? { from: from ? dayNumber(from) : first(), to: to ? dayNumber(to) + 1 : last() }
-      : null;
-  };
+  const chosen = () => whenPeriod(props.when, props.range);
   const marked = () => passing() ?? chosen();
   const edges = () => marked() ?? (props.when.kind === "all" ? props.range : null);
   const whole = () => {
@@ -152,7 +144,10 @@ export default function PeriodTimeline(props: {
     onTimeStart: (day) => begin(day),
     onTime: (day) => pass(day),
     onTimeEnd: (day, speed) => coast(day - (speed * 200) / strip.perDay()),
-    onEdge: (edge, day) => setPassing(trimmed(edge, day)),
+    onEdge: (edge, day) => {
+      const days = edges();
+      setPassing(days && trimmedMonths(days, edge, day, props.range));
+    },
     onEdgeEnd: () => trim(),
     onCancel: () => {
       if (passing()) {
@@ -210,28 +205,23 @@ export default function PeriodTimeline(props: {
       heading = null;
     };
     heading = day;
-    if (isMotionReduced()) {
-      strip.stopGlide();
-      move(1);
-      done();
-    } else {
-      strip.ease(move, done);
-    }
+    strip.ease(move, done);
   };
 
   const place = () => {
     const days = marked();
-    const length = days ? days.to - days.from : 0;
+    const usual = days
+      ? { day: middleOf(days), span: Math.max((days.to - days.from) * 3, 456) }
+      : whole();
     strip.stopGlide();
     heading = null;
-    const wanted = carried.span ?? (days ? Math.max(length * 3, 456) : whole().span);
-    setAt(carried.span !== null ? carried.day : days ? middleOf(days) : whole().day);
-    strip.zoomTo(wanted);
+    setAt(carried.span === null ? usual.day : carried.day);
+    strip.zoomTo(carried.span ?? usual.span);
   };
 
   const rest = (day?: number) => {
     const days = marked();
-    glideTo(clamped(day ?? (days ? middleOf(days) : at())), span());
+    glideTo(dayWithin(props.range, day ?? (days ? middleOf(days) : at())), span());
   };
 
   const fit = () => {
@@ -303,7 +293,7 @@ export default function PeriodTimeline(props: {
 
   const pass = (wanted: number) => {
     const current = carrying ?? begin(at());
-    const day = clamped(wanted);
+    const day = dayWithin(props.range, wanted);
     setAt(day);
     if (current.held) {
       current.carried = carriedPeriod(current.held, props.range, day);
@@ -320,24 +310,8 @@ export default function PeriodTimeline(props: {
   };
 
   const coast = (day: number) => {
-    if (isMotionReduced()) {
-      land();
-      return;
-    }
     const from = at();
     strip.ease((eased) => pass(from + (day - from) * eased), land);
-  };
-
-  const trimmed = (edge: Edge, day: number): Period | null => {
-    const days = edges();
-    if (!days) {
-      return null;
-    }
-    const { from, to } = days;
-    const at = monthStart(monthEdge(Math.max(first(), Math.min(last(), day))));
-    return edge === "from"
-      ? { from: at < to ? at : monthStart(monthNumber(dayAt(to - 1))), to }
-      : { from, to: at > from ? at : monthStart(monthNumber(dayAt(from)) + 1) };
   };
 
   const trim = () => {

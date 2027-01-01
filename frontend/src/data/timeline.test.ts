@@ -12,10 +12,8 @@ import {
   isWithin,
   timelineTicks,
   dayShares,
-  monthAt,
   monthBars,
   monthBounds,
-  monthDays,
   monthEdge,
   monthNumber,
   monthsOf,
@@ -31,6 +29,7 @@ import {
   storedSpeed,
   periodWhen,
   steppedEnd,
+  trimmedMonths,
   trimmedPeriod,
   wheeledAlong,
   widestSpan,
@@ -211,20 +210,13 @@ const span = (first: string, last = first) => ({
   last: monthNumber(last),
 });
 
-describe("monthNumber and monthAt", () => {
-  it.each(["2026-01", "2026-12", "1999-07"])("count %s and back", (month) => {
-    expect(monthAt(monthNumber(month))).toBe(month);
-  });
-});
-
-describe("monthDays and monthsOf", () => {
+describe("monthsOf", () => {
   it.each([
     ["2026-01", "2026-12", "2026-01-01", "2026-12-31"],
     ["2026-02", "2026-02", "2026-02-01", "2026-02-28"],
     ["2024-02", "2024-02", "2024-02-01", "2024-02-29"],
     ["2025-11", "2026-04", "2025-11-01", "2026-04-30"],
-  ])("are the days from %s to %s and back", (first, last, from, to) => {
-    expect(monthDays(span(first, last))).toEqual({ from, to });
+  ])("are the months from %s to %s", (first, last, from, to) => {
     expect(monthsOf(from, to)).toEqual(span(first, last));
   });
 
@@ -353,7 +345,7 @@ describe("monthEdge", () => {
     ["2026-12-14", "2026-12"],
     ["2026-12-20", "2027-01"],
   ])("is the start of a month nearest %s", (day, month) => {
-    expect(monthAt(monthEdge(dayNumber(day)))).toBe(month);
+    expect(monthEdge(dayNumber(day))).toBe(monthNumber(month));
   });
 });
 
@@ -373,7 +365,7 @@ describe("monthBounds", () => {
     months.map((month) => ({ first: month, last: month, count: 1 }));
 
   it("have every place, and at least the last year", () => {
-    expect(monthBounds("2027-01-01", null, null)).toEqual(span("2026-01", "2027-01"));
+    expect(monthBounds("2027-01-01", [], null)).toEqual(span("2026-01", "2027-01"));
     expect(monthBounds("2027-01-01", places("2008-12", "2027-05"), null)).toEqual(
       span("2008-12", "2027-05"),
     );
@@ -396,10 +388,24 @@ describe("a streamer's period", () => {
   const all = { from: 100, to: 121 };
 
   it("is trimmed to whole days, within the places and never to nothing", () => {
-    expect(trimmedPeriod(all, "from", 104.6, 100, 121)).toEqual({ from: 105, to: 121 });
-    expect(trimmedPeriod(all, "from", 500, 100, 121)).toEqual({ from: 120, to: 121 });
-    expect(trimmedPeriod(all, "to", 20, 100, 121)).toEqual({ from: 100, to: 101 });
-    expect(trimmedPeriod(all, "to", 500, 100, 121)).toEqual(all);
+    expect(trimmedPeriod(all, "from", 104.6, all)).toEqual({ from: 105, to: 121 });
+    expect(trimmedPeriod(all, "from", 500, all)).toEqual({ from: 120, to: 121 });
+    expect(trimmedPeriod(all, "to", 20, all)).toEqual({ from: 100, to: 101 });
+    expect(trimmedPeriod(all, "to", 500, all)).toEqual(all);
+  });
+
+  it("is trimmed to whole months on the shared map, and never to nothing", () => {
+    const range = { from: dayNumber("2026-01-01"), to: dayNumber("2027-01-01") };
+    const spring = { from: dayNumber("2026-03-01"), to: dayNumber("2026-06-01") };
+    const trimmed = (edge: "from" | "to", day: string) => {
+      const { from, to } = trimmedMonths(spring, edge, dayNumber(day), range);
+      return [dayAt(from), dayAt(to)];
+    };
+    expect(trimmed("from", "2026-04-03")).toEqual(["2026-04-01", "2026-06-01"]);
+    expect(trimmed("from", "2026-09-10")).toEqual(["2026-05-01", "2026-06-01"]);
+    expect(trimmed("from", "2020-01-01")).toEqual(["2026-01-01", "2026-06-01"]);
+    expect(trimmed("to", "2026-01-10")).toEqual(["2026-03-01", "2026-04-01"]);
+    expect(trimmed("to", "2029-01-10")).toEqual(["2026-03-01", "2027-01-01"]);
   });
 
   it("steps its end a place at a time", () => {

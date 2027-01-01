@@ -6,6 +6,7 @@ import {
   dayShares,
   placeBefore,
   playSpeeds,
+  samePeriod,
   steppedEnd,
   trimmedPeriod,
   wholeSpan,
@@ -57,7 +58,7 @@ export default function MapTimeline(props: {
   const [trimming, setTrimming] = createSignal<Period | null>(null);
   const edges = () => trimming() ?? props.period;
   const trim = (period: Period) => {
-    if (period.from !== props.period.from || period.to !== props.period.to) {
+    if (!samePeriod(period, props.period)) {
       props.onTrim(period);
     }
   };
@@ -71,21 +72,8 @@ export default function MapTimeline(props: {
       setTrimming(null);
     },
     onTime: (at) => props.onSlide(at),
-    onTimeEnd: (_, speed) => {
-      let at = props.at;
-      strip.glide(
-        "time",
-        speed,
-        325,
-        () => props.playing || props.at !== at,
-        (pixels) => {
-          at -= pixels / strip.perDay();
-          props.onSlide(at);
-        },
-      );
-    },
-    onEdge: (edge, day) =>
-      setTrimming(trimmedPeriod(props.period, edge, day, props.range.from, props.range.to)),
+    onTimeEnd: (_, speed) => strip.glideTime(speed, () => props.playing),
+    onEdge: (edge, day) => setTrimming(trimmedPeriod(props.period, edge, day, props.range)),
     onEdgeEnd: () => {
       const period = trimming();
       setTrimming(null);
@@ -103,19 +91,24 @@ export default function MapTimeline(props: {
   const marks = (index: number, passed: boolean) => {
     const at = props.at;
     const reach = span() / 2;
+    const x = strip.scale();
     return (shares()[index] ?? [])
-      .filter(({ day }) => day <= at === passed && Math.abs(day - props.at) <= reach)
+      .filter(({ day }) => day <= at === passed && Math.abs(day - at) <= reach)
       .map(
         ({ day, from, to }) =>
           `M${x(day).toFixed(1)} ${(20 + from * 29).toFixed(1)}V${(20 + to * 29).toFixed(1)}`,
       )
       .join("");
   };
-  const outside = () =>
-    props.outside
-      .filter((day) => Math.abs(day - props.at) <= span() / 2)
+  const outside = () => {
+    const at = props.at;
+    const reach = span() / 2;
+    const x = strip.scale();
+    return props.outside
+      .filter((day) => Math.abs(day - at) <= reach)
       .map((day) => `M${x(day).toFixed(1)} 20V49`)
       .join("");
+  };
   const text = () => {
     const period = trimming();
     return period

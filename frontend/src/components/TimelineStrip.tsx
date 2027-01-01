@@ -8,14 +8,13 @@ import {
   timelineTicks,
   timelineView,
   wheeledAlong,
+  type Edge,
   type Period,
   type Tick,
   type Wheeled,
 } from "../data/timeline";
 import { language, t } from "../i18n";
 import Icon, { type IconName } from "./Icon";
-
-export type Edge = "from" | "to";
 
 const tickFormats = {
   day: new Intl.DateTimeFormat(language, { month: "short", day: "numeric", timeZone: "UTC" }),
@@ -25,7 +24,7 @@ const tickFormats = {
 
 const tickText = (tick: Tick) => tickFormats[tick.kind].format(tick.day * 86400000);
 
-export const isMotionReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const isMotionReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function timelineStrip(options: {
   at: () => number;
@@ -64,7 +63,13 @@ export function timelineStrip(options: {
   };
   const span = createMemo(() => limited(zoom() ?? options.startSpan()));
   const perDay = () => width() / span();
-  const x = (day: number) => width() / 2 + (day - options.at()) * perDay();
+  const scale = () => {
+    const middle = width() / 2;
+    const at = options.at();
+    const pixels = perDay();
+    return (day: number) => middle + (day - at) * pixels;
+  };
+  const x = (day: number) => scale()(day);
   const ticks = createMemo(() =>
     width() > 0
       ? timelineTicks(
@@ -89,7 +94,7 @@ export function timelineStrip(options: {
     stopped: () => boolean,
     move: (pixels: number) => void,
   ) => {
-    if (Math.abs(released) <= 0.1 || isMotionReduced()) {
+    if (Math.abs(released) <= 0.1) {
       return;
     }
     let speed = released;
@@ -105,6 +110,20 @@ export function timelineStrip(options: {
       frames[along] = requestAnimationFrame(tick);
     };
     frames[along] = requestAnimationFrame(tick);
+  };
+
+  const glideTime = (speed: number, stopped: () => boolean) => {
+    let at = options.at();
+    glide(
+      "time",
+      speed,
+      325,
+      () => stopped() || options.at() !== at,
+      (pixels) => {
+        at -= pixels / perDay();
+        options.onTime(at);
+      },
+    );
   };
 
   const glideZoom = (speed: number) => {
@@ -123,6 +142,11 @@ export function timelineStrip(options: {
 
   const ease = (move: (eased: number) => void, done: () => void) => {
     stopGlide();
+    if (isMotionReduced()) {
+      move(1);
+      done();
+      return;
+    }
     const started = performance.now();
     const tick = (now: number) => {
       const passed = Math.max(0, Math.min(1, (now - started) / 350));
@@ -221,7 +245,7 @@ export function timelineStrip(options: {
       return;
     }
     const held = drag;
-    const speed = releaseSpeed(moves, event.timeStamp);
+    const speed = isMotionReduced() ? 0 : releaseSpeed(moves, event.timeStamp);
     hold();
     if (fingers.count() > 0) {
       return;
@@ -261,10 +285,11 @@ export function timelineStrip(options: {
     limited,
     zoomTo,
     perDay,
+    scale,
     x,
     ticks,
     stopGlide,
-    glide,
+    glideTime,
     ease,
     press,
     move,
@@ -438,7 +463,7 @@ export function TimelineShortcut(props: { name: string; on: boolean; onPress: ()
 }
 
 function TimelineHandles(props: { from: number; to: number; width: number }) {
-  const handle = (edge: "from" | "to") => {
+  const handle = (edge: Edge) => {
     const at = () => Math.max(5, Math.min(props.width - 5, props[edge]));
     const held = () => at() !== props[edge];
     const leftward = () => (held() ? at() > 5 : edge === "from");

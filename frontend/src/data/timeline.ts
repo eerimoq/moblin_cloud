@@ -12,21 +12,13 @@ export type MonthCount = { first: string; last: string; count: number };
 export const monthNumber = (day: string) =>
   Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 
-export const monthAt = (number: number) =>
-  `${Math.floor(number / 12)}-${String((number % 12) + 1).padStart(2, "0")}`;
-
-export const monthDays = ({ first, last }: Months) => ({
-  from: `${monthAt(first)}-01`,
-  to: new Date(Date.UTC(Math.floor(last / 12), (last % 12) + 1, 0)).toISOString().slice(0, 10),
-});
-
 export function monthsOf(from?: string, to?: string): Months | null {
   if (from === undefined || to === undefined || from > to) {
     return null;
   }
   const months = { first: monthNumber(from), last: monthNumber(to) };
-  const days = monthDays(months);
-  return days.from === from && days.to === to ? months : null;
+  const whole = monthsPeriod(months);
+  return whole.from === dayNumber(from) && whole.to === dayNumber(to) + 1 ? months : null;
 }
 
 export const yearMonths = (year: number): Months => ({ first: year * 12, last: year * 12 + 11 });
@@ -55,12 +47,12 @@ export const shiftedMonths = ({ first, last }: Months, by: number): Months => {
 
 export function monthBounds(
   day: string,
-  counts: MonthCount[] | null,
+  spans: { first: string; last: string }[],
   picked: Months | null,
 ): Months {
   const now = monthNumber(day);
-  const firsts = (counts ?? []).map(({ first }) => monthNumber(first));
-  const lasts = (counts ?? []).map(({ last }) => monthNumber(last));
+  const firsts = spans.map(({ first }) => monthNumber(first));
+  const lasts = spans.map(({ last }) => monthNumber(last));
   const most = now + 120;
   return {
     first: Math.min(now - 12, picked?.first ?? now, ...firsts),
@@ -123,11 +115,10 @@ export function timelineTicks(from: number, to: number, room: number): Tick[] {
     }
     return ticks;
   }
-  const start = new Date(Math.floor(from) * 86400000);
   const months = step.kind === "month" ? step.count : step.count * 12;
-  const firstMonth = start.getUTCFullYear() * 12 + start.getUTCMonth();
+  const firstMonth = monthNumber(dayAt(from));
   for (let month = Math.floor(firstMonth / months) * months; ; month += months) {
-    const day = Date.UTC(Math.floor(month / 12), month % 12, 1) / 86400000;
+    const day = monthStart(month);
     if (day > to) {
       return ticks;
     }
@@ -153,7 +144,7 @@ export function releaseSpeed(moves: { x: number; time: number }[], now: number) 
     : 0;
 }
 
-export type Finger = { x: number; y: number };
+type Finger = { x: number; y: number };
 
 export function heldFingers() {
   const fingers = new Map<number, Finger>();
@@ -183,6 +174,11 @@ export function heldFingers() {
 
 export type Period = { from: number; to: number };
 
+export type Edge = "from" | "to";
+
+export const dayWithin = ({ from, to }: Period, day: number) =>
+  Math.max(from, Math.min(to - 1, day));
+
 export const heldDay = (day: number, at: number, reach: number) =>
   Math.max(at - reach, Math.min(at + reach, day));
 
@@ -197,7 +193,7 @@ export const monthsPeriod = ({ first, last }: Months): Period => ({
   to: monthStart(last + 1),
 });
 
-const periodMonths = ({ from, to }: Period) => monthsOf(dayAt(from), dayAt(to - 1));
+export const periodMonths = ({ from, to }: Period) => monthsOf(dayAt(from), dayAt(to - 1));
 
 export function movable(period: Period, { from, to }: Period, by: number) {
   return Math.max(Math.min(0, from - period.from), Math.min(Math.max(0, to - period.to), by));
@@ -232,17 +228,18 @@ export function nextPeriod(period: Period, by: 1 | -1): Period {
     : movedPeriod(period, by * (period.to - period.from));
 }
 
-export function trimmedPeriod(
-  { from, to }: Period,
-  edge: "from" | "to",
-  at: number,
-  first: number,
-  last: number,
-): Period {
-  const day = Math.max(first, Math.min(last, Math.round(at)));
+export function trimmedPeriod({ from, to }: Period, edge: Edge, at: number, range: Period): Period {
+  const day = Math.max(range.from, Math.min(range.to, Math.round(at)));
   return edge === "from"
     ? { from: Math.min(to - 1, day), to }
     : { from, to: Math.max(from + 1, day) };
+}
+
+export function trimmedMonths({ from, to }: Period, edge: Edge, at: number, range: Period): Period {
+  const day = monthStart(monthEdge(Math.max(range.from, Math.min(range.to, at))));
+  return edge === "from"
+    ? { from: day < to ? day : monthStart(monthNumber(dayAt(to - 1))), to }
+    : { from, to: day > from ? day : monthStart(monthNumber(dayAt(from)) + 1) };
 }
 
 export function steppedEnd(stops: number[], { from, to }: Period, by: 1 | -1): Period | null {
@@ -250,6 +247,14 @@ export function steppedEnd(stops: number[], { from, to }: Period, by: 1 | -1): P
   const next = by > 0 ? dayAfter(stops, to - 1) : last && dayBefore(stops, last);
   return next === undefined || next < from ? null : { from, to: next + 1 };
 }
+
+export const whenPeriod = (when: When, range: Period): Period | null =>
+  when.kind === "dates" && (when.from || when.to)
+    ? {
+        from: when.from ? dayNumber(when.from) : range.from,
+        to: when.to ? dayNumber(when.to) + 1 : range.to,
+      }
+    : null;
 
 export const periodWhen = (range: Period, { from, to }: Period): When =>
   from <= range.from && to >= range.to
@@ -278,7 +283,7 @@ export const playSpeeds = [0.25, 0.5, 1, 2, 4];
 export const storedSpeed = (stored: string | null) =>
   playSpeeds.find((speed) => String(speed) === stored) ?? 1;
 
-export const narrowestSpan = 14;
+const narrowestSpan = 14;
 
 export const timelineView: { span: number | null; day: number; width: number } = {
   span: null,
