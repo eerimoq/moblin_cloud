@@ -439,19 +439,11 @@ export type SettingsWidgetAlerts = {
 };
 
 export type SettingsWidgetVideoSource = VideoSourceFields & {
-  cornerRadius: number;
-  cropEnabled: boolean;
-  cropX: number;
-  cropY: number;
-  cropWidth: number;
-  cropHeight: number;
   rotation: number;
   trackFaceEnabled: boolean;
   trackFaceZoom: number;
   faceEffectsEnabled: boolean;
   mirror: boolean;
-  borderWidth: number;
-  borderColor: RgbColor;
 };
 
 export type ScoreboardSport =
@@ -1092,20 +1084,12 @@ export const defaultWidget = (id: string, type: SettingsWidgetType): SettingsWid
     ttsMonster: { apiToken: "" },
   },
   videoSource: {
-    cornerRadius: 0,
     ...videoSourceFields(`${id}:videoSource`, "None"),
-    cropEnabled: false,
-    cropX: 0.25,
-    cropY: 0,
-    cropWidth: 0.5,
-    cropHeight: 1,
     rotation: 0,
     trackFaceEnabled: false,
     trackFaceZoom: 0.75,
     faceEffectsEnabled: false,
     mirror: false,
-    borderWidth: 0,
-    borderColor: black(),
   },
   scoreboard: {
     type: "generic",
@@ -1445,6 +1429,23 @@ export const encodeEffect = (effect: SettingsVideoEffect): Record<string, unknow
   return without(effect, new Set([...allEffectSubObjects].filter((key) => key !== kept)));
 };
 
+const wheelOptionFields: Record<string, keyof WheelOfLuckOption> = {
+  Scene: "sceneId",
+  Widget: "widgetId",
+  "Gimbal preset": "gimbalPresetId",
+  "Gimbal animate": "gimbalMotion",
+  Macro: "macroId",
+  "Stream deck layout": "streamDeckLayoutId",
+  "Play sound": "soundId",
+};
+
+const allWheelOptionFields = new Set<string>(Object.values(wheelOptionFields));
+
+const encodeWheelOption = (option: WheelOfLuckOption): Record<string, unknown> => {
+  const kept = wheelOptionFields[option.function];
+  return without(option, new Set([...allWheelOptionFields].filter((key) => key !== kept)));
+};
+
 const widgetSubObjects: Partial<Record<SettingsWidgetType, keyof SettingsWidget>> = {
   Text: "text",
   Browser: "browser",
@@ -1472,6 +1473,11 @@ export const encodeWidget = (widget: SettingsWidget): Record<string, unknown> =>
   const encoded = without(widget, new Set([...allWidgetSubObjects].filter((key) => key !== kept)));
   if (kept === "videoSource" || kept === "vTuber" || kept === "pngTuber") {
     encoded[kept] = encodeVideoSource(widget[kept]);
+  } else if (kept === "wheelOfLuck") {
+    encoded[kept] = {
+      ...widget.wheelOfLuck,
+      options: widget.wheelOfLuck.options.map(encodeWheelOption),
+    };
   }
   encoded.effects = widget.effects.map(encodeEffect);
   return encoded;

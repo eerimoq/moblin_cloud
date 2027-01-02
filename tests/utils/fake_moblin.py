@@ -128,6 +128,60 @@ MACRO_ACTION_FIELDS = {
     "If": ["ifValue", "ifComparison", "ifOtherValue", "ifRunCount"],
     "Macro": ["macroId"],
 }
+WIDGET_FIELDS = {
+    "Text": ["text"],
+    "Browser": ["browser"],
+    "Map": ["map"],
+    "Scene": ["scene"],
+    "QR code": ["qrCode"],
+    "Alerts": ["alerts"],
+    "Video source": ["videoSource"],
+    "Scoreboard": ["scoreboard"],
+    "VTuber": ["vTuber"],
+    "PNGTuber": ["pngTuber"],
+    "Snapshot": ["snapshot"],
+    "Chat": ["chat"],
+    "Chat emote combo": ["chatEmoteCombo"],
+    "Slideshow": ["slideshow"],
+    "Wheel of luck": ["wheelOfLuck"],
+    "Bingo card": ["bingoCard"],
+    "Pomodoro timer": ["pomodoroTimer"],
+}
+EFFECT_FIELDS = {
+    kind: [kind]
+    for kind in ["removeBackground", "shape", "dewarp360", "anamorphicLens", "lut", "opacity", "mask"]
+}
+WHEEL_OPTION_FIELDS = {
+    "Scene": ["sceneId"],
+    "Widget": ["widgetId"],
+    "Gimbal preset": ["gimbalPresetId"],
+    "Gimbal animate": ["gimbalMotion"],
+    "Macro": ["macroId"],
+    "Stream deck layout": ["streamDeckLayoutId"],
+    "Play sound": ["soundId"],
+}
+VIDEO_SOURCE_FIELDS = {
+    "cameraPosition",
+    "backCameraId",
+    "frontCameraId",
+    "rtmpCameraId",
+    "srtlaCameraId",
+    "srtClientCameraId",
+    "ristCameraId",
+    "rtspCameraId",
+    "whipCameraId",
+    "whepCameraId",
+    "mobcamCameraId",
+    "mediaPlayerCameraId",
+    "screenCaptureCameraId",
+    "externalCameraId",
+    "externalCameraName",
+    "rotation",
+    "trackFaceEnabled",
+    "trackFaceZoom",
+    "faceEffectsEnabled",
+    "mirror",
+}
 CAMERA_PICKS = {
     "videoStabilizationMode": ["Off", "Standard", "Cinematic", "Cinematic extended enhanced"],
     "mirrorFrontCamera": ["Stream and screen", "Screen only", "Off"],
@@ -267,20 +321,56 @@ def is_enum_case(value: Any) -> bool:
     return isinstance(value, dict) and list(value.values()) == [{}]
 
 
-def has_unused_fields(action: dict, function: str | None) -> bool:
-    return any(
-        action.keys() & set(fields) for name, fields in MACRO_ACTION_FIELDS.items() if name != function
+def unused_fields(all_fields: dict[str, list[str]], used_by: str | None) -> set[str]:
+    return {field for name, fields in all_fields.items() if name != used_by for field in fields}
+
+
+def has_unused_fields(all_fields: dict[str, list[str]], item: dict, used_by: str | None) -> bool:
+    return bool(item.keys() & unused_fields(all_fields, used_by))
+
+
+def used_fields(all_fields: dict[str, list[str]], item: dict, used_by: str | None) -> dict:
+    unused = unused_fields(all_fields, used_by)
+    return {key: value for key, value in item.items() if key not in unused}
+
+
+def list_has_unused_fields(
+    all_fields: dict[str, list[str]], items: list[dict], sent: list[dict], key: str
+) -> bool:
+    return any(has_unused_fields(all_fields, item, (find(items, item["id"]) or {}).get(key)) for item in sent)
+
+
+def has_refused_widget_fields(widget: dict, sent: dict) -> bool:
+    return (
+        has_unused_fields(WIDGET_FIELDS, sent, widget.get("type", "Text"))
+        or not (sent.get("videoSource") or {}).keys() <= VIDEO_SOURCE_FIELDS
+        or list_has_unused_fields(
+            EFFECT_FIELDS, widget.get("effects") or [], sent.get("effects") or [], "type"
+        )
+        or list_has_unused_fields(
+            WHEEL_OPTION_FIELDS,
+            get_path(widget, ["wheelOfLuck", "options"]) or [],
+            get_path(sent, ["wheelOfLuck", "options"]) or [],
+            "function",
+        )
     )
 
 
-def used_fields(action: dict) -> dict:
-    unused = {
-        field
-        for name, fields in MACRO_ACTION_FIELDS.items()
-        if name != action.get("function")
-        for field in fields
-    }
-    return {key: value for key, value in action.items() if key not in unused}
+def used_widget_fields(widget: dict) -> dict:
+    widget = used_fields(WIDGET_FIELDS, widget, widget.get("type", "Text"))
+    if "effects" in widget:
+        widget["effects"] = [
+            used_fields(EFFECT_FIELDS, effect, effect.get("type")) for effect in widget["effects"]
+        ]
+    options = get_path(widget, ["wheelOfLuck", "options"])
+    if options is not None:
+        widget["wheelOfLuck"] = {
+            **widget["wheelOfLuck"],
+            "options": [
+                used_fields(WHEEL_OPTION_FIELDS, option, option.get("function")) for option in options
+            ],
+        }
+    return widget
 
 
 def merge_patch(value: Any, patch: Any) -> Any:
@@ -790,14 +880,14 @@ class FakeMoblin:
             ),
             "createScene": lambda: self.create_item("scenes", body["scene"]),
             "createWidget": lambda: self.create_widget(
-                self.created(WIDGET_SECRETS, body["widget"], body), body["sceneIds"]
+                self.created(WIDGET_SECRETS, body["widget"], body), body["widget"], body["sceneIds"]
             ),
             "updateScene": lambda: self.update_item("scenes", body["scene"]),
-            "updateWidget": lambda: self.update_item(
-                "widgets",
+            "updateWidget": lambda: self.update_widget(
                 self.kept(
                     WIDGET_SECRETS, body["widget"], find(self.database["widgets"], body["widget"]["id"]), body
                 ),
+                body["widget"],
             ),
             "patchScene": lambda: self.patch_item(
                 self.database["scenes"], [], body, lambda scene: self.update_item("scenes", scene)
@@ -806,7 +896,7 @@ class FakeMoblin:
                 self.database["widgets"],
                 WIDGET_SECRETS,
                 body,
-                lambda widget: self.update_item("widgets", widget),
+                lambda widget: self.update_widget(widget, body["patch"]),
             ),
             "deleteScene": lambda: self.delete_item("scenes", body["id"]),
             "deleteWidget": lambda: self.delete_item("widgets", body["id"]),
@@ -1374,10 +1464,8 @@ class FakeMoblin:
 
     @staticmethod
     def has_unused_macro_fields(macro: dict, sent: dict) -> bool:
-        actions = macro.get("actions", [])
-        return any(
-            has_unused_fields(action, (find(actions, action["id"]) or {}).get("function"))
-            for action in sent.get("actions", [])
+        return list_has_unused_fields(
+            MACRO_ACTION_FIELDS, macro.get("actions", []), sent.get("actions", []), "function"
         )
 
     def update_macro(self, macro: dict, sent: dict) -> tuple[dict, dict | None]:
@@ -1385,7 +1473,13 @@ class FakeMoblin:
         index = index_of(macros, macro["id"])
         if index is None or self.has_unused_macro_fields(macro, sent):
             return ERROR, None
-        macro = {**macro, "actions": [used_fields(action) for action in macro.get("actions", [])]}
+        macro = {
+            **macro,
+            "actions": [
+                used_fields(MACRO_ACTION_FIELDS, action, action.get("function"))
+                for action in macro.get("actions", [])
+            ],
+        }
         return self.set_macros([*macros[:index], macro, *macros[index + 1 :]])
 
     def delete_macro(self, macro_id: str) -> tuple[dict, dict | None]:
@@ -1429,11 +1523,13 @@ class FakeMoblin:
     def gallery(self) -> dict:
         return self.database["alertsMediaGallery"]
 
-    def create_widget(self, widget: dict, scene_ids: list[str]) -> tuple[dict, dict | None]:
+    def create_widget(self, widget: dict, sent: dict, scene_ids: list[str]) -> tuple[dict, dict | None]:
+        if has_refused_widget_fields(widget, sent):
+            return ERROR, None
         scenes = [find(self.database["scenes"], scene_id) for scene_id in scene_ids]
         if len({scene_id.upper() for scene_id in scene_ids}) != len(scene_ids) or None in scenes:
             return ERROR, None
-        result = self.create_item("widgets", widget)
+        result = self.create_item("widgets", used_widget_fields(widget))
         if result[0] != OK:
             return result
         for scene in scenes:
@@ -1441,6 +1537,11 @@ class FakeMoblin:
             scene.setdefault("widgets", []).append(new_scene_widget(str(uuid.uuid4()).upper(), widget["id"]))
         self.scenes_changed()
         return OK, None
+
+    def update_widget(self, widget: dict, sent: dict) -> tuple[dict, dict | None]:
+        if has_refused_widget_fields(widget, sent):
+            return ERROR, None
+        return self.update_item("widgets", used_widget_fields(widget))
 
     def create_item(self, kind: str, item: dict) -> tuple[dict, dict | None]:
         items = self.database[kind]

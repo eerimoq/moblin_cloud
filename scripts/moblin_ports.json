@@ -12,7 +12,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/Various/Utils/Utils.swift"
       ],
-      "commit": "0c1507950"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -87,7 +87,7 @@
         "Moblin/RemoteControl/RemoteControlValidation.swift",
         "Moblin/RemoteControl/RemoteControlPatch.swift"
       ],
-      "commit": "57ac4fdb3"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -108,7 +108,7 @@
         "Moblin/View/Settings/Scenes/Scene/SceneWizardSettingsView.swift",
         "Moblin/View/Settings/Scenes/ScenesSettingsView.swift"
       ],
-      "commit": "163a1b50a"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -130,7 +130,7 @@
         "Moblin/View/Settings/Scenes/Widgets/Widget/WidgetSettingsView.swift",
         "Moblin/View/Settings/Scenes/Widgets/WidgetsSettingsView.swift"
       ],
-      "commit": "1ccc9129b"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -325,7 +325,7 @@
       "moblin": [
         "Moblin/Various/Settings/SettingsStream.swift"
       ],
-      "commit": "0c1507950"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -336,7 +336,7 @@
         "Common/Various/Validate.swift",
         "Common/Various/CommonUtils.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -359,7 +359,7 @@
         "Moblin/View/Settings/Streams/StreamsSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlStreams.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -425,7 +425,16 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Mobcam/StreamMobcamSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "d5834d54c"
+    },
+    {
+      "files": [
+        "frontend/src/components/streamSettings/MobcamLowestLatency.tsx"
+      ],
+      "moblin": [
+        "Moblin/View/Settings/Streams/Stream/Mobcam/MobcamLowestLatencyView.swift"
+      ],
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -599,7 +608,7 @@
       "moblin": [
         "Moblin/View/Settings/Streams/Stream/Wizard/StreamWizardMobcamSettingsView.swift"
       ],
-      "commit": "8333e986e"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -647,7 +656,7 @@
         "Moblin/Various/Settings/SettingsChat.swift",
         "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -659,7 +668,7 @@
         "Moblin/View/Settings/Chat/ChatSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlChat.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -735,7 +744,7 @@
         "Moblin/View/Settings/Macros/MacrosSettingsView.swift",
         "MoblinTests/Moblin/View/Settings/Macros/MacrosSettingsViewSuite.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -748,7 +757,7 @@
         "Moblin/Various/Model/ModelRemoteControlMacros.swift",
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -786,7 +795,7 @@
         "Moblin/Various/Settings/SettingsScene.swift",
         "Moblin/RemoteControl/RemoteControlSceneConfigValidation.swift"
       ],
-      "commit": "0c1507950"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -796,7 +805,7 @@
         "Moblin/Various/Settings/SettingsStream.swift",
         "Moblin/RemoteControl/RemoteControlStreamConfigValidation.swift"
       ],
-      "commit": "0c1507950"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -806,7 +815,7 @@
         "Moblin/Various/Settings/SettingsChat.swift",
         "Moblin/RemoteControl/RemoteControlChatConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -816,7 +825,7 @@
         "Moblin/Various/Settings/SettingsMacros.swift",
         "Moblin/RemoteControl/RemoteControlMacrosValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -827,7 +836,7 @@
         "Moblin/Various/Settings/SettingsAudio.swift",
         "Moblin/RemoteControl/RemoteControlAudioConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -839,7 +848,7 @@
         "Moblin/View/Settings/Audio/AudioSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlAudio.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -850,7 +859,7 @@
         "Moblin/RemoteControl/RemoteControlAudioConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlAudio.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -862,7 +871,7 @@
         "Moblin/Various/Settings/SettingsQuickButtons.swift",
         "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -874,7 +883,7 @@
         "Moblin/View/Settings/Display/DisplaySettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
       ],
-      "commit": "e0bdb9b5a"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -933,7 +942,7 @@
         "Moblin/RemoteControl/RemoteControlDisplayConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlDisplay.swift"
       ],
-      "commit": "0c1507950"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -944,7 +953,7 @@
         "Moblin/Various/Settings/SettingsCamera.swift",
         "Moblin/RemoteControl/RemoteControlCameraConfigValidation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -961,7 +970,7 @@
         "Moblin/View/Settings/Camera/VideoStabilization/VideoStabilizationSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlCamera.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -993,7 +1002,7 @@
         "Moblin/RemoteControl/RemoteControlCameraConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlCamera.swift"
       ],
-      "commit": "0c1507950"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -1005,7 +1014,7 @@
         "Moblin/Various/Settings/SettingsLocation.swift",
         "Moblin/Various/Model/ModelRemoteControlLocation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -1018,7 +1027,7 @@
         "Moblin/View/Settings/Location/LocationSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlLocation.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -1033,7 +1042,7 @@
         "Moblin/RemoteControl/RemoteControlIngestsConfigValidation.swift",
         "Moblin/Various/Model/ModelRemoteControlIngests.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [
@@ -1046,7 +1055,7 @@
         "Moblin/View/Settings/Ingests/IngestsSettingsView.swift",
         "Moblin/Various/Model/ModelRemoteControlIngests.swift"
       ],
-      "commit": "88d318d07"
+      "commit": "d5834d54c"
     },
     {
       "files": [

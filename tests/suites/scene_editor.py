@@ -178,6 +178,53 @@ class SceneEditorChanges(SceneEditorTestCase):
             events.close()
 
 
+class SceneEditorRefusesUnusedFields(SceneEditorTestCase):
+    """A widget is refused with a field its type, effect or wheel option does not use, like in Moblin."""
+
+    def run(self):
+        option = {"id": new_id(), "text": "Scene", "weight": 1, "function": "Scene", "sceneId": None}
+        effect = {"id": new_id(), "enabled": True, "type": "opacity", "opacity": {"opacity": 0.5}}
+        wheel = {
+            "id": new_id(),
+            "name": "Remote wheel",
+            "type": "Wheel of luck",
+            "enabled": True,
+            "effects": [effect],
+            "wheelOfLuck": {"options": [option]},
+        }
+        camera: dict = {
+            "id": new_id(),
+            "name": "Remote camera",
+            "type": "Video source",
+            "enabled": True,
+            "effects": [],
+            "videoSource": {"cameraPosition": "None", "mirror": False},
+        }
+        refusals: list[dict] = [
+            {**wheel, "text": {}},
+            {**wheel, "effects": [{**effect, "shape": {}}]},
+            {**wheel, "wheelOfLuck": {"options": [{**option, "soundId": None}]}},
+            {**camera, "videoSource": {**camera["videoSource"], "cornerRadius": 0}},
+        ]
+        for refused in refusals:
+            self.assert_backend_error(
+                409,
+                lambda refused=refused: self.control({"createWidget": {"widget": refused, "sceneIds": []}}),
+            )
+        for widget in [wheel, camera]:
+            self.control({"createWidget": {"widget": widget, "sceneIds": []}})
+        for refused in refusals:
+            self.assert_backend_error(
+                409, lambda refused=refused: self.control({"updateWidget": {"widget": refused}})
+            )
+        sound = {"id": option["id"], "function": "Play sound", "soundId": None}
+        self.control({"patchWidget": {"id": wheel["id"], "patch": {"wheelOfLuck": {"options": [sound]}}}})
+        patched = next(widget for widget in self.widgets() if widget["id"] == wheel["id"])
+        self.assert_not_in("sceneId", patched["wheelOfLuck"]["options"][0])
+        for widget in [wheel, camera]:
+            self.control({"deleteWidget": {"id": widget["id"]}})
+
+
 class SceneEditorNeedsControl(SceneEditorTestCase):
     """An assistant who may only view the device reads the scenes but changes nothing."""
 
@@ -199,4 +246,9 @@ class SceneEditorNeedsControl(SceneEditorTestCase):
 
 
 def tests(context: Context):
-    return [SceneEditorReads(context), SceneEditorChanges(context), SceneEditorNeedsControl(context)]
+    return [
+        SceneEditorReads(context),
+        SceneEditorChanges(context),
+        SceneEditorRefusesUnusedFields(context),
+        SceneEditorNeedsControl(context),
+    ]

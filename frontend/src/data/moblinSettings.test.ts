@@ -6,6 +6,7 @@ import {
   defaultWidget,
   encodeEffect,
   encodeScene,
+  defaultWheelOption,
   encodeWidget,
   fixNewAlerts,
   makeUniqueName,
@@ -389,6 +390,43 @@ describe("encodeWidget", () => {
     const mobcam = encodeWidget(pngTuber).pngTuber as Record<string, unknown>;
     expect(mobcam.mobcamCameraId).toBe("mobcam");
     expect(mobcam.screenCaptureCameraId).toBeUndefined();
+  });
+
+  test("sends a video source widget without the shape and crop Moblin moved to its effects", () => {
+    const encoded = encodeWidget(defaultWidget(widgetId, "Video source")).videoSource as object;
+    expect(Object.keys(encoded).sort()).toEqual([
+      "cameraPosition",
+      "faceEffectsEnabled",
+      "mirror",
+      "rotation",
+      "trackFaceEnabled",
+      "trackFaceZoom",
+    ]);
+  });
+
+  test("sends only the field a wheel of luck option's function uses", () => {
+    const widget = defaultWidget(widgetId, "Wheel of luck");
+    widget.wheelOfLuck.options = [
+      { ...defaultWheelOption("O1", "Nothing"), sceneId: "S1" },
+      { ...defaultWheelOption("O2", "Scene"), function: "Scene", sceneId: "S1", soundId: "A1" },
+      { ...defaultWheelOption("O3", "Nod"), function: "Gimbal animate" },
+      { ...defaultWheelOption("O4", "Sound"), function: "Play sound" },
+    ];
+    expect(encodeWidget(widget).wheelOfLuck).toEqual({
+      ...widget.wheelOfLuck,
+      options: [
+        { id: "O1", text: "Nothing", weight: 1, function: "Unused" },
+        { id: "O2", text: "Scene", weight: 1, function: "Scene", sceneId: "S1" },
+        {
+          id: "O3",
+          text: "Nod",
+          weight: 1,
+          function: "Gimbal animate",
+          gimbalMotion: { kapow: {} },
+        },
+        { id: "O4", text: "Sound", weight: 1, function: "Play sound", soundId: null },
+      ],
+    });
   });
 
   test("sends only the settings of each effect's type", () => {
