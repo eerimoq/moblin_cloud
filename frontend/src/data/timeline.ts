@@ -182,9 +182,6 @@ export const dayWithin = ({ from, to }: Period, day: number) =>
 export const heldDay = (day: number, at: number, reach: number) =>
   Math.max(at - reach, Math.min(at + reach, day));
 
-export const isWithin = ({ from, to }: Period, at: number, reach: number) =>
-  from >= at - reach && to <= at + reach;
-
 export const samePeriod = (one: Period | null, other: Period | null) =>
   one?.from === other?.from && one?.to === other?.to;
 
@@ -294,6 +291,8 @@ export const widestSpan = (range: number, carried: number | null = null) =>
 
 export const wholeSpan = (day: number, { from, to }: Period) =>
   Math.max(day - from, to - day) * 2.1;
+
+export const pickedSpan = (day: number, period: Period) => wholeSpan(day, period) * 1.3;
 
 export const clampedSpan = (span: number, range: number, carried: number | null = null) =>
   Math.max(narrowestSpan, Math.min(widestSpan(range, carried), span));

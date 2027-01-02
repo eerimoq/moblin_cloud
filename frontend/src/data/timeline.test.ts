@@ -11,7 +11,6 @@ import {
   heldDay,
   heldFingers,
   heldPeriod,
-  isWithin,
   timelineTicks,
   dayShares,
   monthBars,
@@ -328,14 +327,6 @@ describe("heldDay", () => {
     expect(heldDay(95, 100, 10)).toBe(95);
     expect(heldDay(20, 100, 10)).toBe(90);
     expect(heldDay(300, 100, 10)).toBe(110);
-  });
-});
-
-describe("isWithin", () => {
-  it("needs both ends in view", () => {
-    expect(isWithin({ from: 95, to: 105 }, 100, 10)).toBe(true);
-    expect(isWithin({ from: 20, to: 105 }, 100, 10)).toBe(false);
-    expect(isWithin({ from: 95, to: 300 }, 100, 10)).toBe(false);
   });
 });
 

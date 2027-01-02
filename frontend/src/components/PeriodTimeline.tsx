@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, onSettled } from "solid-js";
 import { dateText, localDay, type When } from "../data/places";
 import {
   carriedPeriod,
@@ -6,7 +6,6 @@ import {
   dayNumber,
   dayWithin,
   heldPeriod,
-  isWithin,
   middleOf,
   monthBars,
   monthNumber,
@@ -18,6 +17,8 @@ import {
   movedPeriod,
   nextPeriod,
   periodMonths,
+  periodWhen,
+  pickedSpan,
   samePeriod,
   timelineView,
   trimmedPeriod,
@@ -85,7 +86,7 @@ export default function PeriodTimeline(props: {
   onPick: (when: When) => void;
 }) {
   let touched = false;
-  let fitting = false;
+  let fitting: "shortcut" | "calendar" | null = null;
   let landed: number | undefined;
   let heading: number | null = null;
   let carrying: {
@@ -153,6 +154,7 @@ export default function PeriodTimeline(props: {
       setPassing(days && trimmedPeriod(days, edge, day, props.range));
     },
     onEdgeEnd: () => trim(),
+    onEdgePicked: () => trimFitted(),
     onCancel: () => {
       if (passing()) {
         const day = carrying?.held?.rest ?? at();
@@ -200,10 +202,11 @@ export default function PeriodTimeline(props: {
   };
 
   const glideTo = (day: number, days: number) => {
-    const from = { at: at(), span: span() };
+    const from = at();
+    const zoom = strip.easedZoom(days);
     const move = (eased: number) => {
-      setAt(from.at + (day - from.at) * eased);
-      strip.zoomTo(from.span * (days / from.span) ** eased);
+      setAt(from + (day - from) * eased);
+      zoom(eased);
     };
     const done = () => {
       heading = null;
@@ -228,9 +231,11 @@ export default function PeriodTimeline(props: {
     glideTo(dayWithin(props.range, day ?? (days ? middleOf(days) : at())), span());
   };
 
-  const fit = () => {
+  const fit = (picked: "shortcut" | "calendar") => {
     const days = marked();
-    if (days) {
+    if (days && picked === "calendar") {
+      glideTo(middleOf(days), pickedSpan(middleOf(days), days));
+    } else if (days) {
       const length = days.to - days.from;
       const widest = Math.max(length * 8, 456);
       glideTo(middleOf(days), strip.limited(Math.max(length * 3, Math.min(widest, span()))));
@@ -248,11 +253,11 @@ export default function PeriodTimeline(props: {
       } else if (now.when !== before.when) {
         touched = true;
         if (fitting) {
-          fit();
+          fit(fitting);
         } else {
           rest(landed);
         }
-        fitting = false;
+        fitting = null;
         landed = undefined;
       }
     },
@@ -270,9 +275,9 @@ export default function PeriodTimeline(props: {
   const pickFitted = (months: Months | null) => {
     if (isPicked(months)) {
       touched = true;
-      fit();
+      fit("shortcut");
     } else {
-      fitting = true;
+      fitting = "shortcut";
       pick(months);
     }
   };
@@ -283,7 +288,7 @@ export default function PeriodTimeline(props: {
       rest(day);
     } else {
       landed = day;
-      pickPeriod(period);
+      props.onPick(periodWhen(props.range, period));
     }
   };
 
@@ -321,7 +326,19 @@ export default function PeriodTimeline(props: {
   const trim = () => {
     const period = passing();
     if (period) {
-      settle(period, isWithin(period, at(), span() / 2) ? middleOf(period) : at());
+      settle(period, at());
+    }
+  };
+
+  const trimFitted = () => {
+    const period = passing();
+    setPassing(null);
+    flush();
+    if (!period || samePeriod(period, chosen() ?? props.range)) {
+      fit("calendar");
+    } else {
+      fitting = "calendar";
+      props.onPick(periodWhen(props.range, period));
     }
   };
 

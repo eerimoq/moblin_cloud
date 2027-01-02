@@ -1,9 +1,10 @@
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, Show } from "solid-js";
 import { dateText } from "../data/places";
 import {
   dayAfter,
   dayAt,
   dayShares,
+  pickedSpan,
   placeBefore,
   playSpeeds,
   samePeriod,
@@ -63,6 +64,13 @@ export default function MapTimeline(props: {
       props.onTrim(period);
     }
   };
+  const endTrim = () => {
+    const period = trimming();
+    setTrimming(null);
+    if (period) {
+      trim(period);
+    }
+  };
   const strip = timelineStrip({
     at: () => props.at,
     range: () => props.range,
@@ -79,16 +87,16 @@ export default function MapTimeline(props: {
     onTime: (at) => props.onSlide(at),
     onTimeEnd: (_, speed) => strip.glideTime(speed, () => props.playing),
     onEdge: (edge, day) => setTrimming(trimmedPeriod(props.period, edge, day, props.range)),
-    onEdgeEnd: () => {
-      const period = trimming();
-      setTrimming(null);
-      if (period) {
-        trim(period);
-      }
+    onEdgeEnd: () => endTrim(),
+    onEdgePicked: () => {
+      endTrim();
+      flush();
+      glideZoomTo(pickedSpan(props.at, props.period));
     },
     onCancel: () => setTrimming(null),
   });
   const { span, x } = strip;
+  const glideZoomTo = (days: number) => strip.ease(strip.easedZoom(days), () => {});
   const before = () => placeBefore(props.days, props.at);
   const after = () =>
     dayAfter(props.days, props.at) ?? (props.at < props.last ? props.last : undefined);
@@ -268,8 +276,7 @@ export default function MapTimeline(props: {
         name={t("All time")}
         on={props.isAllTime}
         onPress={() => {
-          strip.stopGlide();
-          strip.zoomTo(wholeSpan(props.today, props.range));
+          glideZoomTo(wholeSpan(props.today, props.range));
           props.onAllTime();
         }}
       />

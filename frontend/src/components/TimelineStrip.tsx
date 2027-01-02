@@ -40,6 +40,7 @@ export function timelineStrip(options: {
   onTimeEnd: (at: number, speed: number) => void;
   onEdge: (edge: Edge, day: number) => void;
   onEdgeEnd: () => void;
+  onEdgePicked: () => void;
   onCancel: () => void;
 }) {
   let drag: {
@@ -162,6 +163,12 @@ export function timelineStrip(options: {
     frames.time = requestAnimationFrame(tick);
   };
 
+  const easedZoom = (days: number) => {
+    const from = span();
+    const to = limited(days);
+    return (eased: number) => zoomTo(from * (to / from) ** eased);
+  };
+
   createEffect(
     () => ({ span: span(), day: options.at() }),
     (view) => {
@@ -272,7 +279,7 @@ export function timelineStrip(options: {
     zoomTo(span());
     options.onEdge(edge, day);
     flush();
-    options.onEdgeEnd();
+    options.onEdgePicked();
   };
 
   const wheel = (event: WheelEvent) => {
@@ -305,6 +312,7 @@ export function timelineStrip(options: {
     stopGlide,
     glideTime,
     ease,
+    easedZoom,
     press,
     move,
     release,
