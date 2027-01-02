@@ -34,12 +34,6 @@ export function previousMonths(day: string) {
 export const monthStart = (month: number) =>
   Date.UTC(Math.floor(month / 12), month % 12, 1) / 86400000;
 
-export function monthEdge(day: number) {
-  const month = monthNumber(dayAt(day));
-  const start = monthStart(month);
-  return day - start > (monthStart(month + 1) - start) / 2 ? month + 1 : month;
-}
-
 export const shiftedMonths = ({ first, last }: Months, by: number): Months => {
   const size = last - first + 1;
   return { first: first + by * size, last: last + by * size };
@@ -233,13 +227,6 @@ export function trimmedPeriod({ from, to }: Period, edge: Edge, at: number, rang
   return edge === "from"
     ? { from: Math.min(to - 1, day), to }
     : { from, to: Math.max(from + 1, day) };
-}
-
-export function trimmedMonths({ from, to }: Period, edge: Edge, at: number, range: Period): Period {
-  const day = monthStart(monthEdge(Math.max(range.from, Math.min(range.to, at))));
-  return edge === "from"
-    ? { from: day < to ? day : monthStart(monthNumber(dayAt(to - 1))), to }
-    : { from, to: day > from ? day : monthStart(monthNumber(dayAt(from)) + 1) };
 }
 
 export function steppedEnd(stops: number[], { from, to }: Period, by: 1 | -1): Period | null {

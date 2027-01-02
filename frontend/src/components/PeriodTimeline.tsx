@@ -20,7 +20,7 @@ import {
   periodMonths,
   samePeriod,
   timelineView,
-  trimmedMonths,
+  trimmedPeriod,
   whenPeriod,
   wholeSpan,
   type HeldPeriod,
@@ -116,6 +116,10 @@ export default function PeriodTimeline(props: {
   };
   const chosen = () => whenPeriod(props.when, props.range);
   const marked = () => passing() ?? chosen();
+  const ended = () => {
+    const period = marked();
+    return period ? dayAt(period.to - 1) : today;
+  };
   const edges = () => marked() ?? (props.when.kind === "all" ? props.range : null);
   const whole = () => {
     const day = dayNumber(today);
@@ -146,7 +150,7 @@ export default function PeriodTimeline(props: {
     onTimeEnd: (day, speed) => coast(day - (speed * 200) / strip.perDay()),
     onEdge: (edge, day) => {
       const days = edges();
-      setPassing(days && trimmedMonths(days, edge, day, props.range));
+      setPassing(days && trimmedPeriod(days, edge, day, props.range));
     },
     onEdgeEnd: () => trim(),
     onCancel: () => {
@@ -372,7 +376,7 @@ export default function PeriodTimeline(props: {
         label={t("Dates")}
         min={bounds().first}
         max={bounds().last}
-        now={shown()?.last ?? monthNumber(today)}
+        now={monthNumber(ended())}
         text={text()}
         onKeyDown={keyDown}
       >
