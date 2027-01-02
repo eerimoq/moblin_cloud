@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, flush, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { dateText, localDay, type When } from "../data/places";
 import {
   carriedPeriod,
@@ -21,7 +21,6 @@ import {
   pickedSpan,
   samePeriod,
   timelineView,
-  trimmedPeriod,
   whenPeriod,
   wholeSpan,
   type HeldPeriod,
@@ -30,13 +29,8 @@ import {
   type Period,
 } from "../data/timeline";
 import { language, t } from "../i18n";
-import {
-  TimelineBox,
-  TimelineButton,
-  TimelineShortcut,
-  TimelineStrip,
-  timelineStrip,
-} from "./TimelineStrip";
+import Timeline, { datedTimeline } from "./Timeline";
+import { TimelineButton, TimelineShortcut } from "./TimelineStrip";
 
 const longMonth = new Intl.DateTimeFormat(language, {
   month: "long",
@@ -98,7 +92,6 @@ export default function PeriodTimeline(props: {
   const previous = previousMonths(today);
   const carried = { ...timelineView };
   const [at, setAt] = createSignal(carried.day);
-  const [passing, setPassing] = createSignal<Period | null>(null);
 
   const picked = createMemo(
     () => (props.when.kind === "dates" ? monthsOf(props.when.from, props.when.to) : null),
@@ -121,15 +114,14 @@ export default function PeriodTimeline(props: {
     const period = marked();
     return period ? dayAt(period.to - 1) : today;
   };
-  const edges = () => marked() ?? props.range;
   const whole = () => {
     const day = dayNumber(today);
     return { day, span: wholeSpan(day, props.range) };
   };
-  const strip = timelineStrip({
+  const { strip, passing, setPassing } = datedTimeline({
     at,
     range: () => props.range,
-    edges,
+    period: chosen,
     startSpan: () => whole().span,
     onPress: () => {
       touched = true;
@@ -149,19 +141,19 @@ export default function PeriodTimeline(props: {
     onTimeStart: (day) => begin(day),
     onTime: (day) => pass(day),
     onTimeEnd: (day, speed) => coast(day - (speed * 200) / strip.perDay()),
-    onEdge: (edge, day) => {
-      const days = edges();
-      setPassing(days && trimmedPeriod(days, edge, day, props.range));
-    },
-    onEdgeEnd: () => trim(),
-    onEdgePicked: () => trimFitted(),
-    onCancel: () => {
-      if (passing()) {
-        const day = carrying?.held?.rest ?? at();
-        carrying = null;
-        setPassing(null);
-        rest(day);
+    onPick: (period, fitted) => {
+      if (fitted) {
+        fitting = "calendar";
+      } else {
+        landed = at();
       }
+      props.onPick(periodWhen(props.range, period));
+    },
+    onFit: () => fit("calendar"),
+    onCancel: () => {
+      const day = carrying?.held?.rest ?? at();
+      carrying = null;
+      rest(day);
     },
   });
   const { width, span, x } = strip;
@@ -323,25 +315,6 @@ export default function PeriodTimeline(props: {
     strip.ease((eased) => pass(from + (day - from) * eased), land);
   };
 
-  const trim = () => {
-    const period = passing();
-    if (period) {
-      settle(period, at());
-    }
-  };
-
-  const trimFitted = () => {
-    const period = passing();
-    setPassing(null);
-    flush();
-    if (!period || samePeriod(period, chosen() ?? props.range)) {
-      fit("calendar");
-    } else {
-      fitting = "calendar";
-      props.onPick(periodWhen(props.range, period));
-    }
-  };
-
   const beside = (by: 1 | -1) => {
     const period = chosen();
     if (!period) {
@@ -382,25 +355,29 @@ export default function PeriodTimeline(props: {
 
   onSettled(() => () => clearTimeout(wheeling));
 
-  const shortcut = (name: string, months: Months | null) => (
+  const shortcut = (name: string, months: Months) => (
     <TimelineShortcut name={name} on={isPicked(months)} onPress={() => pickFitted(months)} />
   );
 
   return (
-    <TimelineBox columns="grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,2.625rem)] lg:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,4rem)]">
-      <TimelineStrip
-        strip={strip}
-        label={t("Dates")}
-        min={bounds().first}
-        max={bounds().last}
-        now={monthNumber(ended())}
-        text={text()}
-        onKeyDown={keyDown}
-      >
-        <path d={path(false)} class="fill-muted/50" />
-        <path d={path(true)} class="fill-leaf" />
-      </TimelineStrip>
-      {shortcut(t("All time"), null)}
+    <Timeline
+      strip={strip}
+      label={t("Dates")}
+      min={bounds().first}
+      max={bounds().last}
+      now={monthNumber(ended())}
+      text={text()}
+      onStripKeyDown={keyDown}
+      isAllTime={isPicked(null)}
+      onAllTime={() => pickFitted(null)}
+      drawing={
+        <>
+          <path d={path(false)} class="fill-muted/50" />
+          <path d={path(true)} class="fill-leaf" />
+        </>
+      }
+      columns="grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,2.625rem)] lg:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,4rem)]"
+    >
       {shortcut(t("Last year"), previous.year)}
       {shortcut(t("Last month"), previous.month)}
       <TimelineButton
@@ -415,6 +392,6 @@ export default function PeriodTimeline(props: {
         disabled={beside(1) === null}
         onPress={() => pickBeside(1)}
       />
-    </TimelineBox>
+    </Timeline>
   );
 }

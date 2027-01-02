@@ -7,22 +7,15 @@ import {
   pickedSpan,
   placeBefore,
   playSpeeds,
-  samePeriod,
   steppedEnd,
-  trimmedPeriod,
   wholeSpan,
   widestSpan,
   type Period,
 } from "../data/timeline";
 import { accentAttributes } from "../data/remoteControl";
 import { language, t } from "../i18n";
-import {
-  TimelineBox,
-  TimelineButton,
-  TimelineShortcut,
-  TimelineStrip,
-  timelineStrip,
-} from "./TimelineStrip";
+import Timeline, { datedTimeline } from "./Timeline";
+import { TimelineButton } from "./TimelineStrip";
 
 const speedFormat = new Intl.NumberFormat(language);
 
@@ -57,24 +50,10 @@ export default function MapTimeline(props: {
   let speedMenu: HTMLDivElement | undefined;
   let speedKeyed = false;
   const [pickingSpeed, setPickingSpeed] = createSignal(false);
-  const [trimming, setTrimming] = createSignal<Period | null>(null);
-  const edges = () => trimming() ?? props.period;
-  const trim = (period: Period) => {
-    if (!samePeriod(period, props.period)) {
-      props.onTrim(period);
-    }
-  };
-  const endTrim = () => {
-    const period = trimming();
-    setTrimming(null);
-    if (period) {
-      trim(period);
-    }
-  };
-  const strip = timelineStrip({
+  const { strip, passing, setPassing } = datedTimeline({
     at: () => props.at,
     range: () => props.range,
-    edges,
+    period: () => props.period,
     startSpan: () =>
       props.disabled
         ? wholeSpan(props.today, props.range)
@@ -82,21 +61,22 @@ export default function MapTimeline(props: {
     isCarried: () => !props.disabled,
     onPress: () => {
       strip.stopGlide();
-      setTrimming(null);
+      setPassing(null);
     },
     onTime: (at) => props.onSlide(at),
     onTimeEnd: (_, speed) => strip.glideTime(speed, () => props.playing),
-    onEdge: (edge, day) => setTrimming(trimmedPeriod(props.period, edge, day, props.range)),
-    onEdgeEnd: () => endTrim(),
-    onEdgePicked: () => {
-      endTrim();
-      flush();
-      glideZoomTo(pickedSpan(props.at, props.period));
+    onPick: (period, fitted) => {
+      props.onTrim(period);
+      if (fitted) {
+        flush();
+        fit();
+      }
     },
-    onCancel: () => setTrimming(null),
+    onFit: () => fit(),
   });
   const { span, x } = strip;
   const glideZoomTo = (days: number) => strip.ease(strip.easedZoom(days), () => {});
+  const fit = () => glideZoomTo(pickedSpan(props.at, props.period));
   const before = () => placeBefore(props.days, props.at);
   const after = () =>
     dayAfter(props.days, props.at) ?? (props.at < props.last ? props.last : undefined);
@@ -123,7 +103,7 @@ export default function MapTimeline(props: {
       .join("");
   };
   const text = () => {
-    const period = trimming();
+    const period = passing();
     return period
       ? dateText(dayAt(period.from), language, dayAt(period.to - 1))
       : dateText(dayAt(props.at), language);
@@ -146,7 +126,7 @@ export default function MapTimeline(props: {
       const period = steppedEnd(props.stops, props.period, event.key === "ArrowLeft" ? -1 : 1);
       if (period) {
         strip.zoomTo(span());
-        trim(period);
+        props.onTrim(period);
       }
       return;
     }
@@ -206,7 +186,35 @@ export default function MapTimeline(props: {
   };
 
   return (
-    <TimelineBox
+    <Timeline
+      strip={strip}
+      ref={(element) => (slider = element)}
+      label={t("Timeline")}
+      min={props.range.from}
+      max={props.range.to - 1}
+      now={Math.floor(props.at)}
+      text={text()}
+      isAllTime={props.isAllTime}
+      onAllTime={() => {
+        glideZoomTo(wholeSpan(props.today, props.range));
+        props.onAllTime();
+      }}
+      drawing={
+        <>
+          <path d={outside()} class="stroke-muted/40" stroke-width="2" />
+          {props.marks.map(({ accent }, index) => (
+            <g {...accentAttributes(accent)} stroke-width="2">
+              <path
+                d={marks(index, false)}
+                class={props.marks.length > 1 ? "stroke-leaf/40" : "stroke-muted"}
+              />
+              <path d={marks(index, true)} class="stroke-leaf" />
+            </g>
+          ))}
+          <path d={`M${x(props.at)} 17V52`} class="stroke-ink" stroke-width="1.5" />
+          <path d={`M${x(props.at)} 48l3.5 6h-7Z`} class="fill-ink stroke-card" stroke-width="1" />
+        </>
+      }
       disabled={props.disabled}
       columns="grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1.3fr))_repeat(2,minmax(0,1fr))]"
       onKeyDown={keyDown}
@@ -250,36 +258,6 @@ export default function MapTimeline(props: {
         </Show>
       }
     >
-      <TimelineStrip
-        strip={strip}
-        ref={(element) => (slider = element)}
-        label={t("Timeline")}
-        min={props.range.from}
-        max={props.range.to - 1}
-        now={Math.floor(props.at)}
-        text={text()}
-      >
-        <path d={outside()} class="stroke-muted/40" stroke-width="2" />
-        {props.marks.map(({ accent }, index) => (
-          <g {...accentAttributes(accent)} stroke-width="2">
-            <path
-              d={marks(index, false)}
-              class={props.marks.length > 1 ? "stroke-leaf/40" : "stroke-muted"}
-            />
-            <path d={marks(index, true)} class="stroke-leaf" />
-          </g>
-        ))}
-        <path d={`M${x(props.at)} 17V52`} class="stroke-ink" stroke-width="1.5" />
-        <path d={`M${x(props.at)} 48l3.5 6h-7Z`} class="fill-ink stroke-card" stroke-width="1" />
-      </TimelineStrip>
-      <TimelineShortcut
-        name={t("All time")}
-        on={props.isAllTime}
-        onPress={() => {
-          glideZoomTo(wholeSpan(props.today, props.range));
-          props.onAllTime();
-        }}
-      />
       <TimelineButton
         name={t("Previous place")}
         icon="chevron-left"
@@ -317,6 +295,6 @@ export default function MapTimeline(props: {
         on={props.all}
         onPress={() => props.onAll()}
       />
-    </TimelineBox>
+    </Timeline>
   );
 }
