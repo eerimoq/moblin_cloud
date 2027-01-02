@@ -55,6 +55,35 @@ next start. They can't be moved back, so copy the database first. Never start th
 backend with another database and the same storage: it removes the images its
 database does not know.
 
+## S3
+
+The banner images can be kept in an S3 bucket, on AWS or anything compatible with it,
+instead of in `data/storage`. Create a private bucket and an access key that may list
+the bucket and read, write and delete its objects, and set in `.env`:
+
+```dotenv
+STORAGE=s3://my-bucket/moblin-cloud
+S3_REGION=eu-north-1
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+```
+
+Also set `S3_ENDPOINT` to the URL of the S3 API when it is not AWS, without the
+bucket. `S3_REGION` is then what the provider says, like `auto` for Cloudflare R2.
+
+- The part after the bucket is optional. Two copies of Moblin Cloud sharing a bucket
+  need different ones, or each removes the other's images when it starts.
+- Images still in the database move to the bucket at the next start. Those in
+  `data/storage` don't, so copy them with the backend stopped, for example with
+  `aws s3 sync data/storage s3://my-bucket/moblin-cloud`. Until then those banners are
+  not shown.
+- Back up the bucket together with the database, and never start the backend with
+  another database and the same bucket and prefix.
+- The backend does not start when S3 refuses it, for example for a wrong key, but it
+  does when S3 can't be reached. Banners then can't be shown or uploaded until it can.
+- A copy set up before `.env` could change `STORAGE` has to fetch `docker-compose.yml`
+  again with the command above.
+
 ## Landing page
 
 `LANDING_PAGE=compact` in `.env` replaces the default landing page with a compact

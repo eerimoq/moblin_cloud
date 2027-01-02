@@ -457,7 +457,7 @@ impl Pages {
                 ))
             })?
             .collect::<rusqlite::Result<HashSet<String>>>()?;
-        for name in storage.list(IMAGES).await? {
+        for name in storage.list(&format!("{IMAGES}/")).await? {
             if !used.contains(&name) {
                 info!("removing {name}, which no page uses");
                 storage.remove(&name).await?;
@@ -486,8 +486,8 @@ impl Pages {
             .optional()?
             .map(|version| image_name(id, &version));
         let prefix = format!("{IMAGES}/{id}-");
-        for name in storage.list(IMAGES).await? {
-            if name.starts_with(&prefix) && Some(&name) != used.as_ref() {
+        for name in storage.list(&prefix).await? {
+            if Some(&name) != used.as_ref() {
                 storage.remove(&name).await?;
             }
         }

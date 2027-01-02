@@ -14,6 +14,7 @@ from .config import Config
 from .fake_google import FakeGoogle
 from .fake_kick import FakeKick
 from .fake_paypal import FakePayPal
+from .fake_s3 import FakeS3
 from .fake_stripe import FakeStripe
 from .fake_twitch import FakeTwitch
 from .fake_twitch import user_id_of as twitch_user_id_of
@@ -67,11 +68,13 @@ class Backend:
         self.fake_paypal = FakePayPal()
         self.fake_stripe = FakeStripe()
         self.fake_youtube = FakeYouTube()
+        self.fake_s3 = FakeS3()
 
     def __enter__(self):
         self.fake_paypal.start()
         self.fake_stripe.start()
         self.fake_youtube.start()
+        self.fake_s3.start()
         self.start()
         return self
 
@@ -80,6 +83,7 @@ class Backend:
         self.fake_paypal.stop()
         self.fake_stripe.stop()
         self.fake_youtube.stop()
+        self.fake_s3.stop()
 
     def start(self, without: Iterable[str] = (), extra: Iterable[str] = ()):
         """Starts the backend, without the given options, like "--session-secret", and with the extra

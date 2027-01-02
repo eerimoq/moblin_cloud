@@ -1,6 +1,9 @@
 use std::path::Path;
 
+use axum::http::StatusCode;
+
 use super::*;
+use crate::s3::tests::FakeS3;
 use crate::{database, storage};
 
 #[test]
@@ -103,7 +106,13 @@ async fn stored(path: &Path, root: &Path) -> Pages {
 }
 
 async fn files(pages: &Pages) -> Vec<String> {
-    let mut names = pages.storage.as_ref().unwrap().list(IMAGES).await.unwrap();
+    let mut names = pages
+        .storage
+        .as_ref()
+        .unwrap()
+        .list("banners/")
+        .await
+        .unwrap();
     names.sort();
     names
 }
@@ -168,7 +177,7 @@ async fn images_move_to_the_storage() {
     storage.save("others/e", b"other").await.unwrap();
     let pages = stored(&path, &root).await;
     assert_eq!(files(&pages).await, names);
-    assert_eq!(storage.list("others").await.unwrap(), ["others/e"]);
+    assert_eq!(storage.list("others/").await.unwrap(), ["others/e"]);
     assert_eq!(kept_in_database(&pages), 0);
     assert_eq!(pages.look("a").image, Some(first));
     assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
@@ -180,6 +189,39 @@ async fn images_move_to_the_storage() {
     assert_eq!(pages.image("a").await, Some(b"third".to_vec()));
     database::tests::remove(&path);
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[tokio::test]
+async fn images_move_to_a_bucket() {
+    let path = database::tests::temporary_path("bucket-images");
+    let fake = FakeS3::start().await;
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
+    let first = pages.set_image("a", b"first").await.unwrap();
+    drop(pages);
+    for key in ["p/banners/c-0.jpg", "p/others/e", "banners/d-0.jpg"] {
+        fake.objects.lock().unwrap().insert(key.to_string(), vec![]);
+    }
+    let pages = Pages::new(
+        Database::open(&path).unwrap(),
+        Some(Storage::open_bucket(fake.s3("p")).await.unwrap()),
+    );
+    fake.fail(Some(StatusCode::SERVICE_UNAVAILABLE));
+    assert!(pages.prepare_images().await.is_err());
+    assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
+    fake.fail(None);
+    pages.prepare_images().await.unwrap();
+    assert_eq!(kept_in_database(&pages), 0);
+    let key = |version: &str| format!("p/{}", image_name("a", version));
+    let others = ["banners/d-0.jpg".to_string(), "p/others/e".to_string()];
+    let keys = |version: &str| vec![others[0].clone(), key(version), others[1].clone()];
+    assert_eq!(fake.keys(), keys(&first));
+    assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
+    let second = pages.set_image("a", b"second").await.unwrap();
+    assert_eq!(fake.keys(), keys(&second));
+    assert_eq!(pages.image("a").await, Some(b"second".to_vec()));
+    pages.remove_image("a").await.unwrap();
+    assert_eq!(fake.keys(), others);
+    database::tests::remove(&path);
 }
 
 #[tokio::test]

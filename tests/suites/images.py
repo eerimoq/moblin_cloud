@@ -183,6 +183,78 @@ class ImagesMoveToStorage(ImagesStoredTestCase):
         self.assert_equal(self.served(version).content, replaced)
 
 
+class ImagesS3TestCase(ImagesStoredTestCase):
+    """The backend with an S3 bucket as the storage, and without one again afterwards."""
+
+    def teardown(self):
+        self.backend.fake_s3.down = False
+        super().teardown()
+        self.backend.fake_s3.reset()
+
+    def start_with_storage(self):
+        self.backend.restart(extra=self.backend.fake_s3.options("some/prefix"))
+
+    def key(self, version: str) -> str:
+        return f"some/prefix/banners/{self.page_id}-{version}.jpg"
+
+
+class ImagesUploadS3(ImagesS3TestCase, ImagesUploadStored):
+    """Crop, re-encode and serve banners the same way from S3."""
+
+
+class ImagesRefusedS3(ImagesS3TestCase, ImagesRefusedStored):
+    """Refuse the same banners with S3."""
+
+
+class ImagesByAssistantsS3(ImagesS3TestCase, ImagesByAssistantsStored):
+    """Let the same assistants change a banner in S3."""
+
+
+class ImagesMoveToS3(ImagesS3TestCase, ImagesMoveToStorage):
+    """Serve a banner from before S3 the same after moving there, and keep only the one used, under the prefix."""
+
+    def run(self):
+        self.backend.fake_s3.objects["banners/other.jpg"] = b"another copy's"
+        self.backend.fake_s3.objects["some/prefix/banners/unused.jpg"] = b"unused"
+        super().run()
+        version = self.viewer.profile()["image"]
+        self.assert_equal(self.backend.fake_s3.keys(), ["banners/other.jpg", self.key(version)])
+        self.premium.remove_image()
+        self.assert_equal(self.backend.fake_s3.keys(), ["banners/other.jpg"])
+
+
+class ImagesS3Down(ImagesS3TestCase):
+    """Start while S3 is down, refuse uploads until it is back and then take them."""
+
+    def run(self):
+        fake_s3 = self.backend.fake_s3
+        fake_s3.down = True
+        self.start_with_storage()
+        self.assert_backend_error(500, lambda: self.premium.upload_image(image(1500, 500)))
+        self.assert_equal(self.viewer.profile()["image"], None)
+        fake_s3.down = False
+        version = self.premium.upload_image(image(1500, 500))["image"]
+        self.assert_equal(self.served(version).status_code, 200)
+        fake_s3.down = True
+        self.assert_equal(self.served(version).status_code, 404)
+        fake_s3.down = False
+        self.assert_equal(self.served(version).status_code, 200)
+
+
+class ImagesS3Options(ImagesS3TestCase):
+    """Refuse to start with an unknown kind of storage, without S3's options or with an access key S3 refuses."""
+
+    def run(self):
+        for extra, reason in [
+            (["--storage", "gs://bucket"], "gs:// is not supported"),
+            (["--storage", "s3://bucket"], "--s3-region, --s3-access-key-id, --s3-secret-access-key"),
+            (self.backend.fake_s3.options("", "wrong"), "InvalidAccessKeyId"),
+        ]:
+            refused = self.backend.run(extra=extra)
+            self.assert_not_equal(refused.returncode, 0)
+            self.assert_in(reason, refused.stderr)
+
+
 class ImagesDeletedWithAccount(ImagesStoredTestCase):
     """Stop serving the stored banner of a deleted account."""
 
@@ -205,4 +277,10 @@ def tests(context: Context):
         ImagesByAssistantsStored(context),
         ImagesMoveToStorage(context),
         ImagesDeletedWithAccount(context),
+        ImagesUploadS3(context),
+        ImagesRefusedS3(context),
+        ImagesByAssistantsS3(context),
+        ImagesMoveToS3(context),
+        ImagesS3Down(context),
+        ImagesS3Options(context),
     ]

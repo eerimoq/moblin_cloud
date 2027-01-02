@@ -24,6 +24,7 @@ mod places;
 mod rate_limit;
 mod remote_control;
 mod requests;
+mod s3;
 mod storage;
 mod stripe;
 mod subscribers;
@@ -37,11 +38,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use axum::Router;
 use clap::Parser;
 use log::{info, warn};
-use reqwest::Client;
+use reqwest::{Client, Url};
+use rusty_s3::Credentials;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -62,7 +64,8 @@ use crate::paypal::PayPal;
 use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
-use crate::storage::Storage;
+use crate::s3::S3;
+use crate::storage::{Location, Storage};
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
 use crate::tool_calls::ToolCalls;
@@ -116,9 +119,22 @@ struct Cli {
     /// SQLite database.
     #[arg(long, env = "DATABASE")]
     database: PathBuf,
-    /// Directory to keep uploaded files in. They are kept in the database without it.
+    /// Directory or s3://<bucket>/<prefix> to keep uploaded files in. They are kept in the
+    /// database without it.
     #[arg(long, env = "STORAGE")]
-    storage: Option<PathBuf>,
+    storage: Option<Location>,
+    /// Region of the S3 bucket.
+    #[arg(long, env = "S3_REGION")]
+    s3_region: Option<String>,
+    /// URL of the S3 API, for S3 compatible storage. AWS without it.
+    #[arg(long, env = "S3_ENDPOINT", value_name = "URL")]
+    s3_endpoint: Option<Url>,
+    /// S3 access key ID.
+    #[arg(long, env = "S3_ACCESS_KEY_ID")]
+    s3_access_key_id: Option<String>,
+    /// S3 secret access key.
+    #[arg(long, env = "S3_SECRET_ACCESS_KEY", hide_env_values = true)]
+    s3_secret_access_key: Option<String>,
     /// PayPal partner REST app client ID.
     #[arg(
         long,
@@ -326,7 +342,39 @@ async fn main() -> Result<()> {
     }
     let remote_control = Streamers::new(Duration::from_secs(60));
     let storage = match &cli.storage {
-        Some(root) => Some(Storage::open(root).await?),
+        Some(Location::Directory(root)) => {
+            info!("keeping uploaded files in {}", root.display());
+            Some(Storage::open(root).await?)
+        }
+        Some(Location::Bucket { name, prefix }) => {
+            info!("keeping uploaded files in s3://{name}/{prefix}");
+            let given = |value: &Option<String>| value.clone().filter(|value| !value.is_empty());
+            let (Some(region), Some(key), Some(secret)) = (
+                given(&cli.s3_region),
+                given(&cli.s3_access_key_id),
+                given(&cli.s3_secret_access_key),
+            ) else {
+                let missing = [
+                    ("--s3-region", &cli.s3_region),
+                    ("--s3-access-key-id", &cli.s3_access_key_id),
+                    ("--s3-secret-access-key", &cli.s3_secret_access_key),
+                ]
+                .into_iter()
+                .filter(|(_, value)| given(value).is_none())
+                .map(|(option, _)| option)
+                .collect::<Vec<_>>();
+                bail!("an s3:// storage also needs {}", missing.join(", "));
+            };
+            let s3 = S3::new(
+                http_client(),
+                cli.s3_endpoint,
+                region,
+                name.clone(),
+                prefix,
+                Credentials::new(key, secret),
+            )?;
+            Some(Storage::open_bucket(s3).await?)
+        }
         None => None,
     };
     let pages = Pages::new(database.clone(), storage);
