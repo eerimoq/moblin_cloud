@@ -28,9 +28,9 @@
         "textToSpeechDelay": "number, seconds, 0 to 5",
         "textToSpeechLanguageVoices": {
           "<language code>": {
-            "type": "apple | ttsMonster | elevenLabs, which of the three below is used",
+            "type": "apple | ttsMonster | elevenLabs, which of the three below is used. null instead of a language's voice removes it",
             "apple": {
-              "voice": "string, a voice's identifier from get_editor_options voices"
+              "voice": "string, a voice's identifier from get_editor_options voices of the same device, since the phones have different voices"
             },
             "ttsMonster": {
               "name": "string",

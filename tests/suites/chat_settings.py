@@ -86,6 +86,21 @@ class ChatSettingsChanges(ChatSettingsTestCase):
         )
 
 
+class ChatSettingsVoices(ChatSettingsTestCase):
+    """Pick and remove a language's text to speech voice, without changing the other languages."""
+
+    def patch(self, voices: dict | None) -> dict:
+        return self.control({"patchChat": {"patch": {"textToSpeechLanguageVoices": voices}}})
+
+    def run(self):
+        voice = {"type": "apple", "apple": {"voice": "com.apple.voice.compact.sv-SE.Alva"}}
+        self.patch({"sv": voice, "en": voice})
+        self.patch({"sv": None, "de": None})
+        self.assert_equal(self.chat()["textToSpeechLanguageVoices"], {"en": voice})
+        self.assert_backend_error(409, lambda: self.patch(None))
+        self.assert_equal(self.chat()["textToSpeechLanguageVoices"], {"en": voice})
+
+
 class ChatSettingsSecrets(ChatSettingsTestCase):
     """Assistants only see and change the chat's secrets when the streamer lets them."""
 
@@ -147,5 +162,6 @@ class ChatSettingsSecrets(ChatSettingsTestCase):
 def tests(context: Context):
     return [
         ChatSettingsChanges(context),
+        ChatSettingsVoices(context),
         ChatSettingsSecrets(context),
     ]

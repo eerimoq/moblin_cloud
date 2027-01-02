@@ -252,8 +252,9 @@ def merge_patch(value: Any, patch: Any) -> Any:
     if isinstance(value, dict) and isinstance(patch, dict) and not replaces:
         merged = dict(value)
         for name, member in patch.items():
+            refused = name == "textToSpeechLanguageVoices" and member is None
             member = merge_patch(merged.get(name), member)
-            if member is REFUSED:
+            if refused or member is REFUSED:
                 return REFUSED
             if member is None:
                 merged.pop(name, None)

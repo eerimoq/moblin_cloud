@@ -67,7 +67,7 @@
     "<language code>": {
       "type": "apple | ttsMonster | elevenLabs",
       "apple": {
-        "voice": "string, a voice's identifier from get_editor_options voices"
+        "voice": "string, a voice's identifier from get_editor_options voices of the same device, since the phones have different voices"
       },
       "ttsMonster": {
         "name": "string",
