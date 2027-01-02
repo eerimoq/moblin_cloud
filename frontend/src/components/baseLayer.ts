@@ -1,41 +1,41 @@
-import L from "leaflet";
+import type { StyleSpecification } from "maplibre-gl";
 import { mapStyle, mapTiles } from "../data/links";
 
-const drawsVectors = () => {
-  const context = document.createElement("canvas").getContext("webgl2");
-  context?.getExtension("WEBGL_lose_context")?.loseContext();
-  return context !== null;
-};
+export const emptyStyle = (): StyleSpecification => ({ version: 8, sources: {}, layers: [] });
 
-export function addRasterLayer(map: L.Map) {
-  const tiles = mapTiles();
+const openStreetMapCredit =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+
+function rasterStyle(): StyleSpecification {
+  const { url, attribution } = mapTiles();
   const credit = document.createElement("span");
-  credit.textContent = tiles.attribution;
-  L.tileLayer(tiles.url, {
-    maxZoom: 19,
-    attribution: tiles.attribution
-      ? credit.innerHTML
-      : '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-  }).addTo(map);
+  credit.textContent = attribution;
+  const servers = url.includes("{s}") ? ["a", "b", "c"] : [""];
+  return {
+    version: 8,
+    sources: {
+      tiles: {
+        type: "raster",
+        tiles: servers.map((server) =>
+          url.replace("{s}", server).replace("{r}", devicePixelRatio > 1 ? "@2x" : ""),
+        ),
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: attribution ? credit.innerHTML : openStreetMapCredit,
+      },
+    },
+    layers: [{ id: "tiles", type: "raster", source: "tiles" }],
+  };
 }
 
-export function addBaseLayer(map: L.Map) {
-  const style = mapStyle();
-  if (!style || !drawsVectors()) {
-    addRasterLayer(map);
-    return;
+export async function baseStyle(): Promise<StyleSpecification> {
+  const address = mapStyle();
+  if (!address) {
+    return rasterStyle();
   }
-  let removed = false;
-  map.on("unload", () => (removed = true));
-  import("./vectorLayer")
-    .then(({ addVectorLayer }) => {
-      if (!removed) {
-        addVectorLayer(map, style);
-      }
-    })
-    .catch(() => {
-      if (!removed) {
-        addRasterLayer(map);
-      }
-    });
+  const response = await fetch(address);
+  if (!response.ok) {
+    throw new Error(`No map style: ${response.status}`);
+  }
+  return response.json() as Promise<StyleSpecification>;
 }

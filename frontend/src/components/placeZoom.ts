@@ -1,149 +1,93 @@
-import L from "leaflet";
+import type { Map as GlMap } from "maplibre-gl";
 import { t } from "../i18n";
 
-const exact = new WeakSet<L.Map>();
+const icon = (shapes: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
 
-export const zoomsExactly = (map: L.Map) => exact.has(map);
-
-export function smoothZoom(created: L.Map, area: HTMLElement) {
-  const internals = created as unknown as {
-    _moveStart: (zoomChanged: boolean, noMoveStart: boolean) => void;
-    _move: (center: L.LatLng, zoom: number, data: { pinch: boolean }) => void;
-    _moveEnd: (zoomChanged: boolean) => void;
-    _animateZoom: (center: L.LatLng, zoom: number) => void;
-    _getNewPixelOrigin: (center: L.LatLng, zoom?: number) => L.Point;
-    _getMapPanePos: () => L.Point;
+export function zoomBar(map: GlMap, more: { shapes: string; title: string; press: () => void }[]) {
+  const bar = document.createElement("div");
+  bar.className = "maplibregl-ctrl place-zoom";
+  const button = (shapes: string, title: string, press: () => void) => {
+    const made = document.createElement("button");
+    made.type = "button";
+    made.innerHTML = icon(shapes);
+    made.title = title;
+    made.ariaLabel = title;
+    made.addEventListener("click", press);
+    bar.append(made);
+    return made;
   };
-  internals._animateZoom = (center, zoom) =>
-    created.flyTo(center, zoom, { duration: 0.25, noMoveStart: true });
-  const roundedOrigin = internals._getNewPixelOrigin.bind(created);
-  internals._getNewPixelOrigin = (center, zoom) =>
-    exact.has(created)
-      ? created
-          .project(center, zoom)
-          .subtract(created.getSize().divideBy(2))
-          .add(internals._getMapPanePos())
-      : roundedOrigin(center, zoom);
-  const scaleExactly = (layer: L.Layer) => {
-    const grid = layer as unknown as {
-      _setZoomTransform?: (
-        level: { el: HTMLElement; origin: L.Point; zoom: number },
-        center: L.LatLng,
-        zoom: number,
-      ) => void;
-    };
-    if (grid._setZoomTransform) {
-      grid._setZoomTransform = (level, center, zoom) => {
-        const scale = created.getZoomScale(zoom, level.zoom);
-        const offset = level.origin
-          .multiplyBy(scale)
-          .subtract(internals._getNewPixelOrigin(center, zoom));
-        L.DomUtil.setTransform(level.el, exact.has(created) ? offset : offset.round(), scale);
-      };
-    }
-  };
-  created.eachLayer(scaleExactly);
-  created.on("layeradd", (event) => scaleExactly(event.layer));
-  const endExact = () => {
-    if (exact.delete(created)) {
-      internals._move(created.getCenter(), created.getZoom(), { pinch: true });
-    }
-  };
-  created.on("zoomstart", () => exact.add(created));
-  created.on("zoomend moveend", endExact);
-  const limited = (zoom: number) =>
-    Math.max(created.getMinZoom(), Math.min(created.getMaxZoom(), zoom));
-  let pinching = false;
-  let pinchEnd: ReturnType<typeof setTimeout> | undefined;
-  const endPinch = () => {
-    clearTimeout(pinchEnd);
-    if (pinching) {
-      pinching = false;
-      internals._moveEnd(true);
-    }
-  };
-  const zoomTo = (wanted: number, around?: L.Point) => {
-    const zoom = limited(wanted);
-    const middle = created.getSize().divideBy(2);
-    const center = around
-      ? created.containerPointToLatLng(
-          middle.add(around.subtract(middle).multiplyBy(1 - 1 / created.getZoomScale(zoom))),
-        )
-      : created.getCenter();
-    if (!pinching) {
-      pinching = true;
-      internals._moveStart(true, false);
-    }
-    internals._move(center, zoom, { pinch: true });
-    clearTimeout(pinchEnd);
-    pinchEnd = setTimeout(endPinch, 120);
-  };
-
-  let target = created.getZoom();
-  let glide = 0;
-  const glideOn = () => {
-    const zoom = created.getZoom();
-    if (Math.abs(target - zoom) < 0.02) {
-      zoomTo(target);
-      glide = 0;
-      endPinch();
-    } else {
-      zoomTo(zoom + (target - zoom) * 0.4);
-      glide = requestAnimationFrame(glideOn);
-    }
-  };
+  let target: number | null = null;
   const step = (delta: number) => {
-    target = limited((glide ? target : created.getZoom()) + delta);
-    glide ||= requestAnimationFrame(glideOn);
-    return created;
+    const zoom = Math.max(
+      map.getMinZoom(),
+      Math.min(map.getMaxZoom(), (target ?? map.getZoom()) + delta),
+    );
+    map.easeTo({ zoom, duration: 250 });
+    target = zoom;
   };
-  created.zoomIn = (delta = 1) => step(delta);
-  created.zoomOut = (delta = 1) => step(-delta);
-  const stopGlide = () => {
-    cancelAnimationFrame(glide);
-    glide = 0;
+  const zoomIn = button('<path d="M12 4v16M4 12h16" />', t("Zoom in"), () => step(1));
+  const zoomOut = button('<path d="M4 12h16" />', t("Zoom out"), () => step(-1));
+  const others = more.map(({ shapes, title, press }) => button(shapes, title, press));
+  const limit = () => {
+    zoomIn.disabled = map.getZoom() > map.getMaxZoom() - 0.001;
+    zoomOut.disabled = isZoomedOut(map);
   };
-
-  let wheeled = 0;
-  let wheelAt: L.Point | undefined;
-  let frame = 0;
-  const wheel = (event: WheelEvent) => {
-    if (!created.dragging.enabled() && !event.ctrlKey && !event.metaKey) {
-      return;
-    }
-    event.preventDefault();
-    stopGlide();
-    const pixels = event.deltaMode === 0 ? event.deltaY : event.deltaY * 20;
-    wheeled += pixels * (event.ctrlKey ? 0.02 : 0.006);
-    wheelAt = created.mouseEventToContainerPoint(event);
-    frame ||= requestAnimationFrame(() => {
-      frame = 0;
-      zoomTo(created.getZoom() - wheeled, wheelAt);
-      wheeled = 0;
-    });
-  };
-  area.addEventListener("wheel", wheel, { passive: false });
-
-  return () => {
-    area.removeEventListener("wheel", wheel);
-    stopGlide();
-    clearTimeout(pinchEnd);
-    cancelAnimationFrame(frame);
-  };
+  map.on("moveend", () => {
+    target = null;
+    limit();
+  });
+  limit();
+  map.addControl({ onAdd: () => bar, onRemove: () => bar.remove() }, "bottom-right");
+  return { others, limit };
 }
 
-export function activeOnClick(created: L.Map, container: HTMLElement, area: HTMLElement) {
+export const isZoomedOut = (map: GlMap) => map.getZoom() - map.getMinZoom() < 0.001;
+
+export function wheelZoom(map: GlMap, area: HTMLElement) {
+  const inner = map.getCanvasContainer();
+  const passed = new WeakSet<Event>();
+  const wheel = (event: WheelEvent) => {
+    if (passed.has(event)) {
+      return;
+    }
+    const pinched = event.ctrlKey && Math.abs(event.deltaY) < 50;
+    if (!map.dragPan.isEnabled() && !event.ctrlKey && !event.metaKey) {
+      event.stopPropagation();
+      return;
+    }
+    if (pinched || !inner.contains(event.target as Node)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const { clientX, clientY, deltaMode, ctrlKey } = event;
+      const copy = new WheelEvent("wheel", {
+        clientX,
+        clientY,
+        deltaMode,
+        ctrlKey,
+        deltaY: event.deltaY * (pinched ? 3 : 1),
+        cancelable: true,
+      });
+      passed.add(copy);
+      inner.dispatchEvent(copy);
+    }
+  };
+  area.addEventListener("wheel", wheel, { capture: true, passive: false });
+  return () => area.removeEventListener("wheel", wheel, { capture: true });
+}
+
+export function activeOnClick(created: GlMap, container: HTMLElement, area: HTMLElement) {
   const hint = document.createElement("div");
   hint.className = "place-map-hint";
   hint.textContent = t("Click the map to zoom and move it");
   container.append(hint);
   let hintEnd: ReturnType<typeof setTimeout> | undefined;
   const activate = () => {
-    created.dragging.enable();
+    created.dragPan.enable();
     clearTimeout(hintEnd);
     hint.classList.remove("shown");
   };
-  const deactivate = () => created.dragging.disable();
+  const deactivate = () => created.dragPan.disable();
   const press = (event: PointerEvent) => {
     if (event.pointerType !== "touch") {
       touched = false;
@@ -185,12 +129,12 @@ export function activeOnClick(created: L.Map, container: HTMLElement, area: HTML
     }
   };
   const touchEnd = (event: TouchEvent) => {
-    if (event.touches.length === 0 && created.dragging.enabled()) {
+    if (event.touches.length === 0 && created.dragPan.isEnabled()) {
       rest();
     }
   };
   const touchMove = (event: TouchEvent) => {
-    if (created.dragging.enabled() || event.touches.length > 1) {
+    if (created.dragPan.isEnabled() || event.touches.length > 1) {
       event.preventDefault();
     }
   };
@@ -212,7 +156,7 @@ export function activeOnClick(created: L.Map, container: HTMLElement, area: HTML
   });
   seen.observe(container);
   const wheel = (event: WheelEvent) => {
-    if (!created.dragging.enabled() && !event.ctrlKey && !event.metaKey) {
+    if (!created.dragPan.isEnabled() && !event.ctrlKey && !event.metaKey) {
       hint.classList.add("shown");
       clearTimeout(hintEnd);
       hintEnd = setTimeout(() => hint.classList.remove("shown"), 1500);
@@ -224,7 +168,7 @@ export function activeOnClick(created: L.Map, container: HTMLElement, area: HTML
   area.addEventListener("pointerleave", leave, { signal });
   area.addEventListener("pointerenter", enter, { signal });
   document.addEventListener("pointerup", release, { signal });
-  area.addEventListener("wheel", wheel, { passive: true, signal });
+  area.addEventListener("wheel", wheel, { capture: true, passive: true, signal });
   document.addEventListener("pointerdown", pressElsewhere, { capture: true, signal });
   window.addEventListener("blur", deactivate, { signal });
   area.addEventListener("touchstart", touchStart, { passive: true, signal });

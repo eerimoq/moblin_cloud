@@ -1,5 +1,7 @@
-import L from "leaflet";
-import { isColor } from "../data/remoteControl";
+import type { CustomLayerInterface, Map as GlMap } from "maplibre-gl";
+import { worldSpot } from "../data/mapView";
+import { glArray, glProgram, highLow } from "./mapGl";
+import type { Paint } from "./placeFog";
 
 export type Dot = {
   id: string;
@@ -11,126 +13,127 @@ export type Dot = {
 
 type Placed = Dot & { x: number; y: number };
 
-const crs = L.CRS.EPSG3857;
-const worldWidth = 256;
+const sizeAt = (spacing: number, zoom: number) =>
+  Math.max(0.5, Math.min(1, (spacing * 2 ** (zoom - 7)) / 12));
 
-const dotSize = (spacing: number, zoom: number) =>
-  Math.max(0.5, Math.min(1, (spacing * 2 ** (zoom - 8)) / 12));
-
-export function placeDots(map: L.Map, container: HTMLElement) {
-  const canvas = L.DomUtil.create("canvas", "place-dots", map.getPane("shadowPane"));
-  const context = canvas.getContext("2d");
-  const probe = L.DomUtil.create("span", "place-dots-color", container);
-  const colors = new Map<string, string>();
-  const sprites = new Map<string, HTMLCanvasElement>();
+export function placeDots(map: GlMap, colorOf: (accent: string) => Paint) {
   let dots: Placed[] = [];
-  let ratio = 1;
-
-  const colorOf = (accent = "") => {
-    let color = colors.get(accent);
-    if (color === undefined) {
-      probe.dataset.accent = isColor(accent) ? "custom" : accent;
-      probe.style.setProperty("--accent", accent);
-      color = getComputedStyle(probe).color;
-      colors.set(accent, color);
-    }
-    return color;
-  };
-
-  const spriteOf = (color: string, size: number) => {
-    const step = Math.round(size * 24);
-    const key = `${step} ${color}`;
-    const known = sprites.get(key);
-    if (known) {
-      return known;
-    }
-    const scale = (step / 24) * ratio;
-    const sprite = document.createElement("canvas");
-    sprite.width = sprite.height = Math.ceil(12 * scale) * 2;
-    const pen = sprite.getContext("2d");
-    if (pen) {
-      const disc = (radius: number, fill: string) => {
-        pen.fillStyle = fill;
-        pen.beginPath();
-        pen.arc(0, 0, radius, 0, 2 * Math.PI);
-        pen.fill();
-      };
-      pen.translate(sprite.width / 2, sprite.height / 2);
-      pen.scale(scale, scale);
-      pen.shadowColor = "rgb(0 0 0 / 0.4)";
-      pen.shadowBlur = 4 * scale;
-      disc(7, "black");
-      pen.shadowColor = "transparent";
-      pen.globalCompositeOperation = "destination-out";
-      disc(6 + 24 / step, "black");
-      pen.globalCompositeOperation = "source-over";
-      disc(6 + 24 / step, "rgb(0 0 0 / 0.55)");
-      disc(6, "white");
-      disc(6 - Math.floor(1.5 * ratio) / ratio, color);
-    }
-    sprites.set(key, sprite);
-    return sprite;
-  };
-
-  const projection = () => {
-    const middle = crs.latLngToPoint(map.getCenter(), 0);
-    const scale = 2 ** map.getZoom();
-    const half = map.getSize().divideBy(2);
-    return (dot: Placed) => {
-      const x = dot.x + Math.round((middle.x - dot.x) / worldWidth) * worldWidth;
-      return { x: (x - middle.x) * scale + half.x, y: (dot.y - middle.y) * scale + half.y };
-    };
-  };
-
-  const paint = () => {
-    if (!context) {
-      return;
-    }
-    if (dots.length === 0) {
-      canvas.width = 0;
-      return;
-    }
-    const { x: width, y: height } = map.getSize();
-    if (ratio !== devicePixelRatio) {
-      ratio = devicePixelRatio;
-      sprites.clear();
-    }
-    const wide = Math.round(width * ratio);
-    const high = Math.round(height * ratio);
-    if (canvas.width !== wide || canvas.height !== high) {
-      canvas.width = wide;
-      canvas.height = high;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-    } else {
-      context.clearRect(0, 0, wide, high);
-    }
-    L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
-    const zoom = map.getZoom();
-    const project = projection();
-    for (const dot of dots) {
-      const { x, y } = project(dot);
-      if (x > -12 && y > -12 && x < width + 12 && y < height + 12) {
-        const sprite = spriteOf(colorOf(dot.accent), dotSize(dot.spacing, zoom));
-        context.drawImage(sprite, x * ratio - sprite.width / 2, y * ratio - sprite.height / 2);
+  let changed = true;
+  let drawing:
+    | {
+        shader: ReturnType<typeof glProgram>;
+        points: ReturnType<typeof glArray>;
       }
-    }
+    | undefined;
+
+  const layer: CustomLayerInterface = {
+    id: "dots",
+    type: "custom",
+    onAdd: (_, context) => {
+      const gl = context as WebGL2RenderingContext;
+      const shader = glProgram(
+        gl,
+        `layout(location = 0) in vec4 spot;
+        layout(location = 1) in vec3 accent;
+        layout(location = 2) in float spacing;
+        uniform vec4 middle;
+        uniform vec2 scale;
+        uniform float zoomed;
+        uniform float ratio;
+        out vec3 color;
+        out float size;
+        void main() {
+          vec2 away = (spot.xz - middle.xz) + (spot.yw - middle.yw);
+          away.x -= round(away.x);
+          size = clamp(spacing * zoomed / 12.0, 0.5, 1.0);
+          color = accent;
+          gl_Position = vec4(away * scale, 0, 1);
+          gl_PointSize = 24.0 * size * ratio;
+        }`,
+        `precision highp float;
+        in vec3 color;
+        in float size;
+        uniform highp float ratio;
+        out vec4 drawn;
+        void main() {
+          float away = length(gl_PointCoord - 0.5) * 24.0;
+          float soft = 0.5 / (size * ratio);
+          float shadow = 0.4 * (1.0 - smoothstep(4.0, 11.0, away));
+          float edge = 0.55 * (1.0 - smoothstep(-soft, soft, away - 6.0 - 1.0 / size));
+          float ring = 1.0 - smoothstep(-soft, soft, away - 6.0);
+          float disc = 1.0 - smoothstep(-soft, soft, away - 4.5);
+          float dark = shadow + edge * (1.0 - shadow);
+          drawn = vec4(mix(vec3(1), color, disc) * ring, ring + dark * (1.0 - ring));
+        }`,
+      );
+      drawing = {
+        shader,
+        points: glArray(gl, [4, 3, 1]),
+      };
+      changed = true;
+    },
+    render: (context) => {
+      if (!drawing || dots.length === 0) {
+        return;
+      }
+      const gl = context as WebGL2RenderingContext;
+      const { shader, points } = drawing;
+      const { at } = shader;
+      if (changed) {
+        changed = false;
+        points.fill(
+          new Float32Array(
+            dots.flatMap(({ x, y, accent = "", spacing }) => [
+              ...highLow(x),
+              ...highLow(y),
+              ...colorOf(accent),
+              spacing,
+            ]),
+          ),
+        );
+      }
+      const { clientWidth, clientHeight, width } = map.getCanvas();
+      const world = 512 * 2 ** map.getZoom();
+      const centre = map.getCenter();
+      const { x, y } = worldSpot(centre.lat, centre.lng);
+      shader.use();
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.STENCIL_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform4f(at("middle"), ...highLow(x), ...highLow(y));
+      gl.uniform2f(at("scale"), (2 * world) / clientWidth, (-2 * world) / clientHeight);
+      gl.uniform1f(at("zoomed"), 2 ** (map.getZoom() - 7));
+      gl.uniform1f(at("ratio"), width / clientWidth);
+      points.draw(gl.POINTS, dots.length);
+    },
+    onRemove: () => {
+      drawing?.points.remove();
+      drawing?.shader.remove();
+      drawing = undefined;
+    },
   };
 
-  const at = (point: L.Point): string | null => {
+  const at = (point: { x: number; y: number }): string | null => {
     const zoom = map.getZoom();
-    const project = projection();
+    const world = 512 * 2 ** zoom;
+    const { lat, lng } = map.getCenter();
+    const middle = worldSpot(lat, lng);
+    const { clientWidth, clientHeight } = map.getCanvas();
     let nearest = 10;
     let found: string | null = null;
     for (const dot of dots) {
-      const { x, y } = project(dot);
-      const distance = Math.hypot(x - point.x, y - point.y);
+      const across = dot.x - middle.x;
+      const distance = Math.hypot(
+        (across - Math.round(across)) * world + clientWidth / 2 - point.x,
+        (dot.y - middle.y) * world + clientHeight / 2 - point.y,
+      );
       if (distance > nearest) {
         continue;
       }
       const reach = Math.max(
-        12 * dotSize(dot.spacing, zoom),
-        Math.min(20, dot.spacing * 2 ** (zoom - 8)),
+        12 * sizeAt(dot.spacing, zoom),
+        Math.min(20, dot.spacing * 2 ** (zoom - 7)),
       );
       if (distance <= reach / 2) {
         nearest = distance;
@@ -140,28 +143,20 @@ export function placeDots(map: L.Map, container: HTMLElement) {
     return found;
   };
 
-  const light = matchMedia("(prefers-color-scheme: light)");
   const recolor = () => {
-    colors.clear();
-    paint();
+    changed = true;
+    map.triggerRepaint();
   };
-  light.addEventListener("change", recolor);
 
   return {
+    layer,
+    at,
+    recolor,
     show: (shown: Dot[]) => {
       dots = shown
-        .map((dot) => ({
-          ...dot,
-          ...crs.latLngToPoint(L.latLng(dot.latitude, dot.longitude), 0),
-        }))
+        .map((dot) => ({ ...dot, ...worldSpot(dot.latitude, dot.longitude) }))
         .sort((first, second) => first.y - second.y);
-    },
-    paint,
-    at,
-    remove: () => {
-      light.removeEventListener("change", recolor);
-      canvas.remove();
-      probe.remove();
+      recolor();
     },
   };
 }

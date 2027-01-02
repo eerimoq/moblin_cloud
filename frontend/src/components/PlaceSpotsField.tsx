@@ -9,7 +9,7 @@ import {
   type PlaceLink,
   type PlaceSpot,
 } from "../data/places";
-import { mapTiles } from "../data/links";
+import { mapTile } from "../data/links";
 import { t } from "../i18n";
 import Icon from "./Icon";
 import { ghostButtonClass, inputClass, labelClass } from "./PageParts";
@@ -26,18 +26,12 @@ function SpotTiles(props: { spot: PlaceSpot }) {
     const at = tileAt(props.spot.latitude, props.spot.longitude, 15);
     const column = Math.floor(at.x);
     const row = Math.floor(at.y);
-    const url = mapTiles().url;
     return [-1, 0, 1].flatMap((down) =>
       [-1, 0, 1].flatMap((right) =>
         row + down < 0 || row + down >= 32768
           ? []
           : {
-              src: url
-                .replace("{s}", "a")
-                .replace("{r}", "")
-                .replace("{z}", "15")
-                .replace("{x}", String((column + right + 32768) % 32768))
-                .replace("{y}", String(row + down)),
+              src: mapTile(15, (column + right + 32768) % 32768, row + down),
               left: `calc(50% + ${Math.round((column + right - at.x) * 256)}px)`,
               top: `calc(50% + ${Math.round((row + down - at.y) * 256)}px)`,
             },

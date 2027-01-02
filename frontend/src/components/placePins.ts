@@ -1,9 +1,45 @@
-import L from "leaflet";
 import { countText, type Face, type Pin } from "../data/places";
 import { isColor } from "../data/remoteControl";
 import { t } from "../i18n";
-import { zoomsExactly } from "./placeZoom";
 import { verifiedCheck, verifiedDisc } from "./VerifiedBadge";
+
+export type Preview = {
+  content: (resized: () => void) => HTMLElement;
+  above: [number, number];
+  below: number;
+  reach: number;
+  needed: number;
+};
+
+export type PinParts = {
+  element: HTMLElement;
+  anchor: "bottom" | "center";
+  opacity: number;
+  lift: number;
+};
+
+const pinElement = (
+  className: string,
+  content: string | HTMLElement,
+  width: number,
+  height: number,
+) => {
+  const element = document.createElement("div");
+  element.className = className;
+  element.style.width = `${width}px`;
+  element.style.height = `${height}px`;
+  if (typeof content === "string") {
+    element.innerHTML = content;
+  } else {
+    element.append(content);
+  }
+  return element;
+};
+
+const pinTop = (tilt: number, height: number): [number, number] => [
+  Math.sin((tilt * Math.PI) / 180) * height,
+  -Math.cos((tilt * Math.PI) / 180) * height,
+];
 
 const liveLabel = () => {
   const label = document.createElement("strong");
@@ -82,18 +118,6 @@ const clusterContent = (count: number, face: Face | undefined) => {
   return content;
 };
 
-const clusterIcon = (place: Pin, count: number) => {
-  const size = clusterSize(count, place.face);
-  return L.divIcon({
-    className: clusterClass(place),
-    html: clusterContent(count, place.face),
-    iconSize: [size, size],
-  });
-};
-
-const dotIcon = () =>
-  L.divIcon({ className: "place-dot", iconSize: [20, 20], tooltipAnchor: [0, -8] });
-
 const pinHeight = (selected: boolean, spot: boolean, latest: boolean) =>
   spot ? (selected ? 36 : 24) : selected ? 48 : latest ? 42 : 32;
 
@@ -113,8 +137,8 @@ const pinIcon = (
   const turn = (tilt * Math.PI) / 180;
   const edge = selected ? 5.5 : 1.5;
   const shadow = `<g class="place-pin-shadow" transform="translate(${Math.sin(turn)} ${Math.cos(turn)})" fill="none" stroke="black" stroke-linejoin="round"><path d="${pinShape}" stroke-width="${edge + 6.5}" opacity="0.04"/><path d="${pinShape}" stroke-width="${edge + 4}" opacity="0.08"/><path d="${pinShape}" stroke-width="${edge + 2}" opacity="0.11"/><path d="${pinShape}" fill="black" stroke-width="${edge}" opacity="0.15"/></g>`;
-  return L.divIcon({
-    className: [
+  return pinElement(
+    [
       "place-pin",
       selected && "place-pin-selected",
       recent && "place-pin-recent",
@@ -122,14 +146,10 @@ const pinIcon = (
     ]
       .filter(Boolean)
       .join(" "),
-    html: `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
-    iconSize: [width, height],
-    iconAnchor: [width / 2, height],
-    tooltipAnchor: [
-      Math.sin((tilt * Math.PI) / 180) * height,
-      -Math.cos((tilt * Math.PI) / 180) * height,
-    ],
-  });
+    `${live ? liveIcon().outerHTML : ""}<svg viewBox="-1 -1 26 34" width="${width}" height="${height}" style="transform:rotate(${tilt}deg)" aria-hidden="true">${shadow}${selected ? `<path class="place-pin-outline" d="${pinShape}"/>` : ""}<path d="${pinShape}" fill="currentColor" stroke="white" stroke-width="1.5"/>${picture ? '<path d="M7.5 7.5h1.7l1-1.7h3.6l1 1.7h1.7a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 15V9a1.5 1.5 0 0 1 1.5-1.5z" fill="white"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>' : '<circle cx="12" cy="12" r="4.5" fill="white"/>'}</svg>`,
+    width,
+    height,
+  );
 };
 
 const faceOf = (name: string, avatar: string | undefined) => {
@@ -221,8 +241,8 @@ const badgeIcon = (
     line.style.marginTop = `${Math.round(size * (Math.SQRT1_2 - 0.5)) - 1}px`;
     badge.append(line);
   }
-  return L.divIcon({
-    className: [
+  return pinElement(
+    [
       "place-pin place-badge",
       selected && "place-pin-selected",
       recent && "place-pin-recent",
@@ -230,124 +250,76 @@ const badgeIcon = (
     ]
       .filter(Boolean)
       .join(" "),
-    html: badge,
-    iconSize: [size, height],
-    iconAnchor: [size / 2, height],
-    tooltipAnchor: [
-      Math.sin((tilt * Math.PI) / 180) * height,
-      -Math.cos((tilt * Math.PI) / 180) * height,
-    ],
-  });
-};
-
-function steadyMarker(spot: L.LatLngExpression, options: L.MarkerOptions) {
-  const marker = L.marker(spot, options);
-  const internals = marker as unknown as {
-    _map: L.Map;
-    _setPos: (pos: L.Point) => void;
-    _zIndex: number;
-    _resetZIndex: () => void;
-  };
-  const setPos = internals._setPos.bind(marker);
-  internals._setPos = (pos) => {
-    const map = internals._map;
-    setPos(
-      zoomsExactly(map) ? map.project(marker.getLatLng()).subtract(map.getPixelOrigin()) : pos,
-    );
-    internals._zIndex =
-      Math.round(L.CRS.EPSG3857.latLngToPoint(marker.getLatLng(), 10).y) +
-      (marker.options.zIndexOffset ?? 0) * 1024;
-    internals._resetZIndex();
-  };
-  return marker;
-}
-
-function zoomInto(
-  map: L.Map,
-  marker: L.Marker,
-  place: Pin,
-  onAim: (bounds: L.LatLngBounds, zoom: number) => void,
-) {
-  if (!place.box) {
-    return;
-  }
-  const worlds = marker.getLatLng().lng - place.longitude;
-  const box = L.latLngBounds(
-    [place.box[0], place.box[1] + worlds],
-    [place.box[2], place.box[3] + worlds],
-  );
-  const zoom = Math.min(
-    map.getMaxZoom(),
-    Math.max(
-      map.getZoom(),
-      map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.4)),
-      Math.min(map.getZoom() + 0.5, map.getBoundsZoom(box, false, map.getSize().multiplyBy(0.2))),
-    ),
-  );
-  const centre = box.getCenter();
-  const middle = map.project(centre, zoom);
-  const half = map.getSize().divideBy(2);
-  onAim(
-    L.latLngBounds(
-      map.unproject(middle.subtract(half), zoom),
-      map.unproject(middle.add(half), zoom),
-    ),
-    zoom,
-  );
-  map.flyTo(centre, zoom, {
-    duration: Math.min(1.5, (zoom - map.getZoom()) / 4),
-  });
-}
-
-const placePreview = (map: L.Map, marker: L.Marker, top: number, below: number, needed: number) => {
-  const preview = marker.getTooltip();
-  if (!preview) {
-    return;
-  }
-  const point = map.latLngToContainerPoint(marker.getLatLng());
-  const size = map.getSize();
-  const above = point.y - top >= needed || point.y - top > size.y - point.y;
-  preview.options.direction = above ? "top" : "bottom";
-  preview.options.offset = L.point(
-    Math.max(110 - point.x, Math.min(0, size.x - 110 - point.x)),
-    above ? 0 : below,
+    badge,
+    size,
+    height,
   );
 };
 
-const bindPreview = (marker: L.Marker, content: () => HTMLElement, position: () => void) => {
-  if (!matchMedia("(hover: hover)").matches) {
-    return;
+const labelled = (element: HTMLElement, name: string, title: boolean) => {
+  element.tabIndex = 0;
+  element.role = "button";
+  element.ariaLabel = name;
+  if (title) {
+    element.title = name;
   }
-  marker.on("mouseover", position);
-  marker.bindTooltip(content, { direction: "top", className: "place-preview", opacity: 1 });
+  return element;
 };
 
-export function liveGroupMarker(
-  map: L.Map,
-  place: Pin,
-  onAim: (bounds: L.LatLngBounds, zoom: number) => void,
-) {
-  const members = place.members ?? [];
-  const count = place.count ?? members.length;
+export function clusterPin(place: Pin): PinParts {
+  const members = place.members;
+  const count = place.count ?? members?.length ?? 0;
   const size = clusterSize(count, place.face);
-  const group = clusterContent(count, place.face);
-  const streams = document.createElement("strong");
-  streams.className = "place-live-count";
-  streams.innerHTML = liveIcon().innerHTML;
-  streams.append(String(members.length));
-  group.append(streams);
-  const marker = steadyMarker([place.latitude, place.longitude], {
-    icon: L.divIcon({
-      className: clusterClass(place),
-      html: group,
-      iconSize: [size, size],
-      tooltipAnchor: [0, -size / 2],
-    }),
-    title: place.name,
-    alt: place.name,
-    zIndexOffset: 500,
-  });
-  marker.on("click", () => zoomInto(map, marker, place, onAim));
+  const content = clusterContent(count, place.face);
+  if (members) {
+    const streams = document.createElement("strong");
+    streams.className = "place-live-count";
+    streams.innerHTML = liveIcon().innerHTML;
+    streams.append(String(members.length));
+    content.append(streams);
+  }
+  return {
+    element: labelled(pinElement(clusterClass(place), content, size, size), place.name, true),
+    anchor: "center",
+    opacity: 1,
+    lift: members ? 500 : 0,
+  };
+}
+
+const looksOf = (place: Pin, picked: boolean) => {
+  const spot = place.spot === true;
+  return {
+    spot,
+    owner: spot ? undefined : place.owner,
+    selected: spot ? place.marked === true : picked,
+    live: !spot && place.live === true,
+    latest: !spot && place.latest === true,
+  };
+};
+
+export function placePin(place: Pin, picked: boolean, tilt: number, spread: number): PinParts {
+  const { spot, owner, selected, live, latest } = looksOf(place, picked);
+  const recent = place.recent === true;
+  const element =
+    owner !== undefined
+      ? badgeIcon(selected, owner, place.avatar, tilt, spread, recent, live, latest)
+      : pinIcon(selected, Boolean(place.picture), tilt, spot, recent, live, latest);
+  if (place.accent) {
+    element.dataset.accent = isColor(place.accent) ? "custom" : place.accent;
+    if (isColor(place.accent)) {
+      element.style.setProperty("--accent", place.accent);
+    }
+  }
+  return {
+    element: labelled(element, place.name, false),
+    anchor: "bottom",
+    opacity: place.dim && !picked && !live ? 0.5 : 1,
+    lift: picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
+  };
+}
+
+function livePreview(place: Pin, members: Pin[]): Preview {
+  const size = clusterSize(place.count ?? members.length, place.face);
   const listed = members.length > 6 ? members.slice(0, 5) : members;
   const lines = 1 + listed.length + (listed.length < members.length ? 1 : 0) + (place.rest ? 1 : 0);
   const content = () => {
@@ -368,134 +340,112 @@ export function liveGroupMarker(
     }
     return preview;
   };
-  bindPreview(marker, content, () => placePreview(map, marker, size / 2, size, 16 + 26 * lines));
-  return marker;
+  return {
+    content,
+    above: [0, -size / 2],
+    below: size / 2,
+    reach: size / 2,
+    needed: 16 + 26 * lines,
+  };
 }
 
-export function clusterMarker(
-  map: L.Map,
-  place: Pin,
-  count: number,
-  onAim: (bounds: L.LatLngBounds, zoom: number) => void,
-) {
-  const cluster = steadyMarker([place.latitude, place.longitude], {
-    icon: clusterIcon(place, count),
-    title: place.name,
-    alt: place.name,
-  });
-  cluster.on("click", () => zoomInto(map, cluster, place, onAim));
-  return cluster;
-}
-
-export function placeMarker(
-  map: L.Map,
+export function pinPreview(
   place: Pin,
   picked: boolean,
-  draggable: boolean,
   tilt: number,
   spread: number,
   dot: boolean,
-) {
-  const spot = place.spot === true;
-  const owner = spot ? undefined : place.owner;
-  const selected = spot ? place.marked === true : picked;
-  const live = !spot && place.live === true;
-  const latest = !spot && place.latest === true;
-  const marker = steadyMarker([place.latitude, place.longitude], {
-    icon: dot
-      ? dotIcon()
-      : owner !== undefined
-        ? badgeIcon(
-            selected,
-            owner,
-            place.avatar,
-            tilt,
-            spread,
-            place.recent === true,
-            live,
-            latest,
-          )
-        : pinIcon(
-            selected,
-            Boolean(place.picture),
-            tilt,
-            spot,
-            place.recent === true,
-            live,
-            latest,
-          ),
-    alt: place.name,
-    draggable,
-    opacity: place.dim && !dot && !picked && !live ? 0.5 : 1,
-    zIndexOffset: dot ? -500 : picked ? 1000 : place.marked ? 2000 : latest ? 750 : live ? 500 : 0,
-  });
-  if (place.accent) {
-    const accent = place.accent;
-    marker.on("add", () => {
-      const element = marker.getElement();
-      if (element) {
-        element.dataset.accent = isColor(accent) ? "custom" : accent;
-        if (isColor(accent)) {
-          element.style.setProperty("--accent", accent);
-        }
-      }
-    });
+): Preview | null {
+  if (place.members) {
+    return livePreview(place, place.members);
   }
-  const pin = dot
+  if (place.count !== undefined) {
+    return null;
+  }
+  const { spot, owner, selected, live, latest } = looksOf(place, picked);
+  const height = dot
     ? 8
     : owner !== undefined
       ? badgeHeight(selected, latest, spread)
       : pinHeight(selected, spot, latest);
-  let needed = place.picture ? 220 : 70;
-  const position = () => placePreview(map, marker, pin, dot ? 16 : pin, needed);
-  let built: HTMLElement | undefined;
-  const content = () => {
-    if (built) {
-      return built;
-    }
-    const preview = document.createElement("div");
-    built = preview;
-    if (place.picture) {
-      const picture = document.createElement("img");
-      picture.alt = "";
-      picture.referrerPolicy = "no-referrer";
-      picture.onerror = () => picture.remove();
-      picture.onload = () => {
-        const height = marker.getTooltip()?.getElement()?.offsetHeight;
-        if (height) {
-          needed = height + 12;
-          position();
-          marker.getTooltip()?.update();
-        }
-      };
-      picture.src = place.picture;
-      preview.append(picture);
-    }
-    const name = document.createElement("span");
-    name.textContent = place.name;
-    preview.append(name);
-    if (owner !== undefined) {
-      preview.append(streamerLine(owner, place));
-    }
-    if (live) {
-      const now = document.createElement("span");
-      now.append(liveLabel(), t("Streaming here now"));
-      preview.append(now);
-    }
-    if (place.recent) {
-      const recent = document.createElement("span");
-      recent.textContent = t("Updated today");
-      preview.append(recent);
-    }
-    return preview;
-  };
-  bindPreview(marker, content, position);
-  if (matchMedia("(hover: hover)").matches) {
-    marker.on("click", (event) => {
-      if (event.originalEvent.type === "click") {
-        marker.getElement()?.blur();
+  return {
+    content: (resized) => {
+      const preview = document.createElement("div");
+      if (place.picture) {
+        const picture = document.createElement("img");
+        picture.alt = "";
+        picture.referrerPolicy = "no-referrer";
+        picture.onerror = () => picture.remove();
+        picture.onload = resized;
+        picture.src = place.picture;
+        preview.append(picture);
       }
-    });
-  }
-  return marker;
+      const name = document.createElement("span");
+      name.textContent = place.name;
+      preview.append(name);
+      if (owner !== undefined) {
+        preview.append(streamerLine(owner, place));
+      }
+      if (live) {
+        const now = document.createElement("span");
+        now.append(liveLabel(), t("Streaming here now"));
+        preview.append(now);
+      }
+      if (place.recent) {
+        const recent = document.createElement("span");
+        recent.textContent = t("Updated today");
+        preview.append(recent);
+      }
+      return preview;
+    },
+    above: dot ? [0, -8] : pinTop(tilt, height),
+    below: dot ? 8 : 0,
+    reach: height,
+    needed: place.picture ? 220 : 70,
+  };
+}
+
+export function placePreview(container: HTMLElement) {
+  let open: { preview: Preview; element: HTMLElement; needed: number } | undefined;
+  let point = { x: 0, y: 0 };
+  const put = () => {
+    if (!open) {
+      return;
+    }
+    const { preview, element, needed } = open;
+    const { clientWidth, clientHeight } = container;
+    const up =
+      point.y - preview.reach >= needed || point.y - preview.reach > clientHeight - point.y;
+    const [aside, above] = preview.above;
+    const x = Math.max(110, Math.min(clientWidth - 110, point.x + aside));
+    const y = up ? point.y + above - 6 : point.y + preview.below + 6;
+    element.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, ${up ? "-100%" : "0"})`;
+  };
+  const hide = () => {
+    open?.element.remove();
+    open = undefined;
+  };
+  return {
+    hide,
+    move: (to: { x: number; y: number }) => {
+      point = to;
+      put();
+    },
+    show: (preview: Preview, at: { x: number; y: number }) => {
+      hide();
+      point = at;
+      const element = document.createElement("div");
+      element.className = "place-preview";
+      const made = { preview, element, needed: preview.needed };
+      element.append(
+        preview.content(() => {
+          made.needed = element.offsetHeight + 12;
+          put();
+        }),
+      );
+      open = made;
+      container.append(element);
+      put();
+    },
+  };
 }

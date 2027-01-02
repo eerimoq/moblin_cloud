@@ -1792,6 +1792,7 @@
   "This Moblin can't be configured remotely.": "このMoblinはリモートで設定できません。",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "このMoblinはMoblin Cloudの設定を共有していません。Moblinを更新してください。",
   "This account is banned from this Moblin Cloud.": "このアカウントは、このMoblin CloudからBANされています。",
+  "This browser can't show the map.": "このブラウザではマップを表示できません。",
   "This device": "このデバイス",
   "This file is not a KML or KMZ file.": "このファイルはKMLまたはKMZファイルではありません。",
   "This is what the wheel looks like. It only spins on stream, not here.": "これがホイールの見た目です。回るのは配信上だけで、ここでは回りません。",

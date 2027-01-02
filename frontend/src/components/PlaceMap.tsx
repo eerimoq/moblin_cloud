@@ -1,8 +1,20 @@
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import type { JSX } from "@solidjs/web";
-import { createEffect, onSettled } from "solid-js";
+import type { GeoJSONSource, Map as GlMap, Marker } from "maplibre-gl";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
+import {
+  contains,
+  fitting,
+  nearTo,
+  padded,
+  smallestZoom,
+  spotAt,
+  viewAround,
+  viewOf,
+  worldSpot,
+  wrappedLongitude,
+  wrappedView,
+} from "../data/mapView";
 import {
   countryOutline,
   dotSpacings,
@@ -14,10 +26,14 @@ import {
   type Spot,
   type View,
 } from "../data/places";
-import { addBaseLayer } from "./baseLayer";
-import { clusterMarker, liveGroupMarker, placeMarker } from "./placePins";
+import { isColor } from "../data/remoteControl";
+import NoMap from "./NoMap";
+import { clusterPin, pinPreview, placePin, placePreview, type PinParts } from "./placePins";
 import { placeDots } from "./placeDots";
-import { activeOnClick, smoothZoom } from "./placeZoom";
+import { placeFog, type Paint } from "./placeFog";
+import { activeOnClick, isZoomedOut, wheelZoom, zoomBar } from "./placeZoom";
+
+type Point = { x: number; y: number };
 
 export type MapControls = {
   zoomOutFully: () => void;
@@ -54,45 +70,45 @@ export default function PlaceMap(props: {
 }) {
   let container!: HTMLDivElement;
   let area!: HTMLDivElement;
-  let map: L.Map | undefined;
-  let pins: L.LayerGroup | undefined;
-  let border: L.LayerGroup | undefined;
+  const [failed, setFailed] = createSignal(false);
+  let map: GlMap | undefined;
+  let createMarker: ((parts: PinParts, draggable: boolean) => Marker) | undefined;
   let outline: Outline | null = null;
   let visited: string[] = [];
-  let fog: Outline | null = null;
   let fogDrawn = "";
   let fogAsked = 0;
-  let outlineWorld: number | null = null;
-  const outlineRenderer = L.svg({ padding: 0.5 });
   let placed = false;
   let fitted = "";
-  let showButton: HTMLAnchorElement | undefined;
-  let offered = "";
+  let showButton: HTMLButtonElement | undefined;
   const embedded = props.embedded === true;
   const spots = new Map<string, string>();
-  const markers = new Map<string, { marker: L.Marker; drawn: string }>();
+  const markers = new Map<string, { marker: Marker; drawn: string }>();
   const tracks = new Map<string, Pin[]>();
-  const glides = new Map<
-    string,
-    { from: L.Point; to: L.Point; passed: number; duration: number }
-  >();
+  const glides = new Map<string, { from: Point; to: Point; passed: number; duration: number }>();
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  const standing = new Map<string, L.Marker>();
+  const standing = new Map<string, Marker>();
   let gliding = 0;
   let trackedDay: string | undefined;
   let glidedAt = 0;
   let steppedAt = 0;
   let dots: ReturnType<typeof placeDots> | undefined;
+  let fog: ReturnType<typeof placeFog> | undefined;
+  let preview: ReturnType<typeof placePreview> | undefined;
   let under = new Set<string>();
   let hovered: string | null = null;
-  let planned: {
-    place: Pin;
-    drawn: () => string;
-    kept: boolean;
-    dot: boolean;
-    create: () => L.Marker;
-    stand: () => L.Marker;
-  }[] = [];
+  let planned = new Map<
+    string,
+    {
+      place: Pin;
+      drawn: () => string;
+      kept: boolean;
+      dot: boolean;
+      create: () => Marker;
+      stand: () => Marker;
+      press: () => void;
+      preview: () => ReturnType<typeof pinPreview>;
+    }
+  >();
   const read = () => ({
     places: props.places,
     day: props.day,
@@ -108,33 +124,45 @@ export default function PlaceMap(props: {
   });
   let latest!: ReturnType<typeof read>;
 
-  const at = (point: L.LatLng): [number, number] => [
-    Math.round(Math.max(-90, Math.min(90, point.lat)) * 1e5) / 1e5,
-    Math.round(L.Util.wrapNum(point.lng, [-180, 180], true) * 1e5) / 1e5,
+  const at = ({ lat, lng }: { lat: number; lng: number }): [number, number] => [
+    Math.round(Math.max(-90, Math.min(90, lat)) * 1e5) / 1e5,
+    Math.round(wrappedLongitude(lng) * 1e5) / 1e5,
   ];
 
-  const nearTo = (centre: number, longitude: number) =>
-    longitude + Math.round((centre - longitude) / 360) * 360;
+  const zoomOf = (map: GlMap) => map.getZoom() + 1;
+  const viewOn = (centre: Spot, zoom: number) =>
+    viewAround(centre, zoom, container.clientWidth, container.clientHeight);
+  const centreOf = (map: GlMap): Spot => {
+    const { lat, lng } = map.getCenter();
+    return { latitude: lat, longitude: lng };
+  };
+  const shownView = (map: GlMap) => viewOn(centreOf(map), zoomOf(map));
   const near = (longitude: number) => nearTo(map?.getCenter().lng ?? 0, longitude);
 
-  const wrapPins = () => {
-    for (const { marker } of markers.values()) {
-      const spot = marker.getLatLng();
-      const longitude = near(spot.lng);
-      if (longitude !== spot.lng) {
-        marker.setLatLng([spot.lat, longitude]);
-      }
+  const go = (map: GlMap, centre: Spot, zoom: number, duration: number) => {
+    const to = {
+      center: [centre.longitude, centre.latitude] as [number, number],
+      zoom: Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom - 1)),
+    };
+    if (duration === 0) {
+      map.jumpTo(to);
+    } else {
+      map.flyTo({ ...to, duration });
     }
   };
 
   const show = (places: Spot[], maxZoom: number, animate: boolean) => {
-    if (places.length > 0) {
-      map?.fitBounds(
-        L.latLngBounds(places.map((place) => [place.latitude, near(place.longitude)])).pad(0.3),
-        { maxZoom, animate },
+    if (map && places.length > 0) {
+      const { centre, zoom } = fitting(
+        padded(viewOf(places, map.getCenter().lng), 0.3),
+        container.clientWidth,
+        container.clientHeight,
       );
+      go(map, centre, Math.min(maxZoom, zoom), animate ? 600 : 0);
     }
   };
+
+  const zoomOutFully = (map: GlMap) => map.easeTo({ zoom: map.getMinZoom(), duration: 400 });
 
   const fitShown = () => {
     const places = latest.showable?.places ?? [];
@@ -142,87 +170,116 @@ export default function PlaceMap(props: {
   };
 
   const offer = () => {
-    const disabled = !latest.showable?.places.length;
-    const title = latest.showable?.title ?? "";
-    const state = `${latest.showable !== undefined} ${disabled} ${title}`;
-    if (showButton && state !== offered) {
-      offered = state;
-      showButton.style.display = latest.showable ? "" : "none";
-      showButton.classList.toggle("leaflet-disabled", disabled);
-      showButton.ariaDisabled = String(disabled);
-      showButton.title = title;
+    if (showButton) {
+      showButton.hidden = latest.showable === undefined;
+      showButton.disabled = !latest.showable?.places.length;
+      showButton.title = latest.showable?.title ?? "";
       showButton.ariaLabel = showButton.title;
     }
   };
 
-  const drawOutline = (again: boolean) => {
-    if (!map || !border) {
+  const paintOf = (style: (probe: HTMLElement) => void): Paint => {
+    const probe = document.createElement("span");
+    probe.className = "place-color";
+    style(probe);
+    container.append(probe);
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) {
+      return [0, 0, 0];
+    }
+    pen.fillStyle = getComputedStyle(probe).color;
+    probe.remove();
+    pen.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data;
+    return [red / 255, green / 255, blue / 255];
+  };
+  const accents = new Map<string, Paint>();
+  const accentPaint = (accent: string) => {
+    let paint = accents.get(accent);
+    if (!paint) {
+      paint = paintOf((probe) => {
+        probe.dataset.accent = isColor(accent) ? "custom" : accent;
+        probe.style.setProperty("--accent", accent);
+      });
+      accents.set(accent, paint);
+    }
+    return paint;
+  };
+  const light = matchMedia("(prefers-color-scheme: light)");
+  let fogPaint: { color: Paint; opacity: number } | undefined;
+  const paintFog = () =>
+    (fogPaint ??= {
+      color: paintOf((probe) => {
+        probe.style.color = light.matches ? "var(--color-ink)" : "var(--color-page)";
+      }),
+      opacity: light.matches ? 0.35 : 0.55,
+    });
+
+  const outlineData = () => ({
+    type: "Feature" as const,
+    properties: {},
+    geometry: {
+      type: "MultiLineString" as const,
+      coordinates: (outline ?? [])
+        .flat()
+        .map((ring) =>
+          [...ring, ring[0]].map(([latitude, longitude]): [number, number] => [
+            longitude,
+            latitude,
+          ]),
+        ),
+    },
+  });
+  const outlineColor = () =>
+    `rgb(${paintOf(() => {})
+      .map((part) => Math.round(part * 255))
+      .join()})`;
+  const drawOutline = () => {
+    const source = map?.getSource<GeoJSONSource>("outline");
+    if (source) {
+      source.setData(outlineData());
+      map?.setPaintProperty("outline", "line-color", outlineColor());
+    }
+  };
+
+  const dress = (map: GlMap) => {
+    if (!fog || !dots || map.getLayer("fog")) {
       return;
     }
-    const world = Math.round(map.getCenter().lng / 360);
-    if (!again && world === outlineWorld) {
-      return;
+    map.addLayer(fog.layer);
+    if (!map.getSource("outline")) {
+      map.addSource("outline", { type: "geojson", data: outlineData() });
     }
-    outlineWorld = world;
-    border.clearLayers();
-    const copies = [world - 1, world, world + 1];
-    const shifted = (polygons: Outline, copy: number) =>
-      polygons.map((polygon) =>
-        polygon.map((ring) =>
-          ring.map(([latitude, longitude]): L.LatLngTuple => [latitude, longitude + copy * 360]),
-        ),
-      );
-    if (fog) {
-      const west = world * 360 - 540;
-      const east = world * 360 + 540;
-      border.addLayer(
-        L.polygon(
-          [
-            [
-              [-90, west],
-              [90, west],
-              [90, east],
-              [-90, east],
-            ],
-            ...copies.flatMap((copy) => shifted(fog ?? [], copy).flat()),
-          ],
-          {
-            className: "place-fog",
-            interactive: false,
-            renderer: outlineRenderer,
-            smoothFactor: 0,
-          },
-        ),
-      );
+    if (!map.getLayer("outline")) {
+      map.addLayer({
+        id: "outline",
+        type: "line",
+        source: "outline",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": outlineColor(), "line-width": 2.5 },
+      });
     }
-    if (outline) {
-      for (const copy of copies) {
-        border.addLayer(
-          L.polygon(shifted(outline, copy), {
-            className: "place-country",
-            interactive: false,
-            renderer: outlineRenderer,
-            smoothFactor: 0,
-          }),
-        );
-      }
-    }
+    map.addLayer(dots.layer);
   };
 
   const refog = () => {
     const codes = visited;
     const asked = ++fogAsked;
+    if (!map) {
+      return;
+    }
     if (codes.length === 0) {
-      fog = null;
-      fogDrawn = "";
-      drawOutline(true);
+      if (fogDrawn !== "") {
+        fogDrawn = "";
+        fog?.show([]);
+      }
       return;
     }
     void Promise.all(codes.map((code) => countryOutline(code, true))).then((coarse) => {
       if (asked !== fogAsked) {
         return;
       }
-      const view = map && map.getZoom() >= 5 ? seenIn(map.getBounds().pad(0.5)) : null;
+      const view = map && zoomOf(map) >= 5 ? wrappedView(padded(shownView(map), 0.5)) : null;
       const detailed = coarse.map(
         (found) => view !== null && found !== null && outlineIn(view, found),
       );
@@ -236,30 +293,29 @@ export default function PlaceMap(props: {
         ),
       ).then((found) => {
         if (asked === fogAsked) {
-          fog = found.flatMap((polygons) => polygons ?? []);
           fogDrawn = drawn;
-          drawOutline(true);
+          fog?.show(found.flatMap((polygons) => polygons ?? []));
         }
       });
     });
   };
 
   let dotted = false;
-  const wantsDots = (map: L.Map) => {
-    if (map.getZoom() < 7) {
+  const wantsDots = (map: GlMap) => {
+    if (zoomOf(map) < 7) {
       return true;
     }
     const most = dotted ? 300 : 400;
     if (latest.places.length <= most) {
       return false;
     }
-    const view = map.getBounds();
+    const view = shownView(map);
     const centre = map.getCenter().lng;
     let seen = 0;
     for (const place of latest.places) {
       if (
         place.small === true &&
-        view.contains([place.latitude, nearTo(centre, place.longitude)]) &&
+        contains(view, place.latitude, nearTo(centre, place.longitude)) &&
         ++seen > most
       ) {
         return true;
@@ -267,7 +323,72 @@ export default function PlaceMap(props: {
     }
     return false;
   };
-  const plan = (map: L.Map) => {
+  const zoomInto = (map: GlMap, place: Pin) => {
+    if (!place.box) {
+      return;
+    }
+    const [south, west, north, east] = place.box;
+    const fit = (share: number) =>
+      fitting(
+        { south, west, north, east },
+        container.clientWidth * share,
+        container.clientHeight * share,
+      );
+    const now = zoomOf(map);
+    const zoom = Math.min(
+      map.getMaxZoom() + 1,
+      Math.max(now, fit(0.6).zoom, Math.min(now + 0.5, fit(0.8).zoom)),
+    );
+    const { centre } = fit(1);
+    props.onAim?.(wrappedView(viewOn(centre, zoom)), zoom);
+    go(map, centre, zoom, Math.min(1500, Math.max(250, (zoom - now) * 250)));
+  };
+
+  const lifts = new WeakMap<Marker, number>();
+  const putAt = (marker: Marker, latitude: number, longitude: number) => {
+    marker.setLngLat([near(longitude), latitude]);
+    marker.getElement().style.zIndex = String(
+      Math.round(worldSpot(latitude, longitude).y * 2 ** 18) + (lifts.get(marker) ?? 0) * 1024,
+    );
+  };
+  const putMarker = (place: Pin, parts: PinParts, draggable: boolean) => {
+    const marker = createMarker!(parts, draggable);
+    parts.element.dataset.place = place.id;
+    lifts.set(marker, parts.lift);
+    putAt(marker, place.latitude, place.longitude);
+    return marker;
+  };
+
+  const pointOf = (id: string): Point | null => {
+    const pin = planned.get(id);
+    if (!map || !pin) {
+      return null;
+    }
+    const marker = markers.get(id)?.marker;
+    return map.project(
+      marker ? marker.getLngLat() : [near(pin.place.longitude), pin.place.latitude],
+    );
+  };
+  const followPreview = () => {
+    const point = hovered === null ? null : pointOf(hovered);
+    if (point) {
+      preview?.move(point);
+    }
+  };
+  const hover = (id: string | null) => {
+    if (id === hovered) {
+      return;
+    }
+    hovered = id;
+    preview?.hide();
+    const shown = id === null ? null : planned.get(id)?.preview();
+    const point = id === null ? null : pointOf(id);
+    if (shown && point) {
+      preview?.show(shown, point);
+    }
+  };
+
+  const plan = (map: GlMap) => {
     const { places, selected, movable } = latest;
     dotted = wantsDots(map);
     const isDot = (place: Pin) =>
@@ -281,69 +402,78 @@ export default function PlaceMap(props: {
       dotted && !isDot(place) && (place.small === false || place.latest === true);
     under = new Set(places.filter(isUnder).map((place) => place.id));
     const spacings = dotSpacings(places.filter((place) => isDot(place) || under.has(place.id)));
-    const aim = (bounds: L.LatLngBounds, zoom: number) => props.onAim?.(seenIn(bounds), zoom);
-    planned = places.map((given) => {
-      const place = given.dim && !dotted ? { ...given, dim: false } : given;
-      const picked = place.id === selected;
-      const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
-      const dragged = movable && !place.fixed && (picked || place.spot === true);
-      const dot = isDot(place);
-      return {
-        place,
-        drawn: () => JSON.stringify([place, picked, dragged, tilt, spread, dot]),
-        kept: picked || dragged,
-        dot,
-        create: () => {
-          if (place.members) {
-            return liveGroupMarker(map, place, aim);
-          }
-          if (place.count !== undefined) {
-            return clusterMarker(map, place, place.count, aim);
-          }
-          const marker = placeMarker(map, place, picked, dragged, tilt, spread, dot);
-          marker.on("click", () => props.onSelect(place.id));
-          marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLatLng())));
-          return marker;
-        },
-        stand: () => {
-          const plain = { ...place, latest: false };
-          const marker = placeMarker(map, plain, false, false, tilt, spread, false);
-          marker.on("click", () => props.onSelect(place.id));
-          return marker;
-        },
-      };
-    });
+    const hoveredBefore = hovered === null ? undefined : planned.get(hovered)?.drawn();
+    planned = new Map(
+      places.map((given) => {
+        const place = given.dim && !dotted ? { ...given, dim: false } : given;
+        const picked = place.id === selected;
+        const { tilt, spread } = tilts.get(place.id) ?? { tilt: 0, spread: 0 };
+        const dragged = movable && !place.fixed && (picked || place.spot === true);
+        const dot = isDot(place);
+        const grouped = place.members !== undefined || place.count !== undefined;
+        return [
+          place.id,
+          {
+            place,
+            drawn: () => JSON.stringify([place, picked, dragged, tilt, spread, dot]),
+            kept: picked || dragged,
+            dot,
+            create: () => {
+              const marker = putMarker(
+                place,
+                grouped ? clusterPin(place) : placePin(place, picked, tilt, spread),
+                dragged,
+              );
+              marker.on("dragend", () => props.onMove?.(place.id, ...at(marker.getLngLat())));
+              marker.on("drag", followPreview);
+              return marker;
+            },
+            stand: () =>
+              putMarker(place, placePin({ ...place, latest: false }, false, tilt, spread), false),
+            press: () => (grouped ? zoomInto(map, place) : props.onSelect(place.id)),
+            preview: () => pinPreview(place, picked, tilt, spread, dot),
+          },
+        ];
+      }),
+    );
+    if (hovered !== null && planned.get(hovered)?.drawn() !== hoveredBefore) {
+      hover(null);
+    }
     dots?.show(
       places.flatMap((place) => {
         const spacing = spacings.get(place.id);
         return spacing === undefined ? [] : [{ ...place, spacing }];
       }),
     );
-    const wanted = new Map(planned.map((pin) => [pin.place.id, pin]));
     for (const [id, known] of markers) {
-      if (wanted.get(id)?.drawn() !== known.drawn) {
-        pins?.removeLayer(known.marker);
+      if (planned.get(id)?.drawn() !== known.drawn) {
+        known.marker.remove();
         markers.delete(id);
       }
     }
   };
 
-  const flat = L.CRS.EPSG3857;
-
-  const spotOf = (place: Pin) => {
+  const spotOf = (place: Pin): Point => {
     const glide = glides.get(place.id);
     if (!glide) {
-      return flat.latLngToPoint(L.latLng(place.latitude, place.longitude), 0);
+      return worldSpot(place.latitude, place.longitude);
     }
     const share = Math.min(1, glide.passed / glide.duration);
     const eased = share * share * (3 - 2 * share);
-    return glide.from.add(glide.to.subtract(glide.from).multiplyBy(eased));
+    const { from, to } = glide;
+    return { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
+  };
+
+  const putOnGlide = (marker: Marker, place: Pin) => {
+    const { x, y } = spotOf(place);
+    const { latitude, longitude } = spotAt(x, y);
+    putAt(marker, latitude, longitude);
   };
 
   const sweepStanding = () => {
     for (const [id, marker] of standing) {
       if (dotted || !glides.has(id)) {
-        pins?.removeLayer(marker);
+        marker.remove();
         standing.delete(id);
       }
     }
@@ -358,14 +488,17 @@ export default function PlaceMap(props: {
       const glide = glides.get(place.id);
       if (glide) {
         glide.passed += passed;
-        const { lat, lng } = flat.pointToLatLng(spotOf(place), 0);
-        markers.get(place.id)?.marker.setLatLng([lat, near(lng)]);
+        const marker = markers.get(place.id)?.marker;
+        if (marker) {
+          putOnGlide(marker, place);
+        }
         if (glide.passed >= glide.duration) {
           glides.delete(place.id);
         }
       }
     }
     sweepStanding();
+    followPreview();
     if (glides.size > 0) {
       gliding = requestAnimationFrame(stepGlides);
     }
@@ -386,7 +519,7 @@ export default function PlaceMap(props: {
     }
     const now = performance.now();
     const duration = Math.max(1, Math.min(500, now - glidedAt));
-    const started: [string, L.Point, L.Point][] = [];
+    const started: [string, Point, Point][] = [];
     for (const [track, pins] of tracked) {
       const known = tracks.get(track) ?? [];
       const left = known.map(spotOf);
@@ -394,11 +527,12 @@ export default function PlaceMap(props: {
         if (!travelled || still.matches || known.some(({ id }) => id === place.id)) {
           continue;
         }
-        const to = flat.latLngToPoint(L.latLng(place.latitude, place.longitude), 0);
+        const to = worldSpot(place.latitude, place.longitude);
+        const away = (point: Point) => Math.hypot(point.x - to.x, point.y - to.y);
         const [from] = left
-          .map((point) => L.point(point.x + Math.round((to.x - point.x) / 256) * 256, point.y))
-          .sort((first, second) => first.distanceTo(to) - second.distanceTo(to));
-        if (from && !from.equals(to)) {
+          .map((point) => ({ x: point.x + Math.round(to.x - point.x), y: point.y }))
+          .sort((first, second) => away(first) - away(second));
+        if (from && away(from) > 0) {
           started.push([place.id, from, to]);
         }
       }
@@ -421,52 +555,52 @@ export default function PlaceMap(props: {
   };
 
   const placeVisible = () => {
-    if (!map || !pins) {
+    if (!map) {
       return;
     }
-    const view = map.getBounds();
+    const view = shownView(map);
     const centre = map.getCenter().lng;
-    const entered = view.pad(0.2);
-    const left = view.pad(0.5);
+    const entered = padded(view, 0.2);
+    const left = padded(view, 0.5);
     sweepStanding();
-    for (const { place, drawn, kept, dot, create, stand } of planned) {
-      const known = markers.get(place.id);
-      if (dot && !known && place.id !== hovered) {
+    for (const { place, drawn, kept, dot, create, stand } of planned.values()) {
+      if (dot) {
         continue;
       }
-      const spot = L.latLng(place.latitude, nearTo(centre, place.longitude));
+      const known = markers.get(place.id);
       if (!dotted && glides.has(place.id) && !standing.has(place.id)) {
-        const marker = stand().setLatLng(spot);
-        pins.addLayer(marker);
-        standing.set(place.id, marker);
+        standing.set(place.id, stand().addTo(map));
       }
-      const visible = dot
-        ? place.id === hovered
-        : kept || glides.has(place.id) || (known ? left : entered).contains(spot);
+      const visible =
+        kept ||
+        glides.has(place.id) ||
+        contains(known ? left : entered, place.latitude, nearTo(centre, place.longitude));
       if (known && !visible) {
-        pins.removeLayer(known.marker);
+        known.marker.remove();
         markers.delete(place.id);
       } else if (!known && visible) {
-        const marker = create().setLatLng(spot);
+        const marker = create();
         if (glides.has(place.id)) {
-          const { lat, lng } = flat.pointToLatLng(spotOf(place), 0);
-          marker.setLatLng([lat, nearTo(centre, lng)]);
+          putOnGlide(marker, place);
         }
-        pins.addLayer(marker);
+        marker.addTo(map);
         markers.set(place.id, { marker, drawn: drawn() });
       }
+    }
+    if (hovered !== null && !planned.get(hovered)?.dot && !markers.has(hovered)) {
+      hover(null);
     }
   };
 
   const draw = () => {
     const { places, selected, fit, refit, follow } = latest;
-    if (!map || !pins) {
+    if (!map || container.clientWidth === 0 || container.clientHeight === 0) {
       return;
     }
     plan(map);
     followTracks();
     placeVisible();
-    dots?.paint();
+    followPreview();
     const target = places.find((place) => place.id === selected);
     const shown = places.map((place) => place.id).join(" ");
     const spot = (place: Pin) => `${place.latitude} ${place.longitude}`;
@@ -477,13 +611,12 @@ export default function PlaceMap(props: {
     }
     if (target && follow && moved) {
       placed = true;
-      const point = L.latLng(target.latitude, near(target.longitude));
-      if (!settled && map.getZoom() < 5) {
-        map.setView(point, 6);
-      } else if (map.getZoom() < 5) {
-        map.flyTo(point, 5);
-      } else if (!map.getBounds().pad(-0.2).contains(point)) {
-        map.panTo(point);
+      if (!settled && zoomOf(map) < 5) {
+        go(map, target, 6, 0);
+      } else if (zoomOf(map) < 5) {
+        go(map, target, 5, 1000);
+      } else if (!comfortable(map, target)) {
+        map.panTo([near(target.longitude), target.latitude]);
       }
     } else if (places.length > 0 && ((!placed && fit) || (refit && fitted !== shown))) {
       placed = true;
@@ -492,15 +625,8 @@ export default function PlaceMap(props: {
     }
   };
 
-  const seenIn = (bounds: L.LatLngBounds): View => {
-    const whole = bounds.getEast() - bounds.getWest() >= 360;
-    return {
-      west: whole ? -180 : L.Util.wrapNum(bounds.getWest(), [-180, 180], true),
-      south: bounds.getSouth(),
-      east: whole ? 180 : L.Util.wrapNum(bounds.getEast(), [-180, 180], true),
-      north: bounds.getNorth(),
-    };
-  };
+  const comfortable = (map: GlMap, spot: Spot) =>
+    contains(padded(shownView(map), -0.2), spot.latitude, near(spot.longitude));
 
   createEffect(read, (current) => {
     latest = current;
@@ -513,12 +639,12 @@ export default function PlaceMap(props: {
   createEffect(countries, (shown) => {
     if (!shown) {
       outline = null;
-      drawOutline(true);
+      drawOutline();
     } else {
       void Promise.all(shown.split(" ").map((code) => countryOutline(code))).then((found) => {
         if (countries() === shown) {
           outline = found.flatMap((polygons) => polygons ?? []);
-          drawOutline(true);
+          drawOutline();
         }
       });
     }
@@ -535,198 +661,238 @@ export default function PlaceMap(props: {
   onSettled(() => {
     const start = latest.view;
     placed = start !== undefined;
-    const created = L.map(container, {
-      center: start ? [start.latitude, start.longitude] : [25, 10],
-      zoom: start?.zoom ?? 2,
-      maxZoom: 19,
-      zoomSnap: 0,
-      dragging: !embedded,
-      scrollWheelZoom: false,
-      doubleClickZoom: false,
-      maxBounds: [
-        [-85, -Infinity],
-        [85, Infinity],
-      ],
-      maxBoundsViscosity: 1,
-      zoomControl: false,
-    });
-    const zoomIcon = (shapes: string) =>
-      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes}</svg>`;
-    const zoomBar = L.control
-      .zoom({
-        position: "bottomright",
-        zoomInText: zoomIcon('<path d="M12 4v16M4 12h16" />'),
-        zoomInTitle: t("Zoom in"),
-        zoomOutText: zoomIcon('<path d="M4 12h16" />'),
-        zoomOutTitle: t("Zoom out"),
-      })
-      .addTo(created)
-      .getContainer();
-    const zoomButton = (shapes: string, press: () => void) => {
-      const button = L.DomUtil.create("a", "", zoomBar);
-      button.href = "#";
-      button.role = "button";
-      button.innerHTML = zoomIcon(shapes);
-      L.DomEvent.disableClickPropagation(button);
-      L.DomEvent.on(button, "click", (event) => {
-        L.DomEvent.preventDefault(event);
-        press();
-      });
-      return button;
+    const centre: Spot = start ?? { latitude: 25, longitude: 10 };
+    const size = () => smallestZoom(container.clientWidth, container.clientHeight);
+    const zoom = Math.max(size(), start?.zoom ?? 0, 0);
+    const told = (centre: Spot, zoom: number, zoomedOut: boolean) => {
+      const [latitude, longitude] = at({ lat: centre.latitude, lng: centre.longitude });
+      latest.onView?.(wrappedView(viewOn(centre, zoom)), zoom, zoomedOut, { latitude, longitude });
     };
-    showButton = zoomButton('<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" />', fitShown);
-    offer();
-    const zoomOut = () => created.zoomOut(created.getZoom() - created.getMinZoom());
-    const zoomOutFully = zoomButton(
-      '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />',
-      zoomOut,
-    );
-    zoomOutFully.title = t("Zoom out fully");
-    zoomOutFully.ariaLabel = zoomOutFully.title;
-    const isOut = () => created.getZoom() - created.getMinZoom() < 0.001;
-    const zoomedOut = () => {
-      const out = isOut();
-      zoomOutFully.classList.toggle("leaflet-disabled", out);
-      zoomOutFully.ariaDisabled = String(out);
-    };
-    created.on("zoomend zoomlevelschange", zoomedOut);
-    created.attributionControl.setPrefix(false);
-    addBaseLayer(created);
-    map = created;
-    border = L.layerGroup().addTo(created);
-    pins = L.layerGroup().addTo(created);
-    dots = placeDots(created, container);
-    const hover = (id: string | null) => {
-      if (id !== hovered) {
-        hovered = id;
-        placeVisible();
-        if (id !== null) {
-          markers.get(id)?.marker.fire("mouseover");
+    told(centre, zoom, zoom - size() < 0.001);
+
+    let waiting: (() => void) | undefined;
+    const ready =
+      <Given extends unknown[]>(control: (map: GlMap, ...given: Given) => void) =>
+      (...given: Given) => {
+        if (map) {
+          control(map, ...given);
+        } else {
+          waiting = () => map && control(map, ...given);
         }
-      }
+      };
+    latest.onControls?.({
+      zoomOutFully: ready(zoomOutFully),
+      fit: ready(fitShown),
+      show: ready((_, places) => show(places, 12, true)),
+      zoomInTo: ready((map, places) => show(places, Math.max(12, zoomOf(map)), true)),
+      panTo: ready((map, places) => {
+        if (places.length > 0) {
+          const { west, south, east, north } = viewOf(places, map.getCenter().lng);
+          map.panTo([(west + east) / 2, (south + north) / 2]);
+        }
+      }),
+      moveTo: ready((map, view) => go(map, view, view.zoom, 0)),
+    });
+
+    let stop: (() => void) | undefined;
+    let left = false;
+    import("./mapEngine")
+      .then(({ createMap, Marker }) => {
+        if (left) {
+          return;
+        }
+        const created = createMap(container, props.label, {
+          center: [centre.longitude, centre.latitude],
+          zoom: zoom - 1,
+          dragPan: !embedded,
+        });
+        createMarker = ({ element, anchor, opacity }, draggable) =>
+          new Marker({ element, anchor, opacity: String(opacity), draggable });
+        stop = run(created, told);
+        const control = waiting;
+        waiting = undefined;
+        control?.();
+      })
+      .catch(() => !left && setFailed(true));
+    return () => {
+      left = true;
+      stop?.();
     };
-    const point = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse" || event.buttons !== 0) {
-        return;
-      }
-      const target = event.target as Element;
-      const over = target.closest(".leaflet-marker-icon, .leaflet-control");
-      const own = hovered !== null && markers.get(hovered)?.marker.getElement() === over;
-      if (over && !own) {
-        hover(null);
-        return;
-      }
-      const dot = dots?.at(created.mouseEventToContainerPoint(event)) ?? null;
-      hover(dot !== null && under.has(dot) ? null : dot);
-    };
-    container.addEventListener("pointermove", point);
-    container.addEventListener("pointerleave", () => hover(null));
+  });
+
+  const run = (
+    created: GlMap,
+    told: (centre: Spot, zoom: number, zoomedOut: boolean) => void,
+  ): (() => void) => {
+    map = created;
+    fog = placeFog(created, paintFog);
+    dots = placeDots(created, accentPaint);
+    preview = placePreview(container);
+    created.on("style.load", () => dress(created));
+    const { others, limit } = zoomBar(created, [
+      {
+        shapes: '<path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" />',
+        title: "",
+        press: fitShown,
+      },
+      {
+        shapes:
+          '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />',
+        title: t("Zoom out fully"),
+        press: () => zoomOutFully(created),
+      },
+    ]);
+    const [fitButton, outButton] = others;
+    showButton = fitButton;
+    offer();
+
+    const listening = new AbortController();
+    const { signal } = listening;
+    const markerAt = (target: EventTarget | null) =>
+      (target as Element | null)?.closest<HTMLElement>(".maplibregl-marker") ?? null;
+    const inner = created.getCanvasContainer();
+    container.addEventListener(
+      "pointermove",
+      (event) => {
+        if (event.pointerType !== "mouse" || event.buttons !== 0) {
+          return;
+        }
+        const marker = markerAt(event.target);
+        if (marker) {
+          hover(marker.dataset.place ?? null);
+          return;
+        }
+        const { left, top } = container.getBoundingClientRect();
+        const dot = inner.contains(event.target as Node)
+          ? dots?.at({ x: event.clientX - left, y: event.clientY - top })
+          : null;
+        inner.classList.toggle("place-dot-under", Boolean(dot));
+        hover(dot && !under.has(dot) ? dot : null);
+      },
+      { signal },
+    );
+    container.addEventListener("pointerleave", () => hover(null), { signal });
+    container.addEventListener(
+      "focusin",
+      (event) => {
+        const marker = markerAt(event.target);
+        const place = planned.get(marker?.dataset.place ?? "")?.place;
+        if (marker?.matches(":focus-visible") && place) {
+          if (!contains(shownView(created), place.latitude, near(place.longitude))) {
+            created.panTo([near(place.longitude), place.latitude]);
+          }
+          hover(place.id);
+        }
+      },
+      { signal },
+    );
+    container.addEventListener("focusout", () => hover(null), { signal });
+    container.addEventListener(
+      "keydown",
+      (event) => {
+        const marker = markerAt(event.target);
+        if (marker && event.key === "Enter") {
+          planned.get(marker.dataset.place ?? "")?.press();
+        }
+      },
+      { signal },
+    );
     created.on("click", (event) => {
-      const dot = dots?.at(event.containerPoint);
-      if (dot) {
-        props.onSelect(dot);
+      const marker = markerAt(event.originalEvent.target);
+      const id = marker ? marker.dataset.place : dots?.at(event.point);
+      if (id) {
+        marker?.blur();
+        planned.get(id)?.press();
       } else {
-        props.onPick?.(...at(event.latlng));
+        props.onPick?.(...at(event.lngLat));
       }
     });
     created.on("move", () => {
-      wrapPins();
       if (dotted !== wantsDots(created)) {
         plan(created);
       }
       placeVisible();
-      dots?.paint();
-      drawOutline(false);
+      followPreview();
     });
-    const drawnOutline = outlineRenderer as unknown as { _zoom?: number; _reset: () => void };
-    created.on("zoom", () => {
-      if (drawnOutline._zoom === undefined || !border?.getLayers().length) {
-        return;
-      }
-      let scale = created.getZoomScale(created.getZoom(), drawnOutline._zoom);
-      if (scale < 0.7) {
-        drawnOutline._reset();
-        scale = 1;
-      }
-      container.style.setProperty("--place-country-scale", String(scale));
-    });
+    const view = () => {
+      outButton.disabled = isZoomedOut(created);
+      limit();
+      told(centreOf(created), zoomOf(created), isZoomedOut(created));
+    };
     created.on("moveend", () => {
-      container.style.removeProperty("--place-country-scale");
       refog();
+      view();
     });
+    light.addEventListener(
+      "change",
+      () => {
+        accents.clear();
+        fogPaint = undefined;
+        drawOutline();
+        dots?.recolor();
+      },
+      { signal },
+    );
 
-    const stopZoom = smoothZoom(created, area);
+    const stopWheel = wheelZoom(created, area);
     const stopActive = embedded ? activeOnClick(created, container, area) : undefined;
 
-    let sized = false;
+    let width = 0;
+    let height = 0;
     const fit = () => {
+      if (container.clientWidth === width && container.clientHeight === height) {
+        return;
+      }
       const { places, selected } = latest;
       const target = places.find((place) => place.id === selected);
-      const point = target && L.latLng(target.latitude, near(target.longitude));
-      const seen = point && created.getBounds().contains(point);
-      created.invalidateSize();
-      if (point && seen && !created.getBounds().pad(-0.2).contains(point)) {
-        created.panTo(point, { animate: false });
+      const seen =
+        target &&
+        contains(
+          viewAround(centreOf(created), zoomOf(created), width, height),
+          target.latitude,
+          near(target.longitude),
+        );
+      const first = width === 0 || height === 0;
+      width = container.clientWidth;
+      height = container.clientHeight;
+      if (width === 0 || height === 0) {
+        return;
       }
-      const size = created.getSize();
-      if (size.x > 0 && size.y > 0) {
-        created.setMinZoom(Math.log2(Math.max(size.x, size.y) / 256));
-        if (!sized && !placed) {
-          created.setZoom(created.getMinZoom(), { animate: false });
-        }
-        sized = true;
+      created.resize();
+      created.setMinZoom(smallestZoom(width, height) - 1);
+      if (first && !placed) {
+        created.setZoom(created.getMinZoom());
       }
+      if (target && seen && !comfortable(created, target)) {
+        created.jumpTo({ center: [near(target.longitude), target.latitude] });
+      }
+      if (first) {
+        draw();
+      }
+      created.redraw();
+      view();
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(container);
-
-    draw();
-    drawOutline(true);
-
-    const view = () => {
-      const [latitude, longitude] = at(created.getCenter());
-      latest.onView?.(seenIn(created.getBounds()), created.getZoom(), isOut(), {
-        latitude,
-        longitude,
-      });
-    };
-    created.on("moveend zoomlevelschange", view);
-    view();
-    latest.onControls?.({
-      zoomOutFully: zoomOut,
-      fit: fitShown,
-      show: (places) => show(places, 12, true),
-      zoomInTo: (places) => show(places, Math.max(12, created.getZoom()), true),
-      panTo: (places) => {
-        if (places.length > 0) {
-          created.panTo(
-            L.latLngBounds(
-              places.map((place) => [place.latitude, near(place.longitude)]),
-            ).getCenter(),
-          );
-        }
-      },
-      moveTo: (view) =>
-        created.setView([view.latitude, near(view.longitude)], view.zoom, { animate: false }),
-    });
+    refog();
 
     return () => {
-      stopZoom();
+      listening.abort();
+      stopWheel();
       stopActive?.();
       cancelAnimationFrame(gliding);
+      observer.disconnect();
+      preview?.hide();
       markers.clear();
       standing.clear();
-      dots?.remove();
-      dots = undefined;
-      observer.disconnect();
       created.remove();
       map = undefined;
+      fog = undefined;
+      dots = undefined;
       showButton = undefined;
-      pins = undefined;
-      border = undefined;
     };
-  });
+  };
 
   return (
     <div ref={(element) => (area = element)} class={["relative", props.class]}>
@@ -735,7 +901,11 @@ export default function PlaceMap(props: {
         role="application"
         aria-label={props.label}
         class="place-map isolate size-full"
-      />
+      >
+        <Show when={failed()}>
+          <NoMap />
+        </Show>
+      </div>
       {props.children}
     </div>
   );

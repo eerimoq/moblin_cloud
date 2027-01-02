@@ -21,6 +21,14 @@ export const mapTiles = () => ({
   attribution: window.config.mapTilesAttribution?.trim() || null,
 });
 
+export const mapTile = (z: number, x: number, y: number) =>
+  mapTiles()
+    .url.replace("{s}", "a")
+    .replace("{r}", "")
+    .replace("{z}", String(z))
+    .replace("{x}", String(x))
+    .replace("{y}", String(y));
+
 export const mapStyle = () =>
   window.config.mapTilesUrl?.trim() ? null : "https://tiles.openfreemap.org/styles/liberty";
 

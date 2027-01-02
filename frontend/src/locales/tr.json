@@ -1792,6 +1792,7 @@
   "This Moblin can't be configured remotely.": "Bu Moblin uzaktan yapılandırılamaz.",
   "This Moblin does not share its Moblin Cloud settings. Update Moblin.": "Bu Moblin, Moblin Cloud ayarlarını paylaşmıyor. Moblin'i güncelle.",
   "This account is banned from this Moblin Cloud.": "Bu hesap bu Moblin Cloud'dan banlandı.",
+  "This browser can't show the map.": "Bu tarayıcı haritayı gösteremiyor.",
   "This device": "Bu cihaz",
   "This file is not a KML or KMZ file.": "Bu dosya bir KML veya KMZ dosyası değil.",
   "This is what the wheel looks like. It only spins on stream, not here.": "Çark böyle görünüyor. Sadece yayında döner, burada değil.",
