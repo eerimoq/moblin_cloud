@@ -7,3 +7,4 @@ ruff
 pylint
 isort
 mypy
+playwright
