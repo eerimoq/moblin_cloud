@@ -221,7 +221,13 @@ export default function MapTimeline(props: {
             <g {...accentAttributes(accent)} stroke-width="2">
               <path
                 d={marks(index, false)}
-                class={props.marks.length > 1 ? "stroke-leaf/40" : "stroke-muted"}
+                class={
+                  props.all
+                    ? "stroke-leaf"
+                    : props.marks.length > 1
+                      ? "stroke-leaf/40"
+                      : "stroke-muted"
+                }
               />
               <path d={marks(index, true)} class="stroke-leaf" />
             </g>
