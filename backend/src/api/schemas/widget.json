@@ -1,7 +1,7 @@
 {
   "name": "string, unique among the widgets",
   "id": "uuid",
-  "type": "Text | Browser | Video source | Image | Alerts | Map | Snapshot | Chat | Chat emote combo | Scene | Slideshow | VTuber | PNGTuber | QR code | Scoreboard | Wheel of luck | Bingo card | Pomodoro timer, can't be changed",
+  "type": "Text | Browser | Video source | Image | Alerts | Map | Snapshot | Chat | Chat emote combo | Scene | Slideshow | VTuber | PNGTuber | QR code | Scoreboard | Wheel of luck | Bingo card | Pomodoro timer, only set when created",
   "enabled": "boolean",
   "effects": [
     {

@@ -447,7 +447,7 @@ static TOOLS: LazyLock<Vec<(Needs, Tool)>> = LazyLock::new(|| {
             "Create a scene, widget, stream or macro and get its id. Its fields, their allowed values and the kind's own rules are in the schema of its kind, or of its type for a widget, so read that with get_schema first, unless you already have. get_item has a similar one to copy. Secrets, like keys and a stream's address, are only set with maySeeSecrets in list_pages. Without it the streamer enters them in Moblin.",
             json!({
                 "kind": kind,
-                "item": {"type": "object", "description": "Its settings, with a name. The id is made for you."},
+                "item": {"type": "object", "description": "Its settings, with a name, and a type for a widget."},
             }),
             &["kind", "item"],
         ),
@@ -1294,6 +1294,15 @@ impl Call<'_> {
             item: Map<String, Value>,
         }
         let New { kind, mut item } = self.args()?;
+        if let Kind::Widget = kind {
+            let of_type = item.get("type").and_then(Value::as_str);
+            if !WIDGET_SCHEMAS
+                .iter()
+                .any(|(name, _)| Some(*name) == of_type)
+            {
+                return Err(widget_type_needed());
+            }
+        }
         let id = Uuid::new_v4().to_string().to_uppercase();
         item.insert("id".to_string(), json!(id));
         let item = Value::Object(item);
@@ -2311,11 +2320,12 @@ fn schema(kind: &str, widget: Option<&str>) -> Result<&'static str, Failure> {
             SCHEMA_KINDS.join(", ")
         )));
     }
+    Err(widget_type_needed())
+}
+
+fn widget_type_needed() -> Failure {
     let types: Vec<&str> = WIDGET_SCHEMAS.iter().map(|(name, _)| *name).collect();
-    Err(invalid(&format!(
-        "Give the widget's type: {}.",
-        types.join(", ")
-    )))
+    invalid(&format!("Give the widget's type: {}.", types.join(", ")))
 }
 
 const PAGE_SETTINGS: [&str; 11] = [

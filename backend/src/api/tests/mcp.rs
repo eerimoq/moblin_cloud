@@ -781,6 +781,45 @@ async fn going_live_is_its_own_permission_but_ending_is_not() {
 }
 
 #[tokio::test]
+async fn a_new_widget_needs_its_type() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let create = |item: Value| {
+        call(
+            &address,
+            &token,
+            "create_item",
+            json!({"kind": "widget", "item": item}),
+        )
+    };
+    let browser = json!({"source": "URL", "url": "https://example.com"});
+    let types = WIDGET_SCHEMAS.map(|(name, _)| name).join(", ");
+    for item in [
+        json!({"name": "Flags", "browser": browser}),
+        json!({"name": "Flags", "type": "browser", "browser": browser}),
+        json!({"name": "Flags", "browser": {"type": "Browser"}}),
+    ] {
+        assert_eq!(
+            create(item).await,
+            Err(format!("Give the widget's type: {types}."))
+        );
+    }
+    let (result, ()) = tokio::join!(
+        create(json!({"name": "Flags", "type": "Browser", "browser": browser})),
+        async {
+            let request = receive(&mut socket).await;
+            let widget = &request["request"]["data"]["createWidget"]["widget"];
+            assert_eq!(widget["type"], "Browser");
+            assert_eq!(widget["browser"], browser);
+            answer(&mut socket, &request, Value::Null).await;
+        }
+    );
+    assert!(result.unwrap()["id"].is_string());
+}
+
+#[tokio::test]
 async fn a_stream_that_goes_live_by_itself_needs_go_live() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
