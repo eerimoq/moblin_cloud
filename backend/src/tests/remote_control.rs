@@ -701,7 +701,7 @@ fn messages_to_streamer_match_moblin() {
     assert_eq!(
         encode(&MessageToStreamer::Response {
             id: 6,
-            result: Outcome::Error {},
+            result: Outcome::Error { message: None },
             data: Some(StreamerResponse::Error {
                 message: "At most 500 places can be added.".to_string(),
             }),
@@ -1303,7 +1303,7 @@ async fn moblins_requests_are_always_answered() {
         answer(r#"{"request":{"id":2,"data":{"getPlaces":{"offset":0}}}}"#),
         Some(MessageToStreamer::Response {
             id: 2,
-            result: Outcome::Error {},
+            result: Outcome::Error { message: None },
             data: Some(StreamerResponse::Error {
                 message: "No.".to_string(),
             }),

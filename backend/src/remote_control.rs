@@ -29,7 +29,10 @@ enum Outcome {
     UnknownRequest {},
     NotIdentified {},
     AlreadyIdentified {},
-    Error {},
+    Error {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -1276,11 +1279,11 @@ pub enum MediaShareSource {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum RequestError {
     Offline,
     Timeout,
-    Failed,
+    Failed(Option<String>),
 }
 
 struct Session {
@@ -1512,7 +1515,7 @@ impl Streamers {
 
     pub async fn refuse(&self, mut socket: Socket) {
         let refused = MessageToStreamer::Identified {
-            result: Outcome::Error {},
+            result: Outcome::Error { message: None },
         };
         if send(&mut socket.inner, &refused, &self.traffic, &socket.traffic)
             .await
@@ -1979,9 +1982,10 @@ impl Streamers {
                 let (result, data) = match serde_json::from_value(data) {
                     Ok(request) => match on_request(request) {
                         Ok(data) => (Outcome::Ok {}, data),
-                        Err(message) => {
-                            (Outcome::Error {}, Some(StreamerResponse::Error { message }))
-                        }
+                        Err(message) => (
+                            Outcome::Error { message: None },
+                            Some(StreamerResponse::Error { message }),
+                        ),
                     },
                     Err(_) => (Outcome::UnknownRequest {}, None),
                 };
@@ -2207,10 +2211,11 @@ impl Streamers {
                 return Err(RequestError::Timeout);
             }
         };
-        if result != (Outcome::Ok {}) {
-            return Err(RequestError::Failed);
+        match result {
+            Outcome::Ok {} => Ok(data),
+            Outcome::Error { message } => Err(RequestError::Failed(message)),
+            _ => Err(RequestError::Failed(None)),
         }
-        Ok(data)
     }
 }
 

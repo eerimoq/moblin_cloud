@@ -48,7 +48,7 @@ fn secrets_flag(user: &PageUser, control: &mut Control) {
 }
 
 fn control_failure(control: &Control, error: RequestError) -> Failure {
-    if error == RequestError::Failed
+    if error == RequestError::Failed(None)
         && let Some(edits) = control.edits()
     {
         return failure(
@@ -57,7 +57,7 @@ fn control_failure(control: &Control, error: RequestError) -> Failure {
             &format!("Moblin refused the change. Reload the {edits} and try again."),
         );
     }
-    if error == RequestError::Failed
+    if error == RequestError::Failed(None)
         && let Some(text) = match control {
             Control::InstantReplay {} => Some("Moblin is already saving an instant replay."),
             Control::SkipMediaShare {} => Some("Moblin is not playing a video."),
@@ -81,10 +81,15 @@ fn request_failure(error: RequestError) -> Failure {
             StatusCode::GATEWAY_TIMEOUT,
             "Moblin did not answer. Try again.",
         ),
-        RequestError::Failed => failure(
+        RequestError::Failed(None) => failure(
             "moblin-error",
             StatusCode::BAD_GATEWAY,
             "Moblin could not answer. Try again.",
+        ),
+        RequestError::Failed(Some(message)) => failure(
+            "refused-message",
+            StatusCode::CONFLICT,
+            &format!("Moblin refused this. {message}"),
         ),
     }
 }
@@ -296,7 +301,7 @@ pub(super) async fn send_control(
         return Ok(None);
     };
     let Some(answer) = data.as_ref().and_then(|data| data.get(name)) else {
-        return Err(request_failure(RequestError::Failed));
+        return Err(request_failure(RequestError::Failed(None)));
     };
     Ok(Some((key, answer.get(key).cloned().unwrap_or(Value::Null))))
 }

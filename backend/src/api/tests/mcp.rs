@@ -820,6 +820,42 @@ async fn a_new_widget_needs_its_type() {
 }
 
 #[tokio::test]
+async fn moblins_error_message_is_passed_on() {
+    let (address, api) = start_api(None).await;
+    let (_, moblin_cloud_key, _) = streamer(&api);
+    let token = app_token(&api, "1", json!({"remoteControl": "control"}));
+    let mut socket = connect(&address, &moblin_cloud_key).await;
+    let item = json!({"name": "Flags", "type": "Browser", "browser": {"name": "Flags"}});
+    for (error, start) in [
+        (
+            json!({"message": "Unknown field or invalid value: browser.name."}),
+            "Moblin refused this. Unknown field or invalid value: browser.name.",
+        ),
+        (json!({}), "Moblin refused the change."),
+    ] {
+        let (result, ()) = tokio::join!(
+            call(
+                &address,
+                &token,
+                "create_item",
+                json!({"kind": "widget", "item": item}),
+            ),
+            async {
+                let request = receive(&mut socket).await;
+                let id = &request["request"]["id"];
+                let response = json!({"response": {"id": id, "result": {"error": error}}});
+                socket
+                    .send(Message::text(response.to_string()))
+                    .await
+                    .unwrap();
+            }
+        );
+        let error = result.unwrap_err();
+        assert!(error.starts_with(start), "{error}");
+    }
+}
+
+#[tokio::test]
 async fn a_stream_that_goes_live_by_itself_needs_go_live() {
     let (address, api) = start_api(None).await;
     let (_, moblin_cloud_key, _) = streamer(&api);
