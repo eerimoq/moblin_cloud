@@ -34,6 +34,12 @@ export function previousMonths(day: string) {
 export const monthStart = (month: number) =>
   Date.UTC(Math.floor(month / 12), month % 12, 1) / 86400000;
 
+export function calendarDays(month: number, firstWeekday: number) {
+  const start = monthStart(month);
+  const before = (((start + 4 - firstWeekday) % 7) + 7) % 7;
+  return Array.from({ length: 42 }, (_, index) => start - before + index);
+}
+
 export const shiftedMonths = ({ first, last }: Months, by: number): Months => {
   const size = last - first + 1;
   return { first: first + by * size, last: last + by * size };
@@ -221,6 +227,11 @@ export function nextPeriod(period: Period, by: 1 | -1): Period {
     ? monthsPeriod(shiftedMonths(months, by))
     : movedPeriod(period, by * (period.to - period.from));
 }
+
+export const edgeLimits = (edge: Edge, days: Period, range: Period): Period =>
+  edge === "from"
+    ? { from: range.from, to: days.to > range.from ? Math.min(days.to, range.to) : range.to }
+    : { from: days.from < range.to ? Math.max(days.from, range.from) : range.from, to: range.to };
 
 export function trimmedPeriod({ from, to }: Period, edge: Edge, at: number, range: Period): Period {
   const day = Math.max(range.from, Math.min(range.to, Math.round(at)));

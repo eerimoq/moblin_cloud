@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   clampedSpan,
@@ -14,6 +14,7 @@ import {
   type Wheeled,
 } from "../data/timeline";
 import { language, t } from "../i18n";
+import DayPicker, { type PickedEdge } from "./DayPicker";
 import Icon, { type IconName } from "./Icon";
 
 const tickFormats = {
@@ -243,15 +244,15 @@ export function timelineStrip(options: {
     }
   };
 
-  const release = (event: PointerEvent, keep: boolean) => {
+  const release = (event: PointerEvent, keep: boolean): Edge | null => {
     if (!fingers.lift(event.pointerId)) {
-      return;
+      return null;
     }
     const held = drag;
     const speed = isMotionReduced() ? 0 : releaseSpeed(moves, event.timeStamp);
     hold();
     if (fingers.count() > 0) {
-      return;
+      return null;
     }
     if (held?.along === "edge" && keep) {
       options.onEdgeEnd();
@@ -263,6 +264,15 @@ export function timelineStrip(options: {
       }
       options.onCancel();
     }
+    return keep && held?.along === null ? held.edge : null;
+  };
+
+  const pickEdge = (edge: Edge, day: number) => {
+    stopGlide();
+    zoomTo(span());
+    options.onEdge(edge, day);
+    flush();
+    options.onEdgeEnd();
   };
 
   const wheel = (event: WheelEvent) => {
@@ -280,6 +290,7 @@ export function timelineStrip(options: {
   };
 
   return {
+    range: options.range,
     edges: options.edges,
     shaded: () => options.edges() ?? options.range(),
     width,
@@ -297,6 +308,7 @@ export function timelineStrip(options: {
     press,
     move,
     release,
+    pickEdge,
     wheel,
   };
 }
@@ -353,8 +365,44 @@ export function TimelineStrip(props: {
   children: JSX.Element;
 }) {
   let element!: HTMLDivElement;
-  const { width, x, ticks, edges, shaded, press, move, release, wheel, setWidth, stopGlide } =
-    props.strip;
+  let picker: HTMLDivElement | undefined;
+  let opened = false;
+  const [picking, setPicking] = createSignal<PickedEdge | null>(null);
+  const { width, x, ticks, range, edges, shaded, setWidth, stopGlide } = props.strip;
+  const { press, move, release, pickEdge, wheel } = props.strip;
+
+  const openPicker = (edge: Edge) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    opened = true;
+    setPicking({
+      edge,
+      x: Math.max(0, Math.min(width(), x(shaded()[edge]))),
+      above: top > window.innerHeight - bottom,
+      days: shaded(),
+      range: range(),
+    });
+  };
+
+  const closePicker = () => {
+    setPicking(null);
+    element.focus({ preventScroll: true });
+  };
+
+  createEffect(
+    () => picking() !== null,
+    (open) => {
+      if (!open) {
+        return;
+      }
+      const onPointerDown = (event: PointerEvent) => {
+        if (!picker?.contains(event.target as Node)) {
+          setPicking(null);
+        }
+      };
+      document.addEventListener("pointerdown", onPointerDown, true);
+      return () => document.removeEventListener("pointerdown", onPointerDown, true);
+    },
+  );
 
   onSettled(() => {
     const measure = () => {
@@ -389,9 +437,22 @@ export function TimelineStrip(props: {
         aria-valuetext={props.text}
         class="relative size-full cursor-grab touch-none overflow-hidden outline-none focus-visible:bg-ghost active:cursor-grabbing"
         onKeyDown={(event) => props.onKeyDown?.(event)}
-        onPointerDown={press}
+        onClick={(event) => {
+          if (opened) {
+            event.stopPropagation();
+          }
+        }}
+        onPointerDown={(event) => {
+          opened = false;
+          press(event);
+        }}
         onPointerMove={move}
-        onPointerUp={(event) => release(event, true)}
+        onPointerUp={(event) => {
+          const edge = release(event, true);
+          if (edge) {
+            openPicker(edge);
+          }
+        }}
         onPointerCancel={(event) => release(event, false)}
       >
         <svg width={width()} height="66" class="pointer-events-none block" aria-hidden="true">
@@ -424,6 +485,16 @@ export function TimelineStrip(props: {
           {props.text}
         </span>
       </div>
+      <Show when={picking()} keyed>
+        {(picked) => (
+          <DayPicker
+            picked={picked}
+            ref={(card) => (picker = card)}
+            onPick={pickEdge}
+            onClose={closePicker}
+          />
+        )}
+      </Show>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  calendarDays,
+  edgeLimits,
   carriedPeriod,
   clampedSpan,
   dayAfter,
@@ -334,6 +336,34 @@ describe("isWithin", () => {
     expect(isWithin({ from: 95, to: 105 }, 100, 10)).toBe(true);
     expect(isWithin({ from: 20, to: 105 }, 100, 10)).toBe(false);
     expect(isWithin({ from: 95, to: 300 }, 100, 10)).toBe(false);
+  });
+});
+
+describe("edgeLimits", () => {
+  const range = { from: 100, to: 200 };
+
+  it("end at the other edge, and never outside the range", () => {
+    expect(edgeLimits("from", { from: 120, to: 150 }, range)).toEqual({ from: 100, to: 150 });
+    expect(edgeLimits("to", { from: 120, to: 150 }, range)).toEqual({ from: 120, to: 200 });
+    expect(edgeLimits("from", { from: 120, to: 900 }, range)).toEqual(range);
+  });
+
+  it("are the whole range when the other edge leaves nothing", () => {
+    expect(edgeLimits("from", { from: 20, to: 50 }, range)).toEqual(range);
+    expect(edgeLimits("to", { from: 900, to: 950 }, range)).toEqual(range);
+  });
+});
+
+describe("calendarDays", () => {
+  it.each([
+    ["2026-12", 1, "2026-11-30"],
+    ["2026-12", 7, "2026-11-29"],
+    ["2026-06", 1, "2026-06-01"],
+    ["1969-12", 1, "1969-12-01"],
+  ])("are the weeks of %s starting on weekday %i", (month, weekday, first) => {
+    const days = calendarDays(monthNumber(month), weekday);
+    expect(dayAt(days[0])).toBe(first);
+    expect(days).toHaveLength(42);
   });
 });
 

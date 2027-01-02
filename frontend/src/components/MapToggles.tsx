@@ -1,31 +1,27 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal } from "solid-js";
 import type { LiveLayer } from "../data/places";
 import { storedSpeed } from "../data/timeline";
 import { t } from "../i18n";
 import { readStored, store } from "../storage";
 import Icon, { type IconName } from "./Icon";
 
-function storedSwitch(key: string, usual: boolean) {
-  const other = usual ? "0" : "1";
-  const [on, setOn] = createSignal((readStored(key) === other) !== usual);
+function storedSwitch(key: string) {
+  const [on, setOn] = createSignal(readStored(key) === "1");
   const flip = () => {
     const wanted = !on();
     setOn(wanted);
-    store(key, wanted === usual ? null : other);
-    return wanted;
+    store(key, wanted ? "1" : null);
   };
   return [on, flip] as const;
 }
 
-const [fogShown, flipFog] = storedSwitch("placeFog", false);
+const [fogShown, flipFog] = storedSwitch("placeFog");
 
-const [timelineShown, flipTimeline] = storedSwitch("placeTimeline", true);
-
-const [allPlacesShown, flipAllPlaces] = storedSwitch("placeTimelineAll", false);
+const [allPlacesShown, flipAllPlaces] = storedSwitch("placeTimelineAll");
 
 const [playSpeed, setPlaySpeed] = createSignal(storedSpeed(readStored("placeTimelineSpeed")));
 
-export { allPlacesShown, flipAllPlaces, fogShown, playSpeed, timelineShown };
+export { allPlacesShown, flipAllPlaces, fogShown, playSpeed };
 
 export function pickPlaySpeed(speed: number) {
   setPlaySpeed(speed);
@@ -56,11 +52,7 @@ function MapToggle(props: {
   );
 }
 
-export default function MapToggles(props: {
-  live: LiveLayer;
-  onPick: (live: LiveLayer) => void;
-  onTimeline?: (shown: boolean) => void;
-}) {
+export default function MapToggles(props: { live: LiveLayer; onPick: (live: LiveLayer) => void }) {
   const live = () => props.live === "all" || props.live === "only";
   const others = () => props.live === "all" || props.live === "hidden";
   const pick = (live: boolean, others: boolean) =>
@@ -85,14 +77,6 @@ export default function MapToggles(props: {
         onFlip={() => pick(live(), !others())}
       />
       <MapToggle name={t("Fog of war")} icon="cloud" on={fogShown()} onFlip={flipFog} />
-      <Show when={props.onTimeline}>
-        <MapToggle
-          name={t("Timeline")}
-          icon="clock"
-          on={timelineShown()}
-          onFlip={() => props.onTimeline?.(flipTimeline())}
-        />
-      </Show>
     </div>
   );
 }

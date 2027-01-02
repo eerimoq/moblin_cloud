@@ -120,7 +120,7 @@ export default function PeriodTimeline(props: {
     const period = marked();
     return period ? dayAt(period.to - 1) : today;
   };
-  const edges = () => marked() ?? (props.when.kind === "all" ? props.range : null);
+  const edges = () => marked() ?? props.range;
   const whole = () => {
     const day = dayNumber(today);
     return { day, span: wholeSpan(day, props.range) };

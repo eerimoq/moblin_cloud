@@ -30,7 +30,6 @@ import { sharedPlaces } from "../components/sharedPlaces";
 import TravelsSearch from "../components/TravelsSearch";
 import TravelsCountries from "../components/TravelsCountries";
 import TravelsStreamers, { travelsDetail } from "../components/TravelsStreamers";
-import { PlaceDayFields, PlaceDaysPicker } from "../components/PlaceDays";
 import { IconSwitch, PlaceList, PlaceStrip, readyPictures } from "../components/PlaceTiles";
 import MapToggles, {
   allPlacesShown,
@@ -38,7 +37,6 @@ import MapToggles, {
   fogShown,
   pickPlaySpeed,
   playSpeed,
-  timelineShown,
 } from "../components/MapToggles";
 import MapTimeline from "../components/MapTimeline";
 import PeriodTimeline from "../components/PeriodTimeline";
@@ -189,7 +187,6 @@ export default function Travels() {
   const [zoomedOut, setZoomedOut] = createSignal(true);
   const [filters, setFilters] = createSignal<Filters>(filtersOf(), { equals: sameData });
   const picked = createMemo(() => filters().tags, { equals: sameData });
-  const when = createMemo(() => filters().when, { equals: sameData });
   const group = createMemo(() => (where() === null ? filters().streamers : []), {
     equals: sameData,
   });
@@ -212,7 +209,6 @@ export default function Travels() {
     linkedSpot === null ? null : { spot: linkedSpot, scroll: true },
   );
   const day = today();
-  const days = createMemo(() => daysOf(when()));
   const query = () => filterSearch({ ...filters(), streamers: [] });
   const shared = sharedPlaces({
     onDraw: ({ pins, level, tags, latest, travelers, countries }) => {
@@ -350,21 +346,7 @@ export default function Travels() {
   };
   const wanted = (place: Place) =>
     hasTags(place, picked()) && layerShows(liveLayer(), isLive(place));
-  const dated = createMemo(() => byDays(localPlaces(), days()));
-  const timed = createMemo(() => dated().filter(wanted));
-  const [until, setUntil] = createSignal<number | null>(null);
-  const [playing, setPlaying] = createSignal(false);
-  const [sliding, setSliding] = createSignal(false);
-  const rested = <T,>(current: () => T) =>
-    createMemo((before?: T): T => (sliding() && before !== undefined ? before : current()));
   const stopsOf = (places: { date?: string }[]) => timelineDays(places).map(dayNumber);
-  const stops = createMemo(() => stopsOf(timed()), { equals: sameData });
-  const untimed = createMemo(() => {
-    const picked = when();
-    return picked.kind === "dates"
-      ? localPlaces().filter((place) => wanted(place) && !inDays(place, days()))
-      : [];
-  });
   const everyStop = createMemo(
     () => {
       const limit = dayNumber(day) + 3653;
@@ -373,15 +355,30 @@ export default function Travels() {
     { equals: sameData },
   );
   const timelined = () => everyStop().length > 1;
-  const timelineOpen = () => timelined() && timelineShown();
-  const streamersTimeline = () =>
-    everyone() || !timelineShown() ? null : timelined() ? "enabled" : "disabled";
-  const everyMonth = sharedMonths(() =>
-    timelineShown() ? tileSearch({ tags: [], verified: false, days: {} }) : null,
-  );
+  const datable = () => everyone() || timelined() || localMaps().includes(undefined);
+  const when = createMemo((): When => (datable() ? filters().when : { kind: "all" }), {
+    equals: sameData,
+  });
+  const days = createMemo(() => daysOf(when()));
+  const dated = createMemo(() => byDays(localPlaces(), days()));
+  const timed = createMemo(() => dated().filter(wanted));
+  const [until, setUntil] = createSignal<number | null>(null);
+  const [playing, setPlaying] = createSignal(false);
+  const [sliding, setSliding] = createSignal(false);
+  const rested = <T,>(current: () => T) =>
+    createMemo((before?: T): T => (sliding() && before !== undefined ? before : current()));
+  const stops = createMemo(() => stopsOf(timed()), { equals: sameData });
+  const untimed = createMemo(() => {
+    const picked = when();
+    return picked.kind === "dates"
+      ? localPlaces().filter((place) => wanted(place) && !inDays(place, days()))
+      : [];
+  });
+  const streamersTimeline = () => (everyone() ? null : timelined() ? "enabled" : "disabled");
+  const everyMonth = sharedMonths(() => tileSearch({ tags: [], verified: false, days: {} }));
   const narrowed = () => picked().length > 0 || verified();
   const narrowedMonths = sharedMonths(() =>
-    everyone() && timelineShown() && narrowed()
+    everyone() && narrowed()
       ? tileSearch({ tags: picked(), verified: verified(), days: {} })
       : null,
   );
@@ -597,7 +594,7 @@ export default function Travels() {
   const rows = createMemo(
     () => new Map(localPlaces().map((place) => [place, listedPlace(place, language)])),
   );
-  const reachedLast = createMemo(() => (timelineOpen() ? latestStarted(seen()) : []));
+  const reachedLast = createMemo(() => (timelined() ? latestStarted(seen()) : []));
   const restedTagged = rested(tagged);
   const restedSeen = rested(seen);
   const restedLast = rested(reachedLast);
@@ -618,9 +615,9 @@ export default function Travels() {
       };
     });
   });
-  const listKey = () => (timelineOpen() ? `${where()} ${filterSearch(filters())}` : null);
-  const stripped = () => streamersTimeline() !== null && stacked();
-  const listStripped = () => stripped() && (timelineOpen() || listed().length < 2);
+  const listKey = () => (timelined() ? `${where()} ${filterSearch(filters())}` : null);
+  const stripped = () => !everyone() && stacked();
+  const listStripped = () => stripped() && (timelined() || listed().length < 2);
   const covered = () => (route() ? current() : opened()) !== null;
   const selectListed = (place: { id: string }) =>
     select({ page: (route() ? only() : pageOf().get(place.id)) ?? "", id: place.id });
@@ -672,8 +669,7 @@ export default function Travels() {
     if (!fogShown() || route() !== null || grouped()) {
       return null;
     }
-    const { when, ...others } = filters();
-    return tileSearch({ ...others, days: daysOf(when) });
+    return tileSearch({ ...filters(), days: days() });
   });
   const visited = createMemo(() => {
     if (route() || grouped()) {
@@ -713,7 +709,7 @@ export default function Travels() {
   });
   const past = createMemo(
     () => {
-      if (!timelineOpen()) {
+      if (!timelined()) {
         return new Set<string>();
       }
       const last = new Set(reachedLast().map((place) => place.id));
@@ -1027,7 +1023,7 @@ export default function Travels() {
       settle();
       if (keptAt !== undefined) {
         setUntil(keptAt);
-      } else if (before !== undefined && now.when === before.when && timelineShown()) {
+      } else if (before !== undefined && now.when === before.when) {
         setUntil(carriedDay());
       } else {
         setUntil(null);
@@ -1055,26 +1051,11 @@ export default function Travels() {
     />
   );
 
-  const [datesBy, setDatesBy] = createSignal<"timeline" | "fields" | null>(null);
-  const byTimeline = () => {
-    const picked = when();
-    if (picked.kind !== "dates") {
-      return false;
-    }
-    return everyone()
-      ? timelineShown() &&
-          (datesBy() === "timeline" ||
-            (datesBy() === null && monthsOf(picked.from, picked.to) !== null))
-      : timelineOpen() && datesBy() === "timeline";
-  };
-  const pickWhen = (when: When, by: "timeline" | "fields" | null) => {
-    setDatesBy(by);
-    filter({ when });
-  };
+  const pickWhen = (when: When) => filter({ when });
   const trimTo = (trimmed: Period) => {
     const now = at();
     keptAt = now >= lastStop() && now < trimmed.to - 1 ? null : dayWithin(trimmed, now);
-    pickWhen(periodWhen(range(), trimmed), "timeline");
+    pickWhen(periodWhen(range(), trimmed));
   };
 
   const allTimeDay = () =>
@@ -1088,7 +1069,7 @@ export default function Travels() {
       move(today);
     } else {
       keptAt = today;
-      pickWhen({ kind: "all" }, "timeline");
+      pickWhen({ kind: "all" });
     }
   };
 
@@ -1128,10 +1109,6 @@ export default function Travels() {
             <VerifiedBadge class="size-4" decorative />
           </button>
         </Show>
-        <PlaceDaysPicker
-          when={when()}
-          onPick={(when) => pickWhen(when, when.kind === "dates" ? "fields" : null)}
-        />
         <Show when={shownListing() === "places"}>
           <div
             title={t("Order")}
@@ -1174,9 +1151,6 @@ export default function Travels() {
           <Icon name="globe" class="size-4" />
         </button>
       </div>
-      <Show when={!byTimeline()}>
-        <PlaceDayFields when={when()} onPick={(when) => pickWhen(when, "fields")} />
-      </Show>
     </div>
   );
 
@@ -1842,7 +1816,7 @@ export default function Travels() {
           <>
             <PlaceMap
               places={shown()}
-              day={timelineOpen() ? (reachedStop() ?? "end") : undefined}
+              day={timelined() ? (reachedStop() ?? "end") : undefined}
               selected={opened()?.id ?? null}
               onSelect={(id) => {
                 const spot = spotIndex(id);
@@ -1875,18 +1849,10 @@ export default function Travels() {
               label={t("Map")}
               class={[
                 "h-[35svh] min-h-48 w-full lg:h-auto lg:flex-1",
-                { "sticky top-0 z-1": stripped() },
+                "max-lg:sticky max-lg:top-0 max-lg:z-1",
               ]}
             >
-              <MapToggles
-                live={liveLayer()}
-                onPick={(live) => filter({ live })}
-                onTimeline={(shown) => {
-                  pause();
-                  settle();
-                  setUntil(shown ? carriedDay() : null);
-                }}
-              />
+              <MapToggles live={liveLayer()} onPick={(live) => filter({ live })} />
               <Show
                 when={route()}
                 fallback={
@@ -1919,13 +1885,13 @@ export default function Travels() {
             <Show when={stripped() && !covered()}>
               <PlaceStrip places={shownList().places} onSelect={selectListed} />
             </Show>
-            <Show when={everyone() && timelineShown()}>
+            <Show when={everyone()}>
               <PeriodTimeline
                 when={when()}
                 counts={months()}
                 range={range()}
                 known={everyMonth() !== null}
-                onPick={(when) => pickWhen(when, "timeline")}
+                onPick={pickWhen}
               />
             </Show>
             <Show when={streamersTimeline()} keyed>

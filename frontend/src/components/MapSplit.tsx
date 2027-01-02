@@ -55,16 +55,15 @@ export default function MapSplit(props: {
       {...accentAttributes(props.accent)}
       data-font={props.font ?? undefined}
       class={[
-        "flex flex-col [--strip:min(56.25vw,45svh)] lg:h-dvh lg:flex-row",
-        props.stripped ? "min-h-[calc(100lvh+var(--strip))]" : "min-h-dvh",
+        "flex min-h-[calc(100lvh+var(--tucked))] flex-col [--strip:min(56.25vw,45svh)] [--timeline:104px] lg:h-dvh lg:min-h-dvh lg:flex-row",
+        props.stripped
+          ? "[--tucked:calc(var(--strip)+var(--timeline))]"
+          : "[--tucked:var(--timeline)]",
       ]}
     >
       <div
         ref={(element) => (head = element)}
-        class={[
-          "sticky z-10 flex shrink-0 flex-col border-b border-line lg:relative lg:border-b-0 lg:z-auto lg:flex-1",
-          props.stripped ? "top-[calc(var(--strip)*-1)]" : "top-0",
-        ]}
+        class="sticky top-[calc(var(--tucked)*-1)] z-10 flex shrink-0 flex-col border-b border-line lg:relative lg:top-auto lg:z-auto lg:flex-1 lg:border-b-0"
       >
         {props.map}
       </div>
