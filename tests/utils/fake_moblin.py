@@ -108,6 +108,26 @@ CAMERA_DEFAULTS = {
     "controlsEnabled": False,
     "fixedHorizon": False,
 }
+MACRO_ACTION_FIELDS = {
+    "Scene": ["sceneId"],
+    "Zoom": ["zoomX"],
+    "Filters": ["filters"],
+    "Reaction": ["reaction"],
+    "Enable/disable scenes": ["sceneIds"],
+    "Record": ["record"],
+    "Mute": ["mute"],
+    "Torch": ["torch"],
+    "Auto scene switcher": ["autoSceneSwitcherId"],
+    "DJI devices": ["djiDevices"],
+    "Move to gimbal preset": ["gimbalPresetId"],
+    "Send chat message": ["chatMessage"],
+    "Notification": ["notificationMessage"],
+    "Play sound": ["soundId"],
+    "Delay": ["delay"],
+    "Wait for event": ["event", "eventMinimumAmount", "eventText", "eventSceneId"],
+    "If": ["ifValue", "ifComparison", "ifOtherValue", "ifRunCount"],
+    "Macro": ["macroId"],
+}
 CAMERA_PICKS = {
     "videoStabilizationMode": ["Off", "Standard", "Cinematic", "Cinematic extended enhanced"],
     "mirrorFrontCamera": ["Stream and screen", "Screen only", "Off"],
@@ -245,6 +265,22 @@ def element_id(element: Any, key: str = "id") -> str | None:
 
 def is_enum_case(value: Any) -> bool:
     return isinstance(value, dict) and list(value.values()) == [{}]
+
+
+def has_unused_fields(action: dict, function: str | None) -> bool:
+    return any(
+        action.keys() & set(fields) for name, fields in MACRO_ACTION_FIELDS.items() if name != function
+    )
+
+
+def used_fields(action: dict) -> dict:
+    unused = {
+        field
+        for name, fields in MACRO_ACTION_FIELDS.items()
+        if name != action.get("function")
+        for field in fields
+    }
+    return {key: value for key, value in action.items() if key not in unused}
 
 
 def merge_patch(value: Any, patch: Any) -> Any:
@@ -806,9 +842,12 @@ class FakeMoblin:
             "patchIngests": lambda: self.patch_ingests(body),
             "getMacros": lambda: (OK, {"getMacros": {"macros": self.database["macros"]["macros"]}}),
             "createMacro": lambda: self.create_macro(body["macro"]),
-            "updateMacro": lambda: self.update_macro(body["macro"]),
+            "updateMacro": lambda: self.update_macro(body["macro"], body["macro"]),
             "patchMacro": lambda: self.patch_item(
-                self.database["macros"]["macros"], [], body, self.update_macro
+                self.database["macros"]["macros"],
+                [],
+                body,
+                lambda macro: self.update_macro(macro, body["patch"]),
             ),
             "deleteMacro": lambda: self.delete_macro(body["id"]),
             "setMacrosOrder": lambda: self.set_macros_order(body["ids"]),
@@ -1317,7 +1356,7 @@ class FakeMoblin:
 
     def create_macro(self, macro: dict) -> tuple[dict, dict | None]:
         macros = self.database["macros"]["macros"]
-        if find(macros, macro["id"]) is not None:
+        if find(macros, macro["id"]) is not None or self.has_unused_macro_fields(macro, macro):
             return ERROR, None
         if not macro.get("name", "My macro"):
             names = [other.get("name") for other in macros]
@@ -1333,11 +1372,20 @@ class FakeMoblin:
             }
         return self.set_macros([*macros, macro])
 
-    def update_macro(self, macro: dict) -> tuple[dict, dict | None]:
+    @staticmethod
+    def has_unused_macro_fields(macro: dict, sent: dict) -> bool:
+        actions = macro.get("actions", [])
+        return any(
+            has_unused_fields(action, (find(actions, action["id"]) or {}).get("function"))
+            for action in sent.get("actions", [])
+        )
+
+    def update_macro(self, macro: dict, sent: dict) -> tuple[dict, dict | None]:
         macros = self.database["macros"]["macros"]
         index = index_of(macros, macro["id"])
-        if index is None:
+        if index is None or self.has_unused_macro_fields(macro, sent):
             return ERROR, None
+        macro = {**macro, "actions": [used_fields(action) for action in macro.get("actions", [])]}
         return self.set_macros([*macros[:index], macro, *macros[index + 1 :]])
 
     def delete_macro(self, macro_id: str) -> tuple[dict, dict | None]:

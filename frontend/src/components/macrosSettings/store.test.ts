@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { createMacros } from "./store";
+import { defaultMacro, defaultMacroAction } from "../../data/moblinMacros";
 import { BackendError } from "../../data/backend";
 import type { Control } from "../../data/account";
 
@@ -78,6 +79,43 @@ describe("macros store", () => {
       { setMacrosOrder: { ids: ["M4", "M1", "M2"] } },
     ]);
     expect(moblin.macros).toMatchObject([{ id: "M4" }, { id: "M1" }, { id: "M2" }]);
+  });
+
+  test("an action is only sent with the fields its function uses", async () => {
+    const { moblin, macros } = setUp();
+    await macros.load();
+    moblin.sent = [];
+    macros.edit((draft) => {
+      draft[0]!.actions[0]!.function = "Mute";
+      draft[0]!.actions.push(defaultMacroAction("A2"));
+      draft.push({
+        ...defaultMacro("M2"),
+        actions: [{ ...defaultMacroAction("A3"), function: "Scene" }],
+      });
+    });
+    await macros.flush();
+    expect(moblin.sent).toEqual([
+      {
+        createMacro: {
+          macro: {
+            ...defaultMacro("M2"),
+            actions: [{ id: "A3", function: "Scene", sceneId: null }],
+          },
+        },
+      },
+      {
+        updateMacro: {
+          macro: {
+            ...defaultMacro("M1"),
+            name: "Intro",
+            actions: [
+              { id: "A1", function: "Mute", mute: true },
+              { id: "A2", function: null },
+            ],
+          },
+        },
+      },
+    ]);
   });
 
   test("what Moblin took before it could not be reached is not sent again", async () => {

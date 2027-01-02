@@ -24,6 +24,9 @@ class MacrosSettingsTestCase(SceneEditorTestCase):
     def update(self, macro: dict) -> dict:
         return self.control({"updateMacro": {"macro": macro}})
 
+    def patch_action(self, macro_id: str, action: dict) -> dict:
+        return self.control({"patchMacro": {"id": macro_id, "patch": {"actions": [action]}}})
+
     def delete(self, macro_id: str) -> dict:
         return self.control({"deleteMacro": {"id": macro_id}})
 
@@ -80,20 +83,23 @@ class MacrosSettingsChanges(MacrosSettingsTestCase):
         self.assert_backend_error(409, lambda: self.create(created))
         self.assert_backend_error(409, lambda: self.create({**created, "id": new_id()}))
         self.assert_backend_error(409, lambda: self.update({**renamed, "actions": [delay, delay]}))
-        self.assert_backend_error(
-            409, lambda: self.update({**renamed, "actions": [{**delay, "sceneId": new_id()}]})
-        )
-        self.assert_backend_error(
-            409, lambda: self.update({**renamed, "actions": [{**delay, "filters": ["Torch"]}]})
-        )
-        self.update({**renamed, "actions": [{**delay, "function": "Macro", "macroId": created["id"]}]})
-        self.control(
-            {"patchMacro": {"id": renamed["id"], "patch": {"actions": [{"id": delay["id"], "delay": 7}]}}}
-        )
-        self.assert_equal(
-            self.macros()[0]["actions"],
-            [{**delay, "function": "Macro", "macroId": created["id"], "delay": 7}],
-        )
+        refusals: list[dict] = [
+            {"function": "Scene", "sceneId": new_id()},
+            {"function": "Filters", "filters": ["Torch"]},
+            {"function": "Delay", "delay": 10, "sceneId": None},
+        ]
+        for refused in refusals:
+            actions = [{"id": delay["id"], **refused}]
+            self.assert_backend_error(
+                409, lambda actions=actions: self.update({**renamed, "actions": actions})
+            )
+        self.update({**renamed, "actions": [delay]})
+        self.patch_action(renamed["id"], {"id": delay["id"], "delay": 7})
+        self.assert_equal(self.macros()[0]["actions"], [{**delay, "delay": 7}])
+        run = {"id": delay["id"], "function": "Macro", "macroId": created["id"]}
+        self.assert_backend_error(409, lambda: self.patch_action(renamed["id"], {**run, "delay": None}))
+        self.patch_action(renamed["id"], run)
+        self.assert_equal(self.macros()[0]["actions"], [run])
         self.assert_backend_error(
             409, lambda: self.control({"patchMacro": {"id": renamed["id"], "patch": {"repeatCount": 0}}})
         )

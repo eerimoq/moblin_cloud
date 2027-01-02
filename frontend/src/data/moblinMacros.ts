@@ -348,6 +348,43 @@ export const newMacro = (macros: SettingsMacro[]): SettingsMacro => ({
 
 export const newMacroAction = () => defaultMacroAction(newUuid());
 
+const macroActionFields: Record<MacroActionFunction, (keyof SettingsMacroAction)[]> = {
+  Scene: ["sceneId"],
+  Zoom: ["zoomX"],
+  Filters: ["filters"],
+  Reaction: ["reaction"],
+  "Enable/disable scenes": ["sceneIds"],
+  Record: ["record"],
+  Snapshot: [],
+  Mute: ["mute"],
+  Torch: ["torch"],
+  "Auto scene switcher": ["autoSceneSwitcherId"],
+  "DJI devices": ["djiDevices"],
+  "Move to gimbal preset": ["gimbalPresetId"],
+  "Send chat message": ["chatMessage"],
+  Notification: ["notificationMessage"],
+  "Play sound": ["soundId"],
+  "Send Twitch shoutout": [],
+  Delay: ["delay"],
+  "Wait for event": ["event", "eventMinimumAmount", "eventText", "eventSceneId"],
+  If: ["ifValue", "ifComparison", "ifOtherValue", "ifRunCount"],
+  Macro: ["macroId"],
+};
+
+const allMacroActionFields = new Set<string>(Object.values(macroActionFields).flat());
+
+const encodeMacroAction = (action: SettingsMacroAction): Record<string, unknown> => {
+  const kept: string[] = action.function ? (macroActionFields[action.function] ?? []) : [];
+  return Object.fromEntries(
+    Object.entries(action).filter(([key]) => !allMacroActionFields.has(key) || kept.includes(key)),
+  );
+};
+
+export const encodeMacro = (macro: SettingsMacro): Record<string, unknown> => ({
+  ...macro,
+  actions: macro.actions.map(encodeMacroAction),
+});
+
 export type MacroIfBar = { level: number; isFirst: boolean; isLast: boolean };
 
 export const macroActionIfBars = (actions: SettingsMacroAction[]): MacroIfBar[][] => {
