@@ -16,6 +16,7 @@ export function timelineYears(options: {
   let button!: HTMLButtonElement;
   let menu: HTMLDivElement | undefined;
   let years: HTMLDivElement | undefined;
+  let keyed = false;
   const [opened, setOpened] = createSignal(false);
   const picked = () => yearOf(options.period());
   const isAllTime = () => options.period() === null;
@@ -58,6 +59,7 @@ export function timelineYears(options: {
     End: Infinity,
   };
   const keyDown = (event: KeyboardEvent) => {
+    keyed = event.key === "Enter" || event.key === " ";
     const step = steps[event.key];
     if (event.key === "Tab") {
       close();
@@ -76,10 +78,15 @@ export function timelineYears(options: {
   };
 
   const choose = (event: MouseEvent, pick: () => void) => {
-    close();
-    if (event.detail > 0) {
-      options.onPicked();
+    if (keyed) {
+      close();
+    } else {
+      setOpened(false);
+      if (event.detail > 0) {
+        options.onPicked();
+      }
     }
+    keyed = false;
     pick();
   };
 
