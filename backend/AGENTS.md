@@ -130,6 +130,9 @@ Stripe:
 - Each `Feature` has `enabled` next to its values, so turning one off keeps them. It defaults to true, so settings saved before the flag are on.
 - Only premium accounts upload a banner and pick a font or custom color. Premium is a flag on the account set on the admin page, and admins only have it when made premium there too. Taking it away keeps what they have and only stops new choices. They also get `auto_clips` and 2000 places instead of 500, and keep the ones over 500 when it is taken away, with no more added until they are under it.
 - `banner` re-encodes every upload, so nothing but pixels is kept.
+- A `page_images` row with empty `data` has its bytes in the storage (`--storage`), and one with bytes is from a backend without it, which moves them at its next start with one. There is no move back.
+- A banner's file is saved before its row and removed after it, so a crash leaves a file without a row, never a row without its file. The start removes those, under `banners/` only, so another kind of file needs its own directory and its own cleaning. An empty or wrong database therefore empties `banners/`.
+- A request whose client leaves is dropped at its next `await`, but a file change already started on the blocking thread goes on. It therefore takes the storage's lock with it, or a late remove could delete the same file saved again after it.
 
 ## Places
 

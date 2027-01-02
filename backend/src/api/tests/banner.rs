@@ -1,8 +1,12 @@
+use std::time::Duration;
+
 use axum::http::StatusCode;
 use serde_json::Value;
 
 use crate::api::test_utils::*;
 use crate::images;
+use crate::pages::Pages;
+use crate::storage::{self, Storage};
 
 #[tokio::test]
 async fn banner_images() {
@@ -102,4 +106,28 @@ async fn banner_images() {
     assert_eq!(counter(&api, "imageUploads"), 2);
     assert_eq!(counter(&api, "imageUploadsFailed:not-premium"), 1);
     assert_eq!(counter(&api, "imageUploadsFailed:invalid-image"), 1);
+}
+
+#[tokio::test]
+async fn a_deleted_account_leaves_no_stored_banner() {
+    let root = storage::tests::temporary_directory("deleted-account");
+    let mut api = build_api(None, None, None, None, None, Duration::ZERO);
+    api.pages = Pages::new(
+        api.database.clone(),
+        Some(Storage::open(&root).await.unwrap()),
+    );
+    let (address, api) = start_api_built(api).await;
+    let (session, _, page_id) = streamer(&api);
+    api.pages.set_image(&page_id, b"banner").await.unwrap();
+    let files = || std::fs::read_dir(root.join("banners")).unwrap().count();
+    assert_eq!(files(), 1);
+    let response = reqwest::Client::new()
+        .post(format!("http://{address}/account/delete"))
+        .bearer_auth(session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(files(), 0);
+    std::fs::remove_dir_all(&root).unwrap();
 }

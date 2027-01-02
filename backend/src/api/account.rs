@@ -399,6 +399,7 @@ pub(super) async fn handle_account_delete(
     let account = api.accounts.delete(&id).map_err(account_error)?;
     api.remote_control.disconnect(&account.page_id);
     info!("{id} deleted their account");
+    let _ = api.pages.remove_image(&account.page_id).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

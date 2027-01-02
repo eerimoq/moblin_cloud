@@ -48,7 +48,7 @@ CI runs these, with `just style-check` instead of `just style`. It runs neither 
 `just dev` starts the backend, the frontend, signs in as `admin` on the fake Twitch and runs the fake Moblin. `just dev kick` picks the fake sign in platforms (`twitch,kick,google` by default, `just dev ""` none). The development recipes are in the `dev` group of `just --list`. In two terminals instead:
 
 ```
-just dev-backend    # starts the fake Twitch, Kick and Google, then cargo run with backend/database.sqlite
+just dev-backend    # starts the fake Twitch, Kick and Google, then cargo run with backend/database.sqlite and backend/database.storage
 just dev-frontend   # vite dev server; proxies /api -> localhost:8080
 ```
 

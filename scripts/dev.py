@@ -30,6 +30,7 @@ BACKEND_DIR = REPO_DIR / "backend"
 BACKEND_URL = "http://localhost:8080"
 BACKENDS = {"local": None, "production": "https://cloud-api.moblin.app"}
 DATABASE = os.environ.get("DATABASE", "./database.sqlite")
+STORAGE = os.environ.get("STORAGE", str(Path(DATABASE).with_suffix(".storage")))
 
 
 def _interrupt(signum: int, _frame: FrameType | None):
@@ -139,7 +140,7 @@ def start_backend(
             *args,
         ],
         BACKEND_DIR,
-        {**os.environ, "DATABASE": DATABASE},
+        {**os.environ, "DATABASE": DATABASE, "STORAGE": STORAGE},
     )
     return fake_twitch
 

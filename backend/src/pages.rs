@@ -1,12 +1,16 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use log::warn;
+use log::{info, warn};
 use ring::digest::{SHA256, digest};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
 
 use crate::database::{Database, query_all};
+use crate::storage::Storage;
+
+const IMAGES: &str = "banners";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
@@ -393,13 +397,101 @@ pub fn store(database: &Connection, id: &str, new: &Settings) -> Result<(), Sett
     Ok(())
 }
 
+fn image_name(id: &str, version: &str) -> String {
+    format!("{IMAGES}/{id}-{version}.jpg")
+}
+
 pub struct Pages {
     database: Arc<Database>,
+    storage: Option<Storage>,
+    changing_images: Mutex<()>,
 }
 
 impl Pages {
-    pub fn new(database: Arc<Database>) -> Self {
-        Self { database }
+    pub fn new(database: Arc<Database>, storage: Option<Storage>) -> Self {
+        Self {
+            database,
+            storage,
+            changing_images: Mutex::new(()),
+        }
+    }
+
+    pub async fn prepare_images(&self) -> anyhow::Result<()> {
+        let Some(storage) = &self.storage else {
+            let stored: u32 = self.database.read().query_row(
+                "SELECT count(*) FROM page_images WHERE length(data) = 0",
+                [],
+                |row| row.get(0),
+            )?;
+            if stored > 0 {
+                warn!("no storage, {stored} banner images in it can't be shown");
+            }
+            return Ok(());
+        };
+        let ids = self
+            .database
+            .read()
+            .prepare("SELECT id FROM page_images WHERE length(data) > 0")?
+            .query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        for id in &ids {
+            let Some((version, data)) = self.image_row(id) else {
+                continue;
+            };
+            storage.save(&image_name(id, &version), &data).await?;
+            self.database
+                .lock()
+                .execute("UPDATE page_images SET data = x'' WHERE id = ?1", [id])?;
+        }
+        if !ids.is_empty() {
+            info!("moved {} banner images to the storage", ids.len());
+        }
+        let used = self
+            .database
+            .read()
+            .prepare("SELECT id, version FROM page_images")?
+            .query_map([], |row| {
+                Ok(image_name(
+                    &row.get::<_, String>(0)?,
+                    &row.get::<_, String>(1)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<HashSet<String>>>()?;
+        for name in storage.list(IMAGES).await? {
+            if !used.contains(&name) {
+                info!("removing {name}, which no page uses");
+                storage.remove(&name).await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn remove_unused_files(&self, id: &str) {
+        if let Some(storage) = &self.storage
+            && let Err(error) = self.try_remove_unused_files(storage, id).await
+        {
+            warn!("failed to remove the unused images of page {id}: {error:#}");
+        }
+    }
+
+    async fn try_remove_unused_files(&self, storage: &Storage, id: &str) -> anyhow::Result<()> {
+        let used = self
+            .database
+            .read()
+            .query_row(
+                "SELECT version FROM page_images WHERE id = ?1",
+                [id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+            .map(|version| image_name(id, &version));
+        let prefix = format!("{IMAGES}/{id}-");
+        for name in storage.list(IMAGES).await? {
+            if name.starts_with(&prefix) && Some(&name) != used.as_ref() {
+                storage.remove(&name).await?;
+            }
+        }
+        Ok(())
     }
 
     pub fn get(&self, id: &str) -> Settings {
@@ -433,7 +525,34 @@ impl Pages {
         Ok(new)
     }
 
-    pub fn image(&self, id: &str) -> Option<(String, Vec<u8>)> {
+    pub async fn image(&self, id: &str) -> Option<Vec<u8>> {
+        let mut missing = None;
+        loop {
+            let (version, data) = self.image_row(id)?;
+            if !data.is_empty() {
+                return Some(data);
+            }
+            let name = image_name(id, &version);
+            let stored = match &self.storage {
+                Some(storage) => storage.read(&name).await,
+                None => Ok(None),
+            };
+            match stored {
+                Ok(Some(data)) => return Some(data),
+                Err(error) => {
+                    warn!("failed to read {name}: {error:#}");
+                    return None;
+                }
+                _ if missing.as_ref() == Some(&version) => {
+                    warn!("the image of page {id} is not in the storage");
+                    return None;
+                }
+                _ => missing = Some(version),
+            }
+        }
+    }
+
+    fn image_row(&self, id: &str) -> Option<(String, Vec<u8>)> {
         self.database
             .read()
             .query_row(
@@ -448,15 +567,31 @@ impl Pages {
             })
     }
 
-    pub fn set_image(&self, id: &str, data: &[u8]) -> Result<String, SettingsError> {
+    pub async fn set_image(&self, id: &str, data: &[u8]) -> Result<String, SettingsError> {
         let version = digest(&SHA256, data).as_ref()[..8]
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>();
-        self.database.lock().execute(
+        let _changing = self.changing_images.lock().await;
+        let kept: &[u8] = match &self.storage {
+            Some(storage) => {
+                storage
+                    .save(&image_name(id, &version), data)
+                    .await
+                    .map_err(|error| {
+                        warn!("failed to save the image of page {id}: {error:#}");
+                        SettingsError::NotSaved
+                    })?;
+                &[]
+            }
+            None => data,
+        };
+        let saved = self.database.lock().execute(
             "INSERT OR REPLACE INTO page_images (id, version, data) VALUES (?1, ?2, ?3)",
-            params![id, version, data],
-        )?;
+            params![id, version, kept],
+        );
+        self.remove_unused_files(id).await;
+        saved?;
         Ok(version)
     }
 
@@ -480,10 +615,12 @@ impl Pages {
         }
     }
 
-    pub fn remove_image(&self, id: &str) -> Result<(), SettingsError> {
+    pub async fn remove_image(&self, id: &str) -> Result<(), SettingsError> {
+        let _changing = self.changing_images.lock().await;
         self.database
             .lock()
             .execute("DELETE FROM page_images WHERE id = ?1", [id])?;
+        self.remove_unused_files(id).await;
         Ok(())
     }
 }

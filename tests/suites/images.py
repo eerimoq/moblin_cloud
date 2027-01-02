@@ -37,6 +37,21 @@ class ImagesTestCase(TestCase):
         return requests.get(f"{self.backend.url}/pages/{self.page_id}/image?v={version}", timeout=10)
 
 
+class ImagesStoredTestCase(ImagesTestCase):
+    """The backend with a storage for the banners, and without one again afterwards."""
+
+    def setup(self):
+        self.storage = self.backend.files_dir / "storage"
+        super().setup()
+
+    def teardown(self):
+        super().teardown()
+        self.backend.restart()
+
+    def start_with_storage(self):
+        self.backend.restart(extra=["--storage", str(self.storage)])
+
+
 class ImagesUpload(ImagesTestCase):
     """Crop an uploaded banner to 3:1 around the center, re-encode it as a 1500×500 JPEG and serve it for a year."""
 
@@ -128,9 +143,66 @@ class ImagesByAssistants(ImagesTestCase):
         normal.remove_assistant("twitch", user_id_of("imagemod"))
 
 
+class ImagesUploadStored(ImagesStoredTestCase, ImagesUpload):
+    """Crop, re-encode and serve banners the same way from a storage."""
+
+    def setup(self):
+        super().setup()
+        self.start_with_storage()
+
+
+class ImagesRefusedStored(ImagesStoredTestCase, ImagesRefused):
+    """Refuse the same banners with a storage."""
+
+    def setup(self):
+        super().setup()
+        self.start_with_storage()
+
+
+class ImagesByAssistantsStored(ImagesStoredTestCase, ImagesByAssistants):
+    """Let the same assistants change a banner in a storage."""
+
+    def setup(self):
+        super().setup()
+        self.start_with_storage()
+
+
+class ImagesMoveToStorage(ImagesStoredTestCase):
+    """Serve a banner from before the storage the same after moving there, and one uploaded to it after a restart."""
+
+    def run(self):
+        version = self.premium.upload_image(image(1200, 400))["image"]
+        banner = self.served(version).content
+        self.start_with_storage()
+        self.assert_equal(self.viewer.profile()["image"], version)
+        self.assert_equal(self.served(version).content, banner)
+        version = self.premium.upload_image(image(1200, 400, color=(10, 90, 200)))["image"]
+        replaced = self.served(version).content
+        self.assert_true(replaced != banner)
+        self.start_with_storage()
+        self.assert_equal(self.served(version).content, replaced)
+
+
+class ImagesDeletedWithAccount(ImagesStoredTestCase):
+    """Stop serving the stored banner of a deleted account."""
+
+    def run(self):
+        self.start_with_storage()
+        version = self.premium.upload_image(image(1200, 400))["image"]
+        self.assert_equal(self.served(version).status_code, 200)
+        self.premium.delete_account()
+        del self.premium
+        self.assert_equal(self.served(version).status_code, 404)
+
+
 def tests(context: Context):
     return [
         ImagesUpload(context),
         ImagesRefused(context),
         ImagesByAssistants(context),
+        ImagesUploadStored(context),
+        ImagesRefusedStored(context),
+        ImagesByAssistantsStored(context),
+        ImagesMoveToStorage(context),
+        ImagesDeletedWithAccount(context),
     ]

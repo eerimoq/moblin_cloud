@@ -65,11 +65,15 @@ async fn save_image(
                 .to_string(),
         })?;
     let page_id = &account.page_id;
-    let version = api.pages.set_image(page_id, &image).map_err(|_| Failure {
-        reason: "not-saved",
-        status: StatusCode::INTERNAL_SERVER_ERROR,
-        text: "The image could not be saved. Try again.".to_string(),
-    })?;
+    let version = api
+        .pages
+        .set_image(page_id, &image)
+        .await
+        .map_err(|_| Failure {
+            reason: "not-saved",
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            text: "The image could not be saved. Try again.".to_string(),
+        })?;
     info!(
         "{id} uploaded banner image {version} of {} bytes for page {page_id}",
         image.len()
@@ -84,17 +88,17 @@ pub(super) async fn handle_image_remove(
     headers: HeaderMap,
 ) -> Result<Json<SettingsResponse>, Failure> {
     let user = editor(&api, &headers, &page_id)?;
-    let response = remove_image(&api, &user.signed_in.account.id, &user.streamer)?;
+    let response = remove_image(&api, &user.signed_in.account.id, &user.streamer).await?;
     Ok(settings_for(&user, response))
 }
 
-fn remove_image(
+async fn remove_image(
     api: &Api,
     id: &str,
     account: &Account,
 ) -> Result<Json<SettingsResponse>, (StatusCode, String)> {
     let page_id = &account.page_id;
-    api.pages.remove_image(page_id).map_err(|_| {
+    api.pages.remove_image(page_id).await.map_err(|_| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             "the image could not be removed".to_string(),

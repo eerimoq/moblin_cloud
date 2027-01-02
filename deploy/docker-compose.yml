@@ -5,6 +5,7 @@ services:
     env_file: .env
     environment:
       DATABASE: /data/database.sqlite
+      STORAGE: /data/storage
       BACKEND_URL: https://${DOMAIN}/api
       FRONTEND_URL: https://${DOMAIN}
     volumes:

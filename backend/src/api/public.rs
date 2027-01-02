@@ -115,7 +115,11 @@ pub(super) async fn handle_page_image(
     api.accounts
         .of_page(&page_id)
         .ok_or(StatusCode::NOT_FOUND)?;
-    let (_, image) = api.pages.image(&page_id).ok_or(StatusCode::NOT_FOUND)?;
+    let image = api
+        .pages
+        .image(&page_id)
+        .await
+        .ok_or(StatusCode::NOT_FOUND)?;
     Ok((
         [
             (CONTENT_TYPE, "image/jpeg"),

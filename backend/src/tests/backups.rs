@@ -18,7 +18,7 @@ fn setup() -> Setup {
     Setup {
         backups: Backups::new(database.clone()),
         places: Places::new(database.clone()),
-        pages: Pages::new(database),
+        pages: Pages::new(database, None),
     }
 }
 

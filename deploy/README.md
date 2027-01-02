@@ -46,7 +46,14 @@ docker compose up -d
 ```
 
 Update with `docker compose pull && docker compose up -d`. The database is
-`data/database.sqlite`; stop the backend before copying it for a backup.
+`data/database.sqlite` and the uploaded banner images are in `data/storage`; stop
+the backend before copying both for a backup, and always keep them together.
+
+A copy set up before `STORAGE` was in `docker-compose.yml` keeps the images in the
+database. Fetching `docker-compose.yml` again moves them to `data/storage` at the
+next start. They can't be moved back, so copy the database first. Never start the
+backend with another database and the same storage: it removes the images its
+database does not know.
 
 ## Landing page
 

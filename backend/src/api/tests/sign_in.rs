@@ -642,7 +642,7 @@ async fn sessions_of_twitch_user_ids_keep_working() {
     let database = Database::open(&path).unwrap();
     let api = Arc::new(Api {
         remote_control: Streamers::new(std::time::Duration::ZERO),
-        pages: Pages::new(database.clone()),
+        pages: Pages::new(database.clone(), None),
         places: crate::places::Places::new(database.clone()),
         live: crate::live::Live::new(database.clone()),
         auto_clips: crate::auto_clips::AutoClips::new(database.clone()),

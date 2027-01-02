@@ -1,10 +1,12 @@
+use std::path::Path;
+
 use super::*;
-use crate::database;
+use crate::{database, storage};
 
 #[test]
 fn settings_are_saved() {
     let path = database::tests::temporary_path("pages");
-    let pages = Pages::new(Database::open(&path).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
     let tips = Tips { amounts: vec![250] };
     let settings = Settings {
         currency: Some("SEK".to_string()),
@@ -15,7 +17,7 @@ fn settings_are_saved() {
     pages.set("a", settings.clone()).unwrap();
     pages.set("b", settings).unwrap();
     pages.set("b", Settings::default()).unwrap();
-    let pages = Pages::new(Database::open(&path).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
     assert_eq!(pages.get("a").tips(), Some(&tips));
     assert_eq!(pages.get("a").currency(), "SEK");
     assert_eq!(pages.get("a").message.as_deref(), Some("Hi"));
@@ -31,7 +33,7 @@ fn settings_are_saved() {
 
 #[test]
 fn turned_off_features_keep_their_values() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let off = |amount| Settings {
         tips: Some(Feature {
             enabled: false,
@@ -59,7 +61,7 @@ fn turned_off_features_keep_their_values() {
 
 #[test]
 fn effects_need_a_valid_price() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let effects = |price| Settings {
         effects: Some(Feature::on(Effects { price })),
         ..Settings::default()
@@ -72,28 +74,142 @@ fn effects_need_a_valid_price() {
     );
 }
 
-#[test]
-fn images_are_saved() {
+#[tokio::test]
+async fn images_are_saved() {
     let path = database::tests::temporary_path("page-images");
-    let pages = Pages::new(Database::open(&path).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
     assert_eq!(pages.look("a").image, None);
-    let first = pages.set_image("a", b"first").unwrap();
+    let first = pages.set_image("a", b"first").await.unwrap();
     assert_eq!(first.len(), 16);
-    let second = pages.set_image("a", b"second").unwrap();
+    let second = pages.set_image("a", b"second").await.unwrap();
     assert_ne!(first, second);
-    pages.set_image("b", b"first").unwrap();
-    pages.remove_image("b").unwrap();
+    pages.set_image("b", b"first").await.unwrap();
+    pages.remove_image("b").await.unwrap();
     pages.set("a", Settings::default()).unwrap();
-    let pages = Pages::new(Database::open(&path).unwrap());
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
     assert_eq!(pages.look("a").image, Some(second.clone()));
-    assert_eq!(pages.image("a"), Some((second, b"second".to_vec())));
-    assert_eq!(pages.image("b"), None);
+    assert_eq!(pages.image("a").await, Some(b"second".to_vec()));
+    assert_eq!(pages.image("b").await, None);
     database::tests::remove(&path);
+}
+
+async fn stored(path: &Path, root: &Path) -> Pages {
+    let pages = Pages::new(
+        Database::open(path).unwrap(),
+        Some(Storage::open(root).await.unwrap()),
+    );
+    let _ = pages.prepare_images().await;
+    pages
+}
+
+async fn files(pages: &Pages) -> Vec<String> {
+    let mut names = pages.storage.as_ref().unwrap().list(IMAGES).await.unwrap();
+    names.sort();
+    names
+}
+
+fn kept_in_database(pages: &Pages) -> u32 {
+    pages
+        .database
+        .read()
+        .query_row(
+            "SELECT count(*) FROM page_images WHERE length(data) > 0",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[tokio::test]
+async fn images_are_saved_in_the_storage() {
+    let path = database::tests::temporary_path("stored-images");
+    let root = storage::tests::temporary_directory("images");
+    let pages = stored(&path, &root).await;
+    pages.set_image("a", b"first").await.unwrap();
+    let other = pages.set_image("b", b"first").await.unwrap();
+    let second = pages.set_image("a", b"second").await.unwrap();
+    assert_eq!(pages.set_image("a", b"second").await.unwrap(), second);
+    let names = [image_name("a", &second), image_name("b", &other)];
+    assert_eq!(files(&pages).await, names);
+    assert_eq!(kept_in_database(&pages), 0);
+    drop(pages);
+    let pages = stored(&path, &root).await;
+    assert_eq!(files(&pages).await, names);
+    assert_eq!(pages.look("a").image, Some(second));
+    assert_eq!(pages.image("a").await, Some(b"second".to_vec()));
+    pages.remove_image("a").await.unwrap();
+    assert_eq!(pages.image("a").await, None);
+    assert_eq!(files(&pages).await, names[1..]);
+    pages
+        .storage
+        .as_ref()
+        .unwrap()
+        .remove(&names[1])
+        .await
+        .unwrap();
+    assert_eq!(pages.image("b").await, None);
+    database::tests::remove(&path);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[tokio::test]
+async fn images_move_to_the_storage() {
+    let path = database::tests::temporary_path("moved-images");
+    let root = storage::tests::temporary_directory("moved");
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
+    let first = pages.set_image("a", b"first").await.unwrap();
+    let second = pages.set_image("b", b"second").await.unwrap();
+    drop(pages);
+    let storage = Storage::open(&root).await.unwrap();
+    let names = [image_name("a", &first), image_name("b", &second)];
+    storage.save(&names[0], b"first").await.unwrap();
+    storage.save("banners/c-0.jpg", b"unused").await.unwrap();
+    storage.save("banners/d.tmp", b"unfinished").await.unwrap();
+    storage.save("others/e", b"other").await.unwrap();
+    let pages = stored(&path, &root).await;
+    assert_eq!(files(&pages).await, names);
+    assert_eq!(storage.list("others").await.unwrap(), ["others/e"]);
+    assert_eq!(kept_in_database(&pages), 0);
+    assert_eq!(pages.look("a").image, Some(first));
+    assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
+    assert_eq!(pages.image("b").await, Some(b"second".to_vec()));
+    drop(pages);
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
+    assert_eq!(pages.image("a").await, None);
+    pages.set_image("a", b"third").await.unwrap();
+    assert_eq!(pages.image("a").await, Some(b"third".to_vec()));
+    database::tests::remove(&path);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[tokio::test]
+async fn an_image_that_can_not_be_moved_stays_in_the_database() {
+    let path = database::tests::temporary_path("unmoved-images");
+    let root = storage::tests::temporary_directory("unmoved");
+    let pages = Pages::new(Database::open(&path).unwrap(), None);
+    pages.set_image("a", b"first").await.unwrap();
+    drop(pages);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join(IMAGES), b"").unwrap();
+    let pages = stored(&path, &root).await;
+    assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
+    assert_eq!(
+        pages.set_image("a", b"second").await,
+        Err(SettingsError::NotSaved)
+    );
+    assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
+    drop(pages);
+    std::fs::remove_file(root.join(IMAGES)).unwrap();
+    let pages = stored(&path, &root).await;
+    assert_eq!(kept_in_database(&pages), 0);
+    assert_eq!(pages.image("a").await, Some(b"first".to_vec()));
+    database::tests::remove(&path);
+    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
 fn currencies_are_validated() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let settings = |currency: &str| Settings {
         currency: Some(currency.to_string()),
         ..Settings::default()
@@ -110,7 +226,7 @@ fn currencies_are_validated() {
 
 #[test]
 fn tips_are_validated() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let tips = |amounts: &[u32]| Settings {
         tips: Some(Feature::on(Tips {
             amounts: amounts.to_vec(),
@@ -137,7 +253,7 @@ fn tips_are_validated() {
 
 #[test]
 fn spins_are_validated() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let spin = |options: &[(u32, u32)]| Settings {
         spin: Some(Feature::on(Spin {
             options: options
@@ -174,7 +290,7 @@ fn spins_are_validated() {
 
 #[test]
 fn sub_spins_are_validated() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let sub_spins = |tier1, tier2, tier3| Settings {
         sub_spins: Some(Feature::on(Tiers {
             tier1,
@@ -203,7 +319,7 @@ fn sub_spins_are_validated() {
 
 #[test]
 fn pages_are_validated() {
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let page = |message: &str, accent: &str, font: &str| Settings {
         message: Some(message.to_string()),
         accent: Some(accent.to_string()),
@@ -283,7 +399,7 @@ fn videos_are_validated() {
     let settings: Settings =
         serde_json::from_str(r#"{"media":{"price":300,"seconds":30}}"#).unwrap();
     assert_eq!(settings.media(), Some(&media(300, 30)));
-    let pages = Pages::new(Database::temporary());
+    let pages = Pages::new(Database::temporary(), None);
     let invalid = Settings {
         media: Some(Feature::on(media(300, 0))),
         ..Settings::default()

@@ -24,6 +24,7 @@ mod places;
 mod rate_limit;
 mod remote_control;
 mod requests;
+mod storage;
 mod stripe;
 mod subscribers;
 mod tool_calls;
@@ -61,6 +62,7 @@ use crate::paypal::PayPal;
 use crate::places::Places;
 use crate::remote_control::Streamers;
 use crate::requests::Requests;
+use crate::storage::Storage;
 use crate::stripe::Stripe;
 use crate::subscribers::Allowances;
 use crate::tool_calls::ToolCalls;
@@ -114,6 +116,9 @@ struct Cli {
     /// SQLite database.
     #[arg(long, env = "DATABASE")]
     database: PathBuf,
+    /// Directory to keep uploaded files in. They are kept in the database without it.
+    #[arg(long, env = "STORAGE")]
+    storage: Option<PathBuf>,
     /// PayPal partner REST app client ID.
     #[arg(
         long,
@@ -320,7 +325,14 @@ async fn main() -> Result<()> {
         info!("only letting allowed accounts sign in");
     }
     let remote_control = Streamers::new(Duration::from_secs(60));
-    let pages = Pages::new(database.clone());
+    let storage = match &cli.storage {
+        Some(root) => Some(Storage::open(root).await?),
+        None => None,
+    };
+    let pages = Pages::new(database.clone(), storage);
+    if let Err(error) = pages.prepare_images().await {
+        warn!("failed to prepare the banner images: {error:#}");
+    }
     let places = Places::new(database.clone());
     let counters = Counters::new(database.clone());
     let deliveries = Deliveries::new(database.clone());
