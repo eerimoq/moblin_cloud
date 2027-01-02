@@ -11,14 +11,13 @@ import {
   monthNumber,
   monthsOf,
   monthStart,
-  previousMonths,
-  monthsPeriod,
   movable,
   movedPeriod,
   nextPeriod,
   periodMonths,
   periodWhen,
   pickedSpan,
+  previousMonth,
   samePeriod,
   timelineView,
   whenPeriod,
@@ -30,7 +29,7 @@ import {
 } from "../data/timeline";
 import { language, t } from "../i18n";
 import Timeline, { datedTimeline } from "./Timeline";
-import { TimelineButton, TimelineShortcut } from "./TimelineStrip";
+import { TimelineButton } from "./TimelineStrip";
 
 const longMonth = new Intl.DateTimeFormat(language, {
   month: "long",
@@ -80,7 +79,7 @@ export default function PeriodTimeline(props: {
   onPick: (when: When) => void;
 }) {
   let touched = false;
-  let fitting: "shortcut" | "calendar" | null = null;
+  let fitting = false;
   let landed: number | undefined;
   let heading: number | null = null;
   let carrying: {
@@ -89,7 +88,6 @@ export default function PeriodTimeline(props: {
   } | null = null;
   let wheeling: number | undefined;
   const today = localDay(new Date());
-  const previous = previousMonths(today);
   const carried = { ...timelineView };
   const [at, setAt] = createSignal(carried.day);
 
@@ -104,6 +102,13 @@ export default function PeriodTimeline(props: {
     { equals: sameMonths },
   );
   const bars = createMemo(() => monthBars(props.counts ?? [], bounds().first, bounds().last));
+  const filledYears = createMemo(
+    () =>
+      props.counts &&
+      new Set(
+        bars().flatMap((bar, index) => (bar > 0 ? Math.floor((bounds().first + index) / 12) : [])),
+      ),
+  );
   const shown = () => {
     const period = passing();
     return period ? periodMonths(period) : picked();
@@ -143,13 +148,13 @@ export default function PeriodTimeline(props: {
     onTimeEnd: (day, speed) => coast(day - (speed * 200) / strip.perDay()),
     onPick: (period, fitted) => {
       if (fitted) {
-        fitting = "calendar";
+        fitting = true;
       } else {
         landed = at();
       }
       props.onPick(periodWhen(props.range, period));
     },
-    onFit: () => fit("calendar"),
+    onFit: () => fit(),
     onCancel: () => {
       const day = carrying?.held?.rest ?? at();
       carrying = null;
@@ -223,14 +228,10 @@ export default function PeriodTimeline(props: {
     glideTo(dayWithin(props.range, day ?? (days ? middleOf(days) : at())), span());
   };
 
-  const fit = (picked: "shortcut" | "calendar") => {
+  const fit = () => {
     const days = marked();
-    if (days && picked === "calendar") {
+    if (days) {
       glideTo(middleOf(days), pickedSpan(middleOf(days), days));
-    } else if (days) {
-      const length = days.to - days.from;
-      const widest = Math.max(length * 8, 456);
-      glideTo(middleOf(days), strip.limited(Math.max(length * 3, Math.min(widest, span()))));
     } else {
       glideTo(whole().day, strip.limited(whole().span));
     }
@@ -245,11 +246,11 @@ export default function PeriodTimeline(props: {
       } else if (now.when !== before.when) {
         touched = true;
         if (fitting) {
-          fit(fitting);
+          fit();
         } else {
           rest(landed);
         }
-        fitting = null;
+        fitting = false;
         landed = undefined;
       }
     },
@@ -258,19 +259,23 @@ export default function PeriodTimeline(props: {
   const pickPeriod = ({ from, to }: Period) =>
     props.onPick({ kind: "dates", from: dayAt(from), to: dayAt(to - 1) });
 
-  const pick = (months: Months | null) =>
-    months ? pickPeriod(monthsPeriod(months)) : props.onPick({ kind: "all" });
-
-  const isPicked = (months: Months | null) =>
-    months ? sameMonths(months, picked()) : props.when.kind === "all";
-
-  const pickFitted = (months: Months | null) => {
-    if (isPicked(months)) {
+  const pickAllTime = () => {
+    if (props.when.kind === "all") {
       touched = true;
-      fit("shortcut");
+      fit();
     } else {
-      fitting = "shortcut";
-      pick(months);
+      fitting = true;
+      props.onPick({ kind: "all" });
+    }
+  };
+
+  const pickYear = (year: Period) => {
+    if (samePeriod(year, chosen())) {
+      touched = true;
+      fit();
+    } else {
+      fitting = true;
+      pickPeriod(year);
     }
   };
 
@@ -341,7 +346,7 @@ export default function PeriodTimeline(props: {
     event.preventDefault();
     const now = chosen();
     if (!now) {
-      pick(previous.month);
+      pickPeriod(previousMonth(today));
     } else if (event.shiftKey) {
       const month = monthNumber(dayAt(now.to));
       const to = monthStart(by > 0 || monthStart(month) === now.to ? month + by : month);
@@ -355,10 +360,6 @@ export default function PeriodTimeline(props: {
 
   onSettled(() => () => clearTimeout(wheeling));
 
-  const shortcut = (name: string, months: Months) => (
-    <TimelineShortcut name={name} on={isPicked(months)} onPress={() => pickFitted(months)} />
-  );
-
   return (
     <Timeline
       strip={strip}
@@ -368,18 +369,19 @@ export default function PeriodTimeline(props: {
       now={monthNumber(ended())}
       text={text()}
       onStripKeyDown={keyDown}
-      isAllTime={isPicked(null)}
-      onAllTime={() => pickFitted(null)}
+      isAllTime={props.when.kind === "all"}
+      onAllTime={pickAllTime}
+      period={chosen() ?? props.range}
+      filledYears={filledYears()}
+      onPickYear={pickYear}
       drawing={
         <>
           <path d={path(false)} class="fill-muted/50" />
           <path d={path(true)} class="fill-leaf" />
         </>
       }
-      columns="grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,2.625rem)] lg:grid-cols-[repeat(3,minmax(0,1fr))_repeat(2,4rem)]"
+      columns="grid-cols-[26%_repeat(2,minmax(0,1fr))]"
     >
-      {shortcut(t("Last year"), previous.year)}
-      {shortcut(t("Last month"), previous.month)}
       <TimelineButton
         name={t("Previous")}
         icon="chevron-left"

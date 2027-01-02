@@ -1914,6 +1914,9 @@ export default function Travels() {
                   today={allTimeDay()}
                   isAllTime={when().kind === "all"}
                   onAllTime={pickAllTime}
+                  onPickDates={({ from, to }) =>
+                    pickWhen({ kind: "dates", from: dayAt(from), to: dayAt(to - 1) })
+                  }
                   all={allPlacesShown()}
                   onAll={flipAllPlaces}
                   onPlayPause={() => (playing() ? pause() : play())}

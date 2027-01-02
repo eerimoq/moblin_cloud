@@ -42,6 +42,8 @@ export type IconName =
   | "chevron-down"
   | "play"
   | "pause"
+  | "skip-back"
+  | "skip-forward"
   | "trash"
   | "users"
   | "person-2"
@@ -169,6 +171,16 @@ const drawings: Record<IconName, () => JSX.Element> = {
   pause: () => (
     <>
       <path d="M8 5v14M16 5v14" />
+    </>
+  ),
+  "skip-back": () => (
+    <>
+      <path d="M18 5v14L8 12l10-7ZM6 5v14" />
+    </>
+  ),
+  "skip-forward": () => (
+    <>
+      <path d="M6 5v14l10-7L6 5ZM18 5v14" />
     </>
   ),
   trash: () => (

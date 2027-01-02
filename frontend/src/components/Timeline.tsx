@@ -1,8 +1,8 @@
 import { createSignal, flush } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { samePeriod, trimmedPeriod, type Period } from "../data/timeline";
-import { t } from "../i18n";
-import { TimelineBox, TimelineShortcut, TimelineStrip, timelineStrip } from "./TimelineStrip";
+import { timelineYears } from "./TimelineYears";
+import { TimelineBox, TimelineStrip, timelineStrip } from "./TimelineStrip";
 
 type StripOptions = Parameters<typeof timelineStrip>[0];
 
@@ -67,22 +67,43 @@ export default function Timeline(props: {
   menu?: JSX.Element;
   isAllTime: boolean;
   onAllTime: () => void;
+  period: Period;
+  filledYears: Set<number> | null;
+  onPickYear: (period: Period) => void;
   onStripKeyDown?: (event: KeyboardEvent) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   onClick?: (event: MouseEvent) => void;
   children: JSX.Element;
 }) {
+  let slider!: HTMLDivElement;
+  const years = timelineYears({
+    range: () => props.strip.range(),
+    period: () => (props.isAllTime ? null : props.period),
+    filled: () => props.filledYears,
+    onPick: (period) => props.onPickYear(period),
+    onAllTime: () => props.onAllTime(),
+    onPicked: () => slider.focus({ preventScroll: true }),
+  });
+
   return (
     <TimelineBox
       columns={props.columns}
       disabled={props.disabled}
-      menu={props.menu}
+      menu={
+        <>
+          {years.menu()}
+          {props.menu}
+        </>
+      }
       onKeyDown={(event) => props.onKeyDown?.(event)}
       onClick={(event) => props.onClick?.(event)}
     >
       <TimelineStrip
         strip={props.strip}
-        ref={(element) => props.ref?.(element)}
+        ref={(element) => {
+          slider = element;
+          props.ref?.(element);
+        }}
         label={props.label}
         min={props.min}
         max={props.max}
@@ -92,11 +113,7 @@ export default function Timeline(props: {
       >
         {props.drawing}
       </TimelineStrip>
-      <TimelineShortcut
-        name={t("All time")}
-        on={props.isAllTime}
-        onPress={() => props.onAllTime()}
-      />
+      {years.button()}
       {props.children}
     </TimelineBox>
   );

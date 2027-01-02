@@ -332,7 +332,13 @@ export function TimelineBox(props: {
   let box!: HTMLDivElement;
 
   onSettled(() => {
-    const keepUnselected = (event: Event) => event.preventDefault();
+    const keepUnselected = (event: Event) => {
+      const isScrolling =
+        event.type === "touchstart" && (event.target as Element).closest("[data-scrolls]");
+      if (!isScrolling) {
+        event.preventDefault();
+      }
+    };
     box.addEventListener("touchstart", keepUnselected, { passive: false });
     box.addEventListener("selectstart", keepUnselected);
     return () => {
@@ -526,21 +532,6 @@ export function TimelineButton(props: {
     >
       <span class="flex size-full items-center justify-center transition-colors group-hover:bg-ghost-hover group-aria-pressed:bg-ghost-hover group-disabled:opacity-40">
         <Icon name={props.icon} class="size-4" />
-      </span>
-    </button>
-  );
-}
-
-export function TimelineShortcut(props: { name: string; on: boolean; onPress: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={props.on ? "true" : "false"}
-      class="group min-w-0 bg-card text-[12px] leading-tight lg:text-[13px] font-semibold text-muted hover:text-ink aria-pressed:text-ink"
-      onClick={() => props.onPress()}
-    >
-      <span class="flex size-full items-center justify-center px-0.5 transition-colors group-hover:bg-ghost-hover group-aria-pressed:bg-ghost-hover">
-        {props.name}
       </span>
     </button>
   );

@@ -15,15 +15,18 @@ import {
   dayShares,
   monthBars,
   monthBounds,
+  monthsPeriod,
   monthNumber,
   monthsOf,
   monthStart,
   movable,
   movedPeriod,
   nextPeriod,
-  previousMonths,
+  previousMonth,
   shiftedMonths,
-  yearMonths,
+  yearOf,
+  yearPeriod,
+  yearsOf,
   placeBefore,
   releaseSpeed,
   storedSpeed,
@@ -231,19 +234,19 @@ describe("monthsOf", () => {
   });
 });
 
-describe("previousMonths", () => {
+describe("previousMonth", () => {
   it.each([
-    ["2027-01-01", "2026-12", 2026],
-    ["2026-10-31", "2026-09", 2025],
-  ])("are the calendar month and year before %s", (day, month, year) => {
-    expect(previousMonths(day)).toEqual({ month: span(month), year: yearMonths(year) });
+    ["2027-01-01", "2026-12"],
+    ["2026-10-31", "2026-09"],
+  ])("is the calendar month before %s", (day, month) => {
+    expect(previousMonth(day)).toEqual(monthsPeriod(span(month)));
   });
 });
 
 describe("shiftedMonths", () => {
   it("are as many months before or after", () => {
     expect(shiftedMonths(span("2026-01"), -1)).toEqual(span("2025-12"));
-    expect(shiftedMonths(yearMonths(2026), 1)).toEqual(yearMonths(2027));
+    expect(shiftedMonths(span("2026-01", "2026-12"), 1)).toEqual(span("2027-01", "2027-12"));
     expect(shiftedMonths(span("2026-01", "2026-03"), -1)).toEqual(span("2025-10", "2025-12"));
   });
 });
@@ -369,6 +372,20 @@ const counts = [
   { first: "2025-01", last: "2025-01", count: 6 },
 ];
 
+describe("years", () => {
+  it("are all years of a period", () => {
+    expect(yearsOf(monthsPeriod(span("2025-06", "2026-12")))).toEqual([2025, 2026]);
+    expect(yearsOf(monthsPeriod(span("2025-06", "2027-01")))).toEqual([2025, 2026, 2027]);
+  });
+
+  it("are picked only when the period is exactly one", () => {
+    expect(yearOf(yearPeriod(2026))).toBe(2026);
+    expect(yearOf(monthsPeriod(span("2026-01", "2026-11")))).toBeNull();
+    expect(yearOf(monthsPeriod(span("2026-02", "2027-01")))).toBeNull();
+    expect(yearOf(null)).toBeNull();
+  });
+});
+
 describe("monthBounds", () => {
   const places = (...months: string[]) =>
     months.map((month) => ({ first: month, last: month, count: 1 }));
@@ -381,7 +398,9 @@ describe("monthBounds", () => {
   });
 
   it("have the picked months, and at most 10 years ahead", () => {
-    expect(monthBounds("2027-01-01", [], yearMonths(1999)).first).toBe(monthNumber("1999-01"));
+    expect(monthBounds("2027-01-01", [], span("1999-01", "1999-12")).first).toBe(
+      monthNumber("1999-01"),
+    );
     expect(monthBounds("2027-01-01", places("9999-12"), null).last).toBe(monthNumber("2037-01"));
   });
 });

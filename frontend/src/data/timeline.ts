@@ -21,14 +21,9 @@ export function monthsOf(from?: string, to?: string): Months | null {
   return whole.from === dayNumber(from) && whole.to === dayNumber(to) + 1 ? months : null;
 }
 
-export const yearMonths = (year: number): Months => ({ first: year * 12, last: year * 12 + 11 });
-
-export function previousMonths(day: string) {
+export function previousMonth(day: string): Period {
   const month = monthNumber(day) - 1;
-  return {
-    month: { first: month, last: month },
-    year: yearMonths(Number(day.slice(0, 4)) - 1),
-  };
+  return monthsPeriod({ first: month, last: month });
 }
 
 export const monthStart = (month: number) =>
@@ -218,6 +213,20 @@ export function carriedPeriod({ period, anchor, rest }: HeldPeriod, range: Perio
   return { period: moved, rest: by === wanted ? rest + moved.from - period.from : day };
 }
 
+export const yearPeriod = (year: number) =>
+  monthsPeriod({ first: year * 12, last: year * 12 + 11 });
+
+export function yearOf(period: Period | null) {
+  const year = period && Number(dayAt(period.from).slice(0, 4));
+  return year !== null && samePeriod(period, yearPeriod(year)) ? year : null;
+}
+
+export function yearsOf({ from, to }: Period) {
+  const first = Number(dayAt(from).slice(0, 4));
+  const last = Number(dayAt(to - 1).slice(0, 4));
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index);
+}
+
 export function nextPeriod(period: Period, by: 1 | -1): Period {
   const months = periodMonths(period);
   return months
@@ -292,7 +301,7 @@ export const widestSpan = (range: number, carried: number | null = null) =>
 export const wholeSpan = (day: number, { from, to }: Period) =>
   Math.max(day - from, to - day) * 2.1;
 
-export const pickedSpan = (day: number, period: Period) => wholeSpan(day, period) * 1.3;
+export const pickedSpan = (day: number, period: Period) => wholeSpan(day, period) * 2;
 
 export const clampedSpan = (span: number, range: number, carried: number | null = null) =>
   Math.max(narrowestSpan, Math.min(widestSpan(range, carried), span));

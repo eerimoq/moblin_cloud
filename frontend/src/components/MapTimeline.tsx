@@ -7,6 +7,7 @@ import {
   pickedSpan,
   placeBefore,
   playSpeeds,
+  samePeriod,
   steppedEnd,
   wholeSpan,
   widestSpan,
@@ -39,6 +40,7 @@ export default function MapTimeline(props: {
   today: number;
   isAllTime: boolean;
   onAllTime: () => void;
+  onPickDates: (period: Period) => void;
   all: boolean;
   onAll: () => void;
   onPlayPause: () => void;
@@ -77,6 +79,16 @@ export default function MapTimeline(props: {
   const { span, x } = strip;
   const glideZoomTo = (days: number) => strip.ease(strip.easedZoom(days), () => {});
   const fit = () => glideZoomTo(pickedSpan(props.at, props.period));
+  const filledYears = createMemo(
+    () => new Set(props.stops.map((stop) => Number(dayAt(stop).slice(0, 4)))),
+  );
+  const pickYear = (year: Period) => {
+    if (props.isAllTime || !samePeriod(year, props.period)) {
+      props.onPickDates(year);
+      flush();
+    }
+    fit();
+  };
   const before = () => placeBefore(props.days, props.at);
   const after = () =>
     dayAfter(props.days, props.at) ?? (props.at < props.last ? props.last : undefined);
@@ -199,6 +211,9 @@ export default function MapTimeline(props: {
         glideZoomTo(wholeSpan(props.today, props.range));
         props.onAllTime();
       }}
+      period={props.period}
+      filledYears={filledYears()}
+      onPickYear={pickYear}
       drawing={
         <>
           <path d={outside()} class="stroke-muted/40" stroke-width="2" />
@@ -216,7 +231,7 @@ export default function MapTimeline(props: {
         </>
       }
       disabled={props.disabled}
-      columns="grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1.3fr))_repeat(2,minmax(0,1fr))]"
+      columns="grid-cols-[26%_repeat(3,minmax(0,1.2fr))_repeat(2,minmax(0,1fr))]"
       onKeyDown={keyDown}
       onClick={(event) => {
         if (event.detail > 0 && !speedButton.contains(event.target as Node)) {
@@ -230,7 +245,7 @@ export default function MapTimeline(props: {
             role="menu"
             aria-label={t("Playback speed")}
             onKeyDown={speedKeyDown}
-            class="absolute bottom-[40px] right-[calc(100%*1.5/7.9-2.5rem)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
+            class="absolute bottom-[40px] right-[calc(74%*1.5/5.6-2.5rem)] z-10 flex w-20 flex-col overflow-hidden rounded-xl border border-line bg-card py-1 shadow-xl lg:bottom-[36px]"
           >
             {playSpeeds.map((speed) => (
               <button
@@ -260,7 +275,7 @@ export default function MapTimeline(props: {
     >
       <TimelineButton
         name={t("Previous place")}
-        icon="chevron-left"
+        icon="skip-back"
         disabled={before() === undefined}
         onPress={() => props.onMove(before() ?? props.at)}
       />
@@ -271,7 +286,7 @@ export default function MapTimeline(props: {
       />
       <TimelineButton
         name={t("Next place")}
-        icon="chevron-right"
+        icon="skip-forward"
         disabled={after() === undefined}
         onPress={() => props.onMove(after() ?? props.at)}
       />
